@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>Apache Spark: Data Engineer Interview Guide</title><link rel="stylesheet" href="../../assets/style.css"></head><body><a class="skip" href="#main">Skip to content</a><header class="site-header"><a href="../../index.html">Interview preparation</a></header><main id="main"><h1 id="apache-spark-data-engineer-interview-guide">Apache Spark: Data Engineer Interview Guide</h1>
+<h2 id="contents">Contents</h2>
+<ol>
+<li><a href="#1-architecture--execution">Architecture &amp; Execution</a></li>
+<li><a href="#2-query-optimization">Query Optimization</a></li>
+<li><a href="#3-pyspark-internals">PySpark Internals</a></li>
+<li><a href="#4-partitioning--shuffling">Partitioning &amp; Shuffling</a></li>
+<li><a href="#5-joins--aggregations">Joins &amp; Aggregations</a></li>
+<li><a href="#6-memory--resources">Memory &amp; Resources</a></li>
+<li><a href="#7-storage--lakehouse">Storage &amp; Lakehouse</a></li>
+<li><a href="#8-structured-streaming">Structured Streaming</a></li>
+<li><a href="#9-performance--production">Performance &amp; Production</a></li>
+</ol>
+<h2 id="1-architecture--execution">1. Architecture &amp; Execution</h2>
+<h3 id="driver-executors-and-cluster-manager">Driver, executors, and cluster manager</h3>
+<p>Submitting a Spark application starts a conversation between the process planning the work and the processes executing it. The driver decides what needs to run, executors perform tasks, and a cluster manager supplies resources. Knowing which role owns a problem prevents treating every memory error or delay as an executor issue.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Responsibility</th>
+<th>Typical failure or limit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Driver</td>
+<td>Runs the application entry point, builds plans, schedules work, tracks progress</td>
+<td>Large <code>collect()</code> results or oversized planning metadata exhaust driver memory</td>
+</tr>
+<tr>
+<td>Executor</td>
+<td>Application-specific JVM process that runs tasks and holds cache/shuffle data; Python workers are separate processes</td>
+<td>Task failures, heap exhaustion, container termination, lost local files</td>
+</tr>
+<tr>
+<td>Cluster manager</td>
+<td>Allocates resources to applications: Spark Standalone, YARN, or Kubernetes</td>
+<td>Resource shortages leave executors pending</td>
+</tr>
+</tbody>
+</table></div>
+<p>The driver schedules tasks; the cluster manager allocates their execution resources. Executors usually run multiple tasks concurrently. With ordinary CPU tasks, available slots are approximately executor cores divided by <code>spark.task.cpus</code>, subject to other resource requirements. A worker machine can host several executors. In client deploy mode the driver runs with the submitting client; in cluster mode it runs inside the cluster. <a href="https://spark.apache.org/docs/3.5.6/cluster-overview.html">Spark cluster overview</a>.</p>
+<h3 id="jobs-stages-tasks-and-dag-scheduling">Jobs, stages, tasks, and DAG scheduling</h3>
+<ul>
+<li><strong>Application:</strong> driver plus its executors.</li>
+<li><strong>Job:</strong> computation submitted to produce an action's result. One SQL action can involve multiple jobs, for example for broadcast preparation or adaptive execution.</li>
+<li><strong>Stage:</strong> tasks that can run together without crossing a shuffle dependency.</li>
+<li><strong>Task:</strong> processes one partition for a stage attempt. Retries create additional task attempts.</li>
+<li><strong>DAG:</strong> directed acyclic graph of dependencies. The DAGScheduler creates stages; the TaskScheduler submits their tasks to executors. <a href="https://github.com/apache/spark/blob/v3.5.6/core/src/main/scala/org/apache/spark/scheduler/DAGScheduler.scala">DAGScheduler implementation</a>.</li>
+</ul>
+<pre tabindex="0"><code class="language-text">Read partitions -&gt; filter -&gt; project -&gt; partial aggregate
+                                           |
+                                        shuffle
+                                           |
+                                  final aggregate -&gt; write
+</code></pre>
+<p>The diagram shows a typical aggregation. Filtering and projecting can be pipelined into each reading task; the shuffle redistributes intermediate results by grouping key. Exact stage and job counts depend on the physical plan, available partitioning, and AQE.</p>
+<h3 id="lazy-evaluation-and-dependencies">Lazy evaluation and dependencies</h3>
+<p>Transformations describe work; actions such as <code>count()</code>, <code>collect()</code>, and writes request execution. Laziness lets Spark optimize the whole query before processing rows. Schema inference, file discovery, and planning can still perform work before the main action.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Dependency</th>
+<th>Data movement</th>
+<th>Examples</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Narrow</td>
+<td>Within a dependency, each parent partition feeds at most one child partition</td>
+<td><code>filter</code>, projections, RDD <code>map</code>, DataFrame <code>coalesce</code></td>
+</tr>
+<tr>
+<td>Wide</td>
+<td>Parent partitions contribute to multiple downstream partitions through a shuffle</td>
+<td><code>repartition</code>, aggregations or joins that need new distribution</td>
+</tr>
+</tbody>
+</table></div>
+<p>An operation's name does not prove it shuffles: a broadcast join avoids shuffling the large side, and Spark may reuse an already suitable distribution. Lazy execution and recomputation are core RDD properties. <a href="https://spark.apache.org/docs/3.5.6/rdd-programming-guide.html">RDD programming guide</a>.</p>
+<pre tabindex="0"><code class="language-python">from pyspark.sql import functions as F
+
+orders = spark.read.parquet(&quot;/data/orders&quot;)
+totals = (
+    orders.filter(F.col(&quot;status&quot;) == &quot;paid&quot;)
+    .groupBy(&quot;customer_id&quot;)
+    .agg(F.sum(&quot;amount&quot;).alias(&quot;total_amount&quot;))
+)
+totals.explain(&quot;formatted&quot;)
+totals.show(10)
+</code></pre>
+<p>Before <code>show</code>, <code>totals</code> represents a query. Predict a scan, filter, partial aggregate, exchange, and final aggregate, then verify the actual plan.</p>
+<h3 id="fault-tolerance-lineage-and-retries">Fault tolerance, lineage, and retries</h3>
+<p>Lineage records dependencies needed to recompute lost partitions. Executor loss can require rebuilding cached blocks or shuffle output. A fetch failure can cause an upstream shuffle stage to run again. Task retries handle transient faults; repeatedly failing code or an oversized partition normally fails again. Driver failure requires application-level recovery, rather than lineage alone. <a href="https://github.com/apache/spark/blob/v3.5.6/core/src/main/scala/org/apache/spark/scheduler/DAGScheduler.scala">DAGScheduler failure handling</a>.</p>
+<p><strong>Interview question: Can a task run more than once?</strong> Yes: retries and speculative execution can create multiple attempts. Therefore, an external payment, API call, or database insert inside task code needs an idempotency strategy. Spark's ability to recompute data does not make arbitrary side effects exactly once.</p>
+<h2 id="2-query-optimization">2. Query Optimization</h2>
+<h3 id="catalyst-logical-plans-and-physical-plans">Catalyst, logical plans, and physical plans</h3>
+<p>Writing a filter in SQL or as a DataFrame expression may produce the same execution plan. Both use <strong>Catalyst</strong>, which represents queries as trees and applies analysis, rewrite rules, and planning. Changing syntax alone therefore does not fix a slow query; the useful question is whether the change alters the work in the plan. <a href="https://www.databricks.com/blog/2015/04/13/deep-dive-into-spark-sqls-catalyst-optimizer.html">Catalyst design</a>.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Plan</th>
+<th>Question it answers</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Parsed logical</td>
+<td>What operations were requested?</td>
+<td>Unresolved table and column names</td>
+</tr>
+<tr>
+<td>Analyzed logical</td>
+<td>Are references and types valid?</td>
+<td>Resolved columns and inserted casts</td>
+</tr>
+<tr>
+<td>Optimized logical</td>
+<td>Which equivalent relational expression is cheaper?</td>
+<td>Removed columns, folded constants, moved filters</td>
+</tr>
+<tr>
+<td>Physical</td>
+<td>Which operators and distributions implement it?</td>
+<td><code>BroadcastHashJoin</code>, <code>SortMergeJoin</code>, <code>Exchange</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Use <code>df.explain(&quot;extended&quot;)</code> for logical and physical plans, <code>&quot;formatted&quot;</code> for physical operator details, <code>&quot;cost&quot;</code> for available estimates, and <code>&quot;codegen&quot;</code> for generated code. With AQE, also inspect the completed query in the UI: a pre-execution plan may not be final. <a href="https://spark.apache.org/docs/3.5.6/sql-ref-syntax-qry-explain.html">EXPLAIN reference</a>.</p>
+<h3 id="predicate-pushdown-partition-pruning-and-cbo">Predicate pushdown, partition pruning, and CBO</h3>
+<p>These optimizations act at different boundaries:</p>
+<ul>
+<li><strong>Predicate pushdown:</strong> a data source receives a supported filter so it can reduce data returned to Spark. Unsupported expressions, including many Python UDF predicates, cannot be pushed down.</li>
+<li><strong>Partition pruning:</strong> eliminate storage partitions from a scan using partition predicates. Dynamic partition pruning can derive a filter from another side of a join.</li>
+<li><strong>Column pruning:</strong> read only needed columns.</li>
+</ul>
+<p>For a Parquet scan, examine <code>PartitionFilters</code>, <code>PushedFilters</code>, and <code>ReadSchema</code>; a pushed predicate does not guarantee every irrelevant row is filtered inside the reader. <a href="https://spark.apache.org/docs/3.5.6/sql-data-sources-parquet.html">Spark Parquet filtering</a>.</p>
+<p><strong>Cost-based optimization (CBO)</strong> uses estimates such as row counts and column statistics to compare alternatives. Stale statistics can underestimate a join or choose a poor order. For supported catalog tables:</p>
+<pre tabindex="0"><code class="language-sql">ANALYZE TABLE orders COMPUTE STATISTICS;
+ANALYZE TABLE orders COMPUTE STATISTICS FOR COLUMNS customer_id;
+</code></pre>
+<p>Collecting statistics has a cost; available statistics and <code>ANALYZE</code> support depend on the catalog. <code>spark.sql.cbo.enabled</code> enables CBO, while join reordering has its own setting, <code>spark.sql.cbo.joinReorder.enabled</code>. <a href="https://spark.apache.org/docs/3.5.6/sql-ref-syntax-aux-analyze-table.html">ANALYZE TABLE</a>, <a href="https://spark.apache.org/docs/3.5.6/configuration.html">SQL configuration</a>.</p>
+<h3 id="tungsten-and-whole-stage-codegen">Tungsten and Whole-Stage CodeGen</h3>
+<p>Tungsten names Spark's work on compact binary data, explicit memory management, CPU cache efficiency, and code generation. It reduces object allocation and interpretation overhead. It does not imply all Spark memory is off-heap. <a href="https://www.databricks.com/blog/2015/04/28/project-tungsten-bringing-spark-closer-to-bare-metal.html">Original Tungsten design</a>.</p>
+<p>Whole-Stage CodeGen fuses compatible physical operators into generated Java code. A scan/filter/project pipeline can avoid repeated virtual calls and intermediate objects. Exchanges and unsupported operators break fusion; Python UDF bodies are not compiled into this Java pipeline. A codegen stage identifier is not a DAGScheduler stage identifier. <a href="https://github.com/apache/spark/blob/v3.5.6/sql/core/src/main/scala/org/apache/spark/sql/execution/WholeStageCodegenExec.scala">Whole-stage code generation implementation</a>.</p>
+<h3 id="adaptive-query-execution-aqe">Adaptive Query Execution (AQE)</h3>
+<p>AQE revises eligible physical plans using runtime statistics, including shuffle output sizes. It can coalesce small post-shuffle partitions, split eligible skewed join partitions, and change join strategies. It is enabled by default in upstream Spark 3.5.6, but verify runtime settings. Its advisory partition size is a target influenced by other settings, not a hard limit. <a href="https://spark.apache.org/docs/3.5.6/sql-performance-tuning.html#adaptive-query-execution">AQE documentation</a>.</p>
+<p><strong>Interview question: Does AQE replace good query design?</strong> No. It cannot remove required output rows, make an arbitrary UDF transparent, or undo every scan and shuffle already performed. First reduce unnecessary data and validate join semantics; then inspect the adaptive result.</p>
+<h2 id="3-pyspark-internals">3. PySpark Internals</h2>
+<h3 id="python-the-jvm-and-py4j">Python, the JVM, and Py4J</h3>
+<p>A PySpark application is written in Python, but its rows do not necessarily pass through Python one at a time. In classic PySpark, driver code uses Py4J to build and submit work to the driver JVM. Built-in DataFrame expressions normally run in JVM operators on the executors. That execution boundary matters when comparing a built-in expression with a Python UDF.</p>
+<p>Python RDD functions and Python UDFs require executor-side Python workers. Functions, dependencies, and data cross a serialization boundary. Python workers can be reused, but retain their own process memory and imported libraries. <a href="https://spark.apache.org/docs/4.0.0/api/python/development/debugging.html">PySpark process architecture</a>.</p>
+<p>PySpark uses cloudpickle to serialize Python functions/closures; ordinary Python object transfer uses pickle-based serialization, while eligible paths use Arrow batches. A large captured closure increases distribution cost. Configuring a JVM serializer such as Kryo does not eliminate Python serialization or worker execution costs. <a href="https://github.com/apache/spark/blob/v3.5.6/python/pyspark/serializers.py">PySpark serialization implementation</a>.</p>
+<pre tabindex="0"><code class="language-text">Classic DataFrame expressions:
+Python driver --Py4J--&gt; driver JVM --tasks--&gt; executor JVM
+
+Python UDF execution adds:
+executor JVM &lt;--serialized data / Arrow batches--&gt; Python worker
+</code></pre>
+<p>Spark Connect changes the client boundary: it sends unresolved plans using a remote protocol based on gRPC rather than direct client-side Py4J access to the driver JVM. RDD APIs and direct JVM access are not generally available through Connect. <a href="https://spark.apache.org/docs/4.0.0/spark-connect-overview.html">Spark Connect overview</a>.</p>
+<h3 id="dataframe-versus-rdd">DataFrame versus RDD</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Property</th>
+<th>DataFrame</th>
+<th>Python RDD</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Representation</td>
+<td>Schema and relational expressions</td>
+<td>Distributed Python objects and functions</td>
+</tr>
+<tr>
+<td>Optimizer visibility</td>
+<td>Columns, filters, joins, aggregates</td>
+<td>Python function bodies are opaque</td>
+</tr>
+<tr>
+<td>Execution</td>
+<td>Built-in SQL operators usually stay in JVM execution</td>
+<td>Python transformations require Python workers</td>
+</tr>
+<tr>
+<td>Typical choice</td>
+<td>Structured ETL, SQL, joins, aggregations</td>
+<td>Work that genuinely needs the lower-level API</td>
+</tr>
+</tbody>
+</table></div>
+<p>Choose DataFrames first for relational work. Converting through <code>.rdd</code> introduces a boundary that loses relational optimization across the Python function. RDDs still provide partition control and dependency-based recovery. <a href="https://spark.apache.org/docs/3.5.6/sql-programming-guide.html">Structured query execution</a>, <a href="https://spark.apache.org/docs/3.5.6/rdd-programming-guide.html">RDD API model</a>.</p>
+<h3 id="python-udfs-pandas-udfs-and-arrow">Python UDFs, Pandas UDFs, and Arrow</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Approach</th>
+<th>Execution model</th>
+<th>Main cost or constraint</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Built-in expression</td>
+<td>Native Spark SQL operator</td>
+<td>Limited to supported expressions</td>
+</tr>
+<tr>
+<td>Regular Python UDF</td>
+<td>Scalar Python function; default transport uses Python serialization</td>
+<td>Python calls, object conversion, opaque logic</td>
+</tr>
+<tr>
+<td>Arrow-optimized Python UDF</td>
+<td>Scalar Python semantics with Arrow transport</td>
+<td>Faster transfer does not vectorize the function body</td>
+</tr>
+<tr>
+<td>Pandas UDF</td>
+<td>Arrow batches passed to pandas/NumPy operations</td>
+<td>Batch memory and pandas conversion; speed depends on the implementation</td>
+</tr>
+</tbody>
+</table></div>
+<p>Arrow is a columnar interchange format, not an optimizer for Python logic. Modern Spark supports <code>udf(..., useArrow=True)</code>; verify type coercion and compatibility when enabling it. Prefer a built-in such as <code>F.upper(&quot;name&quot;)</code> over writing an equivalent Python UDF. <a href="https://spark.apache.org/docs/4.0.0/api/python/user_guide/udfandudtf.html">Python UDF execution options</a>.</p>
+<p>Arrow batch sizing can control peak transfer memory, but it does not make <code>toPandas()</code> distributed: the result still has to fit on the driver. Grouped pandas operations such as <code>applyInPandas</code> can load an entire group into a worker; the usual Arrow batch row limit does not split that group. One hot key can therefore cause Python OOM even when typical batches are small. <a href="https://spark.apache.org/docs/4.0.0/api/python/tutorial/sql/arrow_pandas.html">Arrow and pandas memory considerations</a>.</p>
+<p><strong>Interview question: Is PySpark always slower than Scala?</strong> No. Equivalent built-in DataFrame expressions often reach the same JVM plan. The difference grows when the workload repeatedly crosses into Python or spends substantial time in Python code.</p>
+<h2 id="4-partitioning--shuffling">4. Partitioning &amp; Shuffling</h2>
+<h3 id="three-meanings-of-partition">Three meanings of partition</h3>
+<p>A discussion about increasing partitions can go wrong if two people mean different things by the word. Spark execution, table layout, and Kafka each have their own partition boundary. Identify which one you are changing before predicting an effect on parallelism or data movement.</p>
+<ul>
+<li><strong>Execution partition:</strong> a unit of distributed processing for a stage.</li>
+<li><strong>Storage partition:</strong> a table layout such as directories by date or an Iceberg partition transform.</li>
+<li><strong>Kafka partition:</strong> an ordered source log with its own offsets.</li>
+</ul>
+<p>Their counts need not match. A table storage partition can contain many files; Spark can split or combine file inputs into execution partitions. A later shuffle creates a new distribution independent of the input layout.</p>
+<h3 id="repartition-versus-coalesce"><code>repartition()</code> versus <code>coalesce()</code></h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>API</th>
+<th>Behavior</th>
+<th>Appropriate use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>df.repartition(n)</code></td>
+<td>Shuffle to a requested number of execution partitions</td>
+<td>Increase parallelism or redistribute work</td>
+</tr>
+<tr>
+<td><code>df.repartition(n, &quot;key&quot;)</code></td>
+<td>Shuffle using hash partitioning by expressions</td>
+<td>Establish a key distribution</td>
+</tr>
+<tr>
+<td><code>df.coalesce(n)</code></td>
+<td>Reduce partition count with a narrow dependency</td>
+<td>Modest reduction after filtering when balance is already acceptable</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>coalesce</code> does not increase partitions beyond the current count and does not rebalance records through a full shuffle. A drastic reduction, especially <code>coalesce(1)</code>, can collapse upstream parallelism. <code>repartition</code> pays redistribution cost but can produce better balance. Hashing by a skewed key still leaves that key together. <a href="https://spark.apache.org/docs/3.5.6/api/python/reference/pyspark.sql/api/pyspark.sql.DataFrame.repartition.html">Repartition API</a>, <a href="https://spark.apache.org/docs/3.5.6/api/python/reference/pyspark.sql/api/pyspark.sql.DataFrame.coalesce.html">coalesce API</a>.</p>
+<h3 id="hash-and-range-partitioning">Hash and range partitioning</h3>
+<p>Hash partitioning maps equal keys to the same partition; it promises neither balanced key frequencies nor order. Range partitioning samples values to choose boundaries and assigns contiguous key ranges. Sampling can produce imperfect balance, and <code>repartitionByRange</code> does not sort rows inside each partition; add <code>sortWithinPartitions</code> when that ordering is required. <a href="https://spark.apache.org/docs/3.5.6/api/python/reference/pyspark.sql/api/pyspark.sql.DataFrame.repartitionByRange.html">Range partitioning API</a>.</p>
+<h3 id="shuffle-mechanics-and-spilling">Shuffle mechanics and spilling</h3>
+<p>Shuffle producers assign records to destination partitions, buffer/organize them, and write shuffle blocks. Downstream tasks fetch their blocks, deserialize them, and perform the next operation. Costs include network traffic, serialization, disk I/O, and scheduling. Local disks therefore matter even for data stored remotely. Memory pressure can spill intermediate sort/aggregation state to disk; spill can prevent OOM but increase runtime. <a href="https://spark.apache.org/docs/3.5.6/rdd-programming-guide.html#shuffle-operations">Shuffle behavior</a>.</p>
+<h3 id="skew-salting-and-sizing">Skew, salting, and sizing</h3>
+<p><strong>Skew</strong> means a few partitions receive disproportionate work. Look for high maximum task duration relative to the median, uneven shuffle bytes, or one hot key. More executors do not split a single hash key automatically.</p>
+<p>For a skewed inner equijoin, first consider broadcasting a genuinely small side or AQE skew handling. If salting is needed, distribute hot-key rows on the large side across salt values, replicate matching small-side rows across those values, and join on <code>(key, salt)</code>. Salting only by hashing the hot key assigns every such row the same salt and solves nothing. This approach increases data volume; outer joins and deduplication require separate correctness analysis.</p>
+<p>For decomposable aggregates, aggregate by <code>(key, salt)</code> and then by <code>key</code>. Sum partial sums; compute averages from total sum and total count, rather than averaging averages. Do not apply that recipe blindly to exact distinct counts or medians.</p>
+<p>Estimate partitions as <code>ceil(expected stage bytes / target bytes per partition)</code>, then check task duration, available slots, skew, and in-memory expansion. For example, 256 GiB divided by a trial 128 MiB gives 2,048 partitions. This is an arithmetic starting point, not a Spark default or universal recommendation. Input split size, shuffle partition count, and output file size are separate tuning decisions.</p>
+<p><strong>Interview question: Why can 1,000 partitions still use one core at the end?</strong> An operator may require a single partition, one skewed task may dominate, or a final coalesce may have reduced parallelism. Inspect the stage that is actually slow.</p>
+<h2 id="5-joins--aggregations">5. Joins &amp; Aggregations</h2>
+<h3 id="join-algorithms">Join algorithms</h3>
+<p>To join a large orders table with customer data, Spark must arrange for matching keys to meet. It can copy a small side, shuffle and sort both sides, or build hash tables after a shuffle. The best choice depends on the actual input size and distribution, especially the memory required by the largest build partition.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Strategy</th>
+<th>How it works</th>
+<th>Good fit</th>
+<th>Main risk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Broadcast Hash Join</td>
+<td>Distribute the build side; probe its hash relation while processing the other side</td>
+<td>Equijoin with a safely small build side</td>
+<td>Broadcast construction, transfer, and per-executor memory</td>
+</tr>
+<tr>
+<td>Sort-Merge Join</td>
+<td>Establish compatible key distribution and sort both inputs, then merge matching keys</td>
+<td>Large equijoins with sortable keys</td>
+<td>Shuffle, sort, spill, and hot keys</td>
+</tr>
+<tr>
+<td>Shuffled Hash Join</td>
+<td>Establish compatible distribution, then build a local hash table per partition</td>
+<td>Equijoin where the build partition fits memory</td>
+<td>One unexpectedly large build partition can exhaust memory</td>
+</tr>
+</tbody>
+</table></div>
+<p>Existing compatible distribution or ordering can remove some shuffle/sort work. A broadcast hint on a non-equijoin can lead to a broadcast nested-loop join rather than a hash join. The actual choice also depends on join type and key support. <a href="https://github.com/apache/spark/blob/v3.5.6/sql/core/src/main/scala/org/apache/spark/sql/execution/SparkStrategies.scala">Spark join selection implementation</a>.</p>
+<h3 id="choosing-a-strategy-hints-and-aqe">Choosing a strategy, hints, and AQE</h3>
+<p>Start with semantics: inner, left, full, semi, or anti join; key uniqueness; null behavior; expected output size. A many-to-many join can produce huge output even when the implementation is efficient. Ordinary equality does not match nulls; SQL <code>&lt;=&gt;</code> is null-safe equality when that behavior is required.</p>
+<pre tabindex="0"><code class="language-python">from pyspark.sql import functions as F
+
+customers = spark.table(&quot;customers&quot;).select(&quot;customer_id&quot;, &quot;segment&quot;)
+enriched = spark.table(&quot;orders&quot;).join(
+    F.broadcast(customers), &quot;customer_id&quot;, &quot;left&quot;
+)
+enriched.explain(&quot;formatted&quot;)
+</code></pre>
+<p>Only broadcast after establishing that the build relation fits. Compressed file size is not its in-memory hash-table size. Confirm that duplicate customer keys will not multiply order rows.</p>
+<p>Hints include <code>BROADCAST</code>, <code>MERGE</code>, and <code>SHUFFLE_HASH</code>. They influence planning but cannot make an unsupported strategy valid. Spark prioritizes broadcast over merge over shuffle-hash when hints conflict. Inspect the final plan rather than treating a hint as proof. <a href="https://spark.apache.org/docs/3.5.6/sql-ref-syntax-qry-select-hints.html">Join hints</a>.</p>
+<p>AQE can discover that an initially large-looking side is small after filtering, or that a shuffle partition is skewed. Runtime correction helps when estimates are poor, but an appropriate initial plan can avoid work that AQE discovers only after materialization.</p>
+<h3 id="partial-aggregation">Partial aggregation</h3>
+<p>For aggregates such as sum and count, Spark can reduce records locally before shuffling partial buffers to a final aggregate. This can shrink network traffic dramatically when many local rows share a key. High-cardinality groups reduce that benefit, and large per-key values such as <code>collect_list</code> can still exceed memory. Recognize partial/final aggregate operators around an exchange in an explain plan. <a href="https://spark.apache.org/docs/3.5.6/sql-ref-syntax-qry-explain.html">Aggregate plan example</a>.</p>
+<p>Example: to average order values per customer, combine <code>(sum, count)</code> buffers. If one partition has one value of 100 and another has nine values of 0, the correct average is 10; averaging partition averages gives 50.</p>
+<h3 id="window-functions">Window functions</h3>
+<p><code>groupBy</code> reduces rows to groups. A window function computes values over related rows while usually retaining one output row per input row. <code>partitionBy</code> defines the window group; <code>orderBy</code> defines sequence; the frame defines which neighboring rows participate. Distribution and sorting can be expensive, especially for a global window.</p>
+<pre tabindex="0"><code class="language-python">from pyspark.sql import Window, functions as F
+
+running_window = (
+    Window.partitionBy(&quot;customer_id&quot;)
+    .orderBy(&quot;order_time&quot;, &quot;order_id&quot;)
+    .rowsBetween(Window.unboundedPreceding, Window.currentRow)
+)
+running = spark.table(&quot;orders&quot;).withColumn(
+    &quot;running_total&quot;, F.sum(&quot;amount&quot;).over(running_window)
+)
+</code></pre>
+<p>Here <code>order_id</code> must break timestamp ties deterministically. <code>ROWS</code> frames count physical positions; <code>RANGE</code> frames use ordering values and can include peers sharing the same value. Declare the frame explicitly when that difference matters. <a href="https://spark.apache.org/docs/3.5.6/sql-ref-syntax-qry-select-window.html">Window semantics</a>.</p>
+<p><strong>Interview question: Why is a left join suddenly producing twice as many rows?</strong> Inspect duplicate keys on the right before tuning execution. Broadcasting changes the algorithm, not the multiplicity of matches.</p>
+<h2 id="6-memory--resources">6. Memory &amp; Resources</h2>
+<h3 id="jvm-heap-off-heap-and-python-memory">JVM heap, off-heap, and Python memory</h3>
+<p>An executor can be terminated even when its JVM heap appears to have room. PySpark workers, native libraries, buffers, and off-heap allocations also consume memory. Treat the container's total demand as the starting point, then identify which budget covers each part.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Memory area</th>
+<th>Examples</th>
+<th>Relevant controls</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Executor JVM heap</td>
+<td>Query objects, managed execution/storage memory</td>
+<td><code>spark.executor.memory</code></td>
+</tr>
+<tr>
+<td>Managed off-heap</td>
+<td>Spark-managed allocations outside the heap when enabled</td>
+<td><code>spark.memory.offHeap.enabled</code>, <code>spark.memory.offHeap.size</code></td>
+</tr>
+<tr>
+<td>Other process/native memory</td>
+<td>JVM non-heap, native libraries, buffers, Python workers</td>
+<td><code>spark.executor.memoryOverhead</code></td>
+</tr>
+<tr>
+<td>Explicit PySpark allowance</td>
+<td>Python memory requested separately on supported cluster managers</td>
+<td><code>spark.executor.pyspark.memory</code></td>
+</tr>
+<tr>
+<td>Driver memory</td>
+<td>Plans, metadata, collected results, driver-side Python</td>
+<td>Driver heap and deployment-specific overhead</td>
+</tr>
+</tbody>
+</table></div>
+<p>On YARN/Kubernetes, the executor container request includes heap, overhead, configured managed off-heap, and an explicit PySpark allowance when set. Without that PySpark setting, Python shares the overhead budget. Python limiting depends on OS support; setting it is not a universal hard cap on every platform. <a href="https://spark.apache.org/docs/3.5.6/configuration.html">Executor resource configuration</a>.</p>
+<p>An illustrative request of 12 GiB heap + 3 GiB overhead + 2 GiB managed off-heap + 1 GiB explicit Python allowance totals 18 GiB. This does not mean a task can use 18 GiB: tasks share resources, and several areas serve other purposes.</p>
+<h3 id="execution-versus-storage-memory">Execution versus storage memory</h3>
+<p>Execution memory supports sorts, joins, shuffles, and aggregation. Storage memory holds cached blocks. Spark's unified manager lets these share a managed region: execution can reclaim borrowed storage space, while storage cannot evict active execution memory. The whole heap is not available to this region, and Python process memory is outside it. Cache pressure, task concurrency, and object expansion therefore matter alongside heap size. <a href="https://spark.apache.org/docs/3.5.6/tuning.html#memory-management-overview">Unified memory management</a>.</p>
+<h3 id="caching-persistence-and-checkpointing">Caching, persistence, and checkpointing</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Mechanism</th>
+<th>Purpose</th>
+<th>Recovery behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cache()</code></td>
+<td>Reuse a computed dataset with the API's default storage level</td>
+<td>Lost blocks can be recomputed from lineage</td>
+</tr>
+<tr>
+<td><code>persist(level)</code></td>
+<td>Choose an appropriate memory/disk storage policy</td>
+<td>Retains lineage; blocks may be evicted or lost</td>
+</tr>
+<tr>
+<td>Reliable <code>checkpoint()</code></td>
+<td>Materialize data in configured durable storage and truncate lineage</td>
+<td>Recovery uses checkpoint data</td>
+</tr>
+<tr>
+<td><code>localCheckpoint()</code></td>
+<td>Truncate lineage using executor-local caching</td>
+<td>Executor loss can make recovery impossible</td>
+</tr>
+<tr>
+<td>Streaming checkpoint</td>
+<td>Restore offsets, commits, and state for a streaming query</td>
+<td>A separate streaming recovery mechanism</td>
+</tr>
+</tbody>
+</table></div>
+<p>Caching is lazy; declaring it does not populate all blocks. Cache only a reused, expensive result, and release it with <code>unpersist()</code> when finished. DataFrame persistence defaults differ from RDD defaults; in PySpark 3.5.6 DataFrame <code>persist()</code> defaults to <code>MEMORY_AND_DISK_DESER</code>. <a href="https://spark.apache.org/docs/3.5.6/api/python/reference/pyspark.sql/api/pyspark.sql.DataFrame.persist.html">DataFrame persistence</a>.</p>
+<pre tabindex="0"><code class="language-python">from pyspark import StorageLevel
+from pyspark.sql import functions as F
+
+paid = spark.table(&quot;orders&quot;).filter(F.col(&quot;status&quot;) == &quot;paid&quot;)
+paid.persist(StorageLevel.MEMORY_AND_DISK)
+try:
+    paid.groupBy(&quot;country&quot;).count().show()
+    paid.groupBy(&quot;payment_method&quot;).count().show()
+finally:
+    paid.unpersist()
+</code></pre>
+<p>Reliable DataFrame checkpointing needs a checkpoint directory; <code>checkpoint(eager=True)</code> materializes immediately. Unlike cache, it deliberately cuts the earlier logical plan. Checkpointing is useful for growing iterative plans, but adds storage and I/O cost. Local checkpoints sacrifice reliable storage and can be lost with executors. <a href="https://spark.apache.org/docs/3.5.6/api/python/reference/pyspark.sql/api/pyspark.sql.DataFrame.checkpoint.html">DataFrame checkpoint</a>, <a href="https://spark.apache.org/docs/3.5.6/api/python/reference/pyspark.sql/api/pyspark.sql.DataFrame.localCheckpoint.html">local checkpoint limitations</a>.</p>
+<h3 id="executor-sizing-dynamic-allocation-and-oom">Executor sizing, dynamic allocation, and OOM</h3>
+<p>Choose cores and memory together. More concurrent tasks share the same executor heap and may create more Python workers. Very large executors can suffer long garbage collection pauses and lose more work on failure; tiny executors increase process overhead. Measure the workload instead of adopting one executor shape universally.</p>
+<p>Dynamic allocation changes the number of executors as demand changes. It needs a supported shuffle-preservation mechanism, such as external shuffle service, shuffle tracking, or a supported decommission/reliable-storage arrangement. It does not resize individual executor heaps, and state/cache movement can make scaling costly. <a href="https://spark.apache.org/docs/3.5.6/job-scheduling.html#dynamic-resource-allocation">Dynamic resource allocation</a>.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Investigate first</th>
+<th>Possible targeted response</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>JVM <code>OutOfMemoryError</code></td>
+<td>Largest partition, hash table, cache, concurrent tasks</td>
+<td>Reduce working set, partition better, reduce concurrency, then size heap</td>
+</tr>
+<tr>
+<td>Container <code>OOMKilled</code> / overhead exceeded</td>
+<td>Process RSS, Python/native allocations, configured limits</td>
+<td>Address the non-heap consumer and overhead request</td>
+</tr>
+<tr>
+<td>Python worker crash</td>
+<td>Python logs, batch/group size, native library failures</td>
+<td>Bound batches/groups or replace the Python operation</td>
+</tr>
+<tr>
+<td>Driver failure after collection</td>
+<td>Returned data volume and driver logs</td>
+<td>Keep work distributed or collect a bounded result</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Interview question: Why did increasing executor heap fail to fix OOM?</strong> The failing process may be Python, the container may be hitting its total memory limit, or one task may still hold an unbounded structure.</p>
+<h2 id="7-storage--lakehouse">7. Storage &amp; Lakehouse</h2>
+<h3 id="parquet-internals-compression-and-vectorization">Parquet internals, compression, and vectorization</h3>
+<p>A revenue query may need only a few columns from a wide orders table. Parquet's layout lets the reader avoid fetching every attribute: a file contains row groups, each row group contains column chunks, and those chunks are divided into pages. The footer describes the schema and file metadata, while available statistics can rule out irrelevant data. Encoding, such as dictionary encoding, is separate from compression; choose a codec by measuring the CPU, storage, and transfer trade-off on realistic reads and writes. <a href="https://parquet.apache.org/docs/file-format/">Parquet file format</a>.</p>
+<p>Spark's vectorized Parquet reader decodes batches to reduce per-row overhead. Support depends on types, configuration, and reader capabilities; verify the scan plan. Columnar storage, vectorized reading, and Whole-Stage CodeGen are related optimizations at different layers. <a href="https://spark.apache.org/docs/3.5.6/sql-data-sources-parquet.html">Spark Parquet configuration</a>.</p>
+<h3 id="pushdown-and-data-skipping">Pushdown and data skipping</h3>
+<p>Filtering can avoid data at several levels: storage partitions, table files, Parquet row groups, and finally individual rows. Delta's file statistics, including min/max values, support data skipping; clustering similar values together can make those bounds more selective. An optional format feature such as a page index or Bloom filter is useful only if the writer produces it and the reader uses it. <a href="https://docs.delta.io/optimizations-oss/#data-skipping">Delta data skipping</a>, <a href="https://parquet.apache.org/docs/file-format/">Parquet reader feature support</a>.</p>
+<p>Example: a file spanning every customer ID has weak min/max selectivity for a customer filter. Files containing narrower customer ranges can be skipped more effectively. A selective filter is valuable only when the physical layout and reader can exploit it.</p>
+<h3 id="small-files-and-compaction">Small files and compaction</h3>
+<p>Small files increase listing, opening, footer reading, scheduling, and table metadata costs. Avoid overly granular storage partitions and excessive output parallelism. One task can write several files when it touches several table partitions, so task count is not a guaranteed file count.</p>
+<p>Compaction rewrites small files into larger ones while preserving logical rows. Iceberg exposes procedures such as <code>rewrite_data_files</code>; Delta offers <code>OPTIMIZE</code> in supported releases. These perform real I/O and require scheduling. Use the table's transaction-aware maintenance tools, and retain old files long enough for active readers and recovery. Manual file deletion can invalidate snapshots. <a href="https://iceberg.apache.org/docs/latest/spark-procedures/#rewrite_data_files">Iceberg file maintenance</a>, <a href="https://docs.delta.io/optimizations-oss/">Delta compaction</a>.</p>
+<h3 id="schema-evolution-and-table-formats">Schema evolution and table formats</h3>
+<p>Reading raw Parquet with <code>mergeSchema</code> reconciles compatible file schemas at read time and can add metadata cost. It is not a transactional table schema-management system. <a href="https://spark.apache.org/docs/3.5.6/sql-data-sources-parquet.html#schema-merging">Parquet schema merging</a>.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Iceberg</th>
+<th>Delta Lake</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Table state</td>
+<td>Metadata, snapshots, manifests, tracked data/delete files</td>
+<td>Transaction log and checkpoints tracking active files and metadata</td>
+</tr>
+<tr>
+<td>Evolution</td>
+<td>Field IDs support schema changes; partition specs can evolve</td>
+<td>Schema enforcement/evolution; capabilities depend on protocol and features</td>
+</tr>
+<tr>
+<td>Row changes</td>
+<td><code>MERGE</code>, updates/deletes with compatible Spark integration</td>
+<td><code>MERGE</code>, updates/deletes with compatible Delta integration</td>
+</tr>
+<tr>
+<td>Operational work</td>
+<td>Rewrite files/manifests, expire snapshots safely</td>
+<td>Compact files and manage obsolete-file retention safely</td>
+</tr>
+</tbody>
+</table></div>
+<p>Iceberg's hidden partitioning derives storage partition filters from source-column predicates; changing a partition spec does not eagerly rewrite historical files. <a href="https://iceberg.apache.org/docs/latest/evolution/">Iceberg evolution</a>. Delta's schema evolution must be explicitly supported/enabled for the operation; do not assume arbitrary incompatible type changes are accepted. <a href="https://docs.delta.io/delta-batch/">Delta table schema behavior</a>.</p>
+<p>Both add table metadata and atomic commit semantics around data files. Plain Parquet alone does not provide a table transaction log. Table-format compatibility includes Spark version, connector version, catalog, and enabled table features; configuring only <code>.format(...)</code> may be insufficient. <a href="https://iceberg.apache.org/docs/latest/spark-configuration/">Iceberg Spark integration</a>, <a href="https://docs.delta.io/delta-batch/">Delta batch integration</a>.</p>
+<h3 id="merge-operations"><code>MERGE</code> operations</h3>
+<p>A merge matches source rows to target rows, applies conditional updates/deletes, and inserts unmatched rows. Physical work can include scans, joins, shuffles, and rewriting affected files; supported row-level modes may instead record changes for readers to reconcile. It is not an in-place update to a single Parquet row.</p>
+<p>This example assumes <code>source_unique</code> already has one valid, non-null row per <code>order_id</code>, and <code>version</code> defines a reliable per-order update order:</p>
+<pre tabindex="0"><code class="language-sql">MERGE INTO target_orders AS t
+USING source_unique AS s
+ON t.order_id = s.order_id
+WHEN MATCHED AND s.version &gt; t.version THEN
+  UPDATE SET status = s.status, version = s.version
+WHEN NOT MATCHED THEN
+  INSERT (order_id, status, version)
+  VALUES (s.order_id, s.status, s.version);
+</code></pre>
+<p>Reject or resolve duplicate/conflicting source keys deterministically before merging. Multiple source rows updating one target row are ambiguous and can fail; duplicate unmatched rows can also create unwanted inserts. A merge does not automatically enforce primary-key uniqueness. Partition restrictions must preserve match semantics: a target filter that hides an existing key can accidentally turn an update into an insert. <a href="https://iceberg.apache.org/docs/latest/spark-writes/#merge-into">Iceberg merge semantics</a>, <a href="https://docs.delta.io/delta-update/">Delta merge semantics</a>.</p>
+<p><strong>Interview question: Why can a small incremental merge scan a large table?</strong> Matching rows may be scattered across many files, the predicate may not prune the target, or statistics/layout may be ineffective. Inspect scan and rewrite metrics before increasing cluster size.</p>
+<h2 id="8-structured-streaming">8. Structured Streaming</h2>
+<h3 id="micro-batches-and-triggers">Micro-batches and triggers</h3>
+<p>Instead of repeatedly recomputing all orders, a streaming query can maintain a result as new input arrives. <strong>Structured Streaming</strong> models that stream as an incrementally updated table. In micro-batch mode, a trigger processes a bounded input range, updates state, and writes output. The default starts another batch when the previous one finishes. A processing-time trigger requests a cadence, but slow batches do not pile up as overlapping executions of the same query.</p>
+<p><code>availableNow=True</code> processes the data available for the run and terminates, potentially using multiple batches. It is useful for scheduled incremental processing. Continuous processing is a distinct mode with narrower operator support and different guarantees. <a href="https://spark.apache.org/docs/3.5.6/api/python/reference/pyspark.ss/api/pyspark.sql.streaming.DataStreamWriter.trigger.html">Trigger API</a>.</p>
+<h3 id="output-modes">Output modes</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Rows emitted</th>
+<th>Typical implication</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Append</td>
+<td>Newly finalized result rows</td>
+<td>Window aggregates wait until a watermark permits finalization</td>
+</tr>
+<tr>
+<td>Update</td>
+<td>Result rows changed in the batch</td>
+<td>Sink needs to interpret updates correctly</td>
+</tr>
+<tr>
+<td>Complete</td>
+<td>Entire current result table</td>
+<td>Repeated large output; aggregation state is retained</td>
+</tr>
+</tbody>
+</table></div>
+<p>Operator and sink combinations restrict valid modes. Append does not universally mean every arriving input row is emitted immediately. <a href="https://spark.apache.org/docs/3.5.6/api/python/reference/pyspark.ss/api/pyspark.sql.streaming.DataStreamWriter.outputMode.html">Output mode API</a>.</p>
+<h3 id="event-time-watermarks-and-state">Event time, watermarks, and state</h3>
+<p>Event time comes from the event; processing time is when the engine handles it. A watermark tracks observed event-time progress minus an allowed delay. It bounds eligible state retention and finalization, rather than measuring lateness from the wall clock. It may advance only after subsequent processing.</p>
+<p>Suppose the maximum observed event time is 12:20 and the delay is 10 minutes: the watermark is approximately 12:10. For a qualifying windowed aggregation, data within the allowed delay is guaranteed not to be dropped for lateness; older data may or may not be processed. A watermark is not an exact rule that rejects every older event. <a href="https://spark.apache.org/docs/3.5.6/api/python/reference/pyspark.sql/api/pyspark.sql.DataFrame.withWatermark.html">Watermark API</a>, <a href="https://spark.apache.org/docs/3.5.6/structured-streaming-programming-guide.html#semantic-guarantees-of-aggregation-with-watermarking">watermark guarantees</a>.</p>
+<p>Stateful operations retain information across batches: aggregates, deduplication, and stream-stream joins. For bounded join state, use appropriate event-time watermarks and a time-range condition so old rows can no longer match. A hot key or insufficient cleanup can make state grow. RocksDB can reduce JVM heap pressure, but still needs native memory, disk, and checkpoint I/O. <a href="https://spark.apache.org/docs/4.0.0/streaming/apis-on-dataframes-and-datasets.html">Stateful streaming operations</a>.</p>
+<pre tabindex="0"><code class="language-python">from pyspark.sql import functions as F
+
+events = (
+    spark.readStream.schema(&quot;event_time TIMESTAMP, customer_id STRING&quot;)
+    .parquet(&quot;/data/incoming_events&quot;)
+)
+counts = (
+    events.withWatermark(&quot;event_time&quot;, &quot;10 minutes&quot;)
+    .groupBy(F.window(&quot;event_time&quot;, &quot;5 minutes&quot;), &quot;customer_id&quot;)
+    .count()
+)
+query = (
+    counts.writeStream.format(&quot;parquet&quot;)
+    .outputMode(&quot;append&quot;)
+    .option(&quot;path&quot;, &quot;/data/window_counts&quot;)
+    .option(&quot;checkpointLocation&quot;, &quot;/checkpoints/window_counts&quot;)
+    .trigger(processingTime=&quot;30 seconds&quot;)
+    .start()
+)
+</code></pre>
+<p>These paths must be on storage visible to the cluster; the checkpoint needs durable storage and a unique location per query. Production ingestion also needs validation/quarantine for malformed data and invalid event timestamps. Append output may stall when event-time progress stalls.</p>
+<h3 id="checkpointing-and-delivery-guarantees">Checkpointing and delivery guarantees</h3>
+<p>Streaming checkpoints preserve source progress, commit information, and state needed to resume. Reuse a compatible checkpoint after a restart; deleting it changes recovery behavior and can replay or skip data. Stateful schema/operator changes may require a planned migration rather than a restart against the old state.</p>
+<p>End-to-end exactly-once results require replayable input, deterministic processing, recoverable state, and a sink/commit protocol that handles replay. <code>foreachBatch</code> is at-least-once by default: use a transactional or idempotent write, often identifying the query plus <code>batchId</code>. Writing a marker separately from the data leaves a crash window. Continuous processing has at-least-once guarantees. <a href="https://spark.apache.org/docs/3.5.6/structured-streaming-programming-guide.html">Streaming recovery and sink guarantees</a>.</p>
+<h3 id="kafka-integration-and-offsets">Kafka integration and offsets</h3>
+<p>Spark reads Kafka's topic/partition/offset ranges and tracks streaming progress in its checkpoint; it does not depend on Kafka consumer-group offset commits for recovery. <code>startingOffsets</code> applies to a new query; restarting from an existing checkpoint resumes checkpointed progress. Kafka retention must cover the recovery window. Do not suppress missing-offset errors without understanding the data loss.</p>
+<p>Kafka keys/values arrive as binary data and need explicit decoding and validation. <code>maxOffsetsPerTrigger</code> can bound micro-batch intake. Kafka source partitions and downstream shuffle partitions serve different purposes. Spark's Kafka sink provides at-least-once writes, so duplicates remain possible; retain a stable event identity for downstream deduplication. <a href="https://spark.apache.org/docs/3.5.6/structured-streaming-kafka-integration.html">Kafka integration and guarantees</a>.</p>
+<p><strong>Interview question: Does adding a checkpoint make Kafka-to-Kafka exactly once?</strong> No. It gives Spark recoverable progress, but the Kafka sink can duplicate records during replay or retries.</p>
+<h2 id="9-performance--production">9. Performance &amp; Production</h2>
+<h3 id="spark-ui-plans-and-metrics">Spark UI, plans, and metrics</h3>
+<p>When a job slows down, begin with the query and the work on its critical path. Connect its physical operators to stages and tasks, then ask where time and data accumulate. The Spark UI views below provide different parts of that explanation; a configuration guess is useful only after it fits the evidence.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>View</th>
+<th>What to inspect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SQL</td>
+<td>Physical/adaptive plans, operator rows, scan/exchange/join metrics</td>
+</tr>
+<tr>
+<td>Jobs and Stages</td>
+<td>Dependencies, task distribution, duration percentiles, retries</td>
+</tr>
+<tr>
+<td>Executors</td>
+<td>Failures, garbage collection, memory-related metrics, shuffle and task activity</td>
+</tr>
+<tr>
+<td>Storage</td>
+<td>Whether expected cached partitions are actually present</td>
+</tr>
+<tr>
+<td>Environment</td>
+<td>Effective configuration rather than assumed defaults</td>
+</tr>
+</tbody>
+</table></div>
+<p>Enable event logging to inspect completed applications through the History Server. Compare task maximums and percentiles, shuffle read/write, fetch wait, spill, and executor logs. Memory-spilled and disk-spilled bytes measure different representations and need not match. Streaming progress adds batch duration, input/processing rates, watermark, state size, and source offsets. <a href="https://spark.apache.org/docs/3.5.6/monitoring.html">Spark monitoring</a>.</p>
+<h3 id="diagnose-the-bottleneck-before-tuning">Diagnose the bottleneck before tuning</h3>
+<p>The following are diagnostic hypotheses to test, rather than one-to-one rules:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Evidence</th>
+<th>Possible bottleneck</th>
+<th>Useful next experiment</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Most tasks slow with high CPU use</td>
+<td>Expensive expressions, Python work, decoding/compression</td>
+<td>Profile a representative task; replace avoidable UDFs</td>
+</tr>
+<tr>
+<td>High GC, spill, or repeated memory failures</td>
+<td>Working set exceeds available task memory</td>
+<td>Reduce columns, build-side size, concurrency, or partition size</td>
+</tr>
+<tr>
+<td>High shuffle bytes and fetch waits</td>
+<td>Redistribution/network/disk pressure</td>
+<td>Filter/project earlier; examine join and aggregation plans</td>
+</tr>
+<tr>
+<td>Large scan volume with low selectivity</td>
+<td>Ineffective pruning or data layout</td>
+<td>Inspect scan filters, file statistics, and selected columns</td>
+</tr>
+<tr>
+<td>A few tasks vastly slower than the median</td>
+<td>Skew or unusually large input partitions</td>
+<td>Compare keys and per-task input/shuffle bytes</td>
+</tr>
+<tr>
+<td>Many tiny tasks with little useful work</td>
+<td>Scheduling/file overhead</td>
+<td>Reduce small files or excessive partition count</td>
+</tr>
+<tr>
+<td>Pending executors despite runnable tasks</td>
+<td>Cluster capacity, quota, or placement constraints</td>
+<td>Inspect resource-manager scheduling events</td>
+</tr>
+</tbody>
+</table></div>
+<p>For example, if 199 join tasks finish in 20 seconds and one takes 15 minutes, investigate skew first. Doubling executors may leave the critical task unchanged. If every task takes 15 minutes, investigate a shared CPU/I/O limitation or oversized partitions instead.</p>
+<h3 id="kubernetes-yarn-and-autoscaling">Kubernetes, YARN, and autoscaling</h3>
+<p>On Kubernetes, drivers and executors run in pods; diagnose pending pods, requests/limits, eviction/OOM reasons, image dependencies, networking, and local disk availability. A node autoscaler can add capacity only when its placement and capacity constraints allow it. <a href="https://spark.apache.org/docs/3.5.6/running-on-kubernetes.html">Spark on Kubernetes</a>.</p>
+<p>On YARN, Spark uses an ApplicationMaster and executor containers. Check queue capacity, container allocations, application/container diagnostics, and aggregated logs. Client versus cluster mode determines driver placement and affects network reachability and recovery. <a href="https://spark.apache.org/docs/3.5.6/running-on-yarn.html">Spark on YARN</a>.</p>
+<p>Spark dynamic allocation requests executors; infrastructure autoscaling supplies nodes. Their response times interact. More executors help only when enough parallel work exists and the bottleneck can scale. Stateful streaming may pay substantial restore costs when executors move. <a href="https://spark.apache.org/docs/3.5.6/job-scheduling.html">Spark allocation policy</a>.</p>
+<h3 id="monitoring-retries-idempotency-and-backfills">Monitoring, retries, idempotency, and backfills</h3>
+<p>Production design should cover both execution success and data correctness:</p>
+<ol>
+<li><strong>Monitor outcomes:</strong> freshness, lag, processed/rejected rows, duplicate keys, nulls, and reconciliation totals alongside CPU/memory metrics.</li>
+<li><strong>Classify failures:</strong> retry transient infrastructure errors with bounded backoff. Repeated schema, permission, or deterministic code errors need a correction.</li>
+<li><strong>Make replay safe:</strong> use stable event/business keys, deterministic conflict resolution, and atomic sink commits. Plain append writes can duplicate on rerun.</li>
+<li><strong>Bound backfills:</strong> fix a source snapshot or explicit offset/time range. Define timezone and interval boundaries, usually half-open intervals such as <code>[start, end)</code>.</li>
+<li><strong>Validate before replacement:</strong> compare row counts, key uniqueness, aggregates, and rejected records. Restrict overwrite scope and coordinate overlapping writers.</li>
+<li><strong>Preserve recovery:</strong> retain source history, table snapshots, and checkpoints for the required recovery period; keep backfill checkpoints separate from live streaming queries.</li>
+</ol>
+<p>These are operational design recommendations. The exact implementation depends on source replayability, sink transaction guarantees, and the business definition of a duplicate or late correction.</p>
+<p><strong>Interview question: How would you investigate a job that became twice as slow?</strong> Compare input volume/distribution, schema and file count, effective configuration, statistics, final query plan, and cluster capacity against a known good run. Locate the changed stage and its resource evidence, make one targeted change, then compare runtime, cost, and output correctness on representative data.</p>
+<h3 id="final-interview-checklist">Final interview checklist</h3>
+<p>For a proposed Spark pipeline, be ready to explain:</p>
+<ul>
+<li>Where the driver, JVM operators, and Python workers execute.</li>
+<li>Which operations move data and why each shuffle is necessary.</li>
+<li>Why the chosen join and partition sizes fit the observed data.</li>
+<li>What happens after executor loss, task replay, and driver restart.</li>
+<li>How the sink handles duplicate attempts and partial failures.</li>
+<li>How state, files, and metadata remain bounded over time.</li>
+<li>Which plan nodes and metrics would confirm or disprove your diagnosis.</li>
+</ul>
+</main><footer><a href="#main">Back to top ↑</a></footer></body></html>

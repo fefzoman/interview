@@ -1,0 +1,799 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>Core Engineering Concepts: Data Engineer Interview Guide</title><link rel="stylesheet" href="../../assets/style.css"></head><body><a class="skip" href="#main">Skip to content</a><header class="site-header"><a href="../../index.html">Interview preparation</a></header><main id="main"><h1 id="core-engineering-concepts-data-engineer-interview-guide">Core Engineering Concepts: Data Engineer Interview Guide</h1>
+<p>An orders pipeline can run perfectly for weeks, then count the same sale twice after a worker restarts. It can also slow down as traffic grows, even after you add more machines. Understanding why takes more than knowing the tools: it takes a working model of coordination, storage, and failure. This guide builds that model by following the decisions behind a reliable data pipeline.</p>
+<p><strong>Scope:</strong> Distributed systems, cross-system transactions, storage and file systems, performance, networking, and production reliability. Product behavior depends on version and configuration; linked papers and official documentation support the implementation-specific details. Examples and sizing calculations illustrate reasoning rather than prescribe production settings.</p>
+<p><strong>Running example:</strong> An online store writes orders to a transactional database. Change data capture publishes order changes to a broker. Processing jobs validate and enrich events, store analytical tables, and calculate revenue. The pipeline must handle duplicate events, late changes, worker failures, and growing traffic without counting an order twice.</p>
+<p><strong>Related foundations:</strong> <a href="database.html">Database engines and query planning</a>, <a href="sql.html">SQL implementation and tuning</a>, <a href="../storage-and-modeling/dwh.html">warehouse architecture and modeling</a>, and <a href="../system-design/data-platform-system-design.html">end-to-end platform design</a> have their own guides.</p>
+<h2 id="contents">Contents</h2>
+<ol>
+<li><a href="#1-distributed-systems-fundamentals">Distributed Systems Fundamentals</a></li>
+<li><a href="#2-distributed-data-processing">Distributed Data Processing</a></li>
+<li><a href="#3-distributed-transactions--exactly-once-effects">Distributed Transactions &amp; Exactly-Once Effects</a></li>
+<li><a href="#4-data-storage--file-systems">Data Storage &amp; File Systems</a></li>
+<li><a href="#5-performance-engineering">Performance Engineering</a></li>
+<li><a href="#6-networking--infrastructure">Networking &amp; Infrastructure</a></li>
+<li><a href="#7-reliability--production-engineering">Reliability &amp; Production Engineering</a></li>
+<li><a href="#8-advanced-engineering-trade-offs">Advanced Engineering Trade-offs</a></li>
+</ol>
+<h2 id="1-distributed-systems-fundamentals">1. Distributed Systems Fundamentals</h2>
+<h3 id="scalability-horizontal-vs-vertical-scaling">Scalability, horizontal vs. vertical scaling</h3>
+<p>Suppose your store doubles its order volume. Can the pipeline handle the increase without missing its freshness target? That is the question behind <strong>scalability</strong>: how much more work a system can handle, within its service objectives, as you give it more resources. Define the work first—records per second, dataset size, concurrent queries, or state size. <strong>Elasticity</strong> asks a related question: can the system adjust its capacity as demand rises and falls?</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Approach</th>
+<th>What changes</th>
+<th>Benefits</th>
+<th>Limits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Vertical scaling, or scale up</td>
+<td>More CPU, RAM, or faster storage on one machine</td>
+<td>Simple topology; larger working sets fit in memory</td>
+<td>Hardware ceiling, larger failure impact, possible restart</td>
+</tr>
+<tr>
+<td>Horizontal scaling, or scale out</td>
+<td>More machines or workers</td>
+<td>More aggregate capacity; work can survive individual node failures</td>
+<td>Requires partitioning, coordination, and management of skew</td>
+</tr>
+</tbody>
+</table></div>
+<p>Adding workers helps only if work can be divided and the bottleneck can use them. Doubling executors does little for a single hot key, a serial coordinator, or an already saturated storage service. Scaling reads with replicas also introduces routing and freshness considerations.</p>
+<p><strong>Example:</strong> Scale up when a hash join narrowly exceeds one worker's memory; consider scaling out when many independent partitions can run concurrently. Measure spill, cost, and runtime before choosing.</p>
+<h3 id="cap-theorem-consistency-vs-availability">CAP theorem, consistency vs. availability</h3>
+<p>During a network partition, a distributed read/write service cannot guarantee both <strong>linearizable consistency</strong> and <strong>availability</strong> under the CAP model. Consistency means operations behave as if there were one copy and respect real-time order. Availability means every request reaching a non-failing node eventually gets a valid response; an error is not successful fulfillment of the operation.</p>
+<p>If two replicas cannot communicate, accepting conflicting writes on both can violate consistency. Refusing some operations protects consistency but sacrifices availability. Partitions are a failure condition to handle, rather than a feature a networked system can simply omit.</p>
+<p>Avoid the slogan “pick any two.” The trade-off concerns behavior during partitions, can differ by operation, and does not describe all normal-operation latency choices. CAP availability also differs from an operational uptime percentage. <a href="https://groups.csail.mit.edu/tds/papers/Gilbert/Brewer2.pdf">Gilbert and Lynch: Perspectives on the CAP Theorem</a>.</p>
+<h3 id="strong-eventual-causal-consistency">Strong, eventual, causal consistency</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Guarantee</th>
+<th>Example and limitation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Strong consistency, specifically linearizability here</td>
+<td>Each operation takes effect at a point between invocation and response; real-time order is preserved</td>
+<td>A read started after a completed inventory update sees that update or a later one</td>
+</tr>
+<tr>
+<td>Eventual consistency</td>
+<td>If updates stop and propagation succeeds, replicas converge</td>
+<td>A replica may temporarily show an older order status; the model alone gives no staleness bound</td>
+</tr>
+<tr>
+<td>Causal consistency</td>
+<td>Observers see causally dependent updates in dependency order</td>
+<td>A reply is not visible before the message it replies to; independent updates can appear in different orders</td>
+</tr>
+</tbody>
+</table></div>
+<p>“Strong” is ambiguous without a defined contract. <strong>Read-your-writes</strong> and <strong>monotonic reads</strong> are useful session guarantees, but neither alone implies linearizability. Eventual convergence also needs a conflict-resolution rule when concurrent writes disagree.</p>
+<p>Causality comes from program order, communication, and transitive dependencies. Wall-clock timestamps alone do not establish it because clocks can differ. Logical clocks help represent ordering; a larger Lamport timestamp does not prove that one event caused another. <a href="https://lamport.azurewebsites.net/pubs/time-clocks.pdf">Lamport: Time, Clocks, and the Ordering of Events in a Distributed System</a>.</p>
+<h3 id="consensus-algorithms-raft-paxos">Consensus algorithms: Raft, Paxos</h3>
+<p><strong>Consensus</strong> lets nodes agree on a value despite failures. Repeated agreement can establish a replicated log whose commands are applied in the same order by deterministic state machines.</p>
+<p>Raft and Paxos are distributed consensus algorithms that allow multiple nodes to agree on a consistent state, even when some nodes fail or network communication is disrupted.</p>
+<p>Both typically require a majority quorum to make progress.</p>
+<ol>
+<li>Raft — Leader-Based Consensus
+Raft is designed to be relatively easy to understand and implement.</li>
+</ol>
+<p>How it works:</p>
+<ol>
+<li>
+<p>Leader Election: Nodes elect one leader using majority voting.</p>
+</li>
+<li>
+<p>Log Replication: All writes go through the leader.</p>
+</li>
+<li>
+<p>Consensus: The leader replicates log entries to followers.</p>
+</li>
+<li>
+<p>Commit: Once a majority acknowledges an entry, the leader can commit it.</p>
+</li>
+<li>
+<p>Failure Recovery: If the leader fails, followers elect a new leader.</p>
+</li>
+<li>
+<p>Paxos — Quorum-Based Consensus
+Paxos focuses on ensuring that distributed nodes agree on a single value despite failures.</p>
+</li>
+</ol>
+<p>How basic Paxos works:</p>
+<ol>
+<li>Prepare: A proposer sends a proposal number to acceptors.</li>
+<li>Promise: A majority promises not to accept older proposals.</li>
+<li>Accept: The proposer requests acceptance of a value consistent with earlier accepted proposals.</li>
+<li>Chosen: Once a majority accepts the value, it is chosen.
+Unlike Raft, basic Paxos does not require a permanent leader, although practical variants such as Multi-Paxos commonly use a stable leader for efficiency.</li>
+</ol>
+<h3 id="leader-election-quorum-replication">Leader election, quorum, replication</h3>
+<p>A <strong>leader</strong> coordinates writes or metadata changes. Election needs a protocol that prevents conflicting committed histories, rather than merely choosing the node with the smallest ID. Terms or epochs distinguish successive leaders; fencing tokens let a downstream resource reject actions from an obsolete leader.</p>
+<p>A <strong>quorum</strong> is a set of participants sufficient for a protocol decision. With a fixed membership of <code>N = 2f + 1</code> voting replicas, a majority protocol can tolerate <code>f</code> unavailable voters while still making progress, assuming the remaining majority communicates. Five voters need three; losing three stops majority decisions even if two nodes remain healthy.</p>
+<p><strong>Replication</strong> maintains multiple copies. Synchronous acknowledgment can protect acknowledged writes against specified failures but adds coordination latency. Asynchronous replication lowers foreground latency while allowing lag and possible loss on failover.</p>
+<p>For replicated registers, <code>R + W &gt; N</code> creates read/write quorum overlap under fixed-set assumptions. That inequality alone does not guarantee linearizability: concurrent writes, version selection, failure handling, and membership changes still need a correct protocol.</p>
+<h3 id="network-partitions-partial-failures-split-brain">Network partitions, partial failures, split-brain</h3>
+<p>A <strong>network partition</strong> prevents some nodes from communicating while others may work normally. A <strong>partial failure</strong> affects only part of a system: one worker, dependency, request path, or availability zone. A timeout cannot distinguish a failed server from a slow response or lost reply.</p>
+<p><strong>Split-brain</strong> occurs when multiple nodes act as authoritative leaders without effective coordination. Heartbeat loss can make both sides believe the other failed. A lease helps only with its timing assumptions; fencing must prevent an expired lease holder from continuing to mutate shared resources.</p>
+<p><strong>Example:</strong> The database commits an order but its response disappears. The caller sees a timeout even though the order exists. Retrying with a new order ID creates a duplicate. Preserve the operation ID and query or retry using that identity.</p>
+<h3 id="fault-tolerance-retries-idempotency">Fault tolerance, retries, idempotency</h3>
+<p><strong>Fault tolerance</strong> means continuing to meet a defined contract despite specified failures. Redundancy helps only when copies occupy independent failure domains and recovery works. Three replicas on one failed host provide little host-level protection.</p>
+<p>A <strong>retry</strong> repeats an operation after a transient failure or uncertain outcome. It increases load and may repeat a successful side effect. Set timeouts, cap attempts, use backoff with jitter, and retry only errors that can reasonably recover.</p>
+<p>An operation is <strong>idempotent</strong> when repeating it has the same intended effect as applying it once. Setting an order's status to a specified value can be idempotent; incrementing revenue is not. Even an idempotent status update needs version checks to prevent an old event from overwriting a newer status.</p>
+<p>Use a stable idempotency key, enforce its uniqueness, and atomically record the key with the business change. A separate “check whether processed” followed by an unprotected write has a race.</p>
+<h2 id="2-distributed-data-processing">2. Distributed Data Processing</h2>
+<h3 id="partitioning-sharding-replication">Partitioning, sharding, replication</h3>
+<p>Once the orders no longer fit comfortably on one worker, you need to divide the work. <strong>Partitioning</strong> splits the data into subsets; <strong>sharding</strong> usually places those subsets on different nodes. You may then copy each subset for durability, availability, or read capacity, which is <strong>replication</strong>. These choices solve different problems, so a system often uses all three together.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Strategy</th>
+<th>Useful property</th>
+<th>Typical problem</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hash partitioning</td>
+<td>Distributes many distinct keys; colocates equal keys</td>
+<td>A popular key remains hot; changing bucket count can move much data</td>
+</tr>
+<tr>
+<td>Range partitioning</td>
+<td>Efficient range access and ordered scans</td>
+<td>Uneven ranges or append-heavy keys create hotspots</td>
+</tr>
+<tr>
+<td>Round-robin partitioning</td>
+<td>Spreads rows without a key dependency</td>
+<td>Equal keys need reshuffling before joins or aggregations</td>
+</tr>
+</tbody>
+</table></div>
+<p>Choose the key around access patterns and distribution. Partitioning orders by customer can colocate customer history, while one large customer can dominate a shard.</p>
+<h3 id="data-locality-shuffle-distributed-joins">Data locality, shuffle, distributed joins</h3>
+<p><strong>Data locality</strong> places computation near the data to reduce network transfer. With remote object storage, locality often means using a nearby region and warm worker caches rather than running on the disk-owning host.</p>
+<p>A <strong>shuffle</strong> redistributes rows between workers, usually by a join or grouping key. It can involve serialization, network transfer, intermediate files, sorting, and spill. An operation with little arithmetic can still be slow because it moves terabytes.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Distributed join strategy</th>
+<th>How it works</th>
+<th>Main constraint</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Broadcast</td>
+<td>Copy the small side to participating workers</td>
+<td>The expanded build side must fit within each worker's safe memory budget</td>
+</tr>
+<tr>
+<td>Repartitioned join</td>
+<td>Shuffle both sides by compatible join keys</td>
+<td>Network cost, skew, and spill</td>
+</tr>
+<tr>
+<td>Colocated join</td>
+<td>Match already compatible data distributions</td>
+<td>Matching keys, partitioning rules, and placement are required</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="parallelism-concurrency-scheduling">Parallelism, concurrency, scheduling</h3>
+<p><strong>Concurrency</strong> means multiple tasks are in progress during overlapping periods. <strong>Parallelism</strong> means multiple tasks execute simultaneously. An asynchronous reader can handle concurrent requests on one CPU; several workers can process partitions in parallel.</p>
+<p>A <strong>scheduler</strong> maps runnable tasks onto available resources while honoring dependencies, capacity, fairness, and placement constraints. Too few tasks underuse the cluster; too many tiny tasks spend time on coordination and setup. More concurrent jobs can reduce throughput per job by competing for memory and I/O.</p>
+<h3 id="mapreduce-dag-execution-models">MapReduce, DAG execution models</h3>
+<p><strong>MapReduce</strong> maps input records to intermediate key/value pairs, groups values by key through shuffle, and reduces each group. A word count maps words to <code>(word, 1)</code> and reduces by summing counts. A combiner can reduce network traffic only when its aggregation is safe under repeated and partial application; average needs a sum/count representation rather than averaging averages.</p>
+<p>A <strong>directed acyclic graph (DAG)</strong> represents operators and dependencies. Engines can pipeline compatible operations, divide work into stages around exchanges, and schedule ready tasks. General DAGs avoid expressing every workflow as separate map/reduce jobs. Some engines recover lost intermediate data by recomputing dependencies; others rely more heavily on persisted state. <a href="https://research.google/pubs/mapreduce-simplified-data-processing-on-large-clusters/">Original MapReduce paper</a>.</p>
+<figure><figcaption>MapReduce, DAG execution models — diagram 1</figcaption><div class="diagram-scroll" role="region" aria-label="MapReduce, DAG execution models — diagram 1; scroll horizontally on narrow screens" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="325.0 0 350.0 1080" style="width:350.0px;min-width:min(350.0px,700px)" role="img" aria-labelledby="diagram-1-title diagram-1-desc"><title id="diagram-1-title">MapReduce, DAG execution models — diagram 1</title><desc id="diagram-1-desc">Read order partitions → Filter and project; Filter and project → Local partial sums; Local partial sums → Shuffle by customer; Shuffle by customer → Final sums; Final sums → Commit output</desc><defs><marker id="diagram-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" class="arrow"/></marker></defs><path d="M 500.0 142.0 L 500.0 218.0" class="edge " marker-end="url(#diagram-1-arrow)"/><path d="M 500.0 322.0 L 500.0 398.0" class="edge " marker-end="url(#diagram-1-arrow)"/><path d="M 500.0 502.0 L 500.0 578.0" class="edge " marker-end="url(#diagram-1-arrow)"/><path d="M 500.0 682.0 L 500.0 758.0" class="edge " marker-end="url(#diagram-1-arrow)"/><path d="M 500.0 862.0 L 500.0 938.0" class="edge " marker-end="url(#diagram-1-arrow)"/><rect x="360.0" y="38" width="280" height="104" rx="9"/><text x="500.0" text-anchor="middle"><tspan x="500.0" y="96.0">Read order partitions</tspan></text><rect x="360.0" y="218" width="280" height="104" rx="9"/><text x="500.0" text-anchor="middle"><tspan x="500.0" y="276.0">Filter and project</tspan></text><rect x="360.0" y="398" width="280" height="104" rx="9"/><text x="500.0" text-anchor="middle"><tspan x="500.0" y="456.0">Local partial sums</tspan></text><rect x="360.0" y="578" width="280" height="104" rx="9"/><text x="500.0" text-anchor="middle"><tspan x="500.0" y="636.0">Shuffle by customer</tspan></text><rect x="360.0" y="758" width="280" height="104" rx="9"/><text x="500.0" text-anchor="middle"><tspan x="500.0" y="816.0">Final sums</tspan></text><rect x="360.0" y="938" width="280" height="104" rx="9"/><text x="500.0" text-anchor="middle"><tspan x="500.0" y="996.0">Commit output</tspan></text></svg></div></figure><p>The shuffle is a distribution boundary. Partial sums reduce the rows crossing it, while the final commit determines which output attempts become visible.</p>
+<h3 id="batch-vs-stream-processing">Batch vs. stream processing</h3>
+<p><strong>Batch processing</strong> operates on bounded input, such as yesterday's files. <strong>Stream processing</strong> handles potentially unbounded input and continuously updates results. Micro-batching processes successive bounded chunks of a stream.</p>
+<p>Batch usually makes complete recomputation and large sequential scans easier. Streaming reduces freshness delay but requires decisions about state, late events, out-of-order arrival, and recovery. It is not automatically cheaper or more correct.</p>
+<p><strong>Event time</strong> is when an event occurred; <strong>processing time</strong> is when an operator handles it. A watermark estimates event-time progress so windows can advance. It is a policy about expected lateness, not proof that no older event can arrive. Define whether late changes update previous results, go to a correction path, or are rejected with monitoring.</p>
+<h3 id="backpressure-checkpointing-recovery">Backpressure, checkpointing, recovery</h3>
+<p><strong>Backpressure</strong> limits upstream production when downstream cannot keep up. Bounded queues and flow control keep memory finite, but backlog moves to another layer, such as the source broker. If average arrival rate stays above processing capacity, backlog continues growing.</p>
+<p>A <strong>checkpoint</strong> captures recoverable operator state and input progress at a consistent boundary. After failure, the engine restores that state and replays input from the recorded positions. Checkpoints require durable storage and replayable input; source retention must cover recovery delay.</p>
+<p>Frequent checkpoints reduce replay work but add overhead. Recovery time includes detecting failure, allocating resources, restoring state, and catching up. A checkpoint also preserves bad state, so it is not a substitute for historical backups or reconciliation.</p>
+<h3 id="delivery-guarantees-ordering-deduplication">Delivery guarantees, ordering, deduplication</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Guarantee</th>
+<th>Behavior under failure</th>
+<th>Typical consequence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>At-most-once</td>
+<td>An input can be lost but is not redelivered by the delivery protocol</td>
+<td>Acknowledging before durable processing risks loss</td>
+</tr>
+<tr>
+<td>At-least-once</td>
+<td>Unacknowledged input can be redelivered</td>
+<td>Processing must tolerate duplicates</td>
+</tr>
+<tr>
+<td>Exactly-once effects</td>
+<td>Each logical input's intended effect becomes visible once within a defined boundary</td>
+<td>Requires transactional coordination or an equivalent deduplication design</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Ordering</strong> must name its scope: connection, partition, key, or entire dataset. Per-partition order does not create global order. Independent retries or concurrent consumers can change the order in which effects appear.</p>
+<p><strong>Deduplication</strong> needs stable event identity and durable state. A TTL-bounded set forgets old IDs, so a replay older than its retention can reapply effects. For changing entities, also compare source versions or sequence numbers; different events for the same order are not necessarily duplicates.</p>
+<h2 id="3-distributed-transactions--exactly-once-effects">3. Distributed Transactions &amp; Exactly-Once Effects</h2>
+<p>For single-database ACID, MVCC, isolation anomalies, locking, and optimistic concurrency, use <a href="database.html#4-mvcc-transaction-isolation-and-locking">Database engine internals</a>. This section covers coordination across systems and atomic processing effects.</p>
+<h3 id="distributed-transactions-2pc-saga">Distributed transactions, 2PC, Saga</h3>
+<p>An order may need to update inventory in one system and payment state in another. What should happen if only one update succeeds? A <strong>distributed transaction</strong> coordinates changes across participants, but the useful guarantee comes from its explicit atomicity and isolation contract. Putting the changes on different machines supplies neither guarantee by itself.</p>
+<p><strong>Two-phase commit (2PC)</strong> coordinates an atomic outcome:</p>
+<ol>
+<li><strong>Prepare:</strong> Each participant durably records whether it can commit and retains required resources.</li>
+<li><strong>Decide:</strong> The coordinator durably records commit if every participant prepared successfully, otherwise abort, then communicates the decision.</li>
+</ol>
+<p>A prepared participant may block while the decision is unavailable. Coordinator recovery and replicated decision records improve resilience but do not make classic 2PC a consensus algorithm or automatically supply global serializable isolation. PostgreSQL prepared transactions can retain locks until resolved. <a href="https://www.postgresql.org/docs/18/sql-prepare-transaction.html">PostgreSQL prepared transactions</a>.</p>
+<p>A <strong>Saga</strong> chains local transactions and compensating actions. Reserving stock, charging payment, and creating shipment each commit locally; failure may trigger a refund and stock release. Compensation is a new business action, can fail, and cannot erase every external effect. Intermediate states may be visible. <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/saga">Saga pattern</a>.</p>
+<h3 id="exactly-once-effects-atomic-commits">Exactly-once effects, atomic commits</h3>
+<p>An <strong>atomic commit</strong> publishes a set of related changes together within a stated boundary. To obtain exactly-once effects, make input identity or progress and the business effect participate in the same atomic decision, or use a sink with an equivalent idempotency contract.</p>
+<p>For a database-backed consumer, the logical transaction is:</p>
+<pre tabindex="0"><code class="language-text">BEGIN
+  Attempt to insert event_id into processed_events with a uniqueness constraint.
+  If this transaction inserted it, apply the business change.
+  If it already exists, leave the business state unchanged.
+COMMIT
+Acknowledge the broker message only after a successful commit.
+</code></pre>
+<p>This is protocol pseudocode, not portable SQL. A failed business change must roll back the event marker too. Store enough identity information to reject reuse of the same key for a different operation. Deduplication records must outlive possible redelivery or replay.</p>
+<p>When writing a database and publishing an event, a <strong>transactional outbox</strong> stores the business change and outbound record together. A relay can publish more than once, so downstream deduplication remains necessary. Arbitrary external API calls cannot be included merely by surrounding local code with a database transaction.</p>
+<p><strong>Interview check:</strong> Identify the failure after every step: before commit, after commit but before acknowledgment, and during acknowledgment. State why recovery neither loses nor doubles the business effect.</p>
+<h2 id="4-data-storage--file-systems">4. Data Storage &amp; File Systems</h2>
+<h3 id="hdd-vs-ssd-sequential-vs-random-io">HDD vs. SSD, sequential vs. random I/O</h3>
+<p>Reading a large file from beginning to end and fetching thousands of scattered records put very different demands on storage. On a <strong>hard disk drive (HDD)</strong>, each scattered access can require a seek and rotational wait. A <strong>solid-state drive (SSD)</strong> removes those mechanical delays and supports far more random I/O, but still has limits: controller queues, flash management, endurance, and bandwidth all affect the result.</p>
+<p>Sequential I/O and Random I/O describe how a computer reads or writes data on a storage device (HDD, SSD, NVMe).</p>
+<p>The fundamental difference is the pattern of accessing data.</p>
+<ul>
+<li>Sequential I/O: Data is accessed in consecutive storage locations.</li>
+<li>Random I/O: Data is accessed at scattered, non-consecutive storage locations.</li>
+</ul>
+<p><strong>How Sequential I/O works</strong>
+Imagine reading a 1 GB file stored in consecutive blocks.
+Disk:
+[Block 0][Block 1][Block 2][Block 3][Block 4]</p>
+<p>Read order:
+0 → 1 → 2 → 3 → 4</p>
+<p>The operating system can optimize these operations through:</p>
+<ul>
+<li>Read-ahead: Prefetch upcoming blocks before the application requests them.</li>
+<li>Request merging: Combine adjacent I/O requests into larger operations.</li>
+<li>Large transfer sizes: Read 1 MB or more per request instead of thousands of tiny requests.
+Typical workloads include reading CSV or Parquet files, backups, log ingestion, and full table scans.</li>
+</ul>
+<p><strong>How Random I/O works</strong>
+Imagine a database retrieving individual records from different storage locations.
+Disk:
+[Block 0][Block 1][Block 2][Block 3][Block 4]
+[Block 5][Block 6][Block 7][Block 8][Block 9]</p>
+<p>Read order:
+8 → 2 → 9 → 1 → 6</p>
+<p>Each operation may involve a different location, making prefetching and request merging harder.</p>
+<p>Typical workloads include database index lookups, small record updates, and key-value store operations.</p>
+<h3 id="block-storage-vs-object-storage-vs-file-storage">Block storage vs. object storage vs. file storage</h3>
+<p>The fundamental difference is how data is organized, addressed, and accessed.</p>
+<ul>
+<li>Block storage: Data is divided into fixed-size blocks, accessed by block address.</li>
+<li>File storage: Data is organized into files and directories, accessed by path.</li>
+<li>Object storage: Data is stored as objects containing content, metadata, and an identifier, accessed through an API.</li>
+</ul>
+<p><strong>Block storage</strong></p>
+<p>├── customers/
+│   ├── 2026-10.parquet
+│   └── 2026-09.parquet
+└── transactions/
+└── 2026-10.parquet</p>
+<p>Applications access files through paths and operations such as open(), read(), write(), and close().</p>
+<p>With network file storage, multiple machines can access a shared filesystem through protocols such as NFS or SMB.</p>
+<p>Examples: AWS EFS, Amazon FSx, Azure Files, NFS servers.</p>
+<p><strong>Object storage</strong></p>
+<p>An object typically consists of a key, data, and metadata.
+Bucket: analytics-lake</p>
+<p>Key:
+silver/customers/part-0001.parquet</p>
+<p>Data:
+&lt;Parquet binary content&gt;</p>
+<p>Metadata:
+Content-Type: application/octet-stream
+ETag: ...</p>
+<p>Objects are accessed through an API, for example:
+GET /silver/customers/part-0001.parquet
+PUT /silver/customers/part-0001.parquet
+DELETE /silver/customers/part-0001.parquet</p>
+<p>Unlike a regular filesystem, object storage generally does not support modifying arbitrary bytes in an existing object. Updating usually requires replacing the object.</p>
+<p>Examples: Amazon S3, Google Cloud Storage, Azure Blob Storage, MinIO.</p>
+<p><strong>Performance characteristics</strong></p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Workload</th>
+<th>Block</th>
+<th>File</th>
+<th>Object</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Random 4 KB reads</td>
+<td>Excellent</td>
+<td>Good</td>
+<td>Poor</td>
+</tr>
+<tr>
+<td>Small random writes</td>
+<td>Excellent</td>
+<td>Good</td>
+<td>Poor</td>
+</tr>
+<tr>
+<td>Large sequential reads</td>
+<td>Excellent</td>
+<td>Excellent</td>
+<td>Excellent</td>
+</tr>
+<tr>
+<td>Frequent in-place updates</td>
+<td>Excellent</td>
+<td>Good</td>
+<td>Poor</td>
+</tr>
+<tr>
+<td>Millions of independent files/objects</td>
+<td>Depends on filesystem</td>
+<td>Metadata can become bottleneck</td>
+<td>Designed for massive object counts</td>
+</tr>
+<tr>
+<td>Shared access across servers</td>
+<td>Requires coordination</td>
+<td>Native strength</td>
+<td>API-based access</td>
+</tr>
+<tr>
+<td>Large immutable datasets</td>
+<td>Works</td>
+<td>Works</td>
+<td>Excellent</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="hdfs-s3-distributed-file-systems">HDFS, S3, distributed file systems</h3>
+<p>HDFS — distributed block storage exposed as files
+Files are split into blocks, distributed and replicated across DataNodes. The NameNode tracks the filesystem namespace and block locations.
+S3 — distributed object storage
+S3 exposes objects via an API. AWS manages internal metadata, placement, redundancy, and failure recovery; the diagram is conceptual, not its internal topology.
+2. HDFS internal mechanisms
+HDFS (Hadoop Distributed File System) is designed for storing large files and providing high-throughput, distributed data access.
+Component	Responsibility
+NameNode	Filesystem namespace, file-to-block mapping, block locations
+DataNode	Physical block storage, block reads/writes, heartbeats
+Standby NameNode	High availability through failover
+JournalNodes	Maintain shared edit logs for HA
+Block	Unit of file distribution, commonly 128 MB or larger
+Rack awareness	Distributes replicas across failure domains</p>
+<p>HDFS read and write paths
+Write path — replication factor 3
+The client asks the NameNode for target DataNodes, then streams blocks through a replication pipeline. The NameNode does not carry file data.
+Read path: The client requests block locations from the NameNode, then reads blocks directly from DataNodes, preferably nearby replicas.</p>
+<p>Important implementation details include:</p>
+<ul>
+<li>Heartbeats and block reports: DataNodes report health and stored blocks to the NameNode.</li>
+<li>Failure recovery: Missing replicas are detected and re-created on healthy nodes.</li>
+<li>Checksums: Detect corrupted data blocks.</li>
+<li>Safe mode: The NameNode temporarily restricts block changes during startup or recovery.</li>
+<li>High availability: Active and standby NameNodes prevent a single NameNode failure from making the cluster unavailable.</li>
+<li>Erasure coding: Reduces storage overhead for suitable datasets compared with triple replication, at the cost of reconstruction and computation.
+HDFS traditionally emphasizes write-once, read-many workloads. It supports append with restrictions but not arbitrary in-place modifications like a local filesystem.</li>
+</ul>
+<ol start="3">
+<li>Amazon S3 internal mechanisms
+S3 is an API-based object store, organized around buckets and object keys.
+s3://analytics-lake/
+└── transactions/       └── year=2026/            └── month=10/                 ├── part-001.parquet                 └── part-002.parquet</li>
+</ol>
+<p>A key such as transactions/year=2026/part-001.parquet is not a physical filesystem path. Prefixes emulate directory organization.</p>
+<p>Core properties:
+Property	Amazon S3
+Interface	HTTP REST API
+Read operations	GET, HEAD, ranged GET
+Write operations	PUT, multipart upload
+Rename	Usually copy followed by delete
+In-place updates	Not supported
+Consistency	Strong read-after-write for object PUT/DELETE and LIST
+Durability	S3 Standard designed for 99.999999999%
+Availability	S3 Standard designed for 99.99%
+Redundancy	Automatically across multiple Availability Zones in a Region for S3 Standard</p>
+<p>S3 object writes are atomic at the individual-object level. However, S3 does not provide multi-object ACID transactions.</p>
+<p>This distinction explains why lakehouse systems such as Apache Iceberg require a transactional metadata layer over S3.
+4. HDFS vs. S3
+Dimension	HDFS	S3
+Storage model	Files and blocks	Objects
+Infrastructure	Typically self-managed cluster	Managed cloud service
+Scaling	Add DataNodes; manage metadata capacity	Service-managed
+Metadata	NameNode	S3-managed
+Data locality	Available to colocated compute	Network access
+Random writes	No arbitrary overwrite	No in-place overwrite
+File rename	Filesystem metadata operation	Copy + delete for object keys
+Directory semantics	Real directories	Prefix-based namespace
+Consistency	Strong filesystem metadata semantics	Strong object consistency
+Failure recovery	Replication / erasure coding	S3-managed redundancy
+Compute coupling	Can be colocated	Independent
+Typical use	Hadoop clusters	Cloud data lakes and lakehouses</p>
+<ol start="5">
+<li>Distributed file systems beyond HDFS
+System	Architecture	Best-fit workload
+HDFS	NameNode + DataNodes	Large-scale Hadoop processing
+CephFS	Metadata servers + RADOS storage	General-purpose distributed POSIX files
+Lustre	Metadata servers + object storage targets	HPC and parallel scientific computing
+GlusterFS	Distributed brick-based architecture	Scale-out shared file storage
+Amazon EFS	Managed NFS filesystem	Shared AWS application files
+Google Filestore	Managed NFS	Shared application and analytics storage</li>
+</ol>
+<p>The critical differences are POSIX semantics, metadata architecture, caching, consistency, scalability, and the extent to which applications can exploit data locality.
+6. Performance and architectural trade-offs
+Data locality
+HDFS can schedule processing on or near nodes holding the corresponding blocks.</p>
+<p>S3 decouples compute from storage, allowing independent scaling. Its performance depends on network throughput, request concurrency, object sizes, and efficient range reads.
+Small-file problem
+Both HDFS and S3 suffer from excessive small files, but for different reasons.</p>
+<p>In HDFS, each file and block consumes NameNode metadata memory. In S3, small files increase request overhead, listing/metadata processing, and the number of tasks a processing engine must schedule.</p>
+<p>For a data lake, compaction is typically required to maintain efficient query performance.
+Commit semantics
+HDFS can rename files efficiently within its namespace, which historically helped Hadoop commit protocols.</p>
+<p>In S3, renaming a file generally requires copying the object and deleting the original. This makes traditional rename-based committers inefficient and potentially unsafe.</p>
+<p>Modern lakehouse architectures use formats such as Iceberg, Delta Lake, or Hudi with transaction protocols designed for object storage.</p>
+<h3 id="row-vs-columnar-formats-avro-parquet-orc">Row vs. columnar formats: Avro, Parquet, ORC</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Format</th>
+<th>Organization</th>
+<th>Common fit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Avro</td>
+<td>Schema-based record serialization; object container files organize records into blocks</td>
+<td>Event interchange and workflows reading complete records</td>
+</tr>
+<tr>
+<td>Parquet</td>
+<td>Column chunks within row groups, divided into pages</td>
+<td>Analytical projection, compression, and metadata-assisted skipping</td>
+</tr>
+<tr>
+<td>ORC</td>
+<td>Columnar stripes with typed streams, indexes, and statistics</td>
+<td>Analytical scans and integrations that support its capabilities</td>
+</tr>
+</tbody>
+</table></div>
+<p>Avro also has reader/writer schema resolution rules for compatible evolution. Parquet and ORC can represent nested data; actual pushdown, encoding, and type support depend on the reader and writer. A row group is not the same as a directory partition. <a href="https://avro.apache.org/docs/1.12.0/specification/">Avro specification</a>, <a href="https://parquet.apache.org/docs/file-format/">Parquet format</a>, <a href="https://orc.apache.org/specification/ORCv1/">ORC specification</a>.</p>
+<p>None of these formats alone supplies concurrent table commits, complete table history, or a multi-file transaction log. A table format or database protocol adds those capabilities above the files.</p>
+<h3 id="compression-and-encoding">Compression and encoding</h3>
+<p><strong>Encoding</strong> represents values efficiently by exploiting structure. Examples include run-length encoding for repeated values, delta encoding for nearby numbers, and bit packing for small integer ranges. <strong>Dictionary encoding</strong> maps repeated values to compact IDs plus a dictionary; it works well when repetition offsets the dictionary's size.</p>
+<p><strong>Encoding algorithms in practice:</strong></p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Encoding</th>
+<th>How it works</th>
+<th>Good fit and limitation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Run-length encoding (RLE)</td>
+<td>Store a value and its consecutive repetition count: <code>A,A,A,B,B</code> → <code>(A,3),(B,2)</code></td>
+<td>Long runs of equal values; alternating values offer little benefit</td>
+</tr>
+<tr>
+<td>Dictionary encoding</td>
+<td>Store distinct values once and replace occurrences with IDs: <code>paid,pending,paid</code> → dictionary <code>{0:paid,1:pending}</code> plus <code>0,1,0</code></td>
+<td>Repeated strings or categories; mostly unique values can make the dictionary expensive</td>
+</tr>
+<tr>
+<td>Delta encoding</td>
+<td>Store an initial value and differences: <code>100,103,106,109</code> → <code>100</code> plus <code>3,3,3</code></td>
+<td>Sorted timestamps or nearby integers; large irregular jumps reduce the benefit</td>
+</tr>
+<tr>
+<td>Bit packing</td>
+<td>Use only the bits needed for a known range: integers <code>0–7</code> need 3 bits each</td>
+<td>Small nonnegative integers, dictionary IDs, or transformed deltas; outliers can widen a block's bit width</td>
+</tr>
+</tbody>
+</table></div>
+<p>These are conceptual examples; each file format specifies its own binary layout and may combine techniques, such as delta encoding followed by bit packing. <a href="https://parquet.apache.org/docs/file-format/data-pages/encodings/">Parquet encodings</a>.</p>
+<p><strong>Compression</strong> applies a codec to encoded data or blocks. It trades CPU work for fewer stored and transferred bytes. Encoding and compression are complementary rather than interchangeable. The codecs below are <strong>lossless</strong>: decompression reconstructs the original bytes exactly.</p>
+<p><strong>How compression algorithms work:</strong></p>
+<ul>
+<li><strong>LZ77-style matching</strong> replaces repeated byte sequences with a backward distance and a length, while keeping unmatched bytes as literals. Conceptually, <code>abcabcabc</code> can become literal <code>abc</code> followed by “copy 6 bytes from distance 3”; the decoder copies incrementally, so overlapping matches work. The compressor searches a bounded history window; a larger window can find more distant repetitions but needs more memory.</li>
+<li><strong>Entropy coding</strong> represents frequent symbols more cheaply than rare ones. Huffman coding builds a prefix code with shorter bit strings for more frequent symbols. Finite State Entropy (FSE), used by Zstandard, encodes symbols using a probability model and a carried state. A codec can first find repeated sequences and then entropy-code its literals and match instructions. <a href="https://www.rfc-editor.org/rfc/rfc1951">DEFLATE specification</a>, <a href="https://github.com/facebook/zstd/blob/dev/doc/zstd_compression_format.md">Zstandard format</a>.</li>
+</ul>
+<p><strong>Common codecs and compression formats:</strong></p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Codec / format</th>
+<th>Algorithm and representation</th>
+<th>Typical tradeoff</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Zstandard (<code>zstd</code>, standalone <code>.zst</code>)</td>
+<td>LZ77-style matches with Huffman coding for literals and FSE for match-related symbols; frames contain blocks and decoding metadata</td>
+<td>A candidate when both size and speed matter; compression levels trade write CPU for size, and optional trained dictionaries can help small similar records</td>
+</tr>
+<tr>
+<td>LZ4 (standalone <code>.lz4</code> frames)</td>
+<td>Byte-oriented literals and LZ77-style matches without an entropy-coding stage; raw blocks and framed streams are distinct representations</td>
+<td>Favors fast compression and decompression over maximum size reduction; useful when latency or CPU is the constraint</td>
+</tr>
+<tr>
+<td>Snappy</td>
+<td>Byte-oriented literals and backward-copy instructions without an entropy-coding stage; raw compressed data and the separate framed stream format differ</td>
+<td>Favors speed and simple decoding; a candidate for frequently read analytical data when supported by the engine</td>
+</tr>
+<tr>
+<td>gzip (<code>.gz</code>, usually DEFLATE)</td>
+<td>gzip wraps compressed data with a header and a trailer containing CRC32 and original size modulo 2³²; DEFLATE combines LZ77-style matching and Huffman coding</td>
+<td>Broad interoperability; compare its CPU cost and size against faster codecs for the actual workload</td>
+</tr>
+<tr>
+<td>Brotli (<code>.br</code>)</td>
+<td>LZ77-style matching, Huffman coding, context modeling, and a built-in static dictionary</td>
+<td>A candidate for text-heavy data; higher quality settings can make compression expensive</td>
+</tr>
+</tbody>
+</table></div>
+<p>Algorithm and format references: <a href="https://github.com/facebook/zstd">Zstandard</a>, <a href="https://github.com/lz4/lz4/blob/dev/doc/lz4_Block_format.md">LZ4 block format</a>, <a href="https://github.com/google/snappy/blob/main/format_description.txt">Snappy format</a>, <a href="https://www.rfc-editor.org/rfc/rfc1952">gzip format</a>, <a href="https://www.rfc-editor.org/rfc/rfc7932">Brotli format</a>.</p>
+<p><strong>Codec vs. framing vs. data format:</strong> A codec defines how bytes are compressed. Framing packages compressed blocks with boundaries and metadata, such as sizes, dictionary identifiers, or checksums, depending on the format. Parquet, ORC, and Avro organize records or columns and specify how compression is embedded. A Parquet file using Zstandard is still a Parquet file; it is not an entire Parquet file wrapped in <code>.zst</code>. LZ4 frames add metadata around raw LZ4 blocks; Parquet's deprecated <code>LZ4</code> codec uses a different framing scheme, so use <code>LZ4_RAW</code> when supported. <a href="https://github.com/lz4/lz4/blob/dev/doc/lz4_Frame_format.md">LZ4 frames</a>, <a href="https://parquet.apache.org/docs/file-format/data-pages/compression/">Parquet compression definitions</a>.</p>
+<p><strong>Parallel reads and compatibility:</strong> A single ordinary gzip stream cannot generally be decoded from an arbitrary byte offset without prior decoder state or an index. Independently compressed pages or blocks in a structured file can preserve parallel reading when the reader can locate and decode them. Splittability depends on the container, block dependencies, and reader support, not just the codec name. Verify codec and framing support in every consuming engine before changing writers.</p>
+<p><strong>Example:</strong> A status column containing a few repeated strings can dictionary-encode well. Random unique identifiers may gain less and cause a writer to choose another encoding. Compare compressed size, decode cost, and end-to-end scan time; the smallest file is not necessarily the fastest to query.</p>
+<h3 id="metadata-statistics-data-skipping">Metadata, statistics, data skipping</h3>
+<p><strong>Metadata</strong> describes schemas, file locations, layouts, and versions. <strong>Statistics</strong> summarize data using row counts, null counts, min/max bounds, distinct counts, or histograms.</p>
+<p><strong>Data skipping</strong> uses these summaries to avoid reading irrelevant regions. If a file's trustworthy amount bounds are 20–80, a predicate <code>amount &gt; 100</code> cannot match it. If bounds overlap the predicate, the engine must still examine candidates; bounds do not prove every row matches. Supported Bloom filters can show definite absence, but a positive result can be a false positive.</p>
+<p>Separate statistics used to choose a plan from metadata used to eliminate data safely. Inaccurate cost estimates can produce slow plans; unsafe skipping can produce wrong answers. Correctness-preserving metadata must reflect nulls, types, and comparison semantics conservatively.</p>
+<h3 id="partitioning-clustering-compaction">Partitioning, clustering, compaction</h3>
+<p><strong>Storage partitioning</strong> groups data by values such as event date, allowing partition pruning. Very high-cardinality directory partitioning can create many tiny files. Choose a granularity that matches both query filters and data volume.</p>
+<p><strong>Clustering</strong> groups similar values physically within files or storage units. Sorting by customer can narrow min/max ranges and improve skipping for customer predicates, but exact clustering semantics vary by engine.</p>
+<p><strong>Compaction</strong> merges or rewrites data to reduce small files, overlapping sorted runs, or obsolete versions. It consumes compute and I/O, and publication must preserve a consistent table view. Deletion of old files must respect active readers, retained snapshots, and recovery requirements.</p>
+<h2 id="5-performance-engineering">5. Performance Engineering</h2>
+<h3 id="latency-vs-throughput">Latency vs. throughput</h3>
+<p>A pipeline can process more orders per second while making each order wait longer. Batching and concurrency often create exactly that trade-off. <strong>Throughput</strong> measures completed work per unit of time; <strong>latency</strong> measures the time for one operation across a boundary you define. Keep both in view, because a higher throughput number does not tell you whether a particular user or event received a faster response.</p>
+<p><strong>Example:</strong> A pipeline processes 100,000 records per second but buffers for five minutes. It has high throughput and poor freshness; both metrics are needed.</p>
+<h3 id="cpu-bound-vs-memory-bound-vs-io-bound-workloads">CPU-bound vs. memory-bound vs. I/O-bound workloads</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Bottleneck</th>
+<th>What limits progress</th>
+<th>Evidence to seek</th>
+<th>Possible response</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CPU-bound</td>
+<td>Instruction execution</td>
+<td>Hot functions, sustained compute use, serialization or codec time</td>
+<td>Reduce computation, improve execution efficiency, then add useful CPU parallelism</td>
+</tr>
+<tr>
+<td>Memory-bound</td>
+<td>Memory bandwidth or access latency</td>
+<td>Cache misses, stalls, large working sets</td>
+<td>Improve locality, reduce width, use compact layouts</td>
+</tr>
+<tr>
+<td>Memory-capacity constrained</td>
+<td>Working set does not fit</td>
+<td>Spill, garbage collection, allocation failures</td>
+<td>Reduce state/build size, repartition safely, or add memory</td>
+</tr>
+<tr>
+<td>Storage or network I/O-bound</td>
+<td>Data transfer or request latency</td>
+<td>I/O queues, transfer rates, read waits</td>
+<td>Read fewer bytes, batch requests, improve layout or available I/O capacity</td>
+</tr>
+</tbody>
+</table></div>
+<p>High reported CPU utilization does not alone prove useful computation: threads can spend cycles stalled on memory. Low CPU can mean I/O wait, locks, throttling, or no runnable work. Diagnose the specific limiting resource before tuning.</p>
+<h3 id="network-bandwidth-latency-serialization-overhead">Network bandwidth, latency, serialization overhead</h3>
+<p><strong>Bandwidth</strong> limits how many bytes can move per second. <strong>Latency</strong>, including round trips and queueing, penalizes request-heavy workflows. <strong>Serialization</strong> converts structured data into bytes; deserialization, copying, compression, and TLS consume resources around the transfer.</p>
+<p>A simple lower-bound model is:</p>
+<pre tabindex="0"><code class="language-text">transfer time &gt;= bytes / effective bandwidth
+serial request time ≈ number of dependent round trips × round-trip latency
+</code></pre>
+<p>Moving 100 GB over an effective 1 GB/s path takes at least about 100 seconds, before other work. A thousand dependent requests at 10 ms each spend about 10 seconds in round trips even with tiny payloads. Parallel requests can overlap latency but do not eliminate bandwidth or concurrency limits.</p>
+<p>Reduce unnecessary shuffle, project unused fields away, and batch where latency permits. Compression can shorten transfers while making a CPU bottleneck worse.</p>
+<h3 id="memory-hierarchy-cpu-cache-ram-disk">Memory hierarchy: CPU cache, RAM, disk</h3>
+<p>Registers and CPU caches are small and fast; RAM is larger with higher access latency; SSDs and HDDs provide persistent capacity with much higher access cost. Exact timings vary by hardware and access pattern, so use measured values rather than universal nanosecond claims.</p>
+<p><strong>Locality</strong> matters at every level. Sequential column scans and compact arrays can use cache lines and prefetching efficiently. Pointer-heavy structures can trigger cache misses even when the entire dataset fits in RAM. Moving from RAM to spill files introduces a much larger penalty.</p>
+<p><strong>Example:</strong> A hash table with many per-row objects may use far more memory and CPU time than a compact representation of the same logical keys. Size the in-memory representation, including indexes and buffers, rather than the compressed source file.</p>
+<h3 id="parallelism-limits-amdahls-law">Parallelism limits, Amdahl's Law</h3>
+<p><strong>Amdahl's Law</strong> bounds speedup for a fixed-size workload with serial fraction <code>s</code> and <code>p</code> parallel workers:</p>
+<pre tabindex="0"><code class="language-text">speedup(p) = 1 / (s + (1 - s) / p)
+</code></pre>
+<p>If 10% is serial, ten workers yield an ideal speedup of about <code>5.26×</code>; even infinitely many workers cannot exceed <code>10×</code>. Scheduling, network transfer, contention, and skew reduce real speedup further.</p>
+<p>Use this to challenge “double the workers, halve the runtime.” Identify the serial coordinator, metadata bottleneck, final single-partition write, or unavoidable ordering first. The model holds workload size fixed; scaling both data and resources asks a different question.</p>
+<h3 id="data-skew-hot-partitions-load-balancing">Data skew, hot partitions, load balancing</h3>
+<p><strong>Data skew</strong> means uneven data volume or work across partitions. <strong>Hot partitions</strong> receive disproportionate reads, writes, or state. Equal row counts do not ensure equal work when payload sizes or processing costs differ.</p>
+<p>Look for maximum versus median task duration, partition sizes, per-key frequency, and spills. A stage that finishes only when one task ends often points to skew.</p>
+<p>Possible responses include filtering early, preaggregating, isolating heavy keys, splitting ranges, or salting a key. <strong>Salting</strong> adds a secondary bucket to distribute one key's work, then combines partial results when the operation permits it. Joins may require duplicating the other side for correctness; exact distinct counts and ordering need particular care.</p>
+<p>Adding hash partitions does not split one unchanged hot key. Load balancing must match the unit of indivisible work, rather than merely increase the worker count.</p>
+<h3 id="profiling-benchmarking-bottleneck-analysis">Profiling, benchmarking, bottleneck analysis</h3>
+<p><strong>Profiling</strong> attributes time or resources to functions, operators, waits, or allocations. <strong>Benchmarking</strong> compares behavior under a defined workload. <strong>Bottleneck analysis</strong> identifies the resource or dependency that currently limits useful progress.</p>
+<p>Use a controlled sequence:</p>
+<ol>
+<li>Define success: runtime, sustained throughput, P99, freshness, and cost.</li>
+<li>Measure a representative baseline with realistic volume, skew, concurrency, and data distribution.</li>
+<li>Inspect plans, CPU profiles, I/O, network, memory, queueing, and task distributions.</li>
+<li>Change one relevant factor, repeat measurements, and validate identical results.</li>
+<li>Check whether the bottleneck moved and whether the improvement survives repeated runs.</li>
+</ol>
+<p>Separate cold and warm caches, account for startup and autoscaling, and avoid reporting only the fastest run. A speedup caused by silently dropping late records is a correctness failure.</p>
+<h2 id="6-networking--infrastructure">6. Networking &amp; Infrastructure</h2>
+<h3 id="tcpip-dns-http-tls">TCP/IP, DNS, HTTP, TLS</h3>
+<p>Before an ingestion worker receives a single byte from an HTTPS API, it may need to resolve a name, establish a connection, and negotiate encryption. Each step has its own job and its own failure modes. Following that request through the stack makes a timeout much easier to investigate.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Responsibility</th>
+<th>What it does not guarantee</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>IP</td>
+<td>Address and route packets across networks</td>
+<td>Reliable delivery or application identity</td>
+</tr>
+<tr>
+<td>TCP</td>
+<td>Reliable, ordered byte stream within a connection</td>
+<td>Message boundaries, cross-connection ordering, or exactly-once business effects</td>
+</tr>
+<tr>
+<td>DNS</td>
+<td>Resolve names to records such as addresses</td>
+<td>Immediate visibility of every service change; caches and TTLs matter</td>
+</tr>
+<tr>
+<td>HTTP</td>
+<td>Define request/response semantics and status codes</td>
+<td>A failed response means no server-side effect occurred</td>
+</tr>
+<tr>
+<td>TLS</td>
+<td>Protect transport confidentiality and integrity; authenticate peers according to configuration</td>
+<td>Application authorization or protection for data after decryption</td>
+</tr>
+</tbody>
+</table></div>
+<p>A common HTTPS path is DNS lookup, connection establishment, TLS negotiation, and an HTTP exchange. Reused connections avoid some setup. HTTP/3 uses QUIC over UDP, so HTTP is not synonymous with TCP. TCP delivery and TLS security do not resolve a lost acknowledgment after a database commit. <a href="https://www.rfc-editor.org/rfc/rfc9293">TCP specification</a>.</p>
+<p>For secure clients, validate certificate chains and service names; encryption without authenticating the intended peer leaves an important trust gap.</p>
+<h3 id="sockets-connection-pooling-keep-alive">Sockets, connection pooling, keep-alive</h3>
+<p>A <strong>socket</strong> is an endpoint for network communication. A TCP socket carries bytes, so an application protocol must frame messages and handle partial reads and writes. One read is not necessarily one complete message.</p>
+<p><strong>Connection pooling</strong> reuses established connections and limits their count. It saves setup cost and protects a server from excessive concurrent sessions. An oversized pool can cause contention; an undersized pool can create long acquisition waits. Set acquisition, connection, and operation timeouts deliberately.</p>
+<p><strong>HTTP keep-alive</strong> supports connection reuse. <strong>TCP keepalive</strong> probes an idle connection to help detect broken peers; it is separate from an application heartbeat and request deadline. Pooled connections can become stale after network or server changes, so clients need appropriate validation and error recovery.</p>
+<p><strong>Example:</strong> Increasing every worker's database pool from 10 to 100 can multiply connections across the cluster and overload the database before useful throughput improves.</p>
+<h3 id="load-balancing-service-discovery">Load balancing, service discovery</h3>
+<p><strong>Load balancing</strong> distributes requests or connections across eligible targets. Layer 4 balancing routes transport connections; Layer 7 balancing can use application information such as HTTP paths. Round-robin, least-connections, and consistent-hash policies suit different workloads.</p>
+<p><strong>Service discovery</strong> finds current endpoints through DNS, a registry, or a control plane. Discovery answers where to connect; balancing decides which endpoint to use. Health and readiness checks help avoid unsuitable targets but can lag or miss dependency failures.</p>
+<p>Sticky routing can preserve cache locality but create hotspots. Long-lived connections can keep traffic uneven even after adding targets. A broker or database protocol may discover a particular partition leader; a generic load balancer cannot replace its routing rules.</p>
+<h3 id="containers-kubernetes-resource-scheduling">Containers, Kubernetes, resource scheduling</h3>
+<p>A <strong>container</strong> packages a process and its dependencies while using operating-system isolation. It shares the host kernel and is not equivalent to a separate virtual machine.</p>
+<p><strong>Kubernetes</strong> manages desired workloads, places Pods on nodes, monitors them, and replaces failed instances. Scheduling considers declared resources and constraints such as placement, affinity, and available volumes. A running Pod is not proof an application is ready; readiness checks control eligibility for traffic.</p>
+<p>Restarting a process does not restore lost application state. Stateful systems need persistent storage, replica coordination, and tested restart behavior. A worker must also handle termination during processing: finish safely, checkpoint, or rely on replay with an atomic output protocol.</p>
+<h3 id="cpumemory-limits-cgroups-oom">CPU/memory limits, cgroups, OOM</h3>
+<p>Linux <strong>cgroups</strong> account for and constrain groups of processes. In Kubernetes, resource <strong>requests</strong> guide scheduling; resource <strong>limits</strong> constrain runtime use. Requests are not simply a live reading of current consumption.</p>
+<p>CPU limits can cause <strong>throttling</strong>, delaying work even when an application has runnable threads. Memory-limit enforcement can cause an <strong>out-of-memory (OOM) kill</strong> rather than a clean application exception. Node memory pressure can also lead to eviction. Inspect the termination reason and node events before labeling every restart an application bug. <a href="https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/">Kubernetes resource management</a>.</p>
+<p>For JVM workers, account for heap, direct buffers, native memory, thread stacks, and other charged memory. Setting heap equal to the container's entire limit leaves no headroom. A high-memory join may fail because of its build representation, skew, or excess concurrent tasks, even if source files are small.</p>
+<h3 id="autoscaling-resource-isolation">Autoscaling, resource isolation</h3>
+<p><strong>Autoscaling</strong> adjusts replicas, worker capacity, or node capacity based on observed demand. Signals can include CPU, queue depth, broker lag, or task backlog. Choose a signal that tracks the actual bottleneck: a blocked I/O workload can have growing lag and low CPU.</p>
+<p>Scaling has delay from detection, provisioning, startup, state transfer, and cache warmup. Use headroom for bursts, dampen oscillation, and make scale-down safe for in-flight tasks and state. More consumers than available partitions may not add useful concurrency.</p>
+<p><strong>Resource isolation</strong> uses quotas, separate pools, admission control, or placement to limit noisy-neighbor effects. Compute isolation alone does not isolate shared database connections, catalog requests, or storage bandwidth.</p>
+<h3 id="cloud-networking-iam-infrastructure-security">Cloud networking, IAM, infrastructure security</h3>
+<p>Cloud workloads communicate through networks, subnets, routes, firewalls, and sometimes private service endpoints or NAT. Reachability depends on the full path, including name resolution and return traffic. Cross-zone or cross-region placement affects both latency and transfer cost.</p>
+<p><strong>Identity and access management (IAM)</strong> determines who may perform which actions on which resources under specified conditions. Network access does not imply authorization, and authorization does not create a network route.</p>
+<p>Use least-privilege workload identities, short-lived credentials where supported, secret management, encryption, and audit trails. Validate untrusted inputs at service boundaries, parameterize database queries, and avoid logging secrets or sensitive records. Separate read, write, and destructive maintenance permissions according to actual duties.</p>
+<p><strong>Interview check:</strong> A worker cannot read storage. Separate DNS and routing, connection and TLS, authentication, resource authorization, and encryption-key access instead of treating every error as “networking.”</p>
+<h2 id="7-reliability--production-engineering">7. Reliability &amp; Production Engineering</h2>
+<h3 id="high-availability-disaster-recovery">High availability, disaster recovery</h3>
+<p>If one worker fails, you usually want another to take over without interrupting the service. If a deployment corrupts the data or an entire region goes down, you need a way to restore it. Those are the different jobs of <strong>high availability (HA)</strong> and <strong>disaster recovery (DR)</strong>: HA keeps a service usable through expected component failures, often with redundancy and automated failover; DR restores service and data after a larger incident.</p>
+<p>HA and DR address different scopes. An online replica can reproduce a destructive delete, so it does not replace independent historical recovery. Define failure domains, dependencies, capacity after failure, and who can execute the recovery procedure.</p>
+<p><strong>Example:</strong> Multiple workers in one region can survive a worker failure; recovering after the region is unavailable may require another region's data, credentials, encryption keys, catalog metadata, and compute capacity.</p>
+<h3 id="rpo-rto-sla-slo-error-budgets">RPO, RTO, SLA, SLO, error budgets</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Recovery point objective (RPO)</td>
+<td>Maximum acceptable loss of recent data, expressed as a time gap</td>
+<td>Recover to a point no more than five minutes before the incident</td>
+</tr>
+<tr>
+<td>Recovery time objective (RTO)</td>
+<td>Target time to restore the defined service after disruption</td>
+<td>Resume correct ingestion within one hour</td>
+</tr>
+<tr>
+<td>Service level indicator (SLI)</td>
+<td>Measured service behavior</td>
+<td>Fraction of expected order changes available within ten minutes</td>
+</tr>
+<tr>
+<td>Service level objective (SLO)</td>
+<td>Internal target for an SLI over a window</td>
+<td>At least 99.9% of changes meet that freshness target monthly</td>
+</tr>
+<tr>
+<td>Service level agreement (SLA)</td>
+<td>An agreement with consequences for missing commitments</td>
+<td>Contractual service credits</td>
+</tr>
+<tr>
+<td>Error budget</td>
+<td>Allowed unreliability under the SLO</td>
+<td>At a 99.9% success target, 0.1% of eligible events may miss it</td>
+</tr>
+</tbody>
+</table></div>
+<p>For a time-based 99.9% availability objective over 30 days, the budget is 43.2 minutes. An event-based freshness objective instead budgets events; its failures cannot automatically be converted into downtime minutes. Define the denominator, exclusions, window, and observation method. <a href="https://sre.google/sre-book/service-level-objectives/">Google SRE: Service Level Objectives</a>.</p>
+<p>RPO and RTO are objectives, not guarantees established merely by buying replicas. Validate them through recovery exercises, including catching up and verifying correctness.</p>
+<h3 id="replication-failover-backup-and-restore">Replication, failover, backup and restore</h3>
+<p><strong>Replication</strong> maintains additional copies of current data. <strong>Failover</strong> transfers service to a replacement. Promotion must fence the former writer, select an appropriately current copy, and update routing. Asynchronous lag can turn failover into acknowledged-data loss.</p>
+<p>A <strong>backup</strong> preserves recoverable state independently of the live system. Point-in-time recovery often combines a base backup with a complete retained log sequence. Include schemas, catalog state, permissions, configuration, and keys needed to interpret and access the data.</p>
+<p><strong>Restore testing</strong> proves that backups are readable and complete enough to meet the recovery objective. A successful backup job does not prove a working restore. Measure restoration at realistic volume, validate row counts and business invariants, and confirm downstream jobs can resume from compatible positions.</p>
+<h3 id="retry-strategies-exponential-backoff-circuit-breakers">Retry strategies, exponential backoff, circuit breakers</h3>
+<p>Retry transient connection errors, throttling, or documented retryable conflicts under a bounded policy. Validation failures and permanent authorization errors generally need correction rather than repetition. An ambiguous write outcome needs idempotency or status resolution.</p>
+<p><strong>Exponential backoff</strong> increases the delay between attempts up to a cap. <strong>Jitter</strong> randomizes delays to keep clients from retrying in lockstep. Respect service retry guidance and the caller's overall deadline. Avoid independent retry loops at every layer: three attempts at five layers can amplify one request into as many as <code>3^5 = 243</code> attempts.</p>
+<p>A <strong>circuit breaker</strong> temporarily rejects calls to a failing dependency, then permits limited probes before reopening normal traffic. It can reduce cascading failures but needs an intentional policy for queued or rejected data. Bound queues and shed work explicitly when required rather than silently losing records. <a href="https://sre.google/sre-book/handling-overload/">Google SRE: Handling Overload</a>.</p>
+<h3 id="observability-metrics-logs-traces">Observability: metrics, logs, traces</h3>
+<p><strong>Metrics</strong> quantify rates, distributions, and resource use. <strong>Logs</strong> describe discrete events with context. <strong>Traces</strong> follow work across components and show where time is spent. Use stable correlation identifiers while controlling sensitive data and high-cardinality metric labels.</p>
+<p>For a data pipeline, observe both infrastructure and data outcomes:</p>
+<ul>
+<li>Throughput, consumer lag, queue depth, task failures, retry volume, and checkpoint age.</li>
+<li>CPU throttling, memory, spills, disk and network pressure, and connection-pool waits.</li>
+<li>End-to-end freshness, missing or duplicate keys, null rates, schema changes, and reconciliation differences.</li>
+</ul>
+<p>A healthy process can produce incorrect data. Source silence can also produce zero lag while expected business events are missing. Alert on user-visible objectives and correctness symptoms, then use lower-level signals to diagnose causes.</p>
+<h3 id="capacity-planning-cost-optimization">Capacity planning, cost optimization</h3>
+<p>Estimate arrival rate, retained bytes, state growth, peak concurrency, and expected growth. Include replication, indexes, temporary shuffle, compaction headroom, checkpoint storage, and recovery capacity rather than count only raw input bytes.</p>
+<p>If input arrives at <code>λ</code> records/s and processing sustains <code>μ</code>, backlog grows when <code>λ &gt; μ</code>. With existing backlog <code>B</code> and <code>μ &gt; λ</code>, ideal catch-up time is <code>B / (μ - λ)</code>. A service operating exactly at normal arrival capacity cannot clear a failure backlog while new traffic continues.</p>
+<p>Track <strong>cost per successful unit of work</strong>, such as cost per million validated events or per completed report. Smaller compute may run longer; larger compute may waste idle capacity. Reduce scans, unnecessary transfers, small files, redundant recomputation, and idle resources before assuming hardware price alone determines cost.</p>
+<h3 id="data-correctness-reconciliation-recovery">Data correctness, reconciliation, recovery</h3>
+<p><strong>Data correctness</strong> includes valid values, complete expected coverage, uniqueness, consistent relationships, and appropriate ordering and freshness. Define invariants such as “each accepted payment contributes to net revenue once,” including refunds and corrections.</p>
+<p><strong>Reconciliation</strong> compares independent views: source versus target counts, sums by business key or time range, unmatched keys, and source progress. Matching row counts alone can hide one missing and one duplicate record; monetary totals can also cancel unrelated errors.</p>
+<p><strong>Recovery</strong> needs retained input, compatible schemas, deterministic or versioned transformation logic, and safe publication. Backfills should use the same identity and version rules as live processing. Validate staged results before an atomic cutover when supported; coordinate overlapping live changes rather than overwrite them blindly.</p>
+<p><strong>Interview check:</strong> A day of revenue is wrong although every task succeeded. Explain how to locate the affected input range, correct the computation, replay safely, reconcile the result, and publish without double counting.</p>
+</main><footer><a href="#main">Back to top ↑</a></footer></body></html>

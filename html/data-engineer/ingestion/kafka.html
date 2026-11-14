@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>Apache Kafka: Data Engineer Interview Guide</title><link rel="stylesheet" href="../../assets/style.css"></head><body><a class="skip" href="#main">Skip to content</a><header class="site-header"><a href="../../index.html">Interview preparation</a></header><main id="main"><h1 id="apache-kafka-data-engineer-interview-guide">Apache Kafka: Data Engineer Interview Guide</h1>
+<p>When an order is placed, billing, fulfillment, and analytics may all need the event at different speeds. Kafka lets those applications read independently from ordered, replicated logs and revisit retained history. Understanding it starts with a few practical questions: where is ordering guaranteed, who records progress, and what survives when a producer, consumer, or broker fails?</p>
+<p><strong>Reference baseline:</strong> Apache Kafka 4.1 and the official Java clients unless stated otherwise. This is an explicit documentation baseline, not a claim about the latest release. Client libraries and managed services can have different defaults and feature support. Examples are illustrative; sizing requires workload measurements. Kafka 4.x uses KRaft; ZooKeeper belongs to older deployments. <a href="https://kafka.apache.org/41/getting-started/introduction/">Kafka introduction</a>, <a href="https://kafka.apache.org/41/getting-started/upgrade/">upgrade guide</a>.</p>
+<h2 id="contents">Contents</h2>
+<ol>
+<li><a href="#1-architecture--fundamentals">Architecture &amp; Fundamentals</a></li>
+<li><a href="#2-producers">Producers</a></li>
+<li><a href="#3-consumers">Consumers</a></li>
+<li><a href="#4-storage--replication">Storage &amp; Replication</a></li>
+<li><a href="#5-delivery--processing-semantics">Delivery &amp; Processing Semantics</a></li>
+<li><a href="#6-performance--scalability">Performance &amp; Scalability</a></li>
+<li><a href="#7-kafka-ecosystem">Kafka Ecosystem</a></li>
+<li><a href="#8-security--operations">Security &amp; Operations</a></li>
+<li><a href="#9-production--advanced-topics">Production &amp; Advanced Topics</a></li>
+</ol>
+<h2 id="1-architecture--fundamentals">1. Architecture &amp; Fundamentals</h2>
+<h3 id="brokers-topics-partitions-and-replicas">Brokers, topics, partitions, and replicas</h3>
+<p>Follow an order event into Kafka. Its topic gives the stream a name, its partition gives it an ordered position, and replicas keep copies on brokers. Those layers have distinct jobs; separating them makes both scaling and failure behavior easier to reason about.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Concept</th>
+<th>Meaning</th>
+<th>Interview implication</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Broker</td>
+<td>Server that stores partition replicas and serves Kafka requests</td>
+<td>One broker can lead some partitions and follow others</td>
+</tr>
+<tr>
+<td>Topic</td>
+<td>Named event stream, such as <code>orders</code></td>
+<td>Configuration includes retention, cleanup policy, and partition count</td>
+</tr>
+<tr>
+<td>Partition</td>
+<td>Ordered log within a topic</td>
+<td>Ordering and offsets are scoped to a partition</td>
+</tr>
+<tr>
+<td>Replica</td>
+<td>Copy of a partition on another broker</td>
+<td>Replication improves fault tolerance, consuming disk and network capacity</td>
+</tr>
+</tbody>
+</table></div>
+<p>A record typically has a key, value, timestamp, and optional headers. Kafka stores serialized bytes; applications define their meaning. The producer discovers partition leaders through bootstrap brokers, then sends directly to the relevant broker. Bootstrap addresses are discovery endpoints, not a routing layer through which every record passes.</p>
+<pre tabindex="0"><code class="language-text">Producer, key=order_id
+        |
+        v
+Topic: orders
+  P0: broker A (leader) -&gt; brokers B and C (followers)
+  P1: broker B (leader) -&gt; brokers A and C (followers)
+  P2: broker C (leader) -&gt; brokers A and B (followers)
+        |
+        +--&gt; billing group:   consumer 1 owns P0/P1; consumer 2 owns P2
+        +--&gt; analytics group: consumer 3 owns P0/P1/P2
+</code></pre>
+<p>Both groups can read the same records independently. Consuming a record does not remove it. <a href="https://kafka.apache.org/41/getting-started/introduction/">Kafka concepts</a>.</p>
+<h3 id="producers-consumers-and-consumer-groups">Producers, consumers, and consumer groups</h3>
+<p>Producers append records; consumers fetch them. A consumer group identifies a logical subscriber with its own progress. Within an ordinary subscribed consumer group, a partition belongs to one consumer at a time; a consumer can own several partitions. With three partitions and five consumers, at least two consumers have no partitions from that topic. Different groups can each read every partition.</p>
+<p>Group coordination runs on brokers. A group coordinator manages membership and committed offsets; it is distinct from the KRaft controller. Manual partition assignment with <code>assign()</code> bypasses automatic group assignment, so the application owns assignment coordination. This guide describes ordinary consumer groups, rather than share-group consumption.</p>
+<h3 id="leaders-followers-and-isr">Leaders, followers, and ISR</h3>
+<p>Each partition has a leader that accepts writes. Followers fetch the leader's log. The <strong>in-sync replica set (ISR)</strong> contains the leader and followers sufficiently caught up under Kafka's replication rules. ISR membership changes as replicas fail, fall behind, and recover; it is not the same as the configured replica list.</p>
+<p>The controller coordinates partition leadership changes. A partition leader is a data-plane role; the active KRaft controller is a cluster metadata role. They are different responsibilities.</p>
+<h3 id="offsets-retention-and-log-segments">Offsets, retention, and log segments</h3>
+<p>An offset identifies a position within one partition. <code>(topic, partition, offset)</code> identifies a stored record; offset 100 in partition 0 is unrelated to offset 100 in partition 1. A consumer's current position tracks its next fetch position, while its committed offset is its durable restart position.</p>
+<p>Partitions are split into segment files. Retention removes eligible old segments according to time or size policy, independently of consumer commits. Kafka can delete data a slow consumer has never read. Offsets are not renumbered after deletion or compaction, so gaps are normal. <a href="https://kafka.apache.org/41/design/design/">Kafka log design</a>.</p>
+<h3 id="kraft-architecture-and-metadata-quorum">KRaft architecture and metadata quorum</h3>
+<p>KRaft stores cluster metadata in a replicated Raft log. Controller voters elect an active controller; brokers consume metadata updates. Metadata includes topic definitions, partition assignments, and leadership state. User records remain in partition logs, not the metadata log.</p>
+<p>A majority of controller voters must be available to make metadata progress. Three voters tolerate one failure; five tolerate two. Production deployments commonly separate controller and broker roles to isolate resources and failure domains. A quorum outage can leave existing data paths working temporarily, but prevents required metadata changes and failovers. <a href="https://kafka.apache.org/41/operations/kraft/">KRaft operations</a>.</p>
+<p><strong>Interview question:</strong> Does adding replicas increase consumer-group parallelism? No. Partitions determine assignment parallelism; replicas provide redundancy.</p>
+<h2 id="2-producers">2. Producers</h2>
+<h3 id="partitioning-strategies-and-message-keys">Partitioning strategies and message keys</h3>
+<p>If an order is created, paid, and then cancelled, you may need those events processed in sequence. A message key such as <code>order_id</code> gives the producer a way to keep them together. With the default Java behavior, a non-null key is hashed to select a partition; routing stays consistent while the serialized key, partitioning rules, and partition count stay the same.</p>
+<p>For records without keys, modern Java producers use batching-oriented sticky/adaptive partition selection rather than promising strict round-robin distribution. An explicit partition overrides normal selection; custom partitioners can implement application rules. Avoid custom routing unless the default cannot meet the requirement.</p>
+<p>Adding partitions can change the partition chosen for future records of a key. Existing records stay where they are, so ordering across the migration needs a deliberate plan. A dominant key also remains a bottleneck even with many partitions. <a href="https://kafka.apache.org/41/configuration/producer-configs/">Producer configuration</a>, <a href="https://kafka.apache.org/41/operations/basic-kafka-operations/">partition expansion</a>.</p>
+<h3 id="acknowledgments-retries-and-idempotence">Acknowledgments, retries, and idempotence</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Successful send means</th>
+<th>Failure exposure</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>acks=0</code></td>
+<td>Producer does not wait for a broker acknowledgment</td>
+<td>Broker receipt is unknown; broker errors cannot drive reliable retries</td>
+</tr>
+<tr>
+<td><code>acks=1</code></td>
+<td>Leader accepted the record locally</td>
+<td>Leader failure before replication can lose an acknowledged record</td>
+</tr>
+<tr>
+<td><code>acks=all</code></td>
+<td>Required ISR replication completed</td>
+<td>Durability still depends on ISR policy and surviving replicas</td>
+</tr>
+</tbody>
+</table></div>
+<p>With <code>acks=all</code>, <code>min.insync.replicas</code> sets the minimum ISR size required for successful writes. It does not change the acknowledgment rule to “any N replicas.” With replication factor 3, minimum ISR 2, and all three replicas in ISR, the write waits for all three; with only one in ISR, writes fail. <a href="https://kafka.apache.org/41/configuration/broker-configs/">Broker durability configuration</a>.</p>
+<p>A lost acknowledgment creates ambiguity: the broker may have stored a record even though the producer timed out. Retries can then duplicate it. Idempotence uses producer identity and per-partition sequence numbers to suppress duplicates from producer retries. It does not deduplicate two application calls that send the same business event, nor arbitrary replays across producer sessions.</p>
+<p>In the baseline Java client, idempotence defaults to enabled when configurations do not conflict. It requires <code>acks=all</code>, retries enabled, and <code>max.in.flight.requests.per.connection &lt;= 5</code>. Explicit incompatible settings can fail configuration validation. Check asynchronous send results; returning from <code>send()</code> alone does not prove broker acceptance. <a href="https://github.com/apache/kafka/blob/4.1/clients/src/main/java/org/apache/kafka/clients/producer/KafkaProducer.java">Producer guarantees</a>.</p>
+<h3 id="batching-compression-linger-and-buffer-memory">Batching, compression, linger, and buffer memory</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Purpose</th>
+<th>Tradeoff</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>batch.size</code></td>
+<td>Target batch capacity per partition</td>
+<td>Larger batches help throughput when traffic fills them</td>
+</tr>
+<tr>
+<td><code>linger.ms</code></td>
+<td>Wait briefly for more records before sending a batch</td>
+<td>Trades batching delay for fewer requests; Java default became 5 ms in Kafka 4.0</td>
+</tr>
+<tr>
+<td><code>compression.type</code></td>
+<td>Compress record batches, for example with LZ4 or Zstandard</td>
+<td>Saves network/storage at a CPU cost</td>
+</tr>
+<tr>
+<td><code>buffer.memory</code></td>
+<td>Budget for buffered producer records</td>
+<td>Absorbs bursts but cannot fix sustained overload; not a total process-memory cap</td>
+</tr>
+<tr>
+<td><code>max.block.ms</code></td>
+<td>Bound waiting for metadata or buffer allocation during <code>send()</code></td>
+<td>Buffer exhaustion can surface as a caller-side timeout</td>
+</tr>
+<tr>
+<td><code>delivery.timeout.ms</code></td>
+<td>Bound the delivery attempt after <code>send()</code> returns</td>
+<td>Includes batching and retries; must accommodate request timeout plus linger</td>
+</tr>
+</tbody>
+</table></div>
+<p>One broker request can carry batches for multiple partitions. Waiting synchronously after every record or flushing every send limits batching. Compression benefits from repeated values within a batch. <a href="https://github.com/apache/kafka/blob/4.1/clients/src/main/java/org/apache/kafka/clients/producer/ProducerConfig.java">Producer configuration implementation</a>.</p>
+<h3 id="transactional-producers-and-exactly-once-semantics">Transactional producers and exactly-once semantics</h3>
+<p>A transactional producer can atomically commit Kafka writes across partitions and topics, optionally including consumer offsets. Set a stable <code>transactional.id</code> for a logical producer and use the transaction lifecycle. Downstream consumers need <code>isolation.level=read_committed</code> to hide aborted transactional records.</p>
+<p>Transactions make Kafka output and Kafka progress atomic; they do not automatically include an external database write, HTTP call, or email. The application can execute processing again after a failure while still exposing one committed Kafka result. Section 5 explains the processing pattern and its limits.</p>
+<h3 id="ordering-guarantees-and-delivery-failures">Ordering guarantees and delivery failures</h3>
+<p>Kafka provides partition order, not topic-wide order or event-time order. Multiple producers can interleave their writes. Without idempotence, retries with multiple requests in flight can reorder batches if a later batch succeeds before an earlier failed batch is retried.</p>
+<p>Retry transient leader/network errors within a bounded delivery budget. Serialization errors, invalid records, and authorization failures require correction. A timeout can be an uncertain outcome; blindly resending a business operation can duplicate it. Use a stable event ID when application retries must be safe. <a href="https://github.com/apache/kafka/blob/4.1/clients/src/main/java/org/apache/kafka/clients/producer/KafkaProducer.java">Producer API</a>.</p>
+<p><strong>Interview question:</strong> Does <code>acks=all</code> mean every configured replica acknowledged? No. It concerns the ISR, subject to minimum ISR enforcement.</p>
+<h2 id="3-consumers">3. Consumers</h2>
+<h3 id="consumer-groups-and-partition-assignment">Consumer groups and partition assignment</h3>
+<p>Suppose one analytics consumer cannot keep up with the orders topic. Starting another consumer with the same <code>group.id</code> lets the group share partitions, subject to available work and downstream capacity. Membership or partition changes can trigger reassignment. Under the classic protocol, client strategies include Range, RoundRobin, Sticky, and CooperativeSticky: Range can distribute multiple topics unevenly, while sticky strategies try to reduce movement.</p>
+<p>More consumers help only if partitions and downstream capacity allow it. An application can add worker concurrency within a consumer, but then must preserve any required per-partition processing order and commit only completed work.</p>
+<h3 id="automatic-versus-manual-offset-commits">Automatic versus manual offset commits</h3>
+<p>With <code>enable.auto.commit=true</code>, the client periodically commits consumed positions. It has no knowledge of external side effects completing. Handing records to background workers and continuing to poll can commit progress ahead of successful processing.</p>
+<p>For manual commits, disable auto-commit and commit after durable processing. If offsets 40 through 44 are complete, commit <strong>45</strong>, the next offset to read. With concurrent processing, never commit past an unfinished record in that partition. <code>commitSync()</code> waits for success or failure; <code>commitAsync()</code> needs callback error handling and care around overlapping attempts.</p>
+<p>If processing succeeds and the process crashes before committing, records are replayed. If the commit succeeds before processing, a crash can skip work. Handle partition revocation so workers do not keep processing or committing work they no longer own. <a href="https://github.com/apache/kafka/blob/4.1/clients/src/main/java/org/apache/kafka/clients/consumer/KafkaConsumer.java">Consumer API and commit examples</a>.</p>
+<h3 id="rebalancing-eager-cooperative-and-the-newer-protocol">Rebalancing: eager, cooperative, and the newer protocol</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Mechanism</th>
+<th>Assignment behavior</th>
+<th>Operational effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Classic eager rebalance</td>
+<td>Revoke assignments before redistribution</td>
+<td>Group-wide processing interruption</td>
+</tr>
+<tr>
+<td>Classic cooperative rebalance</td>
+<td>Incrementally revoke partitions that must move</td>
+<td>Less interruption; migration requires compatible assignors</td>
+</tr>
+<tr>
+<td>New consumer protocol, KIP-848</td>
+<td>Broker computes assignments and members reconcile incrementally</td>
+<td>Removes the classic global synchronization barrier</td>
+</tr>
+</tbody>
+</table></div>
+<p>KIP-848 became generally available in Kafka 4.0. In the 4.1 Java client, opt in with <code>group.protocol=consumer</code>; it is not the client default. Assignment uses server-side controls, with optional <code>group.remote.assignor</code>, rather than <code>partition.assignment.strategy</code>. CooperativeSticky under <code>classic</code> and the newer <code>consumer</code> protocol are different mechanisms. <a href="https://kafka.apache.org/41/operations/consumer-rebalance-protocol/">Consumer rebalance protocol</a>.</p>
+<h3 id="polling-heartbeats-and-timeouts">Polling, heartbeats, and timeouts</h3>
+<p><code>poll()</code> retrieves records and participates in consumer operation. Heartbeats show membership liveness; they do not prove business processing is making progress.</p>
+<ul>
+<li><code>max.poll.interval.ms</code> limits time between poll calls; long processing can cause loss of ownership even while heartbeats are healthy.</li>
+<li><code>max.poll.records</code> bounds records returned by a poll, helping keep processing within that interval. It does not directly cap network fetch sizes.</li>
+<li>Under <code>classic</code>, <code>heartbeat.interval.ms</code> controls heartbeat cadence and <code>session.timeout.ms</code> controls failure detection.</li>
+<li>Under <code>consumer</code>, broker settings <code>group.consumer.heartbeat.interval.ms</code> and <code>group.consumer.session.timeout.ms</code> control those timings.</li>
+</ul>
+<p>Reduce batch work or use bounded workers before merely increasing timeouts. Longer timeouts delay recovery. The Java consumer is not thread-safe for general concurrent calls; coordinate consumer operations on its owning thread. <a href="https://kafka.apache.org/41/configuration/consumer-configs/">Consumer configuration</a>, <a href="https://github.com/apache/kafka/blob/4.1/clients/src/main/java/org/apache/kafka/clients/consumer/KafkaConsumer.java">consumer threading rules</a>.</p>
+<h3 id="consumer-lag-offset-reset-and-replay">Consumer lag, offset reset, and replay</h3>
+<p>Lag is usually an end-offset minus a consumer position or committed offset; dashboards differ. Offset distance is not always a count of business records because compaction, transactions, and control records introduce gaps. Track lag per partition, its growth rate, and event age. Infrequent commits can make committed-offset lag look worse than processing progress.</p>
+<p><code>auto.offset.reset</code> applies when a valid committed position is unavailable, such as a new group or an offset deleted by retention. <code>earliest</code> starts at retained history, <code>latest</code> at the current end, and <code>none</code> raises an error. It does not rewind a healthy existing group on every restart.</p>
+<p>Replay using a separate group or a coordinated seek/reset of the existing group. Stop its consumers before an administrative offset reset, inspect the proposed offsets, and ensure downstream writes tolerate replay. Deleted history cannot be recovered through an offset reset. <a href="https://kafka.apache.org/41/configuration/consumer-configs/">Consumer configuration</a>.</p>
+<p><strong>Interview question:</strong> Can heartbeats be healthy while rebalances continue? Yes. Processing can exceed <code>max.poll.interval.ms</code> even though the process remains connected.</p>
+<h2 id="4-storage--replication">4. Storage &amp; Replication</h2>
+<h3 id="append-only-logs-segment-files-and-indexes">Append-only logs, segment files, and indexes</h3>
+<p>Kafka can replay an old event because the record remains in a partition log until cleanup makes it eligible for removal. New record batches append to the active segment; older segments can later be retained or cleaned according to policy. Sparse offset indexes point to nearby byte positions, and time indexes help locate offsets by timestamp. A reader scans from that position—these are navigation aids for the log, not indexes over arbitrary payload fields.</p>
+<p>Typical files include <code>.log</code>, <code>.index</code>, and <code>.timeindex</code>. Segment size and roll timing affect file count and retention granularity. “Append-only” describes normal writes; compaction rewrites eligible segments and recovery can truncate divergent tails. <a href="https://kafka.apache.org/41/implementation/">Kafka implementation</a>.</p>
+<h3 id="replication-factor-isr-and-leader-election">Replication factor, ISR, and leader election</h3>
+<p>Replication factor counts all copies, including the leader. Followers replicate independently of application consumers. A slow application consumer increases consumer lag; a slow replica can shrink ISR and weaken availability or durability.</p>
+<p>In the traditional model, clean election chooses a suitable ISR replica. <strong>Version nuance:</strong> Kafka 4.1 enables Eligible Leader Replicas (ELR) by default on new clusters. ELR tracks certain replicas outside the current ISR that remain safe to elect under strict minimum ISR rules. Therefore, “every election outside ISR is unclean” is not universally correct. <a href="https://kafka.apache.org/41/operations/eligible-leader-replicas/">Eligible Leader Replicas</a>.</p>
+<h3 id="high-watermark-last-stable-offset-and-leader-epochs">High watermark, last stable offset, and leader epochs</h3>
+<ul>
+<li><strong>Log end offset (LEO):</strong> next append offset for a particular replica; replicas can have different LEOs.</li>
+<li><strong>High watermark (HW):</strong> boundary below which records are replication-committed and eligible for normal consumer reads. It can trail the leader's LEO.</li>
+<li><strong>Last stable offset (LSO):</strong> for transactional reads, the earlier of HW and the first offset of an open transaction. <code>read_committed</code> consumers read below this boundary and filter aborted records.</li>
+<li><strong>Leader epoch:</strong> generation identifying a partition's leadership history. Epoch information helps replicas detect divergence and truncate inconsistent tails after leadership changes.</li>
+</ul>
+<p>Do not confuse replication commit, transaction commit, and consumer offset commit. They solve different problems. An open transaction can hold back later records in its partition for <code>read_committed</code> readers, even when those later records are not transactional. <a href="https://kafka.apache.org/41/design/design/">Replication design</a>, <a href="https://github.com/apache/kafka/blob/4.1/clients/src/main/java/org/apache/kafka/clients/consumer/KafkaConsumer.java">consumer isolation behavior</a>.</p>
+<h3 id="log-retention-versus-log-compaction">Log retention versus log compaction</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Cleanup policy</th>
+<th>Purpose</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>delete</code></td>
+<td>Remove old eligible segments by time or size</td>
+<td>Keep seven days of click events</td>
+</tr>
+<tr>
+<td><code>compact</code></td>
+<td>Eventually remove superseded values for each key</td>
+<td>Rebuild the latest customer state</td>
+</tr>
+<tr>
+<td><code>compact,delete</code></td>
+<td>Apply both mechanisms</td>
+<td>Maintain a state stream with a bounded history horizon</td>
+</tr>
+</tbody>
+</table></div>
+<p>Compaction is asynchronous, so multiple values for a key can coexist. It preserves offsets and retained record order. A keyed null value is a tombstone marking deletion; tombstones themselves can expire. A rebuilding consumer must catch up within the relevant tombstone retention window to avoid retaining stale state.</p>
+<p><code>retention.bytes</code> is per partition, not a topic-wide budget. Time and size limits apply independently; either can remove eligible data. <code>compact,delete</code> can remove a key's last value through time/size retention, so it is not an unlimited state archive. <a href="https://kafka.apache.org/41/configuration/topic-configs/">Topic cleanup configuration</a>.</p>
+<h3 id="durability-and-unclean-leader-election">Durability and unclean leader election</h3>
+<p>A common durability setup is replication factor 3, minimum ISR 2, and producer <code>acks=all</code>, with replicas spread across failure domains. One unavailable replica can still permit writes; two generally block them. If ISR falls below the minimum, even <code>acks=all</code> cannot make the partition writable by itself.</p>
+<p>Unclean leader election allows a replica without the required safe history to become leader, potentially discarding acknowledged data. It exchanges data safety for availability. Conversely, disabling it can leave a partition unavailable until a safe replica returns.</p>
+<p>Replication is not a backup: deletion, bad events, and bad retention settings can affect every copy. Acknowledgments also do not imply an <code>fsync</code> on every replica for every record; correlated power/storage failures remain a separate durability concern. <a href="https://kafka.apache.org/41/configuration/broker-configs/">Broker replication settings</a>.</p>
+<p><strong>Interview question:</strong> Is compaction immediate deduplication? No. It is background storage cleanup by key, not business-event deduplication before processing.</p>
+<h2 id="5-delivery--processing-semantics">5. Delivery &amp; Processing Semantics</h2>
+<h3 id="at-most-once-at-least-once-and-exactly-once">At-most-once, at-least-once, and exactly-once</h3>
+<p>A producer retry, a Kafka-to-Kafka transformation, and a payment API call involve different failure boundaries. A guarantee about one does not automatically cover the others. Before using terms such as at-least-once or exactly-once, trace the input, durable effect, and acknowledgment across the particular boundary you mean.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Semantics</th>
+<th>Typical processing arrangement</th>
+<th>Crash outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>At-most-once</td>
+<td>Commit input progress before the effect</td>
+<td>Work can be lost; no replay for the committed input</td>
+</tr>
+<tr>
+<td>At-least-once</td>
+<td>Make the effect durable, then commit input progress</td>
+<td>Replay can repeat the effect</td>
+</tr>
+<tr>
+<td>Exactly-once effect</td>
+<td>Atomically couple output with progress, or deduplicate atomically at the destination</td>
+<td>Retried execution does not duplicate the committed effect</td>
+</tr>
+</tbody>
+</table></div>
+<p>Idempotent production addresses retry duplicates in Kafka writes. It does not atomically couple consuming, transforming, and publishing. Kafka transactions supply that coupling for Kafka data and offsets. <a href="https://github.com/apache/kafka/blob/4.1/clients/src/main/java/org/apache/kafka/clients/producer/KafkaProducer.java">Producer transaction API</a>.</p>
+<h3 id="atomic-kafka-processing-with-transactions">Atomic Kafka processing with transactions</h3>
+<p>For a consume-transform-produce application, disable consumer auto-commit and configure a transactional producer. Conceptually:</p>
+<pre tabindex="0"><code class="language-text">Initialize transactional producer once for this process generation.
+Repeat:
+  Poll input records.
+  Begin transaction.
+  Transform and produce output records.
+  Add next input offsets and current consumer group metadata to transaction.
+  Commit transaction.
+On a recoverable abort:
+  Abort as appropriate; return input positions to committed offsets before retry.
+On a fatal error or producer fencing:
+  Stop this producer instance and recover through a controlled restart.
+</code></pre>
+<p>The Java API uses <code>initTransactions()</code>, <code>beginTransaction()</code>, <code>sendOffsetsToTransaction(...)</code>, and <code>commitTransaction()</code>. Do not separately commit the same input offsets outside that transaction. Aborting does <strong>not</strong> automatically rewind the consumer's in-memory position. Recreate the consumer or explicitly seek to committed positions before reprocessing. Readers use <code>read_committed</code>.</p>
+<p>This guarantees committed Kafka effects within the transaction boundary. Multiple output partitions do not become one globally ordered stream, and a consumer poll is not a cross-partition atomic snapshot. <a href="https://github.com/apache/kafka/blob/4.1/clients/src/main/java/org/apache/kafka/clients/producer/KafkaProducer.java">Transactional producer</a>, <a href="https://kafka.apache.org/41/design/design/">Kafka delivery semantics</a>.</p>
+<h3 id="external-outputs-duplicates-and-deduplication">External outputs, duplicates, and deduplication</h3>
+<p>For database sinks, use a unique event ID and atomically insert that ID with the business update in one database transaction. On replay, a uniqueness conflict can suppress the repeated effect. Alternatively, store input offsets with output in the destination transaction and make that store authoritative for recovery.</p>
+<p>An upsert is safe only if its semantics match replay: setting a versioned balance can be idempotent; incrementing a balance twice is not. A repeated older update can overwrite newer state unless version checks prevent it. Deduplication state needs a retention policy covering the supported replay horizon.</p>
+<p>For application-to-Kafka dual writes, a transactional outbox writes the business change and outbox row in the same database transaction; CDC publishes the row. It closes the database/Kafka dual-write gap, while downstream consumers still need duplicate handling. <a href="https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html">Debezium outbox pattern</a>.</p>
+<h3 id="ordering-retry-patterns-and-dead-letter-queues">Ordering, retry patterns, and dead-letter queues</h3>
+<p>Immediate retries preserve partition processing order but block later records. Retry topics let later records continue, so they can break per-key order when a failed event returns later. Kafka does not inherently schedule arbitrary delayed delivery; a retry consumer or framework must enforce delay.</p>
+<p>A dead-letter queue (DLQ) holds events that exceeded a deliberate retry policy or cannot be processed. Publish the failed event durably before committing past it. Kafka transactions can couple DLQ publication with the source offset; without that coupling, handle possible duplicate DLQ entries. A DLQ needs ownership, monitoring, and a safe redrive process.</p>
+<p><strong>Interview question:</strong> Does Kafka exactly-once mean a payment API is called once? No. Use a payment idempotency key or another destination-supported atomic mechanism.</p>
+<h2 id="6-performance--scalability">6. Performance &amp; Scalability</h2>
+<h3 id="partition-count-throughput-and-parallelism">Partition count, throughput, and parallelism</h3>
+<p>If consumers need more parallel work, additional partitions can provide independent appends and assignments. They also add metadata, files, replication work, and recovery overhead. Estimate the useful count from measured per-partition throughput and consumer processing capacity, then validate how the system behaves during failure.</p>
+<p>For example, if one consumer can durably process 5,000 records/second and input is 30,000 records/second, at least six equally loaded processing slots are needed before headroom. A single hot key can invalidate this estimate. Increasing partition count changes future key routing and cannot be reversed in place; adding brokers alone does not automatically move all existing partitions. <a href="https://kafka.apache.org/41/operations/basic-kafka-operations/">Partition operations</a>.</p>
+<h3 id="producer-batching-compression-and-tuning">Producer batching, compression, and tuning</h3>
+<p>Measure record size, records per batch, compression ratio, request latency, retries, and buffer exhaustion. Improve batching and compression before changing durability settings. Large batches help throughput only if traffic fills them or acceptable linger permits accumulation. Excessive partitions per producer can spread low traffic across many tiny batches.</p>
+<p>Tune against an end-to-end latency objective, not the lowest possible producer latency alone. A little batching delay can reduce broker load enough to improve overall tail latency. <a href="https://github.com/apache/kafka/blob/4.1/clients/src/main/java/org/apache/kafka/clients/producer/ProducerConfig.java">Producer configuration</a>.</p>
+<h3 id="consumer-fetch-optimization">Consumer fetch optimization</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fetch.min.bytes</code></td>
+<td>Prefer larger responses before returning; improves efficiency at low traffic at a latency cost</td>
+</tr>
+<tr>
+<td><code>fetch.max.wait.ms</code></td>
+<td>Bound broker waiting when the minimum bytes are unavailable</td>
+</tr>
+<tr>
+<td><code>fetch.max.bytes</code></td>
+<td>Target upper bound for a fetch response</td>
+</tr>
+<tr>
+<td><code>max.partition.fetch.bytes</code></td>
+<td>Target upper bound per partition in a fetch</td>
+</tr>
+<tr>
+<td><code>max.poll.records</code></td>
+<td>Bound records handed to the application per poll</td>
+</tr>
+</tbody>
+</table></div>
+<p>Fetch limits are not absolute process-memory caps: Kafka can return an oversized first record batch to make progress, and clients may have multiple fetches and decompressed objects in memory. Increase fetch sizes only when network request overhead is the bottleneck. <a href="https://kafka.apache.org/41/configuration/consumer-configs/">Consumer fetch settings</a>.</p>
+<h3 id="broker-disk-io-page-cache-and-network">Broker disk I/O, page cache, and network</h3>
+<p>Sequential appends, batched requests, and the operating system page cache are central to Kafka performance. Recent records can often be served from cache. Historical replay can force disk reads and compete with normal traffic; replication and compaction also consume I/O. Reserve memory for page cache rather than assigning all RAM to JVM heap.</p>
+<p>Network sizing must include replication and every subscribing group's reads. As a rough local-storage estimate, <code>stored bytes ≈ stored ingress bytes/sec × retention seconds × replication factor</code>, before indexes, temporary copies, and headroom. Compression, compaction, and tiered storage alter the estimate. <a href="https://kafka.apache.org/41/design/design/">Kafka efficiency design</a>.</p>
+<h3 id="hot-partitions-and-partition-reassignment">Hot partitions and partition reassignment</h3>
+<p>A hot partition can come from skewed keys, oversized records, or unusually expensive processing. Inspect per-partition traffic and lag before scaling the entire group. Salting a key can distribute load but sacrifices straightforward per-key ordering and may require a later aggregation step.</p>
+<p>Reassignment moves partition replicas between brokers; it does not split a hot key or repartition the records. Throttle migration, preserve rack/zone placement, monitor replica catch-up, and remove temporary throttles afterward. Balance load by bytes and traffic, not partition count alone. <a href="https://kafka.apache.org/41/operations/basic-kafka-operations/">Replica reassignment</a>.</p>
+<p><strong>Interview question:</strong> Why did doubling consumers not improve throughput? Check partition ownership, key skew, broker limits, and downstream capacity before adding more instances.</p>
+<h2 id="7-kafka-ecosystem">7. Kafka Ecosystem</h2>
+<h3 id="kafka-connect-sources-sinks-workers-and-tasks">Kafka Connect: sources, sinks, workers, and tasks</h3>
+<p>Moving records between Kafka and another system does not always need a custom consumer application. <strong>Kafka Connect</strong> runs connectors that integrate with external systems. A connector defines configuration and divides the work; its <strong>tasks</strong> perform the transfer, and <strong>workers</strong> host those connectors and tasks. Keeping those roles separate helps explain what can actually run in parallel.</p>
+<p>Distributed workers coordinate and redistribute tasks on failure. <code>tasks.max</code> is an upper bound, not a promise of that many useful tasks: source parallelism depends on connector capabilities, and sink parallelism is constrained by input partitions. Distributed Connect persists configuration, status, and source progress in internal Kafka topics.</p>
+<p>Converters handle serialization; single message transforms (SMTs) make small per-record changes. Connect is not a general join engine. Exactly-once support depends on the connector and destination; framework support alone does not make every source or sink exactly-once. <a href="https://kafka.apache.org/41/kafka-connect/user-guide/">Connect user guide</a>, <a href="https://kafka.apache.org/41/configuration/kafka-connect-configs/">source exactly-once configuration</a>.</p>
+<h3 id="kafka-streams-state-stores-windowing-and-joins">Kafka Streams: state stores, windowing, and joins</h3>
+<p>Kafka Streams is a Java library embedded in applications, not a separate broker service. <code>KStream</code> models events; <code>KTable</code> models keyed updates to a table. Local state stores hold aggregates and join state. Changelog topics permit state restoration; standby replicas can reduce recovery time. <a href="https://kafka.apache.org/41/streams/developer-guide/running-app/">Streams recovery</a>.</p>
+<p>Window types include tumbling (fixed, non-overlapping), hopping (fixed, overlapping), sliding (event-relative), and session (activity separated by inactivity gaps). Event-time processing uses record timestamps; grace periods define allowed lateness relative to stream time. Wall-clock waiting alone does not necessarily advance stream time.</p>
+<p>A stream-stream join matches events by key within a time window; a stream-table join enriches events from table state. Normal key joins require compatible key partitioning and partition counts; some operations create repartition topics. Global tables and foreign-key joins have different arrangements. State size depends on key cardinality, window retention, and lateness. Use <code>processing.guarantee=exactly_once_v2</code> for supported transactional Streams processing. <a href="https://kafka.apache.org/41/streams/developer-guide/dsl-api/">Streams DSL</a>.</p>
+<h3 id="schema-registry-avro-protobuf-and-json-schema">Schema Registry: Avro, Protobuf, and JSON Schema</h3>
+<p>Schema Registry is an ecosystem component, not a built-in Kafka broker schema validator. It stores schema versions under subjects and checks configured compatibility. Serializers usually include a schema identifier with encoded data; compatible deserializers resolve the writer schema.</p>
+<ul>
+<li><strong>Avro:</strong> compact binary encoding with writer/reader schema resolution; defaults matter for evolution.</li>
+<li><strong>Protobuf:</strong> binary messages with numbered fields; avoid reusing removed field numbers.</li>
+<li><strong>JSON Schema:</strong> defines constraints for JSON values; JSON text alone does not enforce a schema.</li>
+</ul>
+<p><strong>Backward</strong> compatibility lets new readers read older data. <strong>Forward</strong> lets old readers read newer data. <strong>Full</strong> requires both. Transitive modes check the relevant complete version history rather than only the previous schema. Compatibility rules differ by format; compatible structure does not guarantee compatible business meaning. Coordinate rollout order with the chosen mode. <a href="https://docs.confluent.io/platform/current/schema-registry/fundamentals/schema-evolution.html">Schema evolution</a>.</p>
+<h3 id="cdc-with-debezium">CDC with Debezium</h3>
+<p>Debezium commonly runs as Kafka Connect source connectors reading database change logs, such as MySQL binlogs or PostgreSQL logical replication. A typical pipeline takes an initial snapshot and then streams changes from tracked source positions. Events can include before/after values, operation type, source metadata, and transaction information.</p>
+<p>Monitor connector lag and source-log retention together: losing the required database log position can force resnapshotting. PostgreSQL replication slots can retain WAL and consume database disk when capture falls behind. Handle deletes, snapshot overlap/recovery, schema changes, and duplicates explicitly. Ordering is not automatically global across tables/topics. <a href="https://debezium.io/documentation/reference/stable/architecture.html">Debezium architecture</a>, <a href="https://debezium.io/documentation/reference/stable/connectors/postgresql.html">PostgreSQL connector</a>.</p>
+<h3 id="kafka-versus-traditional-message-queues">Kafka versus traditional message queues</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>Ordinary Kafka consumer groups</th>
+<th>Typical work queue</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Progress</td>
+<td>Per-partition offset position</td>
+<td>Per-message acknowledgment</td>
+</tr>
+<tr>
+<td>Retention</td>
+<td>Independent of consumption</td>
+<td>Acknowledged messages commonly leave the queue</td>
+</tr>
+<tr>
+<td>Replay</td>
+<td>Read retained offsets again</td>
+<td>Often requires separate storage or redrive facilities</td>
+</tr>
+<tr>
+<td>Fan-out</td>
+<td>Separate groups read independently</td>
+<td>Separate queues/bindings often implement fan-out</td>
+</tr>
+<tr>
+<td>Scheduling</td>
+<td>Partition ownership and ordered logs</td>
+<td>Per-message distribution, priorities, or delays may be native</td>
+</tr>
+</tbody>
+</table></div>
+<p>Choose according to required replay, ordering, throughput, routing, and task scheduling. Products overlap; neither category universally replaces the other.</p>
+<p><strong>Interview question:</strong> Is Schema Registry enough to prevent all bad events? No. Producers can bypass its serializers, and schema checks do not validate every business rule.</p>
+<h2 id="8-security--operations">8. Security &amp; Operations</h2>
+<h3 id="tls-sasl-acls-authentication-and-authorization">TLS, SASL, ACLs, authentication, and authorization</h3>
+<p>A client that reaches a Kafka listener still needs to prove who it is and receive permission for the operation. <strong>Authentication</strong> establishes identity; <strong>authorization</strong> controls actions. TLS encrypts connections and can authenticate clients with mutual TLS. SASL supports mechanisms such as SCRAM, Kerberos, and OAuth-based authentication, but SASL alone does not encrypt transport; combine it with TLS as appropriate.</p>
+<p>ACLs grant operations on resources such as topics, groups, and transactional IDs. A consumer needs topic and group access; a transactional producer also needs appropriate transaction permissions. Use separate service identities and least privilege. Secure inter-broker and controller communication as well as client listeners.</p>
+<p>Clients discover broker addresses through metadata: reaching a bootstrap endpoint is insufficient if <code>advertised.listeners</code> returns unreachable names or TLS certificates do not match. Protect Connect REST endpoints, schema services, secrets, and monitoring endpoints too. <a href="https://kafka.apache.org/41/security/">Kafka security</a>.</p>
+<h3 id="kraft-quorum-management-and-broker-failures">KRaft quorum management and broker failures</h3>
+<p>Monitor controller leadership, quorum replication lag, and voter availability. Kafka 4.1 supports migration from static to dynamic controller membership with the appropriate feature level. Static configuration uses <code>controller.quorum.voters</code>; dynamic discovery uses <code>controller.quorum.bootstrap.servers</code>. Check the actual quorum mode and feature versions before changing membership.</p>
+<p>For a dynamic quorum, let a new controller catch up before adding it as a voter; preserve majority availability during removals and maintenance. Never reformat a live node's storage as a routine failure fix. <a href="https://kafka.apache.org/41/operations/kraft/">KRaft membership management</a>.</p>
+<p>For broker failure, establish whether partitions have safe leaders and sufficient ISR, inspect disk/network faults, and restore the broker or replace replicas deliberately. Avoid restarting additional brokers while replication health is degraded.</p>
+<h3 id="monitoring-lag-isr-and-under-replicated-partitions">Monitoring: lag, ISR, and under-replicated partitions</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>What it tells you</th>
+<th>First investigation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Per-partition lag and event age</td>
+<td>Processing delay</td>
+<td>Hot key, processing time, sink latency, recent deployment</td>
+</tr>
+<tr>
+<td>Under-replicated partitions</td>
+<td>ISR smaller than assigned replica set</td>
+<td>Failed broker, follower I/O, network, reassignment</td>
+</tr>
+<tr>
+<td>Under-min-ISR partitions</td>
+<td>Durability threshold cannot currently be met</td>
+<td>Write failures and which replicas are unavailable</td>
+</tr>
+<tr>
+<td>Offline partitions</td>
+<td>No available leader</td>
+<td>Safe replica availability and controller health</td>
+</tr>
+<tr>
+<td>ISR shrink/expand rate</td>
+<td>Replica instability</td>
+<td>Disk stalls, network jitter, overloaded brokers</td>
+</tr>
+<tr>
+<td>Request latency, errors, throttling</td>
+<td>Client/broker pressure</td>
+<td>Quotas, retries, request queues, disk/network saturation</td>
+</tr>
+<tr>
+<td>Rebalance rate and duration</td>
+<td>Assignment churn</td>
+<td>Poll overruns, restarts, membership instability</td>
+</tr>
+<tr>
+<td>Disk free space and growth</td>
+<td>Time until capacity exhaustion</td>
+<td>Retention, compaction backlog, ingress, replica movement</td>
+</tr>
+</tbody>
+</table></div>
+<p>Alert on sustained symptoms and service impact; a short under-replication spike during planned movement differs from offline partitions. <a href="https://kafka.apache.org/41/operations/monitoring/">Kafka monitoring</a>.</p>
+<h3 id="rolling-upgrades-and-partition-reassignment">Rolling upgrades and partition reassignment</h3>
+<p>Follow the exact source-to-target upgrade path, client/JVM compatibility requirements, and release notes. For KRaft, separate installing binaries from finalizing metadata/features. Restart nodes incrementally, preserve controller majority and required partition replication, and verify health before continuing. Feature finalization can restrict downgrade options.</p>
+<p>Reassignment is a data-copy operation with temporary capacity costs. Plan free disk and network headroom, rate-limit movement, and verify completion. A cluster with no failure headroom is not safely maintained just because the upgrade is called “rolling.” <a href="https://kafka.apache.org/41/getting-started/upgrade/">Upgrade guide</a>, <a href="https://kafka.apache.org/41/operations/basic-kafka-operations/">reassignment operations</a>.</p>
+<h3 id="disaster-recovery-and-multi-cluster-replication">Disaster recovery and multi-cluster replication</h3>
+<p>MirrorMaker 2 uses Connect-based components to copy data and maintain offset translation/checkpoints between clusters. Cross-cluster replication is commonly asynchronous, so local acknowledgment does not imply remote durability. Target offsets can differ from source offsets; do not copy numeric positions blindly.</p>
+<p>Define recovery point objective (acceptable data loss) and recovery time objective (acceptable outage). Exercise failover and failback, offset translation, duplicate handling, and prevention of simultaneous conflicting writers. Recover schemas, identities, permissions, connector configuration, and applications alongside records. Independent backups are needed when deletion or corruption must not propagate to every recovery copy. <a href="https://kafka.apache.org/41/operations/geo-replication-cross-cluster-data-mirroring/">Kafka geo-replication</a>.</p>
+<p><strong>Interview question:</strong> Is replication factor 3 a disaster recovery strategy? It covers some local failures; regional loss and logical deletion require additional design.</p>
+<h2 id="9-production--advanced-topics">9. Production &amp; Advanced Topics</h2>
+<h3 id="rebalancing-storms-and-static-membership">Rebalancing storms and static membership</h3>
+<p>A consumer group may have enough capacity on paper yet spend much of its time stopping and redistributing partitions. That is a <strong>rebalance storm</strong>. Crashes, rolling deployments, unstable networks, coordinator pressure, and batches that exceed the poll interval can all contribute. Match rebalance timestamps to processing duration and deployment events before changing timeouts.</p>
+<p>Static membership uses a stable, unique <code>group.instance.id</code> per logical consumer instance. It can reduce reassignment during short restarts, but duplicates are fenced and failed members can take longer to replace. It does not prevent all rebalances. Cooperative assignment or the newer consumer protocol reduces movement/interruption but does not fix an overloaded consumer. <a href="https://kafka.apache.org/41/configuration/consumer-configs/">Static membership configuration</a>, <a href="https://kafka.apache.org/41/operations/consumer-rebalance-protocol/">rebalance protocol</a>.</p>
+<h3 id="backpressure-and-slow-consumers">Backpressure and slow consumers</h3>
+<p>Use bounded work queues and pause assigned partitions when workers or the sink are saturated, while continuing the consumer operations needed to retain membership. Resume after capacity recovers. Pausing does not extend Kafka retention, and already fetched records still consume memory.</p>
+<p>For each partition, track a contiguous completed offset boundary. Do not commit the highest completed offset while an earlier record is still running. Scale only if partitions and sink capacity support it. If retained backlog is 1,000,000 records, arrivals are 10,000/sec, and processing is 12,000/sec, catch-up takes roughly <code>1,000,000 / (12,000 - 10,000) = 500 seconds</code>, assuming steady rates. Processing equal to ingress never clears the backlog.</p>
+<h3 id="poison-messages-retry-topics-and-dlq">Poison messages, retry topics, and DLQ</h3>
+<p>A poison message fails repeatedly because of bad bytes, unsupported schema, invalid data, or deterministic application behavior. Separate those failures from transient dependencies. Deserialization can fail before the normal processing loop sees a record, so recovery must preserve the original bytes and exact source position.</p>
+<p>Bound retries and use backoff with jitter. Capture source topic/partition/offset, event ID, error category, and attempt history in retry or DLQ records. Restrict access if payloads contain sensitive data. Do not commit past a failed record until its required effect or durable handoff succeeds. Redrive with deduplication and an explicit ordering policy; moving one event aside permits later events to overtake it.</p>
+<h3 id="transaction-recovery-and-fencing">Transaction recovery and fencing</h3>
+<p>The transaction coordinator persists transaction state in Kafka's internal transaction topic and recovers that state after failure. A stable <code>transactional.id</code> lets a replacement producer initialize recovery and fence an obsolete producer generation. Each concurrently active logical producer needs its own transactional identity.</p>
+<p>Fencing prevents a stale “zombie” instance from continuing writes under an identity now owned by its replacement. Treat producer fencing as fatal for that producer instance. Do not endlessly retry it. Long-running transactions can time out and delay <code>read_committed</code> visibility, so bound transaction duration and investigate processing stalls. <a href="https://github.com/apache/kafka/blob/4.1/clients/src/main/java/org/apache/kafka/clients/producer/KafkaProducer.java">Producer transaction lifecycle</a>.</p>
+<h3 id="large-messages-and-retention-misconfiguration">Large messages and retention misconfiguration</h3>
+<p>Large records stress producer buffers, request limits, replication, consumer memory, and tail latency. If required, align producer <code>max.request.size</code>, broker/topic batch limits such as <code>message.max.bytes</code>/<code>max.message.bytes</code>, and follower/consumer fetch settings. These limits apply at different batch/request boundaries and sometimes before versus after compression; do not assume one universal message-size setting.</p>
+<p>For large objects, consider storing an immutable object externally and publishing its reference, checksum, and metadata. Then manage authorization, object lifetime, and the consistency of object publication with the event. Chunking instead requires explicit reassembly and missing-chunk handling.</p>
+<p>Retention errors can delete unread data or fill disks. Check effective topic overrides, time units, ingress growth, per-partition byte limits, and segment/cleaner behavior. Committed offsets do not protect data from retention, and increasing retention afterward cannot restore deleted records. Size retention for outage plus catch-up time with margin. <a href="https://kafka.apache.org/41/configuration/topic-configs/">Topic limits and retention</a>, <a href="https://kafka.apache.org/41/configuration/producer-configs/">producer limits</a>.</p>
+<h3 id="kafka-on-kubernetes-msk-and-confluent-cloud">Kafka on Kubernetes, MSK, and Confluent Cloud</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Deployment</th>
+<th>Main benefit</th>
+<th>Responsibilities that remain</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kafka on Kubernetes</td>
+<td>Declarative operations, often through an operator such as Strimzi</td>
+<td>Persistent volume lifecycle/performance, stable identity, zone placement, disruption control, upgrades, recovery</td>
+</tr>
+<tr>
+<td>Amazon MSK</td>
+<td>AWS-managed Kafka infrastructure</td>
+<td>Client networking/authentication, topic and application design, lag, capacity choices, service-specific limits</td>
+</tr>
+<tr>
+<td>Confluent Cloud</td>
+<td>Managed streaming service with ecosystem integrations</td>
+<td>Keys/schemas, client behavior, access policies, quotas/costs, retention and recovery design</td>
+</tr>
+</tbody>
+</table></div>
+<p>On Kubernetes, spread replicas across nodes/zones, preserve controller quorum, and plan storage attachment and replacement. Pod recreation is not data recovery, and a disruption budget only governs supported voluntary disruptions.</p>
+<p>For MSK, distinguish AWS control-plane permissions from Kafka data-plane permissions. MSK IAM access control, SASL/SCRAM, and mutual TLS have different policy requirements and support constraints. For either managed service, verify the selected service tier's limits and supported Kafka/client features rather than assuming every broker setting is exposed. <a href="https://strimzi.io/docs/operators/latest/deploying">Strimzi deployment guidance</a>, <a href="https://docs.aws.amazon.com/msk/latest/developerguide/kafka-actions.html">MSK IAM action semantics</a>, <a href="https://docs.confluent.io/cloud/current/overview.html">Confluent Cloud overview</a>.</p>
+<p><strong>Interview exercise:</strong> Design an orders pipeline from a transactional database to Kafka and a warehouse. Explain the CDC/outbox boundary, key choice, schema evolution, partition sizing, offset commits, destination deduplication, retry ordering, retention budget, and regional recovery. For every claimed guarantee, name the failure it handles and the system boundary it covers.</p>
+</main><footer><a href="#main">Back to top ↑</a></footer></body></html>

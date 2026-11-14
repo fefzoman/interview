@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>Data Engineer Interview Preparation</title><link rel="stylesheet" href="../assets/style.css"></head><body><a class="skip" href="#main">Skip to content</a><header class="site-header"><a href="../index.html">Interview preparation</a></header><main id="main"><h1 id="data-engineer-interview-preparation">Data Engineer Interview Preparation</h1>
+<p>Interview guides grouped by subject. Start with foundations, then follow the topic tree below. Choose cloud and platform guides to match your target role; study AI when relevant to the interview.</p>
+<h2 id="topic-tree">Topic tree</h2>
+<ul>
+<li><strong>foundations/</strong>
+<ul>
+<li><a href="foundations/core.html">Core engineering concepts</a></li>
+<li><a href="foundations/python.html">Python</a></li>
+<li><a href="foundations/sql.html">SQL</a></li>
+<li><a href="foundations/database.html">Database engine internals</a></li>
+</ul>
+</li>
+<li><strong>ingestion/</strong>
+<ul>
+<li><a href="ingestion/ingestion.html">Data ingestion patterns</a></li>
+<li><a href="ingestion/replication.html">Replication and CDC</a></li>
+<li><a href="ingestion/kafka.html">Kafka</a></li>
+</ul>
+</li>
+<li><strong>processing/</strong>
+<ul>
+<li><a href="processing/spark.html">Spark</a></li>
+<li><a href="processing/flink.html">Flink and stream processing</a></li>
+</ul>
+</li>
+<li><strong>storage-and-modeling/</strong>
+<ul>
+<li><a href="storage-and-modeling/dwh.html">Data warehousing and modeling</a></li>
+<li><a href="storage-and-modeling/iceberg.html">Iceberg</a></li>
+<li><a href="storage-and-modeling/delta-lakehouse.html">Delta Lakehouse</a></li>
+<li><a href="storage-and-modeling/clickhouse.html">ClickHouse</a></li>
+<li><a href="storage-and-modeling/duckdb.html">DuckDB</a></li>
+<li><a href="storage-and-modeling/mongodb.html">MongoDB</a></li>
+<li><a href="storage-and-modeling/semantic-layer.html">Semantic layer and metrics</a></li>
+</ul>
+</li>
+<li><strong>pipelines/</strong>
+<ul>
+<li><a href="pipelines/airflow.html">Airflow orchestration</a></li>
+<li><a href="pipelines/dbt.html">dbt transformations</a></li>
+</ul>
+</li>
+<li><strong>quality-and-governance/</strong>
+<ul>
+<li><a href="quality-and-governance/data-contracts.html">Data contracts and schemas</a></li>
+<li><a href="quality-and-governance/data-quality.html">Data quality and observability</a></li>
+<li><a href="quality-and-governance/testing.html">Data platform testing</a></li>
+<li><a href="quality-and-governance/governance.html">Governance and security</a></li>
+</ul>
+</li>
+<li><strong>cloud-and-platforms/</strong>
+<ul>
+<li><a href="cloud-and-platforms/aws.html">AWS</a></li>
+<li><a href="cloud-and-platforms/gcp.html">GCP</a></li>
+<li><a href="cloud-and-platforms/databricks.html">Databricks</a></li>
+<li><a href="cloud-and-platforms/snowflake.html">Snowflake</a></li>
+</ul>
+</li>
+<li><strong>system-design/</strong>
+<ul>
+<li><a href="system-design/data-platform-system-design.html">Data platform system design</a></li>
+<li><a href="system-design/data-enterprise-architect.html">Data / Enterprise Architect</a></li>
+<li><a href="system-design/finops.html">Cost engineering and FinOps</a></li>
+</ul>
+</li>
+<li><strong>ai/</strong>
+<ul>
+<li><a href="ai/ai.html">AI data engineering</a></li>
+</ul>
+</li>
+</ul>
+<h2 id="where-to-review-each-concept">Where to review each concept</h2>
+<p>Read shared concepts in the main guide below, then use product guides for implementation and failure scenarios. A related topic appearing in a product guide applies the concept to that system; it does not need a second full introduction.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Concept</th>
+<th>Main guide</th>
+<th>Continue with</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Distributed systems, cross-system transactions, storage, performance, and reliability</td>
+<td><a href="foundations/core.html">Core engineering</a></td>
+<td>Spark, Flink, Kafka, and system design</td>
+</tr>
+<tr>
+<td>Storage engines, indexes, WAL, ACID, MVCC, isolation, query planning, and execution</td>
+<td><a href="foundations/database.html">Database internals</a></td>
+<td>SQL and database-specific guides</td>
+</tr>
+<tr>
+<td>Python language, runtime, concurrency, and Python testing</td>
+<td><a href="foundations/python.html">Python</a></td>
+<td>Pipeline implementation examples</td>
+</tr>
+<tr>
+<td>SQL semantics, analytical queries, query rewrites, and transaction statements</td>
+<td><a href="foundations/sql.html">SQL</a></td>
+<td>dbt and warehouse-specific SQL</td>
+</tr>
+<tr>
+<td>API/file extraction, cursors, retries, ingestion identity, and replay</td>
+<td><a href="ingestion/ingestion.html">Ingestion</a></td>
+<td>Replication for database CDC; Kafka for broker behavior</td>
+</tr>
+<tr>
+<td>Database CDC, snapshot handoff, source positions, replication lag, and cutover</td>
+<td><a href="ingestion/replication.html">Replication</a></td>
+<td>Source database and target platform guides</td>
+</tr>
+<tr>
+<td>Warehouse architecture, grain, facts, dimensions, and historical modeling</td>
+<td><a href="storage-and-modeling/dwh.html">Data warehousing</a></td>
+<td>dbt, Iceberg, and platform guides</td>
+</tr>
+<tr>
+<td>Metric definitions, aggregation, semantic joins, and MetricFlow</td>
+<td><a href="storage-and-modeling/semantic-layer.html">Semantic layer</a></td>
+<td>Warehouse models that supply the metrics</td>
+</tr>
+<tr>
+<td>Schema formats, registries, compatibility, evolution, and contract tests</td>
+<td><a href="quality-and-governance/data-contracts.html">Data contracts</a></td>
+<td>Governance for approvals; testing for pipeline validation</td>
+</tr>
+<tr>
+<td>Quality dimensions, monitoring, reconciliation, publication gates, and lineage tools</td>
+<td><a href="quality-and-governance/data-quality.html">Data quality</a></td>
+<td>dbt for dbt test syntax; testing for fixtures and failure injection</td>
+</tr>
+<tr>
+<td>Test levels, fixtures, replay verification, checksums, load tests, and failure injection</td>
+<td><a href="quality-and-governance/testing.html">Platform testing</a></td>
+<td>Python and dbt for tool-specific test implementation</td>
+</tr>
+<tr>
+<td>Catalogs, ownership, lineage concepts, access, privacy, retention, and audits</td>
+<td><a href="quality-and-governance/governance.html">Governance</a></td>
+<td>Cloud and platform guides for enforcement</td>
+</tr>
+<tr>
+<td>Cost models, sizing economics, budgets, and cost attribution</td>
+<td><a href="system-design/finops.html">FinOps</a></td>
+<td>Platform-specific resource and query costs</td>
+</tr>
+<tr>
+<td>Requirements, capacity estimates, component choices, and end-to-end failure handling</td>
+<td><a href="system-design/data-platform-system-design.html">System design</a></td>
+<td>The worked design after recalling the component guides</td>
+</tr>
+<tr>
+<td>Enterprise frameworks, MDM, domain ownership, architecture evaluation, and technology strategy</td>
+<td><a href="system-design/data-enterprise-architect.html">Data / Enterprise Architect</a></td>
+<td>Governance, data contracts, semantic modeling, system design, and FinOps</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="recall-flow-before-an-interview">Recall flow before an interview</h2>
+<p>Follow one dataset from source to consumer. At each step, recall the concepts without opening the guide, explain a trade-off and a failure scenario, then review only what you missed.</p>
+<ol>
+<li><strong>Foundations:</strong> solve a SQL query and a short Python task; recall joins, window functions, indexes, transactions, and distributed systems basics.</li>
+<li><strong>Ingestion:</strong> explain batch, streaming, and CDC; trace offsets, retries, deduplication, schema changes, and replay.</li>
+<li><strong>Processing:</strong> walk through a Spark or Flink job; recall partitioning, shuffles, skew, state, watermarks, and recovery.</li>
+<li><strong>Storage and modeling:</strong> choose a warehouse or lakehouse layout; explain grain, facts and dimensions, partitioning, table formats, and query performance.</li>
+<li><strong>Pipelines:</strong> connect ingestion, transformation, and serving; explain dependencies, incremental runs, idempotency, backfills, and orchestration.</li>
+<li><strong>Quality and governance:</strong> explain how you validate results, detect failures, enforce contracts, trace lineage, and protect sensitive data.</li>
+<li><strong>Cloud and platforms:</strong> map the flow to the stack in the job description; recall service choices, operational limits, and cost drivers. Review AI topics if the role requires them.</li>
+<li><strong>System design:</strong> sketch the complete flow from memory; state volume, freshness, reliability, and cost requirements, then defend your choices.</li>
+<li><strong>Final recall:</strong> revisit the gaps you noted and rehearse project examples covering a design decision, a production incident, and a measurable improvement.</li>
+</ol>
+</main><footer><a href="#main">Back to top ↑</a></footer></body></html>

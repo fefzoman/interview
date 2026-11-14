@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>Ansible — SRE Expert Checklist</title><link rel="stylesheet" href="../assets/style.css"></head><body><a class="skip" href="#main">Skip to content</a><header class="site-header"><a href="../index.html">Interview preparation</a></header><main id="main"><h1 id="ansible--sre-expert-checklist">Ansible — SRE Expert Checklist</h1>
+<p>A configuration rollout succeeds on most servers, fails on a few, and disconnects the controller from one availability zone. Knowing Ansible syntax is only the beginning of handling that incident. An SRE must explain which operations actually completed, whether retrying is safe, and how to restore service without widening the outage.</p>
+<p>This guide follows the interview checklist and assumes basic Linux, SSH, YAML, and infrastructure experience. Examples target Linux unless stated otherwise. YAML snippets are fragments unless introduced as complete files; application paths, service names, and endpoints are illustrative. Confirm behavior against the installed <code>ansible-core</code>, collection, Python, and operating-system versions. In particular, the <a href="https://docs.ansible.com/projects/ansible-core/2.19/porting_guides/porting_guide_core_2.19.html">ansible-core 2.19 porting guide</a> documents significant templating and conditional changes; an engine upgrade requires compatibility testing.</p>
+<h2 id="contents">Contents</h2>
+<ol>
+<li><a href="#1-fundamentals--architecture">Fundamentals &amp; Architecture</a></li>
+<li><a href="#2-inventory--configuration">Inventory &amp; Configuration</a></li>
+<li><a href="#3-playbooks--task-execution">Playbooks &amp; Task Execution</a></li>
+<li><a href="#4-roles-collections--reusability">Roles, Collections &amp; Reusability</a></li>
+<li><a href="#5-execution-internals--performance">Execution Internals &amp; Performance</a></li>
+<li><a href="#6-security--secrets">Security &amp; Secrets</a></li>
+<li><a href="#7-infrastructure--sre-automation">Infrastructure &amp; SRE Automation</a></li>
+<li><a href="#8-reliability--failure-handling">Reliability &amp; Failure Handling</a></li>
+<li><a href="#9-testing-cicd--observability">Testing, CI/CD &amp; Observability</a></li>
+<li><a href="#10-expert-interview-scenarios">Expert Interview Scenarios</a></li>
+</ol>
+<h2 id="1-fundamentals--architecture">1. Fundamentals &amp; Architecture</h2>
+<h3 id="agentless-automation-and-push-versus-pull">Agentless automation and push versus pull</h3>
+<p>Ansible normally runs on a <strong>control node</strong>, connects to <strong>managed nodes</strong>, and executes work without a permanently installed Ansible agent. Agentless does not mean dependency-free: typical Linux modules require a supported remote Python interpreter, SSH access, and suitable permissions. Windows commonly uses PowerShell through WinRM or PSRP; network devices can use persistent CLI or API connections. Cloud modules often execute on the controller against an API rather than inside a virtual machine.</p>
+<p>In the usual <strong>push</strong> model, a controller initiates a run and selects its targets. This fits deployments, coordinated maintenance, and incident response. In a <strong>pull</strong> model, nodes periodically retrieve and apply configuration. <code>ansible-pull</code> can fetch a repository and execute locally, but scheduling, trusted revisions, credentials, locking, and reporting still need design. A completed push run does not continuously reconcile subsequent drift.</p>
+<h3 id="core-components">Core components</h3>
+<p>The <strong>inventory</strong> defines hosts, groups, connection details, and associated variables. A <strong>playbook</strong> contains plays that map an ordered set of tasks to selected hosts. A <strong>module</strong> implements an operation such as installing a package or managing a file. <strong>Plugins</strong> extend behavior around those operations: connections, inventory discovery, lookups, filters, strategies, callbacks, and more.</p>
+<p>Roles organize reusable automation; collections package related roles, modules, and plugins under a namespace. These are content boundaries, not extra execution agents. A handler is a task scheduled by a change notification, usually to reload or restart a service after configuration changes.</p>
+<h3 id="ansible-core-community-ansible-and-compatibility"><code>ansible-core</code>, community Ansible, and compatibility</h3>
+<p><code>ansible-core</code> provides the execution engine, command-line tools, and <code>ansible.builtin</code> content. The community <code>ansible</code> package combines a compatible core release with a curated collection set. Ansible Automation Platform adds supported orchestration and operational services; it is not another name for the community package.</p>
+<p>Collection releases have independent versions and may declare <code>requires_ansible</code>; modules can also require SDKs and supported remote runtimes. Pin the engine, collections, controller libraries, and image together. Check controller Python and managed-node Python support separately; neither compatibility nor security maintenance follows merely from a successful installation. Consult the <a href="https://docs.ansible.com/projects/ansible/latest/reference_appendices/release_and_maintenance.html">release and maintenance policy</a>.</p>
+<h3 id="what-happens-during-a-task">What happens during a task</h3>
+<p>For a typical Python module over SSH, execution follows this path:</p>
+<ol>
+<li>The controller loads configuration and inventory, resolves the play's host set, and prepares tasks.</li>
+<li>For each host, it resolves variables, evaluates conditions, and templates arguments. Lookups and filters generally run on the controller.</li>
+<li>The strategy schedules a worker; the action plugin prepares the operation and invokes connection and become plugins as needed.</li>
+<li>The controller establishes or reuses SSH, discovers the interpreter when necessary, and prepares the module and its required module utilities. Ordinarily it transfers a payload to a remote temporary location; pipelining can avoid that file transfer for eligible modules.</li>
+<li>The remote interpreter executes the module, which inspects state and may modify it. Results return as structured data, usually JSON.</li>
+<li>The controller processes results, applies failure/change expressions, registers values, queues handler notifications, emits callback events, and cleans up temporary resources where applicable.</li>
+</ol>
+<p>This is a common path, not a universal one: <code>debug</code> can complete on the controller, <code>raw</code> does not use the normal Python module wrapper, and API modules may run locally. See <a href="https://docs.ansible.com/projects/ansible/latest/dev_guide/developing_program_flow_modules.html">module architecture</a>.</p>
+<h3 id="idempotency-and-desired-state">Idempotency and desired state</h3>
+<p>An idempotent operation reaches a desired state and makes no additional change when repeated against that state. <code>package: state=present</code> expresses a state; <code>shell: echo value &gt;&gt; file</code> repeats an action. Module selection helps, but input stability and external systems determine whether the whole playbook converges. Timestamps in templates, moving package targets, or unconditional restarts can change every run.</p>
+<p>Ansible mixes declarative module arguments with imperative task ordering. It does not calculate and atomically commit a complete infrastructure transaction. <code>changed_when: false</code> changes reporting and handler notifications; it cannot make a destructive command safe to repeat.</p>
+<h3 id="comparing-configuration-tools">Comparing configuration tools</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Typical operating model</th>
+<th>Interview distinction</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ansible</td>
+<td>Controller initiates ordered tasks over connections or APIs</td>
+<td>Strong fit for orchestration and configuration; periodic reconciliation must be arranged</td>
+</tr>
+<tr>
+<td>Terraform</td>
+<td>Providers manage resource lifecycle using configuration and state</td>
+<td>Strong fit for provisioning and dependency planning; state and resource ownership matter</td>
+</tr>
+<tr>
+<td>Puppet</td>
+<td>Commonly agents periodically apply compiled catalogs</td>
+<td>Ongoing policy convergence is central; orchestration is a separate concern</td>
+</tr>
+<tr>
+<td>Chef</td>
+<td>Commonly clients execute recipes and converge resources</td>
+<td>Configuration logic is code; client runs and server services shape operations</td>
+</tr>
+<tr>
+<td>Salt</td>
+<td>Commonly master/minion execution and state convergence</td>
+<td>Event-driven operation and fast remote execution; agentless modes also exist</td>
+</tr>
+</tbody>
+</table></div>
+<p>These are typical deployments, not absolute product limits. Choose by lifecycle, orchestration, connectivity, operating model, and existing investment rather than by whether a tool can technically create a VM.</p>
+<h2 id="2-inventory--configuration">2. Inventory &amp; Configuration</h2>
+<h3 id="static-inventory-groups-and-targeting">Static inventory, groups, and targeting</h3>
+<p>An INI inventory can express hosts and nested groups:</p>
+<pre tabindex="0"><code class="language-ini">[web]
+web01 ansible_host=192.0.2.11
+web02 ansible_host=192.0.2.12
+
+[db]
+db01 ansible_host=192.0.2.21
+
+[production:children]
+web
+db
+</code></pre>
+<p>The equivalent YAML structure uses <code>hosts</code>, <code>children</code>, and <code>vars</code>:</p>
+<pre tabindex="0"><code class="language-yaml">all:
+  children:
+    production:
+      children:
+        web:
+          hosts:
+            web01:
+              ansible_host: 192.0.2.11
+            web02:
+              ansible_host: 192.0.2.12
+        db:
+          hosts:
+            db01:
+              ansible_host: 192.0.2.21
+</code></pre>
+<p>A child host belongs to its parent groups. Hosts may belong to multiple groups, but group membership does not create isolated copies of a host. An inventory alias such as <code>web01</code> is the identity used for targeting; <code>ansible_host</code> is its connection address. Duplicate aliases for one machine can cause unintended repeated work. YAML also avoids some INI inline-value typing surprises. See <a href="https://docs.ansible.com/projects/ansible/latest/inventory_guide/intro_inventory.html">inventory construction</a>.</p>
+<p>Patterns select that host set: <code>web:db</code> is a union, <code>web:&amp;production</code> an intersection, and <code>production:!db</code> an exclusion. Quote patterns at the shell. A play's <code>hosts</code> and CLI <code>--limit</code> intersect; <code>--limit</code> does not add hosts absent from the inventory. Preview targets before a rollout:</p>
+<pre tabindex="0"><code class="language-bash">ansible-playbook -i inventories/production/hosts.yml site.yml --list-hosts --limit 'web:&amp;production'
+</code></pre>
+<h3 id="variables-facts-and-scope">Variables, facts, and scope</h3>
+<p>Keep environment configuration under <code>inventories/production/group_vars/</code> and host exceptions under <code>host_vars/</code>. Role defaults provide overridable behavior; ordinary inventory variables describe the deployment. Avoid defining the same setting in many places just because precedence permits it.</p>
+<p><strong>Facts</strong> are discovered properties such as OS details and interfaces, normally gathered at play start. Access them explicitly, for example <code>ansible_facts['distribution']</code>. Cached facts can be stale. <code>hostvars</code> exposes host variables, but another host's gathered facts exist only if gathered or loaded from cache. Magic variables describe Ansible's execution: <code>inventory_hostname</code>, <code>groups</code>, <code>group_names</code>, <code>ansible_play_batch</code>, <code>ansible_play_hosts</code>, and <code>ansible_play_hosts_all</code>. The batch is the current serial group; the all-host list represents the play's original targets.</p>
+<p>Play variables apply to that play. Inventory variables, registered results, and <code>set_fact</code> values are associated with hosts during a run. Registered results do not automatically persist across runs. <code>set_fact: cacheable: true</code> creates both a high-precedence host variable and a lower-precedence fact eligible for caching; a later run uses the cached fact's precedence. Clearing facts does not clear the separate current-run host variable.</p>
+<h3 id="precedence-separate-settings-from-variables">Precedence: separate settings from variables</h3>
+<p>For behavior settings, the broad order from low to high is configuration, ordinary CLI options, playbook keywords, variables, then applicable direct assignments. Thus <code>-u deploy</code> does not necessarily beat inventory <code>ansible_user</code>; <code>-e ansible_user=incident</code> supplies an extra variable and can override it. Direct module arguments belong to that module's option system, rather than being a universal way to override unrelated variables. See <a href="https://docs.ansible.com/projects/ansible/latest/reference_appendices/general_precedence.html">general precedence rules</a>.</p>
+<p>For common variable sources, a useful low-to-high summary is:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Consequence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Role defaults</td>
+<td>Intended for consumer overrides</td>
+</tr>
+<tr>
+<td>Inventory group variables, then host variables</td>
+<td>More specific inventory information generally wins</td>
+</tr>
+<tr>
+<td>Facts and cached facts</td>
+<td>Can override ordinary inventory values</td>
+</tr>
+<tr>
+<td>Play vars, vars prompts, vars files</td>
+<td>Override those earlier sources</td>
+</tr>
+<tr>
+<td>Role vars</td>
+<td>Strong defaults; poor place for normal user configuration</td>
+</tr>
+<tr>
+<td>Block vars, then task vars</td>
+<td>Scope-specific overrides</td>
+</tr>
+<tr>
+<td><code>include_vars</code></td>
+<td>Runtime variable loading</td>
+</tr>
+<tr>
+<td>Registered variables and <code>set_fact</code></td>
+<td>High-precedence host-associated results</td>
+</tr>
+<tr>
+<td>Role/include-role parameters, then include parameters</td>
+<td>Explicit invocation inputs</td>
+</tr>
+<tr>
+<td>Extra variables (<code>-e</code>)</td>
+<td>Highest variable precedence</td>
+</tr>
+</tbody>
+</table></div>
+<p>Inventory and playbook-adjacent <code>group_vars</code>/<code>host_vars</code> have distinct positions in the full order. Parent groups precede children; sibling groups normally merge alphabetically, with <code>ansible_group_priority</code> available in inventory to adjust ordering. Multiple inventory sources introduce load order too. Dictionaries are normally replaced, not recursively merged; use an explicit <code>combine</code> policy when merging is required. This summary is deliberately shorter than the <a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_variables.html#understanding-variable-precedence">full variable precedence reference</a>.</p>
+<h3 id="configuration-discovery-and-environment-isolation">Configuration discovery and environment isolation</h3>
+<p>Ansible uses the first configuration file it finds: <code>ANSIBLE_CONFIG</code>, current-directory <code>ansible.cfg</code>, <code>~/.ansible.cfg</code>, then <code>/etc/ansible/ansible.cfg</code>. It does not merge all four. Environment settings override corresponding file settings, while ordinary CLI options override configuration. Current-directory discovery has protections for world-writable directories. Diagnose the actual environment with <code>ansible --version</code> and <code>ansible-config dump --only-changed</code>.</p>
+<p>Multiple <code>-i</code> sources are combined; combining staging and production is not isolation. Use separate inventories, credentials, cloud identities, caches, and job templates. Treat <code>--limit</code> as a targeting control within that arrangement rather than an authorization boundary. Playbook-directory variables can unintentionally affect multiple environments, so keep their use explicit.</p>
+<h3 id="dynamic-inventory-constructed-groups-and-caching">Dynamic inventory, constructed groups, and caching</h3>
+<p>Dynamic inventory plugins query sources such as AWS, Azure, VMware, or a CMDB. Examples include <code>amazon.aws.aws_ec2</code> and <code>azure.azcollection.azure_rm</code>; VMware plugin choice depends on the installed collection and migration status. Credentials and controller-side SDK requirements belong to the plugin's execution context. Custom plugins should provide stable identifiers, validate source data, and fail clearly if discovery is incomplete.</p>
+<p>The <code>ansible.builtin.constructed</code> plugin derives variables and groups from existing inventory values using expressions, <code>groups</code>, or <code>keyed_groups</code>. Load source inventory before constructed inventory; constructed groups cannot depend on facts that have not been made available. Inventory caching reduces discovery API calls; fact caching avoids repeated host inspection. Their contents, freshness requirements, and invalidation policies differ even if they share backend infrastructure. See <a href="https://docs.ansible.com/projects/ansible/latest/plugins/inventory/constructed.html">inventory plugins and caching</a>.</p>
+<p>Inspect dynamic inventory with <code>ansible-inventory --graph</code> and a specific <code>--host</code>. Restrict tags, subscriptions/accounts, regions, and expected host counts. If an inventory query unexpectedly returns zero or ten times the usual targets, fail the deployment preflight rather than silently treating discovery as correct.</p>
+<h2 id="3-playbooks--task-execution">3. Playbooks &amp; Task Execution</h2>
+<h3 id="plays-conditions-loops-and-results">Plays, conditions, loops, and results</h3>
+<p>A play selects hosts and defines execution context; its tasks call modules in an order shaped by the strategy. Roles provide reusable task sets, while collections distribute those roles and modules. This fragment installs packages only on a known OS family:</p>
+<pre tabindex="0"><code class="language-yaml">- name: Install diagnostic tools
+  ansible.builtin.package:
+    name: &quot;{{ item }}&quot;
+    state: present
+  loop:
+    - curl
+    - jq
+  when: ansible_facts['os_family'] == 'Debian'
+  register: diagnostic_packages
+</code></pre>
+<p>For modules accepting a package list, pass the list directly to reduce calls. A registered loop result contains a <code>results</code> list; it is not a single module response. Use <code>loop_control.loop_var</code> for nested reusable task files to avoid overwriting <code>item</code>. Skipped tasks can still produce registered results, so test <code>is skipped</code>, <code>is failed</code>, or expected keys before reading fields.</p>
+<p><code>set_fact</code> computes host-associated values for subsequent tasks. It is useful for derived data but should not become an improvised shared state database. Expressions within one <code>set_fact</code> task should not rely on another value being assigned earlier in that same mapping.</p>
+<h3 id="jinja2-filters-tests-and-lookups">Jinja2, filters, tests, and lookups</h3>
+<p>Templates render configuration and module arguments. Filters transform values (<code>default</code>, <code>combine</code>, <code>to_json</code>); tests evaluate properties (<code>defined</code>, <code>match</code>, <code>version</code>); lookups retrieve external data. <code>lookup('ansible.builtin.env', 'NAME')</code> reads the controller's environment, not the target's. Prefer <code>query()</code> when a lookup should return a list.</p>
+<p>Quote a YAML value beginning with a template, such as <code>port: &quot;{{ service_port }}&quot;</code>. In <code>when</code>, <code>until</code>, <code>failed_when</code>, and <code>changed_when</code>, write expressions without <code>{{ }}</code>. Convert string inputs explicitly with filters such as <code>int</code> or <code>bool</code> where appropriate, and validate required inputs with assertions. Newer templating behavior enforces boolean conditions more strictly; do not rely on nonempty strings being treated as boolean policy. Never build executable template expressions from untrusted inventory or API text.</p>
+<h3 id="static-imports-and-dynamic-includes">Static imports and dynamic includes</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>When content is expanded</th>
+<th>Practical consequence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>import_tasks</code> / <code>import_role</code></td>
+<td>Static preprocessing</td>
+<td>Child tasks appear in task listings; imported child tasks inherit applicable tags and conditions</td>
+</tr>
+<tr>
+<td><code>include_tasks</code> / <code>include_role</code></td>
+<td>Runtime when reached</td>
+<td>Supports runtime selection and loops; child content may be absent from pre-run listings</td>
+</tr>
+</tbody>
+</table></div>
+<p>An import's condition is evaluated for each imported task, so an early task that changes a referenced value can change later execution. An include's condition determines whether content is loaded at that point. Tags on an include normally select the include itself; use explicit inner tags or <code>apply</code> when child tasks must inherit them. Avoid using host-dependent runtime facts to select a static import path. See <a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_reuse.html">reusing playbooks</a>.</p>
+<h3 id="blocks-and-explicit-result-semantics">Blocks and explicit result semantics</h3>
+<p><code>block</code> groups tasks under shared directives. <code>rescue</code> handles a task failure, and <code>always</code> runs cleanup after the block/rescue path when execution can reach it. These constructs do not catch every failure: invalid task definitions and unreachable hosts do not trigger ordinary rescue handling. Successful rescue allows execution to continue, so explicitly fail afterward if a failed rollout must remain failed. See <a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_blocks.html">block error handling</a>.</p>
+<p><code>failed_when</code> defines an application's failure contract; <code>changed_when</code> defines its change contract. Lists of expressions are implicitly ANDed; write a single expression using <code>or</code> when either condition should fail. A read-only command often needs <code>changed_when: false</code>, while a mutating command needs meaningful state detection. Prefer <code>command</code> with <code>argv</code> over shell interpretation; use <code>shell</code> only for required shell behavior and handle untrusted arguments carefully.</p>
+<h3 id="handlers-and-restart-timing">Handlers and restart timing</h3>
+<p>A changed task can <code>notify</code> a handler by name or a <code>listen</code> topic. Repeated notifications are deduplicated per host until handlers run. Handlers execute in definition/insertion order, not notification order. Normal flush points follow <code>pre_tasks</code>, the roles/tasks section, and <code>post_tasks</code>; <code>meta: flush_handlers</code> runs pending handlers earlier, which is useful before a health check. A handler can run again if notified after an earlier flush.</p>
+<p>By default, a later task failure can prevent a notified handler from running on that host. <code>force_handlers</code> changes that behavior but cannot make an unreachable host execute work. Choose it according to whether restarting after a partial configuration is safe. Handlers do not provide a cluster-wide restart lock. See <a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_handlers.html">handler semantics</a>.</p>
+<h3 id="tags-delegation-run_once-and-become">Tags, delegation, <code>run_once</code>, and become</h3>
+<p>Tags select tasks for operational entry points such as configuration or verification. They can skip prerequisites, so test supported tag combinations. <code>always</code> and <code>never</code> are special tags with explicit selection/skip behavior; neither is a security boundary.</p>
+<p><code>delegate_to</code> changes where a task executes while <code>inventory_hostname</code> still identifies the original host. Connection and interpreter settings generally resolve in the delegated host's context. Results/facts remain associated with the original host unless the relevant operation uses <code>delegate_facts: true</code>. Multiple hosts can concurrently delegate to the same machine, causing races; serialize shared writes or use a separate orchestration play. See <a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_delegation.html">delegation behavior</a>.</p>
+<p>Under the normal linear strategy, <code>run_once</code> runs for one host in the current batch and distributes its result to that batch. With <code>serial</code>, it can execute again in each batch. A dedicated localhost play is clearer for a true once-per-run operation. Do not rely on <code>run_once</code> under <code>free</code> for global coordination.</p>
+<p><code>become: true</code> enables privilege escalation; <code>become_user</code> selects the destination account but does not itself enable escalation. Scope privilege to the operations requiring it and remember that delegated local tasks can inherit escalation settings too.</p>
+<h3 id="async-execution-and-bounded-retries">Async execution and bounded retries</h3>
+<p><code>async</code> sets a remote job's allowed runtime. With positive <code>poll</code>, Ansible polls completion before continuing that host's task sequence. With <code>poll: 0</code>, it launches work and continues; later collect its result with <code>async_status</code>:</p>
+<pre tabindex="0"><code class="language-yaml">- name: Start application maintenance
+  ansible.builtin.command:
+    argv:
+      - /usr/local/bin/app-maintenance
+      - --reconcile
+  async: 900
+  poll: 0
+  register: maintenance_job
+
+- name: Wait for maintenance
+  ansible.builtin.async_status:
+    jid: &quot;{{ maintenance_job.ansible_job_id }}&quot;
+  register: maintenance_result
+  until: maintenance_result is finished
+  retries: 90
+  delay: 10
+</code></pre>
+<p>This assumes an application command safe to reconcile. <code>async</code> is not a durable job queue; retain job IDs and account for controller interruption and status-file cleanup. Do not launch dependent package operations concurrently because they compete for locks. Cleanup of a status file is not cancellation. See <a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_async.html">asynchronous actions</a>.</p>
+<p>Use <code>until</code>, <code>retries</code>, and <code>delay</code> to bound retries of a transient condition. Poll a read-only readiness endpoint rather than repeatedly performing a migration. Retry safety depends on the underlying operation, including whether it completed before the connection failed.</p>
+<h3 id="check-and-diff-mode">Check and diff mode</h3>
+<p><code>--check</code> asks supporting modules to predict changes; it does not prove the complete deployment will succeed. Unsupported tasks may skip, registered values may differ, and future state may be unavailable. A task with <code>check_mode: false</code> can make real changes even during a check run. <code>--diff</code> exposes supported before/after content and can reveal secrets; use <code>diff: false</code> for sensitive files. Neither mode replaces testing on representative hosts. See <a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_checkmode.html">check and diff mode</a>.</p>
+<h2 id="4-roles-collections--reusability">4. Roles, Collections &amp; Reusability</h2>
+<h3 id="role-structure-and-interfaces">Role structure and interfaces</h3>
+<pre tabindex="0"><code class="language-text">roles/web/
+├── defaults/main.yml
+├── vars/main.yml
+├── tasks/main.yml
+├── handlers/main.yml
+├── templates/web.conf.j2
+├── files/
+└── meta/
+    ├── main.yml
+    └── argument_specs.yml
+</code></pre>
+<p>Put consumer-tunable inputs in <code>defaults/main.yml</code>; reserve <code>vars/main.yml</code> for values that intentionally have stronger precedence. Tasks implement convergence, handlers perform notified changes, templates render configuration, and files hold static content. <code>meta/main.yml</code> declares role metadata and dependencies. Keep dependencies understandable: hidden package installations or restarts inside dependency chains complicate debugging.</p>
+<p>Static <code>import_role</code> supports pre-expanded execution; dynamic <code>include_role</code> supports runtime decisions and loops. Variable exposure depends on the action's <code>public</code> behavior and applicable core configuration/version; explicitly define the intended interface rather than depending on variables leaking from roles. <code>meta/argument_specs.yml</code> validates entry-point arguments such as types, required fields, and choices before role work. Assertions still handle semantic constraints such as mutually compatible settings. See <a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_reuse_roles.html">roles and argument validation</a>.</p>
+<p>Design a role around one operational responsibility, namespace its variables, document supported platforms, and make restart and check-mode behavior explicit. Avoid roles that silently provision cloud resources, modify database schemas, and restart clusters as one inseparable operation.</p>
+<h3 id="collections-galaxy-and-dependency-management">Collections, Galaxy, and dependency management</h3>
+<p>A fully qualified collection name such as <code>ansible.builtin.template</code> or <code>kubernetes.core.k8s</code> identifies <code>namespace.collection.plugin</code>. It avoids ambiguous short-name resolution and makes ownership visible. A collection can include roles, modules, plugins, shared utilities, and documentation.</p>
+<p>Ansible Galaxy distributes community content; private Galaxy-compatible repositories or automation hubs can distribute approved content. Version-pin roles and collections in requirements manifests, including Git roles by immutable commit when appropriate. Validate transitive dependencies too: pinning one top-level collection does not freeze Python SDKs or every dependency resolver result. Keep internal content names and configured servers explicit to avoid accidentally resolving an internal dependency from a public source.</p>
+<h3 id="custom-modules-and-plugins">Custom modules and plugins</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Extension</th>
+<th>Appropriate responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Module</td>
+<td>Inspect/manage a resource, validate arguments, report <code>changed</code>, support check mode when possible</td>
+</tr>
+<tr>
+<td>Action plugin</td>
+<td>Coordinate controller-side preparation and module execution</td>
+</tr>
+<tr>
+<td>Filter plugin</td>
+<td>Transform data; preferably deterministic and free of side effects</td>
+</tr>
+<tr>
+<td>Lookup plugin</td>
+<td>Retrieve controller-accessible data, files, or secrets</td>
+</tr>
+</tbody>
+</table></div>
+<p>Reuse an existing module before writing a custom one. A custom module should return structured results, avoid leaking secrets, distinguish transport/API failures from absent resources, and calculate changes from observed state. Controller plugins execute with the automation identity's authority, making them part of the trusted codebase.</p>
+<h3 id="execution-environments-and-ansible-builder">Execution Environments and <code>ansible-builder</code></h3>
+<p>An Execution Environment (EE) is a container image containing the controller runtime and automation dependencies. Builder's version 3 definition can specify the base image, core/runner packages, Galaxy requirements, Python packages, and system packages. Builder can discover collection-declared controller dependencies; it does not install required libraries on managed nodes. See the <a href="https://docs.ansible.com/projects/builder/en/latest/definition/">Builder 3 definition</a>.</p>
+<p>For reproducibility, pin the base image by digest, pin core, runner, collections, and Python dependencies, and use controlled package repositories. Build once, test the image, then promote the same digest through environments. Record both the automation Git revision and image digest for each job. An image alone is insufficient if runtime dependencies or remote package versions still float. Inject credentials at execution time rather than baking them into image layers.</p>
+<h2 id="5-execution-internals--performance">5. Execution Internals &amp; Performance</h2>
+<h3 id="strategies-and-concurrency-controls">Strategies and concurrency controls</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Meaning</th>
+<th>Operational consequence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>linear</code> strategy</td>
+<td>Hosts in the current batch advance task by task</td>
+<td>Slow hosts create task barriers</td>
+</tr>
+<tr>
+<td><code>free</code> strategy</td>
+<td>Each host advances independently</td>
+<td>Fast hosts proceed; cross-host task ordering is lost</td>
+</tr>
+<tr>
+<td><code>host_pinned</code> strategy</td>
+<td>Active hosts retain a worker slot through their play work</td>
+<td>Limits hosts in progress; consult installed plugin behavior</td>
+</tr>
+<tr>
+<td><code>forks</code></td>
+<td>Controller worker concurrency</td>
+<td>More workers consume controller and downstream capacity</td>
+</tr>
+<tr>
+<td><code>serial</code></td>
+<td>Hosts admitted into a play batch</td>
+<td>Limits rollout scope and availability impact</td>
+</tr>
+<tr>
+<td><code>throttle</code></td>
+<td>Concurrency limit for selected work</td>
+<td>Can restrict a bottleneck but cannot exceed forks/batch capacity</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>serial: [1, 5, '10%']</code> expresses a canary followed by larger batches. <code>throttle: 1</code> serializes that task within the job, not across independent jobs. Two controllers can still restart the same cluster unless a scheduler or external lock prevents it. See <a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_strategies.html">strategies and batching</a> and the <a href="https://docs.ansible.com/projects/ansible/latest/collections/ansible/builtin/host_pinned_strategy.html">host_pinned plugin</a>.</p>
+<h3 id="reducing-connection-and-fact-overhead">Reducing connection and fact overhead</h3>
+<p>SSH multiplexing reuses an authenticated connection; <code>ControlPersist</code> keeps the master connection alive for reuse. Pipelining reduces eligible module transfer operations, subject to module behavior and become/sudo configuration. Test it against the actual estate rather than disabling security checks to make it work. Persistent network connections have their own timeouts and session limits. See the <a href="https://docs.ansible.com/projects/ansible/latest/collections/ansible/builtin/ssh_connection.html">SSH connection options</a>.</p>
+<p>Fact gathering can be a large fraction of a simple play. Disable automatic gathering when facts are unnecessary, or use <code>gather_subset</code> to request needed categories. Use a fact cache only with a freshness policy and access controls; a stale interface or hostname can produce incorrect configuration. Avoid gathering large facts from every node merely to read one host's OS family. See <a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_vars_facts.html">facts and caching</a>.</p>
+<h3 id="scaling-to-thousands-of-hosts">Scaling to thousands of hosts</h3>
+<p>At scale, measure controller CPU and resident memory, SSH handshakes, DNS latency, file descriptors, bastion capacity, target-side load, package mirrors, and API limits. A rough lower bound is total host-task work divided by effective concurrency, but barriers and shared bottlenecks often dominate. Increasing forks cannot fix a saturated package repository or expensive controller-side Jinja rendering.</p>
+<p>Partition jobs by independent failure domain or ownership, retain small deployment batches, and prevent overlapping writers to the same resources. Separate discovery and reporting from mutation when practical. Keep inventory API calls cached, avoid quadratic <code>hostvars</code> loops, batch module arguments, and minimize unnecessary controller delegation. Automation Platform execution capacity can distribute jobs; a single playbook does not automatically spread itself across every execution node.</p>
+<p>Mitogen is a third-party execution optimization with its own support and compatibility constraints. Evaluate it against the exact core/Python/module set, including become, async, and failure paths. Benchmark built-in SSH reuse and pipelining first. Treat claims of universal speedup as hypotheses; the <a href="https://mitogen.networkgenomics.com/ansible_detailed.html">Mitogen Ansible documentation</a> describes its integration and limitations.</p>
+<h3 id="callbacks-and-profiling">Callbacks and profiling</h3>
+<p>Callbacks format output or consume task events for logging and metrics. Large results, excessive verbosity, and synchronous log delivery can themselves become bottlenecks. Use a compatible profiling callback, such as <code>ansible.posix.profile_tasks</code> when available, to identify slow tasks, then distinguish transport time from actual remote work. Preserve event context while redacting sensitive values. See the <a href="https://docs.ansible.com/projects/ansible/latest/collections/ansible/posix/profile_tasks_callback.html">profile_tasks callback</a>.</p>
+<h2 id="6-security--secrets">6. Security &amp; Secrets</h2>
+<h3 id="ansible-vault-and-external-secret-stores">Ansible Vault and external secret stores</h3>
+<p>Ansible Vault encrypts files or individual variable values at rest. Vault IDs label password sources so environments can use different keys; they do not grant RBAC or make possession of the password harmless. Enable matching restrictions when relying on labels for separation. Use <code>ansible-vault rekey</code> for supported file rekeying; encrypted variable values need an appropriate decrypt/re-encrypt workflow. Rotating a Vault password does not rotate a database credential embedded inside the encrypted content. See <a href="https://docs.ansible.com/projects/ansible/latest/vault_guide/vault.html">Ansible Vault</a>.</p>
+<p>External stores such as HashiCorp Vault or cloud secret managers allow short-lived, scoped retrieval with audit trails. Authenticate the automation identity through a workload identity or carefully controlled bootstrap credential, then retrieve only the required secret. Account for secret-store outages, token expiry during long jobs, and how applications receive rotated values. A lookup normally retrieves the secret on the controller, so it still becomes plaintext in process memory and potentially in rendered files.</p>
+<h3 id="ssh-bastions-and-privilege-escalation">SSH, bastions, and privilege escalation</h3>
+<p>Use individual or workload-specific SSH identities, verified host keys or an SSH CA, and short-lived credentials when supported. A bastion/ProxyJump supplies connectivity but also becomes a capacity and trust dependency. Avoid broadly forwarding an SSH agent to untrusted hosts. Protect private keys, control sockets, and temporary credentials on the controller.</p>
+<p>Use a dedicated automation account and scoped escalation. Ansible often executes temporary module code through an interpreter, so a narrow sudo allowlist of commands like <code>/usr/bin/systemctl</code> may not match normal module execution. Conversely, allowing unrestricted root Python execution grants broad root capability. Design privileges around the actual module execution path, hosts, and operations; do not mistake a cosmetic sudo command list for confinement. See <a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_privilege_escalation.html">privilege escalation</a>.</p>
+<h3 id="no_log-and-plaintext-exposure"><code>no_log</code> and plaintext exposure</h3>
+<p>Apply <code>no_log: true</code> to secret-bearing tasks and <code>diff: false</code> to sensitive file tasks. Avoid later debugging their registered results, persisting secrets with cached <code>set_fact</code>, or logging expanded command lines. <code>no_log</code> suppresses normal Ansible task output; it does not encrypt memory, protect destination files, scrub external service logs, or reliably hide values explicitly printed elsewhere. Debug modes require particular care. See <a href="https://docs.ansible.com/projects/ansible/latest/reference_appendices/logging.html">logging and no_log</a>.</p>
+<p>Keep secrets out of CLI extra variables when process listings or shell history could expose them. Protect editor swap/backup files, temporary artifacts, inventories containing credentials, and job output retention. Use restrictive destination permissions such as quoted <code>'0600'</code>, correct ownership, and application-supported secret delivery.</p>
+<h3 id="supply-chain-rbac-and-credential-isolation">Supply chain, RBAC, and credential isolation</h3>
+<p>Review roles, plugins, collections, SDKs, and base images as executable code. Pin approved artifacts, scan images, verify signatures where supported, and control registry/repository access. A signed dependency still needs review for suitability and privilege. Never expose production credentials to untrusted pull-request automation.</p>
+<p>AWX and Automation Platform can authorize job templates, inventories, projects, and credentials separately. Limit who can launch a job, edit its source, change inventory/limits, supply extra variables, select an EE, or attach a credential. An encrypted credential store does not stop a malicious authorized playbook from exfiltrating injected secrets. Restrict code authority and execution egress as well as credential visibility. See <a href="https://docs.ansible.com/projects/awx/en/24.6.1/userguide/rbac.html">AWX role-based access control</a>; consult the deployed release's documentation for its permission model.</p>
+<h2 id="7-infrastructure--sre-automation">7. Infrastructure &amp; SRE Automation</h2>
+<h3 id="os-configuration-and-service-lifecycle">OS configuration and service lifecycle</h3>
+<p>Use package modules for software, <code>user</code>/<code>group</code> for accounts, <code>file</code> for ownership and permissions, and <code>systemd_service</code> for systemd units. Generic <code>package</code> and <code>service</code> modules help portability, but operating-system package names and service semantics still differ. Provision a minimal image or cloud-init bootstrap first when remote Python and connectivity are absent; <code>raw</code> can help bootstrap, but then normal validation and idempotency must be supplied deliberately.</p>
+<p>For configuration deployment, render deterministically, validate before replacement, and notify a handler only on change. This fragment assumes an installed NGINX binary and a complete configuration template:</p>
+<pre tabindex="0"><code class="language-yaml">- name: Install validated NGINX configuration
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: /etc/nginx/nginx.conf
+    owner: root
+    group: root
+    mode: '0644'
+    validate: '/usr/sbin/nginx -t -c %s'
+  notify: Reload nginx
+</code></pre>
+<p><code>validate</code> substitutes a temporary filename before installing it. Include paths and application behavior must work with that temporary candidate; validation does not prove dependency or traffic health. Use atomic writes where the module/filesystem supports them. For SSH or firewall changes, preserve a tested administrative path and arrange recovery before applying a rule that could sever control access. See <a href="https://docs.ansible.com/projects/ansible/latest/collections/ansible/builtin/template_module.html">template validation</a>.</p>
+<h3 id="rolling-deployments-and-health-gates">Rolling deployments and health gates</h3>
+<p>A safe rollout follows a state machine: check spare capacity, drain one failure domain, wait for connections to finish, deploy an immutable release, validate and activate it, check local readiness and external behavior, then restore traffic. A process being active is weaker evidence than successful requests through the load balancer. Monitor error rate, latency, saturation, and dependencies before admitting another batch.</p>
+<p>Use <code>serial</code> to bound simultaneous disruption and delegated load-balancer operations for drain/enable. Record whether this job actually drained the host before attempting compensation. Do not unconditionally enable traffic in <code>always</code>: failed or unreachable nodes should remain isolated. Section 8 shows a failure-handling fragment for this design.</p>
+<h3 id="databases-and-coordinated-cluster-upgrades">Databases and coordinated cluster upgrades</h3>
+<p>Bootstrap requires an explicit initial leader or seed selection, durable membership information, and protection against accidentally creating a second cluster. Upgrades need product-specific version compatibility, backups, restore tests, replication/lag checks, and a documented order for followers and leaders. <code>run_once</code> is not a distributed lock or a guarantee that a migration executed exactly once.</p>
+<p>Calculate quorum from the voting membership and inspect current health before every disruptive step. Serializing one host at a time is insufficient if another voter is already unavailable. Rejoins may require resynchronization; wait for that state before moving to the next member. Database schema and data-format changes can make rollback impossible even if the old package is available.</p>
+<h3 id="kubernetes-helm-cloud-resources-and-ownership">Kubernetes, Helm, cloud resources, and ownership</h3>
+<p>Collections such as <code>kubernetes.core</code> can manage Kubernetes resources or Helm releases; cloud collections manage infrastructure APIs. Their Python libraries, authentication, API versions, and target context must be explicit. Avoid repeatedly overwriting fields owned by operators, autoscalers, GitOps controllers, or another infrastructure tool.</p>
+<p>Assign a single owner to each resource and important field. A common boundary is Terraform for networks, instances, and IAM; cloud-init for initial boot; Ansible for OS configuration and coordinated operations; Kubernetes controllers for ongoing application reconciliation. Ansible can provision resources too, but replacing Terraform entails consciously replacing its state, planning, import, and lifecycle workflow. Never have both tools independently manage the same security group or instance lifecycle.</p>
+<h3 id="immutable-infrastructure-and-day-2-operations">Immutable infrastructure and day-2 operations</h3>
+<p>Immutable infrastructure rebuilds and replaces an image rather than repeatedly mutating hosts. Ansible can create those images and orchestrate replacement. In-place configuration remains useful for long-lived systems and urgent operations, but record the change so subsequent rebuilds do not remove it.</p>
+<p>Day-2 work includes patching with reboot detection and <code>reboot</code>/<code>wait_for_connection</code>, certificate rotation with trust overlap and expiry checks, backup verification, and disaster-recovery orchestration. A successful recovery playbook must restore data, dependencies, access, and traffic within RTO/RPO goals; merely recreating servers is insufficient.</p>
+<h2 id="8-reliability--failure-handling">8. Reliability &amp; Failure Handling</h2>
+<h3 id="partial-failures-and-unreachable-hosts">Partial failures and unreachable hosts</h3>
+<p>A failed task normally removes that host from later ordinary tasks while other hosts continue. An unreachable result means Ansible could not perform execution through its connection path; it is distinct from a module reporting failure. Neither result proves that no remote side effect occurred. Inspect actual state before retrying an operation whose response was lost.</p>
+<p><code>ignore_errors</code> continues after ordinary task failure; it does not cover undefined variables, syntax problems, or unreachable hosts. <code>ignore_unreachable</code> handles the connection case. <code>meta: clear_host_errors</code> can reactivate hosts for subsequent work, but it repairs neither connectivity nor state. <code>any_errors_fatal</code> stops across hosts after the failing task finishes for the current batch. <code>max_fail_percentage</code> triggers only when its threshold is exceeded, and with <code>serial</code> it applies to the batch: two failures out of four exceed 49%, but do not exceed 50%. See <a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_error_handling.html">error handling</a>.</p>
+<h3 id="compensation-rollback-and-keeping-failed-nodes-isolated">Compensation, rollback, and keeping failed nodes isolated</h3>
+<p>The following <strong>task fragment</strong> assumes the host is already drained, a previous release is recorded, and each referenced task file implements an idempotent action. It deliberately leaves an unverified host out of traffic:</p>
+<pre tabindex="0"><code class="language-yaml">- name: Deploy the drained host
+  block:
+    - name: Activate candidate release
+      ansible.builtin.include_tasks: activate-release.yml
+
+    - name: Require application readiness
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8080/ready
+        status_code: 200
+      register: readiness
+      until: readiness.status | default(0) == 200
+      retries: 12
+      delay: 5
+
+    - name: Return the verified host to traffic
+      ansible.builtin.include_tasks: enable-traffic.yml
+
+  rescue:
+    - name: Restore the previous release while drained
+      ansible.builtin.include_tasks: restore-release.yml
+
+    - name: Stop rollout for investigation
+      ansible.builtin.fail:
+        msg: Release failed; host remains drained pending recovery verification.
+</code></pre>
+<p>Use this inside a play with explicit batch and abort settings, such as <code>serial: 1</code> and <code>any_errors_fatal: true</code>. The included files must own restart/handler timing, validate the restored release, and make load-balancer state changes safe to repeat. A production workflow also needs an external recovery path for unreachable hosts because rescue cannot handle disconnection. See <a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_blocks.html">block failure semantics</a>.</p>
+<h3 id="retry-safety-quorum-and-consistency">Retry safety, quorum, and consistency</h3>
+<p>Use idempotency keys for APIs that support them, inspect resource state before creation, and check migration/version markers before repeating destructive operations. A local <code>creates</code> guard is useful for some commands but cannot prove a distributed database operation completed correctly. Avoid blindly retrying disk formatting, database initialization, membership changes, or irreversible schema operations.</p>
+<p>For quorum-sensitive maintenance, use a cluster-level lock across automation jobs, inspect voters and failure domains, take one permitted member out, and wait for full recovery. A task-level throttle does not enforce the entire drain/restart/rejoin sequence. Split a leader transition into explicit, verified steps instead of hoping task barriers create a cluster protocol.</p>
+<p>Ansible provides neither a distributed transaction nor automatic rollback. A handler can restart half the cluster before a later failure stops work. Compensation may itself fail; atomic writes protect one file replacement, not a fleet. Design each intermediate state to be serviceable or recoverable.</p>
+<h3 id="checkpoints-and-resumable-automation">Checkpoints and resumable automation</h3>
+<p>Record the target release, observed version, drained status, backup identifiers, job revision, and verification outcome in a durable system appropriate to the operation. On resume, rediscover actual state and compare it with checkpoints; controller-local facts may be gone or stale. Release activation can often be reversed; destructive data transformations require backups, forward repair, or a separately designed migration plan.</p>
+<p><code>--start-at-task</code> is a convenience, not a durable checkpoint. It can bypass prerequisite facts, variables, authentication, and safety checks, and it cannot reliably enter dynamically included tasks. Prefer a named, tested recovery entry point or an idempotent rerun with explicit targets and current-state preflight.</p>
+<h2 id="9-testing-cicd--observability">9. Testing, CI/CD &amp; Observability</h2>
+<h3 id="validation-layers">Validation layers</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>What it establishes</th>
+<th>What it leaves unresolved</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>yamllint</code></td>
+<td>YAML style and configured structural rules</td>
+<td>Module behavior and operational safety</td>
+</tr>
+<tr>
+<td><code>ansible-lint</code></td>
+<td>Known automation-quality problems</td>
+<td>Correctness of the desired state</td>
+</tr>
+<tr>
+<td><code>ansible-playbook --syntax-check</code></td>
+<td>Basic playbook loading and syntax</td>
+<td>Runtime includes, connectivity, and real outcomes</td>
+</tr>
+<tr>
+<td>Unit tests</td>
+<td>Custom module/plugin logic, mocked edge cases</td>
+<td>Real API and operating-system behavior</td>
+</tr>
+<tr>
+<td>Integration tests</td>
+<td>Behavior on representative systems</td>
+<td>Untested platform combinations and production scale</td>
+</tr>
+<tr>
+<td>Idempotency run</td>
+<td>Second convergence avoids unexpected changes</td>
+<td>Whether the first run achieved a useful, safe state</td>
+</tr>
+<tr>
+<td>Failure/recovery tests</td>
+<td>Response to selected failure paths</td>
+<td>Every possible partial completion</td>
+</tr>
+</tbody>
+</table></div>
+<p>Molecule orchestrates scenarios for creating test instances, converging roles, verifying outcomes, and cleanup; exact drivers and sequences depend on its installed version. Containers are fast but often do not accurately model systemd, kernel, SSH, firewall, reboot, and storage behavior. Use VMs or appropriate dedicated environments for those cases. Testinfra can assert resulting services, permissions, and configuration independently of the task implementation. See <a href="https://docs.ansible.com/projects/molecule/getting-started-roles/">Molecule's role-testing workflow</a>.</p>
+<h3 id="a-practical-cicd-flow">A practical CI/CD flow</h3>
+<p>Lint and syntax-check first, then test roles against representative supported platforms using pinned content. Converge again to detect unintended changes, verify service behavior, and inject failures around restart, health checking, and rollback. Build the execution image and promote its tested digest with the reviewed playbook revision.</p>
+<p>Before a production job, inspect resolved inventory and targets, use <code>--check --diff</code> where safe and meaningful, then run a canary and progressively larger batches. Example commands assume the repository contains the named playbook and inventory:</p>
+<pre tabindex="0"><code class="language-bash">yamllint .
+ansible-lint site.yml
+ansible-playbook -i inventories/staging/hosts.yml site.yml --syntax-check
+ansible-inventory -i inventories/staging/hosts.yml --graph
+ansible-playbook -i inventories/staging/hosts.yml site.yml --check --diff --limit web01
+</code></pre>
+<p>Diff mode should be used only after sensitive tasks suppress their diffs. <code>--limit</code> reduces scope; <code>--start-at-task</code> requires the prerequisite analysis described above. GitOps can trigger Ansible jobs from reviewed changes or scheduled reconciliation, but a push-only playbook does not become a continuous controller merely because its source is in Git.</p>
+<h3 id="awx-automation-platform-and-auditability">AWX, Automation Platform, and auditability</h3>
+<p>Job templates bind approved projects, inventories, credentials, EEs, and launch settings. Workflow templates link jobs through success/failure paths and can provide gates and recovery actions. Schedules support routine patching or drift checks; inventory synchronization and project updates also need monitored failure behavior. Workflow branches are orchestration, not automatic transactional rollback. See <a href="https://docs.ansible.com/projects/awx/en/24.6.1/userguide/workflows.html">AWX workflows</a>, with UI and permission details checked against the deployed release.</p>
+<p>Retain actor, source revision, image digest, inventory snapshot/target set, execution identity, timestamps, and sanitized task events. Record actual versions and health outcomes because a green job only means its declared conditions passed. Limit log access and retention according to their contents.</p>
+<h3 id="debugging-and-monitoring">Debugging and monitoring</h3>
+<p>Start with <code>ansible --version</code>, <code>ansible-config dump --only-changed</code>, a bounded inventory inspection, and a single representative host. <code>-vvv</code> helps expose connection, become, and module execution details, but review secret exposure before sharing output. Use <code>debug</code> for selected nonsecret values, <code>assert</code> for assumptions, and <code>ansible-doc</code> for the installed module's options and check-mode support.</p>
+<p>Track queue time separately from execution time, per-task latency distributions, host failure/unreachable rates, unexpected change counts, inventory discovery failures, and rollout health. Compare against estate size so growth is not mistaken for regression. Scheduled read-only checks or check-mode jobs can detect some drift, but unsupported modules and mutable external services leave gaps. Define who investigates drift instead of automatically overwriting every difference.</p>
+<h2 id="10-expert-interview-scenarios">10. Expert Interview Scenarios</h2>
+<h3 id="1-explain-the-complete-internal-lifecycle-of-an-ansible-task">1. Explain the complete internal lifecycle of an Ansible task</h3>
+<p>Begin with configuration discovery, inventory, host selection, and variable resolution. Explain task expansion, condition evaluation, controller templating, strategy scheduling, action plugins, connection reuse, become, module packaging/transfer or pipelining, interpreter execution, structured results, failure/change overrides, registration, handlers, callbacks, and cleanup. Then name exceptions: controller-only actions, API tasks, network connections, and <code>raw</code>. A strong answer distinguishes where code executes from which host receives the result.</p>
+<h3 id="2-design-configuration-management-for-10000-servers">2. Design configuration management for 10,000+ servers</h3>
+<p>Define convergence frequency, target duration, network boundaries, available capacity, and disruption budgets first. Use authoritative inventory, controlled caching, pinned EEs, regional execution placement, independent partitions, and small mutation batches. Prevent overlapping ownership. Benchmark representative tasks and measure controller CPU/memory, SSH/bastion saturation, mirrors, and API quotas. Increase concurrency only while useful throughput rises and health remains stable. Preserve per-host outcomes and a recovery path for disconnected segments.</p>
+<h3 id="3-why-does-an-apparently-idempotent-playbook-always-report-changes">3. Why does an apparently idempotent playbook always report changes?</h3>
+<p>Find the first task that changes on the second run and inspect a sanitized diff. Check template timestamps or unstable ordering, <code>state: latest</code>, unconditional <code>restarted</code>, shell commands, mode/owner normalization, API defaults, generated identifiers, and competing controllers. Confirm whether the underlying state changes or only reporting is wrong. Replace imperative work with a suitable module or explicit state comparison. Use <code>changed_when</code> only when it accurately describes the operation; hiding changes can suppress required handlers.</p>
+<h3 id="4-resolve-a-variable-defined-in-several-places">4. Resolve a variable defined in several places</h3>
+<p>Ask for exact source locations and task context. Suppose role defaults set <code>app_port: 8080</code>, inventory sets <code>8081</code>, play vars set <code>8082</code>, task vars set <code>8083</code>, and extra vars set <code>8084</code>: the extra variable wins. A role var would beat ordinary play vars but lose to those task vars and extra vars. Ordinary <code>-u</code> is a different precedence category from <code>-e ansible_user=...</code>. For a dispute, inspect inventory separately, then the effective value at the affected task without printing secrets. Explain cached-fact and sibling-group exceptions instead of relying on “last file wins.”</p>
+<h3 id="5-design-a-zero-downtime-deployment-with-automatic-failure-handling">5. Design a zero-downtime deployment with automatic failure handling</h3>
+<p>State the prerequisites: redundant healthy capacity, traffic draining, compatible application/schema versions, and reliable readiness/health signals. Canary one host, validate configuration, activate a versioned release, verify locally and through traffic, then re-enable it. Gate the next batch on user-facing health. On failure, stop admission, retain isolation, and restore the old release only when data/schema compatibility permits it. Demonstrate readiness failure, rollback failure, and controller disconnection. Zero downtime is a property to prove with capacity and health, not a consequence of <code>serial: 1</code>.</p>
+<h3 id="6-recover-a-cluster-upgrade-that-updated-only-half-the-nodes">6. Recover a cluster upgrade that updated only half the nodes</h3>
+<p>Freeze further mutation and collect actual versions, membership, quorum, leader, replication state, and upgrade checkpoints. Check the product's supported mixed-version window and whether any data-format migration occurred. If the state is supported and healthy, a controlled forward completion may be safer than downgrade. Otherwise follow the product's rollback/restore procedure. Keep healthy members serving, take a fresh backup when safe, and resume only after each recovered member is verified. Do not rerun initialization or downgrade all nodes blindly.</p>
+<h3 id="7-prevent-simultaneous-restarts-from-breaking-quorum">7. Prevent simultaneous restarts from breaking quorum</h3>
+<p>Count current voting members and healthy voters, not just inventory hosts. With three voters and one already down, restarting another loses majority. Serialize the whole maintenance sequence with a cluster-scoped lock, include external maintenance in the budget, verify leader handoff when needed, and wait for voting health after rejoin. <code>serial</code>, handler timing, and <code>throttle</code> help within a job; they do not coordinate independent jobs or replace the cluster's own protocol.</p>
+<h3 id="8-a-playbook-works-on-100-hosts-but-stalls-on-5000">8. A playbook works on 100 hosts but stalls on 5,000</h3>
+<p>Locate whether delay is in job scheduling, inventory, fact gathering, connection setup, become, module runtime, result processing, or a task barrier. Compare task timings and inspect slow hosts without running extremely verbose output fleet-wide. Test hypotheses such as DNS failure, bastion session exhaustion, file descriptor limits, expensive Jinja/hostvars loops, package mirror saturation, throttled APIs, or log backpressure. Change one factor and compare throughput and error rate. Switching to <code>free</code> can reduce barriers but may violate required cross-host ordering.</p>
+<h3 id="9-distribute-secrets-without-storing-plaintext-credentials">9. Distribute secrets without storing plaintext credentials</h3>
+<p>Clarify where plaintext is unavoidable: an application or controller must usually use the secret in memory. Avoid persisted plaintext credentials in Git and images. Use workload identity to retrieve short-lived, least-privilege values from an external store, suppress logs/diffs, avoid fact caching, and deliver through an application-supported protected mechanism. Record retrieval/access metadata without the value. Include rotation, overlap, revocation, audit, and secret-store failure behavior. Ansible Vault is an at-rest alternative when external retrieval is unavailable, but its unlock material still needs protection.</p>
+<h3 id="10-replace-or-complement-terraform-cloud-init-or-operators">10. Replace or complement Terraform, cloud-init, or operators?</h3>
+<p>Trace ownership by lifecycle and field. Terraform commonly owns provisioning; cloud-init handles first boot; Ansible configures long-lived nodes and coordinates operations; Kubernetes operators continuously reconcile application-specific state. Complement them when those boundaries are clear. Replace a component only after accounting for its state/history, drift detection, lifecycle behavior, and recovery mechanisms. Avoid running Ansible on operator-owned fields or letting Terraform and Ansible independently update one cloud resource.</p>
+<h3 id="11-create-a-reproducible-cicd-execution-environment">11. Create a reproducible CI/CD execution environment</h3>
+<p>Pin the source revision, base digest, engine, runner, collections, SDKs, and system packages; constrain build repositories and retain artifacts. Build with the supported Builder schema, test the resulting image against representative targets, scan/sign it as required, and promote one immutable digest. Record injected runtime inputs and inventory alongside job metadata. Keep secrets out of layers. Reproducibility includes remote package/resource targets: a pinned controller still produces different outcomes if it installs moving <code>latest</code> releases.</p>
+<h3 id="12-recover-after-automation-changes-production-networking">12. Recover after automation changes production networking</h3>
+<p>Stop competing jobs and preserve logs, last-known-good configurations, and the target list. Use an independent path such as cloud console, serial console, or an established out-of-band management network. Restore routing/firewall/DNS configuration on a canary through that path, verify control and application traffic from outside, then recover remaining hosts in bounded groups. Handle unreachable nodes explicitly; ordinary rescue cannot fix the transport it needs to execute through.</p>
+<p>For future runs, arrange a platform-native timed rollback or out-of-band recovery before mutation, validate candidate configuration, preserve a tested management path, and cancel rollback only after independent reachability and service checks. Schedule the recovery mechanism so it survives SSH and controller failure. A backup file is useful evidence, but it cannot restore itself when the only connection is gone.</p>
+</main><footer><a href="#main">Back to top ↑</a></footer></body></html>

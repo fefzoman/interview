@@ -1,0 +1,868 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>ClickHouse: Data Engineer Interview Guide</title><link rel="stylesheet" href="../../assets/style.css"></head><body><a class="skip" href="#main">Skip to content</a><header class="site-header"><a href="../../index.html">Interview preparation</a></header><main id="main"><h1 id="clickhouse-data-engineer-interview-guide">ClickHouse: Data Engineer Interview Guide</h1>
+<p>Documentation reviewed: 2026-10-25. ClickHouse evolves quickly; optimizer behavior, feature maturity, defaults, and Cloud capabilities depend on the deployed version. Check <code>SELECT version()</code> and the documentation for that version before applying settings.</p>
+<p>An events dashboard may examine billions of records but use only a timestamp, a tenant ID, and an event type. ClickHouse is built around that analytical workload: ingest many records, read selected columns, filter heavily, and aggregate quickly. Its speed becomes easier to explain when you connect column layout, vectorized execution, pruning, and parallelism to the actual query—and account for the correctness and operational trade-offs.</p>
+<p><strong>A useful interview answer:</strong> “ClickHouse stores analytical data in compressed columns and processes batches of values. MergeTree tables organize data into sorted, immutable parts, with sparse indexes that help skip irrelevant ranges. Background merges consolidate parts. Sharding divides a dataset, while replication maintains copies for availability.” <a href="https://clickhouse.com/resources/engineering/what-is-columnar-storage">Columnar storage</a>, <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/mergetree">MergeTree</a></p>
+<p><strong>Study order:</strong> Architecture → MergeTree internals → key design → query optimization → ingestion and correctness → distributed processing → production operations.</p>
+<p>Examples use ClickHouse SQL. Create the <code>analytics</code> database with <code>CREATE DATABASE IF NOT EXISTS analytics</code> before trying table examples. The <code>analytics.events</code> table introduced in section 3 supports later examples; other tables illustrate separate patterns. Cluster, Kafka, backup, and security examples require their own configuration and privileges. Use a disposable environment. SQL examples have not been executed against a ClickHouse server.</p>
+<h2 id="contents">Contents</h2>
+<ol>
+<li><a href="#1-architecture--fundamentals">Architecture &amp; Fundamentals</a></li>
+<li><a href="#2-storage-engines--internals">Storage Engines &amp; Internals</a></li>
+<li><a href="#3-data-modeling--partitioning">Data Modeling &amp; Partitioning</a></li>
+<li><a href="#4-query-processing--optimization">Query Processing &amp; Optimization</a></li>
+<li><a href="#5-ingestion--data-modification">Ingestion &amp; Data Modification</a></li>
+<li><a href="#6-distributed-processing">Distributed Processing</a></li>
+<li><a href="#7-performance--resource-management">Performance &amp; Resource Management</a></li>
+<li><a href="#8-production--advanced-topics">Production &amp; Advanced Topics</a></li>
+</ol>
+<h2 id="1-architecture--fundamentals">1. Architecture &amp; Fundamentals</h2>
+<h3 id="olap-architecture-and-column-oriented-storage">OLAP architecture and column-oriented storage</h3>
+<p>Consider a dashboard that counts requests by hour. Even with billions of events, it may need only the timestamp, tenant, and event type. That combination—many records, relatively few columns—is characteristic of an OLAP workload and explains why column-oriented storage is a good starting point for understanding ClickHouse.</p>
+<p>Columnar storage groups values of the same column together. This reduces bytes read for narrow analytical queries and improves compression because neighboring values have similar types and often similar distributions. Sorting further groups related values. A row-oriented database instead makes retrieving or changing a complete individual record convenient.</p>
+<p>ClickHouse suits observability, product analytics, time-series analysis, and analytical serving. Frequent transactional changes across many entities require different trade-offs. A primary key in ClickHouse does not enforce uniqueness, and foreign-key enforcement should not be assumed. <a href="https://clickhouse.com/resources/engineering/what-is-columnar-storage">How columnar storage works</a></p>
+<p><strong>Interview question: Why can ClickHouse count events faster than an OLTP database?</strong></p>
+<p>Explain the combination: fewer columns read, compression, pruning, efficient batch execution, and parallel aggregation. Column orientation alone does not guarantee a fast query if it must read everything or build enormous intermediate state.</p>
+<h3 id="query-execution-engine-and-vectorized-processing">Query execution engine and vectorized processing</h3>
+<p>The query engine parses and analyzes SQL, builds and optimizes a plan, then executes a pipeline of processors. These processors pass chunks containing columns of values rather than invoking a separate interpreted operation for every row.</p>
+<p>Vectorized execution amortizes function-call overhead, improves CPU cache behavior, and allows SIMD instructions where implementations support them. SIMD is one technique within the execution engine; it does not mean every SQL expression becomes one CPU instruction.</p>
+<p>Independent scan ranges and pipeline stages can execute concurrently. Some operations, such as combining a final result or sending it to the client, can limit parallelism. More threads help only while CPU, memory bandwidth, storage, and available work permit. <a href="https://clickhouse.com/docs/optimize/query-parallelism">Query parallelism</a>, <a href="https://clickhouse.com/docs/sql-reference/statements/explain">EXPLAIN</a></p>
+<h3 id="mergetree-architecture-and-immutable-data-parts">MergeTree architecture and immutable data parts</h3>
+<p>For a typical MergeTree insert, ClickHouse parses incoming blocks, separates rows by partition, sorts them, and writes new parts with column data and supporting metadata. One INSERT can produce multiple parts; it is incorrect to equate every INSERT with exactly one part.</p>
+<p>A committed part is immutable. A merge or traditional mutation produces replacement parts, then old parts become inactive and are eventually removed. Queries can continue reading parts they already reference. Background work therefore needs spare disk space as old and new data can coexist.</p>
+<figure><figcaption>MergeTree architecture and immutable data parts — diagram 1</figcaption><div class="diagram-scroll" role="region" aria-label="MergeTree architecture and immutable data parts — diagram 1; scroll horizontally on narrow screens" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="160.0 0 680.0 900" style="width:680.0px;min-width:min(680.0px,700px)" role="img" aria-labelledby="diagram-1-title diagram-1-desc"><title id="diagram-1-title">MergeTree architecture and immutable data parts — diagram 1</title><desc id="diagram-1-desc">Incoming insert blocks → Partition and sort; Partition and sort → New immutable parts; New immutable parts → Background merge; Background merge → Larger replacement part; SELECT pipeline → New immutable parts; SELECT pipeline → Larger replacement part</desc><defs><marker id="diagram-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" class="arrow"/></marker></defs><path d="M 500.0 142.0 L 500.0 218.0" class="edge " marker-end="url(#diagram-1-arrow)"/><path d="M 452.3333333333333 322.0 L 382.6666666666667 398.0" class="edge " marker-end="url(#diagram-1-arrow)"/><path d="M 382.6666666666667 502.0 L 452.3333333333333 578.0" class="edge " marker-end="url(#diagram-1-arrow)"/><path d="M 500.0 682.0 L 500.0 758.0" class="edge " marker-end="url(#diagram-1-arrow)"/><path d="M 525.0 450.0 L 475.0 450.0" class="edge " marker-end="url(#diagram-1-arrow)"/><path d="M 805 450 H 850 V 810 H 640" class="edge " marker-end="url(#diagram-1-arrow)"/><rect x="360.0" y="38" width="280" height="104" rx="9"/><text x="500.0" text-anchor="middle"><tspan x="500.0" y="96.0">Incoming insert blocks</tspan></text><rect x="360.0" y="218" width="280" height="104" rx="9"/><text x="500.0" text-anchor="middle"><tspan x="500.0" y="276.0">Partition and sort</tspan></text><rect x="195.0" y="398" width="280" height="104" rx="9"/><text x="335.0" text-anchor="middle"><tspan x="335.0" y="456.0">New immutable parts</tspan></text><rect x="360.0" y="578" width="280" height="104" rx="9"/><text x="500.0" text-anchor="middle"><tspan x="500.0" y="636.0">Background merge</tspan></text><rect x="360.0" y="758" width="280" height="104" rx="9"/><text x="500.0" text-anchor="middle"><tspan x="500.0" y="816.0">Larger replacement part</tspan></text><rect x="525.0" y="398" width="280" height="104" rx="9"/><text x="665.0" text-anchor="middle"><tspan x="665.0" y="456.0">SELECT pipeline</tspan></text></svg></div></figure><p>Sorting is per part, not a promise that the entire table is one globally sorted file. A query needs an explicit <code>ORDER BY</code> to guarantee result order. <a href="https://clickhouse.com/docs/parts">Table parts</a></p>
+<h3 id="sharding-replication-and-distributed-tables">Sharding, replication, and Distributed tables</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Concept</th>
+<th>Purpose</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Shard</td>
+<td>Holds a subset of the logical dataset</td>
+<td>Tenant hashes route to one of four shards</td>
+</tr>
+<tr>
+<td>Replica</td>
+<td>Holds another copy of a shard's data</td>
+<td>Two replicas per shard survive one replica failure</td>
+</tr>
+<tr>
+<td>Local table</td>
+<td>Stores data on an individual server</td>
+<td>A <code>ReplicatedMergeTree</code> table</td>
+</tr>
+<tr>
+<td>Distributed table</td>
+<td>Routes queries and inserts across configured shards</td>
+<td>A logical entry point over local tables</td>
+</tr>
+</tbody>
+</table></div>
+<p>Four shards with two replicas each means eight server-side copies of shard datasets, with approximately twice the logical dataset stored overall before compression and other overhead. It does not mean eight independent subsets.</p>
+<p>Replication does not automatically create sharding. A Distributed table does not itself supply replication; its underlying tables determine that behavior. Classic Distributed tables store no independent table dataset, but background inserts can create local forwarding queues. <a href="https://clickhouse.com/docs/architecture/cluster-deployment">Replication and scaling example</a>, <a href="https://clickhouse.com/docs/reference/engines/table-engines/special/distributed">Distributed engine</a></p>
+<p>This cluster model describes self-managed deployments. ClickHouse Cloud uses SharedMergeTree and shared object storage, with different mechanisms for replication and compute scaling. Do not assume that adding a Cloud replica means copying an entire local shard dataset to a new machine. <a href="https://clickhouse.com/docs/cloud/reference/shared-merge-tree">SharedMergeTree</a></p>
+<h3 id="clickhouse-keeper-and-cluster-coordination">ClickHouse Keeper and cluster coordination</h3>
+<p>ClickHouse Keeper provides a ZooKeeper-compatible coordination service using Raft. Replicated tables use coordination metadata to track replicated operations and parts; distributed DDL also uses coordination. Actual table data moves between ClickHouse servers rather than through Keeper.</p>
+<p>A typical production Keeper ensemble has three or five voting nodes across suitable failure domains. Raft requires a majority: three nodes tolerate one unavailable node; five tolerate two. Keeper has a consensus leader, but that does not make the database a single-leader write system.</p>
+<p>Loss of Keeper quorum can prevent replicated writes and coordination even when data files remain intact. Reads of already available local data can continue in many cases. Monitor Keeper latency, storage, sessions, and quorum health independently of query latency. <a href="https://clickhouse.com/clickhouse/keeper">ClickHouse Keeper</a></p>
+<h2 id="2-storage-engines--internals">2. Storage Engines &amp; Internals</h2>
+<h3 id="mergetree-and-replicatedmergetree">MergeTree and ReplicatedMergeTree</h3>
+<p>The table engine determines how ClickHouse stores and maintains your rows. <strong><code>MergeTree</code></strong> is the general-purpose sorted storage engine; <strong><code>ReplicatedMergeTree</code></strong> adds copies of the table data within a shard. Replicas coordinate through a shared path and need distinct identities, so replication has its own configuration and failure behavior.</p>
+<p>The replication prefix combines with specialized merge behavior: for example, <code>ReplicatedReplacingMergeTree</code> and <code>ReplicatedAggregatingMergeTree</code>. Replication and replacement/aggregation solve different problems.</p>
+<p>Replication is table-level. Creating one replicated table does not automatically replicate unrelated tables, users, or all database metadata. Deployment must handle schema propagation explicitly, for example with distributed DDL or an appropriate replicated database setup. <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/replication">Replicated table engines</a></p>
+<h3 id="choosing-a-mergetree-variant">Choosing a MergeTree variant</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Engine</th>
+<th>What merging does</th>
+<th>Suitable use</th>
+<th>Query-time responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MergeTree</td>
+<td>Combines sorted parts</td>
+<td>Immutable event facts</td>
+<td>Normal filtering and aggregation</td>
+</tr>
+<tr>
+<td>ReplacingMergeTree</td>
+<td>Keeps a winning row per sorting key</td>
+<td>Versioned entity state, CDC</td>
+<td>Resolve versions until physical deduplication occurs</td>
+</tr>
+<tr>
+<td>SummingMergeTree</td>
+<td>Sums configured numeric measures per sorting key</td>
+<td>Additive rollups</td>
+<td>Aggregate remaining rows across parts</td>
+</tr>
+<tr>
+<td>AggregatingMergeTree</td>
+<td>Combines aggregate states per sorting key</td>
+<td>Distinct counts, averages, other rollups</td>
+<td>Merge and finalize states correctly</td>
+</tr>
+<tr>
+<td>CollapsingMergeTree</td>
+<td>Cancels state/cancel rows using a sign</td>
+<td>Explicit change streams</td>
+<td>Use sign-aware calculations or appropriate finalization</td>
+</tr>
+<tr>
+<td>VersionedCollapsingMergeTree</td>
+<td>Cancels matching key/version pairs</td>
+<td>Change streams arriving out of order</td>
+<td>Preserve version/sign contracts</td>
+</tr>
+</tbody>
+</table></div>
+<p>Specialized merge behavior is asynchronous. Correctness must not depend on a merge having run before a SELECT. The following subsections explain each contract.</p>
+<h3 id="replacingmergetree-latest-state-through-append-only-writes">ReplacingMergeTree: latest state through append-only writes</h3>
+<p>Rows are considered duplicates when their complete <code>ORDER BY</code> values match. With a version column, the highest version wins. The primary-key declaration alone does not define replacement identity.</p>
+<pre tabindex="0"><code class="language-sql">CREATE TABLE analytics.customer_state
+(
+    tenant_id UInt32,
+    customer_id UInt64,
+    version UInt64,
+    status String
+)
+ENGINE = ReplacingMergeTree(version)
+ORDER BY (tenant_id, customer_id);
+
+INSERT INTO analytics.customer_state VALUES
+    (7, 101, 1, 'pending'),
+    (7, 101, 2, 'active');
+
+SELECT tenant_id, customer_id, status
+FROM analytics.customer_state FINAL
+WHERE tenant_id = 7;
+</code></pre>
+<p>The result contains customer <code>101</code> with status <code>active</code>. Without query-time reconciliation, both versions may be visible. Use a source-defined, strictly ordered version per entity; equal versions make business-level conflict resolution ambiguous. Keep mutable fields such as <code>status</code> out of the sorting key. <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/replacingmergetree">ReplacingMergeTree</a></p>
+<h3 id="summingmergetree-additive-measures">SummingMergeTree: additive measures</h3>
+<p><code>SummingMergeTree</code> replaces rows sharing a sorting key with rows containing summed numeric measures. Explicitly select measure columns when defining the engine so numeric identifiers are not accidentally treated as values to sum.</p>
+<p>For daily counts sorted by <code>(tenant_id, day, event_type)</code>, multiple inserted count increments can merge into a smaller rollup. A correct read still uses <code>sum(hits)</code> with <code>GROUP BY tenant_id, day, event_type</code>, because matching keys can remain in separate parts.</p>
+<p>An average is not additive: storing and summing daily averages gives the wrong overall average. Store sum and count, or use aggregate states. Non-key, non-summed values should not be treated as deterministically selected dimensions. <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/summingmergetree">SummingMergeTree</a></p>
+<h3 id="aggregatingmergetree-mergeable-aggregate-states">AggregatingMergeTree: mergeable aggregate states</h3>
+<p>This engine combines values stored as <code>AggregateFunction</code> states and supported <code>SimpleAggregateFunction</code> values. States preserve information needed to combine partial aggregates correctly.</p>
+<p><code>uniqCombined64State(user_id)</code> constructs a mergeable approximate distinct state; <code>uniqCombined64Merge(state_column)</code> combines and finalizes states. Similarly, an average state retains the information needed to compute a weighted result across batches.</p>
+<pre tabindex="0"><code class="language-sql">CREATE TABLE analytics.daily_users
+(
+    tenant_id UInt32,
+    day Date,
+    users AggregateFunction(uniqCombined64, UInt64)
+)
+ENGINE = AggregatingMergeTree
+ORDER BY (tenant_id, day);
+</code></pre>
+<p>Section 5 shows the materialized view that populates this table. Querying a state column directly does not return a normal finalized count. Use the matching <code>...Merge</code> function with the intended grouping. <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/aggregatingmergetree">AggregatingMergeTree</a></p>
+<h3 id="collapsingmergetree-and-versionedcollapsingmergetree">CollapsingMergeTree and VersionedCollapsingMergeTree</h3>
+<p><code>CollapsingMergeTree(sign)</code> models a state row with <code>sign = 1</code> and a cancellation row with <code>sign = -1</code>. To replace a value of 10 with 15, publish the original <code>+10</code> state, its <code>-10</code> cancellation, and the new <code>+15</code> state. A sign-aware sum produces <code>10 - 10 + 15 = 15</code> even before merging.</p>
+<p>Use a signed type for arithmetic, such as <code>sum(sign * toInt64(value))</code>. Count current entities with sign-aware logic rather than raw <code>count()</code>. The producer must emit matching cancellations and respect this engine's ordering contract. Duplicated or missing changes can corrupt the result. <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/collapsingmergetree">CollapsingMergeTree</a></p>
+<p><code>VersionedCollapsingMergeTree(sign, version)</code> adds a version to cancellation matching, allowing opposite-sign rows with the same key and version to arrive in different orders. It still needs a valid state/cancellation protocol. It does not simply keep the highest version like ReplacingMergeTree, and it does not repair arbitrary duplicate deliveries. <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/versionedcollapsingmergetree">VersionedCollapsingMergeTree</a></p>
+<h3 id="data-parts-granules-marks-and-background-merges">Data parts, granules, marks, and background merges</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Part</td>
+<td>Immutable unit of stored data, indexes, and metadata</td>
+</tr>
+<tr>
+<td>Partition</td>
+<td>Group of parts sharing a <code>PARTITION BY</code> value</td>
+</tr>
+<tr>
+<td>Granule</td>
+<td>Row range used by sparse indexing and read-range selection</td>
+</tr>
+<tr>
+<td>Mark</td>
+<td>Position information used to locate granules in column streams</td>
+</tr>
+<tr>
+<td>Compressed block</td>
+<td>Compression/I/O unit; boundaries need not match granules</td>
+</tr>
+<tr>
+<td>Merge</td>
+<td>Reads selected parts and writes a combined replacement part</td>
+</tr>
+</tbody>
+</table></div>
+<p>The common <code>index_granularity</code> default is 8,192 rows, but byte-based adaptive granularity and large rows can produce smaller granules. Avoid describing every granule as exactly 8,192 rows.</p>
+<p>Wide parts store column streams separately; Compact parts pack column data into fewer files. Both remain logically column-oriented. Part layout and thresholds affect file overhead and mutation costs. <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/mergetree">MergeTree storage</a>, <a href="https://clickhouse.com/docs/operations/system-tables/parts">Part formats</a></p>
+<p>Background merges combine parts within the same partition. They consume CPU and I/O while reducing future scan and metadata overhead. Large parts may stop being selected for ordinary merges, so “eventually everything becomes one part” is not a correctness guarantee. <a href="https://clickhouse.com/docs/concepts/core-concepts/merges">Part merges</a></p>
+<h3 id="sparse-primary-index-compression-and-codecs">Sparse primary index, compression, and codecs</h3>
+<p>Each part has its own sparse primary index, recording key values at granule boundaries rather than one entry per row. For <code>WHERE tenant_id = 7</code>, the index finds candidate ranges; ClickHouse then reads and filters rows in those ranges. A matching granule can contain many nonmatching rows.</p>
+<p>This keeps index size manageable for analytical datasets, at the cost of less precise row lookup than a dense index. Mark files map selected ranges to physical stream positions. <a href="https://clickhouse.com/docs/concepts/core-concepts/primary-indexes">Primary indexes</a></p>
+<p>Compression choices trade CPU for storage and I/O. LZ4 commonly favors speed; ZSTD can improve compression with additional CPU cost. Transform codecs such as Delta or DoubleDelta can help suitable numeric or time sequences before general compression.</p>
+<pre tabindex="0"><code class="language-sql">CREATE TABLE analytics.codec_example
+(
+    occurred_at DateTime CODEC(Delta, ZSTD(1)),
+    event_type LowCardinality(String),
+    payload String CODEC(ZSTD(1))
+)
+ENGINE = MergeTree
+ORDER BY occurred_at;
+</code></pre>
+<p><code>LowCardinality</code> is a dictionary-encoded data type, not an engine or a promise that every string column will shrink. Measure compressed bytes and CPU on representative data; ordering can matter more than changing a codec. <a href="https://clickhouse.com/docs/sql-reference/statements/create/table#column_compression_codec">Column compression codecs</a></p>
+<h2 id="3-data-modeling--partitioning">3. Data Modeling &amp; Partitioning</h2>
+<h3 id="order-by-vs-primary-key-vs-partition-by">ORDER BY vs. PRIMARY KEY vs. PARTITION BY</h3>
+<p>In ClickHouse, a primary key does not enforce the uniqueness many SQL users expect. Sorting, sparse indexing, and lifecycle partitioning are separate choices. Start with the filters your queries use and the data you need to manage together, then assign each clause its job.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Clause</th>
+<th>Controls</th>
+<th>Does not provide</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ORDER BY</code></td>
+<td>Physical sorting within parts; identity for replacement/collapsing behavior</td>
+<td>Guaranteed SELECT output order</td>
+</tr>
+<tr>
+<td><code>PRIMARY KEY</code></td>
+<td>Expressions stored in the sparse primary index</td>
+<td>Uniqueness enforcement</td>
+</tr>
+<tr>
+<td><code>PARTITION BY</code></td>
+<td>Which rows belong to separate merge/lifecycle groups</td>
+<td>Distribution across servers</td>
+</tr>
+</tbody>
+</table></div>
+<p>If <code>PRIMARY KEY</code> is omitted, the sorting key is used as the primary key. An explicitly different primary key must be a prefix of the sorting key. A shorter primary key can reduce index memory while keeping additional sorting columns. <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/mergetree">MergeTree key definitions</a></p>
+<pre tabindex="0"><code class="language-sql">CREATE DATABASE IF NOT EXISTS analytics;
+
+CREATE TABLE analytics.events
+(
+    tenant_id UInt32,
+    event_id UUID,
+    user_id UInt64,
+    event_type LowCardinality(String),
+    occurred_at DateTime('UTC'),
+    latency_ms UInt32,
+    payload String
+)
+ENGINE = MergeTree
+PARTITION BY toYYYYMM(occurred_at)
+PRIMARY KEY (tenant_id, occurred_at)
+ORDER BY (tenant_id, occurred_at, event_id);
+</code></pre>
+<p>This design favors tenant-scoped time ranges. Monthly partitions support lifecycle operations. The trailing event ID adds deterministic ordering but does not make a single event-ID lookup efficient without earlier key constraints. It also does not reject duplicate event IDs.</p>
+<h3 id="sorting-key-design-and-cardinality">Sorting key design and cardinality</h3>
+<p>Start with actual queries: common filters, time ranges, grouping, joins, and expected selectivity. For a multi-tenant event store, <code>(tenant_id, occurred_at, event_id)</code> helps queries that supply a tenant and time range. <code>(event_type, occurred_at)</code> favors a different workload.</p>
+<p>Among useful filtering columns, putting lower-cardinality dimensions earlier often improves grouping and compression. This is a heuristic, not a rule to put a boolean before every other column. A frequently filtered high-cardinality tenant can be a better leading key than a rarely filtered low-cardinality status.</p>
+<p>Lexicographic order matters. Filtering only the third key column often leaves many ranges to scan, although the optimizer may exploit later columns in some cases. Avoid putting an unfiltered random UUID first merely because it is unique. Validate candidate layouts with read rows, read bytes, and query latency. <a href="https://clickhouse.com/docs/best-practices/choosing-a-primary-key">Choosing a primary key</a></p>
+<h3 id="partition-pruning-and-partition-cardinality">Partition pruning and partition cardinality</h3>
+<p>Partition pruning eliminates whole partitions when the predicate can be related to their partition expression. A month filter can eliminate years of event data, then the primary index narrows ranges within the remaining parts.</p>
+<p>Choose partitioning mainly for lifecycle and manageable storage organization. Excessive partition cardinality creates many small parts that cannot merge across partition boundaries. Partitioning by user ID is usually a poor event-table design; daily partitioning may also fragment a low-volume table unnecessarily.</p>
+<p>An INSERT spanning many partition values can create many parts even when the overall batch is large. <code>PARTITION BY</code> does not assign data to cluster shards. <a href="https://clickhouse.com/docs/best-practices/choosing-a-partitioning-key">Choosing a partitioning key</a></p>
+<h3 id="data-skipping-indexes">Data skipping indexes</h3>
+<p>Skipping indexes summarize blocks of granules and exclude blocks that cannot satisfy a predicate. They do not generally return exact row positions like an OLTP secondary index.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Index</th>
+<th>Good fit</th>
+<th>Common failure</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>minmax</code></td>
+<td>Values clustered enough to have narrow local ranges</td>
+<td>Every block spans the full value range</td>
+</tr>
+<tr>
+<td><code>set(N)</code></td>
+<td>Few distinct values within each indexed block</td>
+<td>Local distinct count exceeds the set limit</td>
+</tr>
+<tr>
+<td><code>bloom_filter</code></td>
+<td>Equality or membership checks with sparse local matches</td>
+<td>Values occur in almost every block</td>
+</tr>
+</tbody>
+</table></div>
+<p>Bloom filters can produce false positives, so surviving blocks still need filtering. They should not produce false negatives for supported predicates.</p>
+<pre tabindex="0"><code class="language-sql">ALTER TABLE analytics.events
+    ADD INDEX user_bloom user_id TYPE bloom_filter(0.01) GRANULARITY 4;
+
+ALTER TABLE analytics.events MATERIALIZE INDEX user_bloom;
+</code></pre>
+<p>Adding an index definition covers new data; materialization builds it for existing parts and costs background work. Here <code>GRANULARITY 4</code> means an index block spans four primary-index granules. Measure actual skipped granules before keeping an index. <a href="https://clickhouse.com/docs/optimize/skipping-indexes">Data skipping indexes</a></p>
+<h3 id="projections-and-materialized-views">Projections and materialized views</h3>
+<p>A projection provides another physical representation associated with a table, such as an alternative sort order. The optimizer can select an eligible projection while users query the base table. Projections add storage and write/maintenance cost; newer lightweight projections can use <code>_part_offset</code> to reference base data.</p>
+<p>An incremental materialized view explicitly transforms incoming data into a target table. Applications usually query that target. It can have a different engine, schema, and retention policy.</p>
+<pre tabindex="0"><code class="language-sql">ALTER TABLE analytics.events ADD PROJECTION by_user
+(
+    SELECT tenant_id, user_id, occurred_at, event_type
+    ORDER BY (tenant_id, user_id, occurred_at)
+);
+
+ALTER TABLE analytics.events MATERIALIZE PROJECTION by_user;
+</code></pre>
+<p>This projection supports a second access pattern. Confirm selection with EXPLAIN instead of assuming any similar query will use it. Projection compatibility with mutations, lightweight updates/deletes, and specialized engines depends on version and settings; verify it before combining those features. <a href="https://clickhouse.com/docs/data-modeling/projections">Projections</a>, <a href="https://clickhouse.com/docs/managing-data/materialized-views-versus-projections">Materialized views versus projections</a></p>
+<h3 id="ttl-policies-and-data-lifecycle-management">TTL policies and data lifecycle management</h3>
+<p>TTL can expire rows, reset expired column values, move data between configured storage tiers, recompress data, or roll up older data. Rules are evaluated through background processing rather than acting as a precise wall-clock deletion scheduler.</p>
+<pre tabindex="0"><code class="language-sql">ALTER TABLE analytics.events
+    MODIFY TTL occurred_at + INTERVAL 90 DAY DELETE;
+</code></pre>
+<p>This is a teaching retention policy: applying it to an existing table can schedule expensive work and remove historical data. Confirm the retention contract first.</p>
+<p>Expired rows may remain physically stored until TTL processing completes. For whole-month retention, dropping an expired partition can be much cheaper than rewriting individual rows. Moving to a volume requires an existing storage policy. Deleting from the source table also does not automatically delete rows already copied into independent materialized-view targets or backups. <a href="https://clickhouse.com/docs/guides/developer/ttl">Manage data with TTL</a></p>
+<h2 id="4-query-processing--optimization">4. Query Processing &amp; Optimization</h2>
+<h3 id="query-pipeline-and-execution-plans">Query pipeline and execution plans</h3>
+<p>If a query is slow, first ask whether it reads the expected ranges and columns. <code>EXPLAIN</code> shows the engine's intended plan; logs and measurements reveal the actual cost. The example below starts with the access path for a tenant's events in one day, giving you a concrete plan to compare with runtime evidence.</p>
+<pre tabindex="0"><code class="language-sql">EXPLAIN indexes = 1
+SELECT event_type, count()
+FROM analytics.events
+WHERE tenant_id = 7
+  AND occurred_at &gt;= toDateTime('2026-10-01 00:00:00', 'UTC')
+  AND occurred_at &lt; toDateTime('2026-10-02 00:00:00', 'UTC')
+GROUP BY event_type;
+
+EXPLAIN PIPELINE
+SELECT event_type, count()
+FROM analytics.events
+WHERE tenant_id = 7
+GROUP BY event_type;
+</code></pre>
+<p><code>EXPLAIN indexes = 1</code> shows pruning information such as selected parts and granules. <code>EXPLAIN PIPELINE</code> shows processors and parallel streams. <code>EXPLAIN SYNTAX</code> helps inspect rewrites; <code>EXPLAIN PLAN</code> shows logical/physical plan steps. These are not substitutes for measuring elapsed time, peak memory, and actual reads. <a href="https://clickhouse.com/docs/sql-reference/statements/explain">EXPLAIN reference</a></p>
+<h3 id="index-granule-pruning-and-prewhere">Index granule pruning and PREWHERE</h3>
+<p>Pruning reduces candidate data ranges using partition metadata, primary indexes, and skipping indexes. <code>PREWHERE</code> reduces column reads within the surviving ranges: read filtering columns first, evaluate them, then read other required columns for surviving rows.</p>
+<pre tabindex="0"><code class="language-sql">SELECT occurred_at, payload
+FROM analytics.events
+PREWHERE tenant_id = 7 AND event_type = 'purchase'
+WHERE occurred_at &gt;= toDateTime('2026-10-01 00:00:00', 'UTC')
+  AND occurred_at &lt; toDateTime('2026-10-02 00:00:00', 'UTC');
+</code></pre>
+<p>Avoiding reads of a large <code>payload</code> column is valuable when early filters reject most rows. The optimizer can move eligible WHERE predicates into PREWHERE automatically; explicit PREWHERE is not mandatory tuning syntax.</p>
+<p>PREWHERE does not create an index, guarantee fewer candidate granules, or eliminate the cost of reading its own filter columns. With <code>FINAL</code>, moving predicates on mutable, non-key fields before version reconciliation can affect correctness; respect the engine/version's safeguards. <a href="https://clickhouse.com/docs/optimize/prewhere">PREWHERE optimization</a></p>
+<h3 id="join-algorithms-and-join-ordering">Join algorithms and join ordering</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Algorithm</th>
+<th>Basic approach</th>
+<th>Main trade-off</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hash / parallel hash</td>
+<td>Build a hash structure and probe it</td>
+<td>Fast when build-side state fits memory</td>
+</tr>
+<tr>
+<td>Grace hash</td>
+<td>Partition hash-join work, spilling buckets</td>
+<td>Bounds memory using additional disk I/O</td>
+</tr>
+<tr>
+<td>Full sorting merge</td>
+<td>Sort inputs and merge matching keys</td>
+<td>Can avoid sorting when physical order matches</td>
+</tr>
+<tr>
+<td>Partial merge</td>
+<td>Sort and process smaller ranges</td>
+<td>Lower memory, often more work/latency</td>
+</tr>
+<tr>
+<td>Direct</td>
+<td>Probe a suitable key-value structure</td>
+<td>Very fast lookups, restricted semantics and sources</td>
+</tr>
+</tbody>
+</table></div>
+<p>Algorithm support depends on join type, strictness, and conditions. <code>join_algorithm = 'auto'</code> can adapt under memory pressure, but it does not guarantee every join fits any memory limit. <a href="https://clickhouse.com/docs/guides/joining-tables">Joining tables</a></p>
+<p>Reduce rows and columns before joining, and ensure join keys have compatible types. A small filtered build side helps hash joins. Current versions can reorder eligible joins; “ClickHouse never reorders joins” is outdated. Inspect the deployed optimizer's plan and available statistics.</p>
+<p><code>ANY JOIN</code> suppresses multiple matches from one side. Use it only when one matching row satisfies the requirement; it changes semantics compared with returning all matches. An existence test may be better expressed with <code>IN</code> or a semi join. Be aware that unmatched outer-join columns commonly use type defaults unless <code>join_use_nulls</code> requests NULL behavior. <a href="https://clickhouse.com/docs/best-practices/minimize-optimize-joins">JOIN optimization</a></p>
+<p><strong>Interview question: Should every ClickHouse model be denormalized?</strong></p>
+<p>No. Denormalization shifts repeated work to ingestion and can reduce latency, but changing dimensions, duplicated attributes, and many-to-many relationships complicate correctness. Compare denormalization, dictionaries, precomputed targets, and runtime joins for the actual workload.</p>
+<h3 id="aggregation-strategies-and-approximate-functions">Aggregation strategies and approximate functions</h3>
+<p>Parallel workers build partial aggregate states, then combine them. High-cardinality grouping increases the number and size of states. Two-level aggregation organizes state into buckets to support scalable merging; aggregation in sorting-key order can reduce retained state for eligible queries.</p>
+<p>The biggest win may be changing the input: prune earlier, avoid unused grouping keys, or query a rollup. Approximate distinct counts bound state growth compared with exact sets, while approximate quantiles trade exactness for resource savings.</p>
+<pre tabindex="0"><code class="language-sql">SELECT
+    event_type,
+    count() AS events,
+    uniqCombined64(user_id) AS approximate_users,
+    quantileTDigest(0.95)(latency_ms) AS approximate_p95_ms
+FROM analytics.events
+WHERE tenant_id = 7
+GROUP BY event_type;
+</code></pre>
+<p>Use <code>uniqExact</code> when exact distinct counts are required and memory permits. Do not add distinct counts across days to get a monthly distinct count, or average daily percentiles to obtain a monthly percentile. Combine compatible states or recompute from the required population. <a href="https://clickhouse.com/docs/operations/settings/settings#optimize_aggregation_in_order">Aggregation settings</a>, <a href="https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqcombined64">uniqCombined64</a>, <a href="https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/quantiletdigest">quantileTDigest</a></p>
+<h3 id="parallelism-memory-limits-and-external-spilling">Parallelism, memory limits, and external spilling</h3>
+<p><code>max_threads</code> limits query execution parallelism; increasing it can also increase memory use and reduce total throughput under concurrency. <code>max_memory_usage</code> limits a query's tracked memory on a server, not an automatically shared cluster-wide budget.</p>
+<p>External aggregation and sorting can spill intermediate work to disk. Relevant settings include <code>max_bytes_before_external_group_by</code> and <code>max_bytes_before_external_sort</code>. Set thresholds with headroom below the overall memory limit because scans, joins, buffers, and final merges also need memory.</p>
+<p>Spilling consumes temporary disk space and I/O and does not cover every operator or allocation. Use an appropriate spilling join algorithm separately. Temporary storage exhaustion can replace an out-of-memory failure with a disk failure. <a href="https://clickhouse.com/docs/operations/settings/query-complexity">Query complexity limits</a>, <a href="https://clickhouse.com/docs/sql-reference/statements/select/group-by#implementation-details">GROUP BY implementation</a></p>
+<h2 id="5-ingestion--data-modification">5. Ingestion &amp; Data Modification</h2>
+<h3 id="batch-inserts-and-asynchronous-inserts">Batch inserts and asynchronous inserts</h3>
+<p>A producer that sends one row at a time can create far more background work than its data volume suggests. Tiny synchronous inserts produce excessive parts, metadata, replication tasks, and merges. Batch by both rows and bytes within the pipeline's latency and memory budget. Thousands to tens of thousands of rows are a useful starting point; roughly 10,000–100,000 is often worth benchmarking, but no batch size is universally best.</p>
+<p>Asynchronous inserts let the server combine small client inserts in memory and flush them in batches. Buffers are maintained per node and grouped by compatible insert shape/settings, so many different shapes can fragment batching.</p>
+<pre tabindex="0"><code class="language-sql">INSERT INTO analytics.events
+SETTINGS async_insert = 1, wait_for_async_insert = 1
+VALUES
+    (7, '00000000-0000-0000-0000-000000000001', 101,
+     'purchase', '2026-10-01 10:00:00', 42, '{}');
+</code></pre>
+<p>With <code>wait_for_async_insert = 1</code>, acknowledgment waits for the buffered insert to flush successfully. With <code>0</code>, acknowledgment can precede durable storage and parsing failures may not reach the client. Server-side asynchronous batching, replication, and Distributed-table forwarding are separate asynchronous stages with separate acknowledgment semantics. <a href="https://clickhouse.com/docs/best-practices/selecting-an-insert-strategy">Selecting an insert strategy</a>, <a href="https://clickhouse.com/docs/optimize/asynchronous-inserts">Asynchronous inserts</a></p>
+<h3 id="kafka-engine-and-materialized-view-ingestion">Kafka Engine and materialized-view ingestion</h3>
+<p>A Kafka Engine table consumes messages; it is not the durable analytical destination. A common path is Kafka topic → Kafka Engine table → incremental materialized view → MergeTree target.</p>
+<pre tabindex="0"><code class="language-sql">CREATE TABLE analytics.events_kafka
+(
+    tenant_id UInt32,
+    event_id UUID,
+    user_id UInt64,
+    event_type String,
+    occurred_at DateTime('UTC'),
+    latency_ms UInt32,
+    payload String
+)
+ENGINE = Kafka
+SETTINGS
+    kafka_broker_list = 'broker:9092',
+    kafka_topic_list = 'events',
+    kafka_group_name = 'clickhouse-events',
+    kafka_format = 'JSONEachRow',
+    kafka_num_consumers = 1;
+
+CREATE MATERIALIZED VIEW analytics.events_from_kafka
+TO analytics.events
+AS SELECT * FROM analytics.events_kafka;
+</code></pre>
+<p>Broker authentication/TLS is environment configuration. Consumers in the same group divide Kafka partitions; extra consumers beyond available partitions do not add useful parallelism.</p>
+<p>Plan for replay and duplicates: a failure between writing data and committing offsets can cause redelivery. Kafka offset progress is not proof of globally atomic, exactly-once transformation. Monitor consumer lag, parser failures, target insert errors, and poison messages. Kafka retention must cover the recovery/replay window. <a href="https://clickhouse.com/docs/engines/table-engines/integrations/kafka">Kafka Engine</a></p>
+<h3 id="incremental-vs-refreshable-materialized-views">Incremental vs. refreshable materialized views</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Incremental MV</th>
+<th>Refreshable MV</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Trigger</td>
+<td>New inserted blocks in its source</td>
+<td>Scheduled refresh</td>
+</tr>
+<tr>
+<td>Work</td>
+<td>Transform only incoming blocks</td>
+<td>Re-execute the defined query over its inputs</td>
+</tr>
+<tr>
+<td>Typical use</td>
+<td>Real-time rollups and routing</td>
+<td>Periodic full recomputation, joins, snapshots</td>
+</tr>
+<tr>
+<td>Freshness</td>
+<td>Insert-driven</td>
+<td>Refresh interval plus runtime</td>
+</tr>
+<tr>
+<td>Source corrections</td>
+<td>Not automatically reflected by source mutations/merges</td>
+<td>Reflected in a later successful recomputation</td>
+</tr>
+</tbody>
+</table></div>
+<p>An incremental MV acts like an insert trigger, not a continuously maintained query over the entire source. A join inside it does not automatically refresh old results when the other joined table changes. Refreshable views normally replace results; <code>APPEND</code> instead accumulates refresh outputs. <a href="https://clickhouse.com/docs/best-practices/use-materialized-views">Use materialized views</a></p>
+<p>Using the <code>daily_users</code> target from section 2:</p>
+<pre tabindex="0"><code class="language-sql">CREATE MATERIALIZED VIEW analytics.daily_users_mv
+TO analytics.daily_users
+AS
+SELECT
+    tenant_id,
+    toDate(occurred_at) AS day,
+    uniqCombined64State(user_id) AS users
+FROM analytics.events
+GROUP BY tenant_id, day;
+
+SELECT tenant_id, day, uniqCombined64Merge(users) AS users
+FROM analytics.daily_users
+GROUP BY tenant_id, day;
+</code></pre>
+<p>The MV processes future inserts, not historical rows automatically. For backfill, establish a controlled boundary so historical and live processing neither overlap nor leave a gap. For example, pause writers while creating the view and backfilling, or use an ingestion sequence/watermark with disjoint ranges. Event time alone is unsafe when events arrive late. Avoid <code>POPULATE</code> under concurrent writes without a proven capture strategy. <a href="https://clickhouse.com/docs/materialized-view/incremental-materialized-view">Incremental materialized views</a></p>
+<p><strong>Interview trap:</strong> An incremental count view over a ReplacingMergeTree source counts inserted versions. Later replacement merges do not retract earlier counts from the target. Design CDC-aware transformations or recompute the result.</p>
+<p>Source and dependent-view writes are not one all-or-nothing transaction. Concurrent readers can observe intermediate states, and failures require checking which writes succeeded. Blindly replaying into an additive target can double count without a verified deduplication strategy. <a href="https://clickhouse.com/docs/knowledgebase/are_materialized_views_inserted_asynchronously">Materialized-view insert guarantees</a></p>
+<h3 id="mutations-update-delete-and-lightweight-changes">Mutations: UPDATE, DELETE, and lightweight changes</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Mechanism</th>
+<th>Main cost or caveat</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ALTER TABLE ... UPDATE</code></td>
+<td>Mutation rewrites affected column data in parts</td>
+<td>Expensive for sparse changes spread across many parts</td>
+</tr>
+<tr>
+<td><code>ALTER TABLE ... DELETE</code></td>
+<td>Mutation rewrites affected parts without matching rows</td>
+<td>Expensive physical rewrite</td>
+</tr>
+<tr>
+<td><code>DELETE FROM ... WHERE ...</code></td>
+<td>Lightweight logical deletion; implementation can depend on settings</td>
+<td>Logical invisibility and physical removal occur separately</td>
+</tr>
+<tr>
+<td><code>UPDATE ... SET ... WHERE ...</code></td>
+<td>Lightweight update using patch parts on supported versions/tables</td>
+<td>Read-time patch work until materialization</td>
+</tr>
+<tr>
+<td>New version into ReplacingMergeTree</td>
+<td>Append and later reconcile versions</td>
+<td>Queries need version-aware correctness</td>
+</tr>
+</tbody>
+</table></div>
+<pre tabindex="0"><code class="language-sql">ALTER TABLE analytics.events
+    UPDATE payload = '{}' WHERE tenant_id = 7 AND user_id = 101;
+
+ALTER TABLE analytics.events
+    DELETE WHERE tenant_id = 7 AND user_id = 101;
+
+DELETE FROM analytics.events
+WHERE tenant_id = 7 AND user_id = 101;
+</code></pre>
+<p>These are alternative teaching operations, not a sequence to run on production data. Traditional mutations usually run asynchronously. Track progress and failures in <code>system.mutations</code>; <code>mutations_sync</code> controls waiting. Parts become visible as mutation work completes, so a table-wide mutation is not an atomic transactional update across every part. Key columns have update restrictions. <a href="https://clickhouse.com/docs/sql-reference/statements/alter/update">ALTER UPDATE</a>, <a href="https://clickhouse.com/docs/sql-reference/statements/alter/delete">ALTER DELETE</a></p>
+<p>The traditional lightweight-delete path writes an <code>_row_exists</code> mask and filters deleted rows from reads. Wide parts can update the mask more cheaply than rewriting all columns; Compact parts can require more rewriting. Newer releases/settings can route lightweight deletes through patch-based machinery. In either case, a successful logical delete is not a guarantee that all physical copies and backups have been erased. <a href="https://clickhouse.com/docs/sql-reference/statements/delete">Lightweight DELETE</a></p>
+<p>Newer ClickHouse versions also support standard <code>UPDATE</code> using patch parts. Verify supported engine variants, feature settings, required block-number/offset settings, and projection compatibility for the deployed release. Patches make changes visible without immediately rewriting all affected column files, at the cost of additional read and merge work. “ClickHouse cannot update rows” is outdated; “updates are free now” is equally misleading. <a href="https://clickhouse.com/docs/sql-reference/statements/update">Lightweight UPDATE</a></p>
+<h3 id="insert-deduplication-replacingmergetree-and-final">Insert deduplication, ReplacingMergeTree, and FINAL</h3>
+<p>Insert deduplication detects repeated insert blocks or tokens within a bounded retention window. It is not a permanent unique constraint over a business key. Retrying with different row ordering, block boundaries, or data can change deduplication behavior.</p>
+<p>Use stable retry payloads or an <code>insert_deduplication_token</code> representing one logical batch. Reuse the token only for retries of that batch. Verify engine settings, window size/time, async-insert deduplication, and dependent-MV behavior on the deployed release. Non-replicated and replicated engines have different deduplication configuration. <a href="https://clickhouse.com/docs/guides/developer/deduplicating-inserts-on-retries">Deduplicating inserts on retries</a></p>
+<p>ReplacingMergeTree addresses entity versions by sorting key. <code>SELECT ... FINAL</code> applies engine merge semantics during reading; it does not wait for physical merges or rewrite stored parts. It costs extra query work and does not establish a global transaction across shards. <code>OPTIMIZE TABLE ... FINAL</code> is a separate physical merge operation with potentially large I/O costs. <a href="https://clickhouse.com/docs/guides/replacing-merge-tree">ReplacingMergeTree and FINAL</a>, <a href="https://clickhouse.com/docs/best-practices/avoid-optimize-final">Avoid OPTIMIZE FINAL</a></p>
+<p>Keep every version of an entity on the same shard and in the same partition for reliable background reconciliation. If updates change partition or sharding placement, background merges cannot reconcile those separated versions. Do not apply per-partition FINAL optimizations unless entity versions are guaranteed to share a partition.</p>
+<h2 id="6-distributed-processing">6. Distributed Processing</h2>
+<h3 id="shards-vs-replicas-and-the-distributed-engine">Shards vs. replicas and the Distributed Engine</h3>
+<p>To expand capacity, separate distributing the dataset from keeping redundant copies of it. The following self-managed example gives each shard a local replicated table. It assumes <code>analytics</code> exists on every node, the cluster <code>interview_cluster</code> is configured, Keeper is available, and the <code>{shard}</code> and <code>{replica}</code> macros are correct.</p>
+<pre tabindex="0"><code class="language-sql">CREATE TABLE analytics.events_local ON CLUSTER interview_cluster
+(
+    tenant_id UInt32,
+    occurred_at DateTime('UTC'),
+    event_type LowCardinality(String)
+)
+ENGINE = ReplicatedMergeTree(
+    '/clickhouse/tables/{shard}/analytics/events_local',
+    '{replica}'
+)
+PARTITION BY toYYYYMM(occurred_at)
+ORDER BY (tenant_id, occurred_at);
+
+CREATE TABLE analytics.events_all ON CLUSTER interview_cluster
+AS analytics.events_local
+ENGINE = Distributed(
+    interview_cluster, analytics, events_local, cityHash64(tenant_id)
+);
+</code></pre>
+<p>Replicas of one shard share the same Keeper table path and have distinct replica names; different shards need different paths. Configure <code>internal_replication = true</code> for the shard when Distributed writes should send to one replica and let ReplicatedMergeTree replicate the data. <a href="https://clickhouse.com/docs/architecture/cluster-deployment">Replication and scaling deployment</a></p>
+<h3 id="distributed-query-execution-and-data-locality">Distributed query execution and data locality</h3>
+<p>A classic distributed SELECT sends work to shards, usually choosing one available replica per shard. Shards perform local pruning, filtering, and partial aggregation, then an initiator combines results. This makes data locality and balanced work important.</p>
+<p>A tenant-based shard key keeps tenant-scoped processing local, but a very large tenant can create a hot shard. Random distribution can balance rows while increasing cross-shard work. Adding shards does not automatically redistribute historical data; plan resharding and stable routing for retries and entity versions.</p>
+<p>Background Distributed inserts may acknowledge once data is queued on the initiator. <code>distributed_foreground_insert = 1</code> waits for forwarding to the destinations according to the configured replication behavior. This still does not make a multi-shard insert an atomic transaction: some shards can accept work before another fails. Monitor <code>system.distribution_queue</code>. <a href="https://clickhouse.com/docs/reference/engines/table-engines/special/distributed">Distributed engine behavior</a></p>
+<h3 id="distributed-joins-and-global-join">Distributed joins and GLOBAL JOIN</h3>
+<p>Local joins are efficient and correct when the required matching records are co-located, or when the dimension is completely replicated on every participating node. If two related records live on different shards, a shard-local join can miss matches.</p>
+<p><code>GLOBAL JOIN</code> computes its right-side input on the initiator and broadcasts that temporary data to remote servers. This can fix a missing-local-dimension problem, but its network and memory cost grows with the broadcast size and number of recipients.</p>
+<pre tabindex="0"><code class="language-sql">SELECT e.tenant_id, count()
+FROM analytics.events_all AS e
+GLOBAL INNER JOIN
+(
+    SELECT DISTINCT tenant_id
+    FROM analytics.events_all
+    WHERE event_type = 'purchase'
+) AS buyers USING (tenant_id)
+GROUP BY e.tenant_id;
+</code></pre>
+<p>This counts all events for tenants that have at least one purchase. <code>DISTINCT</code> makes the broadcast set unique and prevents join fan-out in this example. If only membership is needed, <code>GLOBAL IN</code> can express that directly.</p>
+<p><code>GLOBAL</code> is a data-distribution choice, not a request for a global transaction or a guarantee that both sides fit memory. Inspect distributed-subquery settings and execution plans rather than assuming arbitrary distributed joins trigger a cheap, general shuffle. <a href="https://clickhouse.com/docs/sql-reference/statements/select/join#distributed-join">Distributed JOIN</a>, <a href="https://clickhouse.com/docs/sql-reference/operators/in#distributed-subqueries">Distributed IN</a></p>
+<h3 id="replication-queues-and-consistency-guarantees">Replication queues and consistency guarantees</h3>
+<p>ReplicatedMergeTree accepts writes on available replicas; other replicas fetch data asynchronously. The default write acknowledgment should not be interpreted as every replica being current. A read routed to a lagging replica can miss a recent acknowledged insert.</p>
+<p><code>insert_quorum</code> can require acknowledgments from a number of replicas. Quorum failure or a client timeout can leave an uncertain outcome, so retries still need an idempotency design. Read consistency settings such as <code>select_sequential_consistency</code> have prerequisites and interactions with quorum/parallel insert settings; validate the documented combination instead of treating a single flag as universal linearizability.</p>
+<p>Reading from the same replica after a completed local write can provide useful read-your-writes behavior. Synchronizing another replica can help specific workflows but adds latency and availability dependencies. <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/replication">Replication guarantees</a>, <a href="https://clickhouse.com/docs/knowledgebase/read_consistency">Read consistency</a></p>
+<p><code>system.replicas</code> summarizes replica health; <code>system.replication_queue</code> explains pending work and repeated exceptions. A large queue may indicate a disk, network, resource, or coordination problem rather than a need for more query replicas. <a href="https://clickhouse.com/docs/operations/system-tables/replicas">Replica status</a>, <a href="https://clickhouse.com/docs/operations/system-tables/replication_queue">Replication queue</a></p>
+<h3 id="distributed-ddl-failover-and-load-balancing">Distributed DDL, failover, and load balancing</h3>
+<p><code>ON CLUSTER</code> submits DDL for execution on cluster hosts through a distributed task mechanism. Hosts can complete at different times. A timeout does not prove that no host applied the change; inspect <code>system.distributed_ddl_queue</code> and reconcile before retrying destructive operations.</p>
+<p>Load balancing chooses among replicas according to settings, locality, and health. Failover improves availability when another usable replica exists, but it cannot compensate for a lost shard or guarantee zero lag. Skipping unavailable shards can return incomplete results; enable that only when partial answers are an explicit product requirement. <a href="https://clickhouse.com/docs/sql-reference/distributed-ddl">Distributed DDL</a>, <a href="https://clickhouse.com/docs/operations/settings/settings#load_balancing">Load-balancing settings</a></p>
+<h2 id="7-performance--resource-management">7. Performance &amp; Resource Management</h2>
+<h3 id="small-parts-merge-amplification-and-insert-batching">Small parts, merge amplification, and insert batching</h3>
+<p>When ingestion falls behind, the bottleneck may be work created by earlier inserts. Too many small parts mean more indexes and metadata, file operations, replication, and scan ranges. Merges also read and rewrite data repeatedly, creating <strong>write amplification</strong>: one byte ingested can generate several bytes of background storage work.</p>
+<p>Typical causes include per-row inserts, too many producers, high-cardinality partitions, and many materialized-view targets. A large batch crossing thousands of partitions can still be unhealthy.</p>
+<p>Fix the production rate and layout first: batch writes, use async inserts where suitable, and reduce unnecessary partition fragmentation. Raising the “too many parts” thresholds can postpone a failure while increasing recovery work. Do not schedule frequent full-table OPTIMIZE FINAL as routine maintenance. <a href="https://clickhouse.com/docs/best-practices/selecting-an-insert-strategy">Selecting an insert strategy</a>, <a href="https://clickhouse.com/docs/best-practices/avoid-optimize-final">Avoid OPTIMIZE FINAL</a></p>
+<h3 id="background-merge-tuning">Background merge tuning</h3>
+<p>Compare part creation rate with merge completion rate, then identify the saturated resource. More background threads help only if CPU, memory, disk bandwidth, and free space permit them. Otherwise they can increase contention with serving queries.</p>
+<p>Relevant controls include merge/mutation pool sizes, fetch pools, merge-selection size limits, and part-delay/rejection thresholds. Their names, defaults, and mutability depend on version; inspect server and MergeTree settings before changing them.</p>
+<p>Keep capacity for merges, mutations, replication fetches, backups, and temporary query data. Forecast both steady-state storage and transient overlap between old/new parts. <a href="https://clickhouse.com/docs/operations/server-configuration-parameters/settings">Server settings</a>, <a href="https://clickhouse.com/docs/operations/settings/merge-tree-settings">MergeTree settings</a></p>
+<h3 id="query-profiling-system-tables-and-query-logs">Query profiling, system tables, and query logs</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Source</th>
+<th>What it helps answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>system.query_log</code></td>
+<td>Which completed/failed queries are slow or expensive?</td>
+</tr>
+<tr>
+<td><code>system.processes</code></td>
+<td>What is running now?</td>
+</tr>
+<tr>
+<td><code>system.query_thread_log</code>, <code>system.trace_log</code></td>
+<td>Where did threads and sampled execution time go?</td>
+</tr>
+<tr>
+<td><code>system.parts</code>, <code>system.part_log</code></td>
+<td>How many parts exist, and how are they created/merged?</td>
+</tr>
+<tr>
+<td><code>system.merges</code>, <code>system.mutations</code></td>
+<td>Which background rewrites are active or stuck?</td>
+</tr>
+<tr>
+<td><code>system.replicas</code>, <code>system.replication_queue</code></td>
+<td>Are replicas healthy and catching up?</td>
+</tr>
+<tr>
+<td><code>system.metrics</code>, <code>system.events</code>, <code>system.asynchronous_metrics</code></td>
+<td>What pressure and activity does the server show?</td>
+</tr>
+</tbody>
+</table></div>
+<pre tabindex="0"><code class="language-sql">SELECT
+    query_id,
+    query_duration_ms,
+    read_rows,
+    read_bytes,
+    memory_usage,
+    ProfileEvents['SelectedMarks'] AS selected_marks
+FROM system.query_log
+WHERE event_date &gt;= today() - 1
+  AND type = 'QueryFinish'
+  AND is_initial_query = 1
+  AND query_kind = 'Select'
+ORDER BY query_duration_ms DESC
+LIMIT 10;
+</code></pre>
+<p>Query logs flush asynchronously and logging may be sampled or disabled. For distributed queries, distinguish initiator and remote entries using query IDs and <code>initial_query_id</code>; do not sum their metrics blindly and double count work. System tables are generally local, so collect from all relevant nodes, for example with <code>clusterAllReplicas</code> in a self-managed cluster. <a href="https://clickhouse.com/docs/operations/system-tables/query_log">system.query_log</a>, <a href="https://clickhouse.com/blog/monitoring-troubleshooting-select-queries-clickhouse">Query monitoring</a></p>
+<h3 id="cpu-memory-disk-io-and-network-bottlenecks">CPU, memory, disk I/O, and network bottlenecks</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Evidence to seek</th>
+<th>First change to evaluate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>High CPU with large scans</td>
+<td>Read bytes, selected marks, CPU profile</td>
+<td>Better pruning and fewer expressions/columns</td>
+</tr>
+<tr>
+<td>Memory failures</td>
+<td>Group count, join build size, concurrency</td>
+<td>Reduce intermediate state; suitable spilling</td>
+</tr>
+<tr>
+<td>Disk saturation</td>
+<td>Read/write throughput, latency, merge backlog</td>
+<td>Reduce reads and part churn; provision I/O capacity</td>
+</tr>
+<tr>
+<td>Slow object-storage reads</td>
+<td>Remote bytes, latency, cache hits</td>
+<td>Pruning, locality, filesystem cache</td>
+</tr>
+<tr>
+<td>Network saturation</td>
+<td>Broadcast sizes, replication traffic, result size</td>
+<td>Co-location and smaller remote intermediates</td>
+</tr>
+<tr>
+<td>Fast isolated queries, slow peak traffic</td>
+<td>Queueing, active queries, memory pressure</td>
+<td>Bound concurrency and separate workloads</td>
+</tr>
+</tbody>
+</table></div>
+<p>A low result-row count says little about cost: producing ten rows can require scanning billions. Compare cold and warm cache behavior, realistic concurrency, representative data distribution, and tail latency. <a href="https://clickhouse.com/docs/optimize/query-optimization">Query optimization workflow</a></p>
+<h3 id="caching-concurrency-and-workload-isolation">Caching, concurrency, and workload isolation</h3>
+<p>Different caches avoid different work: OS page/filesystem caches avoid storage reads; mark caches avoid rereading stream positions; uncompressed caches can avoid decompression; query caches can avoid execution by reusing results. Availability and usefulness depend on deployment and settings.</p>
+<p>The query result cache is explicitly enabled/configured and can serve stale results until expiry. It is not transactionally invalidated after every insert or mutation. Treat cache TTL as part of the freshness contract. Keep per-user result isolation unless shared results are safe for the access model. <a href="https://clickhouse.com/docs/operations/query-cache">Query cache</a></p>
+<p>Bound concurrent queries and per-query parallelism together. Use separate users/settings profiles for ingestion, BI, and backfills; apply workload scheduling where available. Stronger resource isolation may require separate compute services or clusters. A query-level memory limit alone does not prevent many simultaneous queries from exhausting a server. <a href="https://clickhouse.com/docs/operations/workload-scheduling">Workload scheduling</a></p>
+<h2 id="8-production--advanced-topics">8. Production &amp; Advanced Topics</h2>
+<h3 id="cluster-deployment-and-replication-recovery">Cluster deployment and replication recovery</h3>
+<p>A recovery plan starts with where the copies live. Spread replicas across independent failure domains, and place Keeper voters so a normal infrastructure failure leaves a quorum available. Cluster definitions, replica identities, paths, schema, and compatible versions must remain consistent. Before a rolling upgrade, test against the compatibility guidance for the deployed versions. <a href="https://clickhouse.com/docs/architecture/cluster-deployment">Deployment example</a>, <a href="https://clickhouse.com/docs/operations/update">Upgrade guidance</a></p>
+<p>For a lagging replica, inspect Keeper connectivity, available disk, replication queue exceptions, missing parts, network connectivity, and fetch activity before changing metadata. A healthy replica can supply missing parts. Losing every copy of a shard requires backup restore or replay from a retained source.</p>
+<p>Recovery commands such as <code>SYSTEM SYNC REPLICA</code>, <code>SYSTEM RESTART REPLICA</code>, and <code>SYSTEM RESTORE REPLICA</code> solve different conditions. Choose the documented procedure for the failure. Deleting coordination paths or reusing replica identities without understanding the state can make recovery worse. <a href="https://clickhouse.com/docs/sql-reference/statements/system#managing-replicatedmergetree-tables">SYSTEM replica commands</a></p>
+<h3 id="monitoring-systemparts-systemmerges-and-systemquery_log">Monitoring system.parts, system.merges, and system.query_log</h3>
+<p>Monitor part growth per partition, merge backlog, replica delay/queue exceptions, failed mutations, free disk, ingestion lag, rejected inserts, and query latency/error rates. Query logs provide workload context, while host metrics show resource saturation.</p>
+<pre tabindex="0"><code class="language-sql">SELECT
+    partition,
+    count() AS active_parts,
+    sum(rows) AS stored_rows,
+    formatReadableSize(sum(bytes_on_disk)) AS disk_size
+FROM system.parts
+WHERE database = 'analytics' AND table = 'events' AND active
+GROUP BY partition
+ORDER BY active_parts DESC;
+
+SELECT database, table, elapsed, progress, num_parts, is_mutation
+FROM system.merges
+WHERE database = 'analytics';
+
+SELECT database, table, mutation_id, parts_to_do, latest_fail_reason
+FROM system.mutations
+WHERE database = 'analytics' AND NOT is_done;
+</code></pre>
+<p>Stored-row counts are physical observations: versions and logically deleted rows can make them differ from application-visible entity counts. <code>system.merges</code> shows active work, so an empty result does not prove there is no backlog. Gather time-series trends rather than alerting on one universal part-count number. <a href="https://clickhouse.com/docs/operations/system-tables/parts">system.parts</a>, <a href="https://clickhouse.com/docs/operations/system-tables/merges">system.merges</a>, <a href="https://clickhouse.com/docs/operations/system-tables/mutations">system.mutations</a></p>
+<h3 id="backup-restore-and-disaster-recovery">Backup, restore, and disaster recovery</h3>
+<p>Replication handles loss of individual copies; it also propagates unwanted writes and deletions. Keep independent backups and validate restoration. Define recovery point objective (acceptable data loss) and recovery time objective (acceptable outage), then measure restore and source-replay times.</p>
+<pre tabindex="0"><code class="language-sql">BACKUP TABLE analytics.events
+TO Disk('backups', 'events_2026_10_25.zip');
+
+RESTORE TABLE analytics.events AS analytics.events_restored
+FROM Disk('backups', 'events_2026_10_25.zip');
+</code></pre>
+<p>This requires an allowed, configured backup disk. Production copies should survive loss of the database host. For incremental backups, preserve every required base. Inventory table definitions, access configuration, external integrations, and coordination recovery needs; do not assume backing up one table captures the whole platform.</p>
+<p>Restore into an isolated target and verify schema, representative queries, counts/checksums where meaningful, and replay boundaries. Coordinate multi-table recovery if application consistency requires matching points in time. <a href="https://clickhouse.com/docs/operations/backup">Backup and restore</a></p>
+<h3 id="rbac-quotas-and-resource-limits">RBAC, quotas, and resource limits</h3>
+<p>Use users and roles to grant only required operations. Keep readers, ingestion accounts, and schema administrators separate. For example, if <code>analyst_user</code> already exists:</p>
+<pre tabindex="0"><code class="language-sql">CREATE ROLE analytics_reader;
+GRANT SELECT ON analytics.* TO analytics_reader;
+GRANT analytics_reader TO analyst_user;
+</code></pre>
+<p>Row policies can restrict visible records, while column privileges and views constrain exposed fields. Tenant filtering in application SQL is not an access-control boundary if users can run arbitrary SQL against unrestricted base tables. Control network access, authentication, and TLS as well as SQL privileges. <a href="https://clickhouse.com/docs/operations/access-rights">Access control</a></p>
+<p>Settings profiles govern execution behavior, including memory, threads, and execution time; enforce constraints where users must not override them. Quotas limit cumulative usage over intervals, such as query counts or read volume. They complement per-query limits and concurrency controls rather than replacing them. <a href="https://clickhouse.com/docs/operations/settings/settings-profiles">Settings profiles</a>, <a href="https://clickhouse.com/docs/operations/quotas">Quotas</a></p>
+<h3 id="zero-downtime-schema-evolution">Zero-downtime schema evolution</h3>
+<p>Use an expand-and-contract sequence: add compatible columns, deploy readers/writers that tolerate both schemas, backfill or materialize historical data when needed, verify, then remove obsolete fields after the rollback window.</p>
+<pre tabindex="0"><code class="language-sql">ALTER TABLE analytics.events
+    ADD COLUMN source LowCardinality(String) DEFAULT 'unknown';
+</code></pre>
+<p>Adding a column with a default can be primarily a metadata operation, with old parts supplying values through default evaluation until materialization. Type changes, materialization, index/projection builds, and incompatible key changes can require substantial data work. They are not all instant operations.</p>
+<p>Use explicit insert column lists so added columns do not break positional writers. Review materialized views, targets, Distributed-table schemas, and downstream consumers. Cluster DDL can complete unevenly, so verify every host before relying on a new schema. Major sorting-key or partition redesigns commonly need a new table, controlled backfill, validated cutover, and an ingestion boundary. <a href="https://clickhouse.com/docs/sql-reference/statements/alter/column">ALTER COLUMN</a></p>
+<h3 id="clickhouse-vs-snowflake-vertica-and-duckdb">ClickHouse vs. Snowflake, Vertica, and DuckDB</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>System</th>
+<th>Architecture and common fit</th>
+<th>Interview trade-off</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ClickHouse</td>
+<td>Columnar analytical server; self-managed MergeTree clusters or Cloud shared-storage services</td>
+<td>Strong fit for fresh analytical serving; key design, ingestion layout, and correctness contracts matter</td>
+</tr>
+<tr>
+<td>Snowflake</td>
+<td>Managed cloud platform with shared durable storage and independent virtual warehouses</td>
+<td>Convenient workload separation and broad warehouse workflows; compare freshness and cost for the actual workload</td>
+</tr>
+<tr>
+<td>Vertica</td>
+<td>Distributed columnar analytics with projections; Enterprise local-storage and Eon shared-storage modes</td>
+<td>Physical design and workload management matter; avoid assuming all deployments have identical storage architecture</td>
+</tr>
+<tr>
+<td>DuckDB</td>
+<td>In-process analytical database, commonly embedded in applications or local data workflows</td>
+<td>Simple local/file analytics; core embedded use does not require a managed multi-node serving cluster</td>
+</tr>
+</tbody>
+</table></div>
+<p>All four support columnar analytical execution in relevant configurations. “ClickHouse is always faster” and “DuckDB only works on tiny datasets” are poor interview claims. Compare data volume, concurrency, latency/freshness targets, joins, update patterns, resilience, operational effort, and total cost using a representative benchmark. <a href="https://docs.snowflake.com/en/user-guide/intro-key-concepts">Snowflake architecture</a>, <a href="https://docs.vertica.com/25.3.x/en/architecture/">Vertica architecture</a>, <a href="https://duckdb.org/docs/stable/connect/overview.html">DuckDB connections and embedding</a></p>
+<h3 id="production-troubleshooting-interview-scenarios">Production troubleshooting: interview scenarios</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Reasoning to explain</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dashboard slows as ingestion rises</td>
+<td>Check part creation, merge pressure, query reads, and shared CPU/I/O; batch and prune before adding hardware</td>
+</tr>
+<tr>
+<td>Duplicate entity versions appear</td>
+<td>Check engine, full sorting key, versions, shard/partition placement, and query-time reconciliation</td>
+</tr>
+<tr>
+<td>Rollup over CDC data is too high</td>
+<td>An incremental MV saw every inserted version; source replacement did not retract prior target contributions</td>
+</tr>
+<tr>
+<td>Acknowledged row is missing on a read</td>
+<td>Trace async-buffer, Distributed-forwarding, replica selection, replication lag, and query-cache stages</td>
+</tr>
+<tr>
+<td>Quorum insert times out</td>
+<td>Outcome can be uncertain; inspect state and retry with stable idempotency identity</td>
+</tr>
+<tr>
+<td>Distributed join misses rows</td>
+<td>Verify co-location or full dimension replication; consider a bounded broadcast or another distribution strategy</td>
+</tr>
+<tr>
+<td>Mutation never completes</td>
+<td>Inspect mutation failure reason, parts remaining, replica health, disk capacity, and concurrent background work</td>
+</tr>
+<tr>
+<td>Retention policy did not erase all copies immediately</td>
+<td>TTL and lightweight deletion separate logical expiry from physical removal; independent targets/backups need their own lifecycle</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="common-interview-traps">Common interview traps</h3>
+<ul>
+<li>A ClickHouse primary key is a sparse indexing key, not a uniqueness constraint.</li>
+<li>Partitioning, sorting, and sharding are separate design decisions.</li>
+<li>Background merges are maintenance, not a synchronization barrier for correct reads.</li>
+<li>ReplacingMergeTree identifies duplicates with the full sorting key.</li>
+<li><code>FINAL</code> performs query-time reconciliation; <code>OPTIMIZE FINAL</code> forces physical merge work.</li>
+<li>Incremental materialized views process inserted blocks and do not automatically track source rewrites.</li>
+<li>A Kafka consumer, an insert retry window, and a replicated table do not by themselves provide end-to-end exactly-once processing.</li>
+<li>A Distributed table, a replicated local table, and ClickHouse Cloud solve distribution differently.</li>
+<li>More replicas improve availability and can improve read capacity; they do not automatically divide the dataset into new shards.</li>
+<li>More threads, indexes, and background workers help only when measurements justify their costs.</li>
+<li>A successful delete, a synchronized replica, and an independent tested backup provide different guarantees.</li>
+</ul>
+</main><footer><a href="#main">Back to top ↑</a></footer></body></html>

@@ -1,0 +1,1091 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>Apache Airflow: Data Engineer Interview Guide</title><link rel="stylesheet" href="../../assets/style.css"></head><body><a class="skip" href="#main">Skip to content</a><header class="site-header"><a href="../../index.html">Interview preparation</a></header><main id="main"><h1 id="apache-airflow-data-engineer-interview-guide">Apache Airflow: Data Engineer Interview Guide</h1>
+<p>A daily revenue pipeline needs more than a schedule. It must wait for the right inputs, run steps in the right order, and recover when a task fails after doing some of its work. Airflow coordinates that workflow: it decides when tasks are eligible, dispatches them, and records their outcomes. Understanding it means keeping the workflow's progress separate from the external data those tasks change.</p>
+<p><strong>Example baseline:</strong> Apache Airflow 3.1.6, using the public <code>airflow.sdk</code> authoring interface and compatible provider packages. This is a documentation baseline, not a claim about the latest release. Airflow 2 differences are called out because many interviews and deployments still use its terminology. Python examples are teaching DAGs; warehouse statements are illustrative and require the target system's transaction and parameter-binding support. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/installation/upgrading_to_airflow3.html">Airflow 3 migration guide</a>.</p>
+<h2 id="contents">Contents</h2>
+<ol>
+<li><a href="#1-architecture">Architecture</a></li>
+<li><a href="#2-dag-lifecycle-scheduling-data-intervals--timetables">DAG Lifecycle, Scheduling, Data Intervals &amp; Timetables</a></li>
+<li><a href="#3-executors-local-celery--kubernetes">Executors: Local, Celery &amp; Kubernetes</a></li>
+<li><a href="#4-dynamic-task-mapping-taskgroups--xcom">Dynamic Task Mapping, TaskGroups &amp; XCom</a></li>
+<li><a href="#5-sensors-deferrable-operators--triggers">Sensors, Deferrable Operators &amp; Triggers</a></li>
+<li><a href="#6-pools-queues-concurrency--priority-weights">Pools, Queues, Concurrency &amp; Priority Weights</a></li>
+<li><a href="#7-catchup-backfills-retries--idempotency">Catchup, Backfills, Retries &amp; Idempotency</a></li>
+<li><a href="#8-ha-monitoring--troubleshooting">HA, Monitoring &amp; Troubleshooting</a></li>
+<li><a href="#9-interview-questions--scenarios">Interview Questions &amp; Scenarios</a></li>
+</ol>
+<h2 id="1-architecture">1. Architecture</h2>
+<h3 id="what-airflow-does">What Airflow does</h3>
+<p>Before publishing daily revenue, you may need to extract orders, validate them, and build the reporting table. Airflow represents that required order as a <strong>DAG</strong>, a directed acyclic graph: tasks are vertices and dependencies are directed edges. A cycle would make the required execution order impossible, because some task would ultimately have to wait for itself.</p>
+<p>For an analytics pipeline:</p>
+<pre tabindex="0"><code class="language-text">wait_for_orders -&gt; load_staging -&gt; transform -&gt; validate -&gt; publish
+</code></pre>
+<p>Airflow can run Python or shell commands itself, but it often submits work to another engine. For a warehouse query, the warehouse processes the data; Airflow manages submission, waiting, retries, and dependencies. For a distributed processing job, the external cluster performs the computation. Airflow is primarily a workflow orchestrator for finite tasks, rather than the engine for a continuous event stream. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.0/core-concepts/overview.html">Architecture overview</a>.</p>
+<h3 id="components-and-responsibilities">Components and responsibilities</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Main responsibility</th>
+<th>Typical failure symptom</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Scheduler</strong></td>
+<td>Creates eligible DAG runs, evaluates task dependencies and capacity, submits task instances through an executor</td>
+<td>New runs or runnable tasks stop progressing</td>
+</tr>
+<tr>
+<td><strong>DAG processor</strong></td>
+<td>Imports DAG Python files, discovers DAG objects, and serializes their definitions</td>
+<td>New DAGs are missing, changes appear late, or import errors occur</td>
+</tr>
+<tr>
+<td><strong>API server</strong></td>
+<td>Serves the UI and APIs, including the task Execution API in Airflow 3</td>
+<td>UI/API failures; workers cannot report state or retrieve runtime resources</td>
+</tr>
+<tr>
+<td><strong>Metadata database</strong></td>
+<td>Stores orchestration state: DAG runs, task instances, serialized definitions, configuration records, and default XCom data</td>
+<td>Broad control-plane failures, slow scheduling, connection exhaustion</td>
+</tr>
+<tr>
+<td><strong>Workers</strong></td>
+<td>Execute task code locally, on persistent remote workers, or in task pods</td>
+<td>Queued tasks do not start; running tasks lose heartbeats</td>
+</tr>
+<tr>
+<td><strong>Triggerer</strong></td>
+<td>Runs asynchronous triggers for deferred tasks</td>
+<td>Deferred tasks stop resuming</td>
+</tr>
+</tbody>
+</table></div>
+<p>The <strong>executor</strong> is the scheduler's dispatch mechanism. It determines where and how a task starts; its scheduler-side logic is not another service that you universally launch with an <code>airflow executor</code> command. A Celery broker and Kubernetes API are infrastructure used by particular executors. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/core-concepts/executor/index.html">Executor concepts</a>, <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/administration-and-deployment/dagfile-processing.html">DAG file processing</a>.</p>
+<h3 id="control-flow-in-airflow-3">Control flow in Airflow 3</h3>
+<figure><figcaption>Control flow in Airflow 3 — diagram 1</figcaption><div class="diagram-scroll" role="region" aria-label="Control flow in Airflow 3 — diagram 1; scroll horizontally on narrow screens" tabindex="0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-5.0 0 1010.0 720" style="width:1010.0px;min-width:min(1010.0px,700px)" role="img" aria-labelledby="diagram-1-title diagram-1-desc"><title id="diagram-1-title">Control flow in Airflow 3 — diagram 1</title><desc id="diagram-1-desc">DAG files / bundles → DAG processor; DAG processor → Metadata DB; Scheduler + executor ↔ Metadata DB; Scheduler + executor → Workers / task pods (dispatch); Workers / task pods ↔ API server (Execution API); UI / API clients ↔ API server; API server ↔ Metadata DB; Triggerer ↔ Metadata DB; Workers / task pods → Warehouse / job engine / storage</desc><defs><marker id="diagram-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" class="arrow"/></marker></defs><path d="M 475.0 90.0 L 525.0 90.0" class="edge " marker-end="url(#diagram-1-arrow)"/><path d="M 617.3333333333334 142.0 L 547.6666666666666 218.0" class="edge " marker-end="url(#diagram-1-arrow)"/><path d="M 310.0 270.0 L 360.0 270.0" class="edge " marker-end="url(#diagram-1-arrow)" marker-start="url(#diagram-1-arrow)"/><path d="M 170.0 322.0 L 170.0 398.0" class="edge " marker-end="url(#diagram-1-arrow)"/><path d="M 310 450 H 335 V 525 H 500 V 502" class="edge " marker-end="url(#diagram-1-arrow)" marker-start="url(#diagram-1-arrow)"/><path d="M 690.0 450.0 L 640.0 450.0" class="edge " marker-end="url(#diagram-1-arrow)" marker-start="url(#diagram-1-arrow)"/><path d="M 500.0 398.0 L 500.0 322.0" class="edge " marker-end="url(#diagram-1-arrow)" marker-start="url(#diagram-1-arrow)"/><path d="M 690.0 270.0 L 640.0 270.0" class="edge " marker-end="url(#diagram-1-arrow)" marker-start="url(#diagram-1-arrow)"/><path d="M 265.3333333333333 502.0 L 404.6666666666667 578.0" class="edge " marker-end="url(#diagram-1-arrow)"/><rect x="195.0" y="38" width="280" height="104" rx="9"/><text x="335.0" text-anchor="middle"><tspan x="335.0" y="96.0">DAG files / bundles</tspan></text><rect x="525.0" y="38" width="280" height="104" rx="9"/><text x="665.0" text-anchor="middle"><tspan x="665.0" y="96.0">DAG processor</tspan></text><rect x="360.0" y="218" width="280" height="104" rx="9"/><text x="500.0" text-anchor="middle"><tspan x="500.0" y="276.0">Metadata DB</tspan></text><rect x="30.0" y="218" width="280" height="104" rx="9"/><text x="170.0" text-anchor="middle"><tspan x="170.0" y="276.0">Scheduler + executor</tspan></text><rect x="30.0" y="398" width="280" height="104" rx="9"/><text x="170.0" text-anchor="middle"><tspan x="170.0" y="456.0">Workers / task pods</tspan></text><rect x="360.0" y="398" width="280" height="104" rx="9"/><text x="500.0" text-anchor="middle"><tspan x="500.0" y="456.0">API server</tspan></text><rect x="690.0" y="398" width="280" height="104" rx="9"/><text x="830.0" text-anchor="middle"><tspan x="830.0" y="456.0">UI / API clients</tspan></text><rect x="690.0" y="218" width="280" height="104" rx="9"/><text x="830.0" text-anchor="middle"><tspan x="830.0" y="276.0">Triggerer</tspan></text><rect x="360.0" y="578" width="280" height="104" rx="9"/><text x="500.0" text-anchor="middle"><tspan x="500.0" y="625.5">Warehouse / job engine /</tspan><tspan x="500.0" y="646.5">storage</tspan></text><text x="170.0" y="352.0" text-anchor="middle" class="edge-label">dispatch</text><text x="420" y="547" text-anchor="middle" class="edge-label">Execution API</text></svg></div></figure><p>This is a simplified control-flow diagram. Workers also need the appropriate DAG code, provider packages, network access, credentials, and log configuration; the code-distribution and logging paths are omitted.</p>
+<p>Airflow 3 task code uses the <strong>Task SDK and Execution API</strong> for runtime interactions with Airflow. It should not import internal ORM models or open a metadata DB session. The scheduler and other control-plane services still use the database; “workers use the API” does not mean every Airflow service has lost DB access. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/installation/upgrading_to_airflow3.html#understanding-airflow-3-x-architecture-changes">Airflow 3 architecture and database restrictions</a>.</p>
+<h3 id="metadata-data-and-logs-are-different">Metadata, data, and logs are different</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Information</th>
+<th>Appropriate location</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Task state, run history, dependency metadata</td>
+<td>Airflow metadata DB</td>
+</tr>
+<tr>
+<td>Small task output such as a manifest URI</td>
+<td>XCom, using the configured backend</td>
+</tr>
+<tr>
+<td>Millions of business records</td>
+<td>Warehouse, lake, database, or object storage</td>
+</tr>
+<tr>
+<td>Task execution logs</td>
+<td>Configured local or remote logging backend</td>
+</tr>
+<tr>
+<td>External job status</td>
+<td>External system, with its job identifier recorded by the task</td>
+</tr>
+</tbody>
+</table></div>
+<p>A successful metadata DB backup does not automatically preserve task logs, external data, or a Celery broker. A file written on one worker is not automatically available to another worker.</p>
+<h3 id="airflow-2-terminology-to-recognize">Airflow 2 terminology to recognize</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Airflow 2 material often says</th>
+<th>Airflow 3 baseline</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Webserver</td>
+<td>API server serves the UI and APIs</td>
+</tr>
+<tr>
+<td>Workers access metadata DB directly</td>
+<td>Task runtime uses the Execution API</td>
+</tr>
+<tr>
+<td><code>from airflow.decorators import dag, task</code></td>
+<td><code>from airflow.sdk import dag, task</code></td>
+</tr>
+<tr>
+<td>Common operators bundled in core</td>
+<td>Many are in <code>apache-airflow-providers-standard</code></td>
+</tr>
+<tr>
+<td>Dataset</td>
+<td>Asset</td>
+</tr>
+<tr>
+<td><code>schedule_interval</code> in older examples</td>
+<td><code>schedule</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Also verify scheduling defaults and concurrency scope when translating an answer between versions; those affect behavior, not just imports. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/installation/upgrading_to_airflow3.html">Migration guide</a>.</p>
+<h2 id="2-dag-lifecycle-scheduling-data-intervals--timetables">2. DAG Lifecycle, Scheduling, Data Intervals &amp; Timetables</h2>
+<h3 id="dag-dag-run-task-and-task-instance">DAG, DAG run, task, and task instance</h3>
+<p>The workflow definition may say <code>validate_orders</code>, but that name alone does not tell you which day's validation failed or whether you are looking at its first attempt. Airflow distinguishes the reusable definition from a particular run, task instance, and attempt. Those identities are essential when several runs overlap.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DAG</td>
+<td>Workflow definition</td>
+<td><code>daily_orders</code></td>
+</tr>
+<tr>
+<td>DAG run</td>
+<td>One instantiation of that workflow</td>
+<td>A scheduled run for a particular interval</td>
+</tr>
+<tr>
+<td>Task</td>
+<td>A node in the workflow definition</td>
+<td><code>validate_orders</code></td>
+</tr>
+<tr>
+<td>Task instance</td>
+<td>A task instantiated within a DAG run; mapped instances also have a map index</td>
+<td><code>validate_orders</code> in one specific run</td>
+</tr>
+<tr>
+<td>Attempt</td>
+<td>An execution attempt for a task instance</td>
+<td>The initial execution or a retry</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>task_id</code> alone does not identify one execution. When debugging, record the DAG ID, run ID, task ID, map index if applicable, and attempt. Multiple runs of the same DAG can be active concurrently. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/core-concepts/tasks.html">Tasks and task instances</a>.</p>
+<h3 id="from-python-file-to-completed-run">From Python file to completed run</h3>
+<ol>
+<li><strong>Deploy code.</strong> Make DAG files or a DAG bundle and compatible dependencies available to the relevant components.</li>
+<li><strong>Parse.</strong> The DAG processor imports the module and constructs DAG and task definitions.</li>
+<li><strong>Serialize.</strong> Airflow stores the structure used for scheduling and presentation.</li>
+<li><strong>Create a run.</strong> A timetable, manual request, asset event, or backfill determines the run's eligibility and context.</li>
+<li><strong>Evaluate dependencies.</strong> The scheduler checks upstream states, retry delays, pools, and applicable concurrency limits.</li>
+<li><strong>Dispatch.</strong> The executor hands eligible task instances to the execution environment.</li>
+<li><strong>Execute and report.</strong> Tasks run, produce external effects, and report their state. Downstream work becomes eligible as conditions are met.</li>
+<li><strong>Complete the run.</strong> Airflow determines the DAG run outcome from the resulting task states.</li>
+</ol>
+<p>The DAG file is imported repeatedly. Keep module-level work limited to building the graph: no data extraction, slow network requests, or expensive database lookups. Calling a decorated task during DAG construction creates a task reference; its function body executes later on a worker. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/core-concepts/dags.html#loading-dags">DAG loading</a>, <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/administration-and-deployment/dagfile-processing.html">Parsing behavior</a>.</p>
+<h3 id="task-states">Task states</h3>
+<pre tabindex="0"><code class="language-text">none -&gt; scheduled -&gt; queued -&gt; running -&gt; success
+                                  |
+                                  +-&gt; up_for_retry -&gt; scheduled -&gt; ...
+                                  +-&gt; failed
+                                  +-&gt; deferred -&gt; scheduled -&gt; ...
+                                  +-&gt; up_for_reschedule -&gt; scheduled -&gt; ...
+</code></pre>
+<p>Other useful states include <code>skipped</code>, <code>upstream_failed</code>, and <code>removed</code>. <code>scheduled</code> means Airflow has identified work to schedule; <code>queued</code> means the executor has received it and execution is pending. Neither proves that user code has started. A task in <code>up_for_retry</code> is waiting for another attempt, rather than actively running. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/core-concepts/tasks.html#task-instances">Task lifecycle</a>.</p>
+<h3 id="logical-date-data-interval-and-actual-execution-time">Logical date, data interval, and actual execution time</h3>
+<p>These answer different questions:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Value</th>
+<th>Question it answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>logical_date</code></td>
+<td>What logical time identifies this run under its scheduling semantics?</td>
+</tr>
+<tr>
+<td><code>data_interval_start</code>, <code>data_interval_end</code></td>
+<td>What interval does this run represent?</td>
+</tr>
+<tr>
+<td>Actual start time</td>
+<td>When did the task or run begin executing?</td>
+</tr>
+<tr>
+<td><code>run_id</code></td>
+<td>Which particular DAG run is this?</td>
+</tr>
+</tbody>
+</table></div>
+<p>For an explicit daily <strong>data-interval timetable</strong> in UTC:</p>
+<pre tabindex="0"><code class="language-text">Data interval:       [2026-10-20 00:00, 2026-10-21 00:00)
+Logical date:        2026-10-20 00:00
+Earliest scheduling: 2026-10-21 00:00
+Actual task start:   2026-10-21 00:04, if capacity permits
+</code></pre>
+<p>The half-open interval includes its start and excludes its end, so adjacent windows do not overlap at midnight. In a warehouse query, bind the interval boundaries as parameters:</p>
+<pre tabindex="0"><code class="language-sql">SELECT order_id, event_time, amount
+FROM raw_orders
+WHERE event_time &gt;= :interval_start
+  AND event_time &lt; :interval_end;
+</code></pre>
+<p>Parameter syntax depends on the database driver. This filter selects the run's event-time window; it does not prove that all late records have arrived. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/core-concepts/dag-run.html#data-interval">Data interval concepts</a>.</p>
+<p>Do not derive a business partition from the worker's current date. A delayed run or retry can execute on a different day. Do not assume every timetable gives <code>logical_date</code> the same relationship to an interval, either.</p>
+<h3 id="timetables-and-the-airflow-3-default-change">Timetables and the Airflow 3 default change</h3>
+<p>A <strong>timetable</strong> determines run times and interval semantics. A cron string is shorthand that Airflow translates into a timetable.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Timetable</th>
+<th>Meaning</th>
+<th>Suitable example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CronDataIntervalTimetable</code></td>
+<td>Consecutive cron boundaries define an interval; the run becomes eligible after the interval closes</td>
+<td>Process each completed calendar day</td>
+</tr>
+<tr>
+<td><code>CronTriggerTimetable</code></td>
+<td>Trigger at cron times; without an explicit <code>interval</code>, the interval has zero duration</td>
+<td>Run a maintenance command at 03:00</td>
+</tr>
+<tr>
+<td><code>DeltaDataIntervalTimetable</code></td>
+<td>Consecutive intervals of a specified duration</td>
+<td>Process fixed-duration windows</td>
+</tr>
+<tr>
+<td><code>DeltaTriggerTimetable</code></td>
+<td>Trigger according to a duration-based schedule</td>
+<td>Periodic execution without calendar-window semantics</td>
+</tr>
+<tr>
+<td>Custom timetable</td>
+<td>Defines application-specific schedule and intervals</td>
+<td>Business days or irregular reporting periods</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Airflow 3 defaults <code>create_cron_data_intervals</code> to <code>False</code>.</strong> A plain cron schedule therefore uses trigger semantics by default. Do not repeat the old blanket answer that <code>schedule=&quot;@daily&quot;</code> always means “process yesterday.” Explicit timetable objects make the intended behavior clear. Trigger timetables can also accept an explicit lookback interval. <a href="https://github.com/apache/airflow/blob/3.1.6/RELEASE_NOTES.rst">Airflow 3 scheduling defaults</a>, <a href="https://airflow.apache.org/docs/apache-airflow/3.1.0/authoring-and-scheduling/timetable.html">Timetable definitions and comparisons</a>.</p>
+<h3 id="a-small-interval-aware-dag">A small interval-aware DAG</h3>
+<pre tabindex="0"><code class="language-python">from datetime import datetime, timedelta, timezone
+
+from airflow.sdk import dag, get_current_context, task
+from airflow.timetables.interval import CronDataIntervalTimetable
+
+
+@dag(
+    dag_id=&quot;daily_interval_demo&quot;,
+    start_date=datetime(2026, 10, 1, tzinfo=timezone.utc),
+    schedule=CronDataIntervalTimetable(&quot;0 0 * * *&quot;, timezone=&quot;UTC&quot;),
+    catchup=False,
+    max_active_runs=1,
+    default_args={&quot;retries&quot;: 2, &quot;retry_delay&quot;: timedelta(minutes=5)},
+)
+def daily_interval_demo():
+    @task
+    def describe_window() -&gt; str:
+        context = get_current_context()
+        start = context[&quot;data_interval_start&quot;]
+        end = context[&quot;data_interval_end&quot;]
+        return f&quot;[{start.isoformat()}, {end.isoformat()})&quot;
+
+    @task
+    def report_window(window: str) -&gt; None:
+        print(f&quot;Process data for {window}&quot;)
+
+    report_window(describe_window())
+
+
+daily_interval_demo()
+</code></pre>
+<p><code>describe_window()</code> returns an XCom reference while the graph is constructed. Airflow later resolves its small string result for <code>report_window</code>, and the reference creates the dependency automatically. The example reports a window; a real extraction task must use those boundaries in its source query. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/tutorial/taskflow.html">TaskFlow API</a>.</p>
+<h3 id="start-dates-time-zones-and-schedule-choices">Start dates, time zones, and schedule choices</h3>
+<ul>
+<li><strong><code>start_date</code> is a scheduling boundary.</strong> For the interval timetable above, the first complete window begins at that boundary and becomes eligible after its end. Enabling the DAG later with <code>catchup=False</code> changes which historical window is selected.</li>
+<li><strong>Use a fixed, timezone-aware start date.</strong> A moving <code>datetime.now()</code> start date changes on every parse and makes scheduling hard to reason about.</li>
+<li><strong>A cron schedule follows calendar boundaries.</strong> A duration-based timetable need not align with midnight or a calendar month.</li>
+<li><strong>Time zones are part of the contract.</strong> Local-calendar schedules can cross daylight-saving transitions; a local day need not be 24 hours. UTC avoids DST ambiguity, but business reporting may require a local calendar.</li>
+<li><strong><code>schedule=None</code> means no automatic time schedule.</strong> A manual trigger still creates a run.</li>
+<li><strong>Asset scheduling follows declared data updates.</strong> In Airflow 3 the term is Asset; Airflow 2 material often calls this Dataset scheduling. An asset event is orchestration metadata, not a transfer of the underlying records.</li>
+</ul>
+<p>State the timezone, timetable, and catchup setting before predicting a run's dates. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/authoring-and-scheduling/timezone.html">Time-zone behavior</a>, <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/authoring-and-scheduling/asset-scheduling.html">Asset-aware scheduling</a>.</p>
+<h3 id="dependencies-and-trigger-rules">Dependencies and trigger rules</h3>
+<p>The default trigger rule, <code>all_success</code>, requires successful upstream tasks. After branching, a join often needs <code>none_failed_min_one_success</code>: at least one parent succeeded and none failed or became <code>upstream_failed</code>. <code>all_done</code> allows a task to run after all parents finish regardless of their outcome.</p>
+<p><strong>A trigger rule is not a triggerer trigger.</strong> A trigger rule evaluates upstream task states; a trigger watches an asynchronous condition for a deferred task.</p>
+<p>DAG run success depends on leaf task states. An ordinary successful leaf using <code>all_done</code> can mask a failed task earlier in the graph. Design cleanup and validation so a green run still means the required business work succeeded. A state manually marked successful also does not establish that external work happened. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/core-concepts/dags.html#trigger-rules">Trigger rules</a>, <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/core-concepts/dag-run.html#dag-run-status">DAG run status</a>.</p>
+<h2 id="3-executors-local-celery--kubernetes">3. Executors: Local, Celery &amp; Kubernetes</h2>
+<h3 id="comparison">Comparison</h3>
+<p>The scheduler can decide a task is ready without running it in the scheduler process. The executor determines how that work reaches an execution environment. Compare the options by the isolation, startup time, capacity, and infrastructure your tasks require.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>LocalExecutor</th>
+<th>CeleryExecutor</th>
+<th>KubernetesExecutor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Execution location</td>
+<td>Processes on the scheduler host</td>
+<td>Persistent Celery worker hosts</td>
+<td>A worker pod per task instance</td>
+</tr>
+<tr>
+<td>Dispatch infrastructure</td>
+<td>Local process queues</td>
+<td>Message broker and Celery result backend</td>
+<td>Kubernetes API</td>
+</tr>
+<tr>
+<td>Startup overhead</td>
+<td>Usually low</td>
+<td>Usually low with ready workers</td>
+<td>Pod scheduling, image pull, and startup</td>
+</tr>
+<tr>
+<td>Isolation</td>
+<td>Shared host and environment</td>
+<td>Shared worker environments, optionally separated by queue</td>
+<td>Per-pod resources and environment</td>
+</tr>
+<tr>
+<td>Scaling</td>
+<td>Limited by scheduler hosts</td>
+<td>Add or autoscale workers</td>
+<td>Add pod and cluster capacity</td>
+</tr>
+<tr>
+<td>Operational concern</td>
+<td>Task load competes with scheduling</td>
+<td>Broker, backend, worker health, queue routing</td>
+<td>Pod failures, quotas, RBAC, image availability</td>
+</tr>
+</tbody>
+</table></div>
+<p>Choose based on workload duration, isolation needs, existing infrastructure, and operating cost. An executor does not change what makes a task idempotent or how DAG dependencies work. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/core-concepts/executor/index.html">Executor tradeoffs</a>.</p>
+<h3 id="localexecutor">LocalExecutor</h3>
+<p>LocalExecutor runs tasks in separate processes on the scheduler node. It can execute multiple tasks concurrently and is useful for smaller deployments that fit on that host. A separate remote worker fleet is unnecessary.</p>
+<p>Tasks and scheduling compete for CPU and memory. Excessive concurrency can make scheduling slower or cause the scheduler container to run out of memory. With multiple schedulers, each has its own LocalExecutor; losing one scheduler can also affect its local tasks. In Airflow 3, LocalExecutor requires positive <code>parallelism</code>; the old unlimited <code>parallelism=0</code> mode was removed. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/core-concepts/executor/local.html">LocalExecutor</a>.</p>
+<h3 id="celeryexecutor">CeleryExecutor</h3>
+<pre tabindex="0"><code class="language-text">Scheduler / CeleryExecutor -&gt; Broker -&gt; Celery workers -&gt; Task execution
+                ^                          |
+                +---- Result backend &lt;-----+
+</code></pre>
+<p>The broker transports execution messages. The Celery result backend tracks Celery execution results. The Airflow metadata database holds workflow state. They are distinct roles even when a database deployment serves more than one role.</p>
+<p>Workers subscribe to named queues, which can separate workloads requiring different environments or resources. Workers need compatible dependencies and DAG code. Remote logs remain available when a worker disappears; logs kept only on that machine may not.</p>
+<p>Common problems include no worker listening to a queue, a broker outage, insufficient worker concurrency, and a mismatched runtime environment. Adding workers will not fix a saturated pool. The Airflow 3 task-runtime API boundary still applies; older Celery architecture diagrams can show Airflow 2 DB access. <a href="https://airflow.apache.org/docs/apache-airflow-providers-celery/stable/celery_executor.html">CeleryExecutor and queues</a>.</p>
+<h3 id="kubernetesexecutor">KubernetesExecutor</h3>
+<p>KubernetesExecutor requests a pod for each task instance. Kubernetes then schedules the pod on a node. The task requires an appropriate image, resources, configuration, credentials, DAG code, and access to the Execution API.</p>
+<p>Per-task environments and resource requests suit heterogeneous workloads. The tradeoff is startup latency and Kubernetes operations. A task pod can remain <code>Pending</code> because of insufficient resources, quotas, node selectors, or storage requirements. Image failures happen before the Python task body runs. Increasing Airflow concurrency can simply create more pending pods.</p>
+<p><strong>KubernetesExecutor and KubernetesPodOperator are different.</strong> The executor chooses the runtime for Airflow task instances. KubernetesPodOperator is an operator that launches a workload pod and can be used with another executor, such as CeleryExecutor. <a href="https://airflow.apache.org/docs/apache-airflow-providers-cncf-kubernetes/stable/kubernetes_executor.html">KubernetesExecutor</a>, <a href="https://airflow.apache.org/docs/apache-airflow-providers-cncf-kubernetes/stable/operators.html">KubernetesPodOperator</a>.</p>
+<h2 id="4-dynamic-task-mapping-taskgroups--xcom">4. Dynamic Task Mapping, TaskGroups &amp; XCom</h2>
+<h3 id="dynamic-dag-generation-vs-dynamic-task-mapping">Dynamic DAG generation vs. Dynamic Task Mapping</h3>
+<p>Sometimes the tables to process are known when a DAG is parsed; sometimes an upstream task must first discover today's files. Those are different moments for determining the task structure. Separating dynamic generation from runtime mapping makes the workflow easier to predict and debug.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Technique</th>
+<th>When the task structure is determined</th>
+<th>Typical input</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dynamic DAG generation</td>
+<td>While the DAG file is parsed</td>
+<td>Stable configuration describing known tables</td>
+</tr>
+<tr>
+<td>Dynamic Task Mapping</td>
+<td>At runtime, after an upstream output becomes available</td>
+<td>A discovered list of files or partitions</td>
+</tr>
+</tbody>
+</table></div>
+<p>A Python loop that creates tasks during parsing is dynamic generation. Mapping lets the scheduler expand task instances from runtime data. Use stable ordering and task IDs for generated DAGs; changing them unpredictably makes histories difficult to interpret. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/howto/dynamic-dag-generation.html">Dynamic DAG generation</a>.</p>
+<h3 id="expand-partial-and-mapreduce"><code>expand()</code>, <code>partial()</code>, and map/reduce</h3>
+<pre tabindex="0"><code class="language-python">from datetime import datetime, timezone
+
+from airflow.sdk import dag, task
+
+
+@dag(
+    dag_id=&quot;mapping_demo&quot;,
+    start_date=datetime(2026, 10, 1, tzinfo=timezone.utc),
+    schedule=None,
+    catchup=False,
+)
+def mapping_demo():
+    @task
+    def discover_batches() -&gt; list[list[int]]:
+        return [[1, 2], [3, 4, 5], [6]]
+
+    @task(max_active_tis_per_dag=2)
+    def count_batch(batch: list[int], source: str) -&gt; int:
+        print(f&quot;Counting a batch from {source}&quot;)
+        return len(batch)
+
+    @task
+    def total_counts(counts) -&gt; int:
+        return sum(counts)
+
+    counts = count_batch.partial(source=&quot;orders&quot;).expand(batch=discover_batches())
+    total_counts(counts)
+
+
+mapping_demo()
+</code></pre>
+<p>This creates three mapped <code>count_batch</code> instances and a reduction returning <code>6</code>. <code>partial()</code> supplies a fixed argument; <code>expand()</code> supplies mapped values. In production, map over small batch descriptors or manifest URIs rather than returning the full business dataset in XCom.</p>
+<p><code>expand(x=[1, 2], y=[10, 20])</code> creates a Cartesian product of four combinations, rather than pairing positions. Use <code>expand_kwargs()</code> with explicit dictionaries or the supported zip operation when inputs must be paired. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/authoring-and-scheduling/dynamic-task-mapping.html">Dynamic Task Mapping</a>.</p>
+<h3 id="mapping-limits-and-edge-cases">Mapping limits and edge cases</h3>
+<ul>
+<li>An empty input produces no mapped instances and marks the mapped task as skipped. Account for this in downstream trigger rules.</li>
+<li><code>max_map_length</code> bounds expansion; the documented default is <code>1024</code>. A source output beyond the configured limit fails rather than expanding without limit.</li>
+<li><code>max_active_tis_per_dag</code> limits concurrent instances of that task across active runs. It does not reduce how many instances exist overall.</li>
+<li>Multiple mapped arguments can multiply the workload. Calculate the expansion size before introducing a large fan-out.</li>
+<li>Reduce operations can gather many outputs. Keep each output small and avoid eagerly materializing a huge result collection on one worker.</li>
+</ul>
+<p>Mapping is orchestration overhead per unit of work. For a million tiny records, submit batches to the processing engine instead of creating a million task instances. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/authoring-and-scheduling/dynamic-task-mapping.html#placing-limits-on-mapped-tasks">Mapping limits</a>.</p>
+<h3 id="taskgroups">TaskGroups</h3>
+<p>A <strong>TaskGroup</strong> organizes tasks in the DAG and UI. It is not a separate DAG run, execution environment, or concurrency boundary. Its tasks still receive individual states, logs, retries, and executor dispatches.</p>
+<pre tabindex="0"><code class="language-python">from airflow.sdk import task, task_group
+
+
+@task
+def normalize(value: str) -&gt; str:
+    return value.strip().lower()
+
+
+@task
+def validate(value: str) -&gt; str:
+    if not value:
+        raise ValueError(&quot;An empty table name is invalid&quot;)
+    return value
+
+
+@task_group
+def prepare_table(table: str):
+    return validate(normalize(table))
+</code></pre>
+<p>Inside a DAG, call <code>prepare_table(&quot;Orders&quot;)</code> to construct its tasks. <code>prepare_table.expand(table=[&quot;Orders&quot;, &quot;Customers&quot;])</code> creates a mapped group. Each group's validation can follow its own normalization, rather than waiting for every normalization to finish. Group-prefixed task IDs help avoid collisions; they also matter for explicit XCom references. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/core-concepts/dags.html#taskgroups">TaskGroups</a>, <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/authoring-and-scheduling/dynamic-task-mapping.html#mapping-over-a-task-group">Mapping a task group</a>.</p>
+<h3 id="xcom-and-taskflow-data-passing">XCom and TaskFlow data passing</h3>
+<p><strong>XCom</strong>, or cross-communication, carries small task outputs. TaskFlow returns are pushed automatically, and task arguments referencing those outputs establish dependencies. Traditional operators can explicitly push and pull values.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Good XCom payload</th>
+<th>Poor XCom payload</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Manifest URI, object path, table identifier</td>
+<td>Entire extracted dataset</td>
+</tr>
+<tr>
+<td>External job ID</td>
+<td>Large dataframe</td>
+</tr>
+<tr>
+<td>Small count or status dictionary</td>
+<td>Access token or password</td>
+</tr>
+<tr>
+<td>A short list of partition descriptors</td>
+<td>An unbounded list of business records</td>
+</tr>
+</tbody>
+</table></div>
+<p>By default, XCom values are stored through the metadata DB backend. An object-storage XCom backend can move payload storage elsewhere, but serialization, transfer cost, retention, and downstream memory use still matter. Variables are shared configuration; they are not the right place for one task's run-specific output. Retry behavior can clear XComs from an unsuccessful attempt, so do not use them as a durable external-job ledger. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/core-concepts/xcoms.html">XComs</a>, <a href="https://airflow.apache.org/docs/apache-airflow-providers-common-io/stable/xcom_backend.html">Object-storage XCom backend</a>.</p>
+<p>Use Connections or a configured secrets backend for credentials. A task should pass an external object's identifier to another task, which reads the object through its own authorized connection.</p>
+<h2 id="5-sensors-deferrable-operators--triggers">5. Sensors, Deferrable Operators &amp; Triggers</h2>
+<h3 id="three-ways-to-wait">Three ways to wait</h3>
+<p>A workflow may spend more time waiting for a file or external job than computing. A <strong>sensor</strong> watches for that condition, but how it waits determines whether it occupies a worker and how much scheduling overhead it creates. Choose the mechanism around the expected duration and number of waits:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Mechanism</th>
+<th>Worker occupied while waiting?</th>
+<th>What checks the condition?</th>
+<th>Main tradeoff</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sensor in <code>poke</code> mode</td>
+<td>Yes</td>
+<td>The running sensor</td>
+<td>Simple and responsive, but idle waits consume workers</td>
+</tr>
+<tr>
+<td>Sensor in <code>reschedule</code> mode</td>
+<td>Only during each check</td>
+<td>A worker on each rescheduled check</td>
+<td>Frees workers between checks; repeated scheduling adds overhead</td>
+</tr>
+<tr>
+<td>Deferrable operator or sensor</td>
+<td>No during deferral</td>
+<td>An asynchronous trigger in a triggerer</td>
+<td>Efficient for many waits; requires triggerer capacity and operator support</td>
+</tr>
+</tbody>
+</table></div>
+<p>For ten short checks, a regular sensor may be sufficient. For thousands of long external-job waits, deferral can save substantial worker capacity. A deferrable operator is not restricted to waiting for files; it can submit a job, defer during execution, and then resume to inspect the result. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/core-concepts/sensors.html">Sensors</a>, <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/authoring-and-scheduling/deferring.html">Deferrable operators</a>.</p>
+<h3 id="deferral-lifecycle">Deferral lifecycle</h3>
+<pre tabindex="0"><code class="language-text">Worker:   execute -&gt; submit job -&gt; defer ---------------------&gt; resume -&gt; finish
+Triggerer:                         wait asynchronously -&gt; event
+Scheduler:                                               queue resumed task
+</code></pre>
+<p>The trigger emits an event; the scheduler still needs to arrange resumed execution. A task may remain unable to resume if workers, pools, or other capacity limits block it.</p>
+<p>Deferral does not preserve a worker's Python stack or local variables. The operator must explicitly provide the continuation method and serializable information needed to resume. It may resume on a different worker. Provider support matters: adding <code>deferrable=True</code> to an arbitrary operator or TaskFlow function does not make it deferrable. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/authoring-and-scheduling/deferring.html#writing-deferrable-operators">Deferral and continuation</a>.</p>
+<h3 id="triggers-and-triggerer-behavior">Triggers and triggerer behavior</h3>
+<p>A trigger is a small asynchronous watcher. Its <code>run()</code> method yields an event when the awaited condition is satisfied, and its serialized class path and arguments allow reconstruction elsewhere.</p>
+<p>Triggers share an event loop. Blocking network clients or <code>time.sleep()</code> can stall other waits in the same triggerer; use asynchronous operations. A trigger may restart or temporarily execute redundantly during recovery, so it should avoid non-idempotent side effects. The trigger watches a condition; the resumed operator decides whether the external outcome constitutes success or failure. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/authoring-and-scheduling/deferring.html#writing-triggers">Writing triggers</a>.</p>
+<p>Do not confuse these three concepts:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Concept</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Trigger rule</td>
+<td>Determines eligibility from upstream task states</td>
+</tr>
+<tr>
+<td>Deferral trigger</td>
+<td>Watches a condition and wakes a deferred task</td>
+</tr>
+<tr>
+<td>Triggering a DAG run</td>
+<td>Requests a new workflow run</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="timeouts-and-failure-behavior">Timeouts and failure behavior</h3>
+<p>For a conventional sensor, <code>poke_interval</code> controls how frequently it checks. In <code>reschedule</code> mode, sensor <code>timeout</code> bounds the overall waiting period across checks; <code>execution_timeout</code> bounds an individual execution. A sensor timing out is different from a task merely waiting for its next check.</p>
+<p><code>soft_fail=True</code> can convert supported sensor failures into skips. That is suitable only if skipping downstream work is an accepted business outcome. Deferrable operators have their own timeout and provider-specific failure behavior; check the operator rather than assuming all sensor parameters work identically. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/core-concepts/tasks.html#timeouts">Task and sensor timeouts</a>.</p>
+<h3 id="cross-dag-waiting">Cross-DAG waiting</h3>
+<p>An ExternalTaskSensor waits for a task or run in another DAG. Its date alignment must match the upstream workflow: hourly and daily DAGs do not automatically share equivalent logical dates. Configure allowed and failed states deliberately; a failed upstream task should not leave a downstream sensor waiting until timeout by accident.</p>
+<p>For a dependency on a published dataset, asset scheduling can express the relationship more directly. Neither mechanism independently proves data quality or completeness; make validation part of the producer's publication contract. <a href="https://airflow.apache.org/docs/apache-airflow-providers-standard/stable/sensors/external_task_sensor.html">ExternalTaskSensor</a>.</p>
+<h2 id="6-pools-queues-concurrency--priority-weights">6. Pools, Queues, Concurrency &amp; Priority Weights</h2>
+<h3 id="different-controls-solve-different-problems">Different controls solve different problems</h3>
+<p>Suppose the cluster can run a hundred tasks but the warehouse can safely accept only four heavy loads. Adding workers does not enforce that limit. Pools, queues, concurrency limits, and priority weights act on different parts of scheduling; choose the control that matches the resource you need to protect.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Control</th>
+<th>What it controls</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Pool</strong></td>
+<td>Shared admission budget for an arbitrary set of tasks, including tasks in different DAGs</td>
+<td>At most four heavy warehouse operations</td>
+</tr>
+<tr>
+<td><strong>Queue</strong></td>
+<td>Routing to execution consumers, especially Celery workers</td>
+<td>Send tasks requiring a special client library to dedicated workers</td>
+</tr>
+<tr>
+<td><strong>Concurrency limit</strong></td>
+<td>Number of active runs or task instances within a specified scope</td>
+<td>No more than two active runs of one DAG</td>
+</tr>
+<tr>
+<td><strong>Priority weight</strong></td>
+<td>Relative scheduling preference among eligible tasks</td>
+<td>Prefer current reporting work over historical rebuilds</td>
+</tr>
+</tbody>
+</table></div>
+<p>A queue does not impose a shared external-system limit. A pool does not select which worker image executes a task. Priority does not create resources.</p>
+<h3 id="pools-and-weighted-slots">Pools and weighted slots</h3>
+<p>Create a pool for a constrained resource and assign all competing tasks to it, including tasks from other DAGs. <code>pool_slots</code> lets a heavy task consume more of the shared budget.</p>
+<p>For a pool with six slots:</p>
+<pre tabindex="0"><code class="language-text">Heavy transformation: pool_slots=3
+Light query:          pool_slots=1
+
+Possible admitted mix: 1 heavy + 3 light = 6 slots
+Another mix:           2 heavy           = 6 slots
+</code></pre>
+<p>Pool slots are an accounting unit, not reserved CPU cores or database connections. If a task requests more slots than the pool contains, it cannot be admitted. A pool also limits concurrent admitted tasks, rather than requests per second; an API rate limit may need additional control within the task or client. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.1/administration-and-deployment/pools.html">Pools</a>.</p>
+<p><strong>Deferred tasks need special attention.</strong> Pools can include deferred tasks when counting occupied slots. If a deferred task has already launched a warehouse query that is still consuming capacity, excluding it from the pool can admit too many external queries. Count deferred tasks when the pool is meant to represent those still-running external operations. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/authoring-and-scheduling/deferring.html">Pool handling of deferred tasks</a>.</p>
+<h3 id="queues">Queues</h3>
+<p>With CeleryExecutor, a task's <code>queue</code> routes it to workers subscribed to that queue:</p>
+<pre tabindex="0"><code class="language-bash">airflow celery worker -q default,warehouse
+</code></pre>
+<p>This is an example deployment command, not a command needed to read this guide. A task routed to <code>warehouse</code> needs a live worker listening there. Idle workers subscribed only to <code>default</code> cannot help. Every subscribed worker must have the required runtime and credentials. <a href="https://airflow.apache.org/docs/apache-airflow-providers-celery/stable/celery_executor.html#queues">Celery queue routing</a>.</p>
+<p>Do not assume Celery queue names select Kubernetes nodes or grant security isolation. Kubernetes placement and permissions come from pod configuration and cluster policy.</p>
+<h3 id="concurrency-settings-and-their-scopes">Concurrency settings and their scopes</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Scope in the Airflow 3.1.6 baseline</th>
+<th>What to remember</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>[core] parallelism</code></td>
+<td>Scheduler/executor admission capacity</td>
+<td>Multiple schedulers can increase aggregate capacity; this is not a universal external-system cap</td>
+</tr>
+<tr>
+<td>DAG <code>max_active_runs</code></td>
+<td>Active runs of that DAG</td>
+<td>Limits overlap of scheduled workflow runs</td>
+</tr>
+<tr>
+<td>DAG <code>max_active_tasks</code></td>
+<td>Active task instances within a DAG run</td>
+<td>The scheduler counts running and queued instances for admission</td>
+</tr>
+<tr>
+<td>Task <code>max_active_tis_per_dag</code></td>
+<td>Instances of one task across active runs of its DAG</td>
+<td>Useful for mapped tasks competing across dates</td>
+</tr>
+<tr>
+<td>Task <code>max_active_tis_per_dagrun</code></td>
+<td>Instances of one task within one DAG run</td>
+<td>Useful for limiting a run's mapped fan-out</td>
+</tr>
+<tr>
+<td><code>pool</code> and <code>pool_slots</code></td>
+<td>All tasks assigned to a pool</td>
+<td>Provides a shared budget across DAGs</td>
+</tr>
+<tr>
+<td>Worker concurrency / pod capacity</td>
+<td>Execution infrastructure</td>
+<td>Determines how much admitted work can actually execute</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Version trap:</strong> Airflow 2's DAG <code>max_active_tasks</code> applies across the DAG's runs. In the Airflow 3.1.6 scheduler it is checked per DAG run. With two active runs and <code>max_active_tasks=8</code>, do not assume an eight-task budget across both runs. Use a shared pool when you need a cross-run or cross-DAG resource cap. The versioned scheduler source shows the <code>(dag_id, run_id)</code> accounting. <a href="https://github.com/apache/airflow/blob/3.1.6/airflow-core/src/airflow/jobs/scheduler_job_runner.py">Airflow 3.1.6 scheduler implementation</a>, <a href="https://airflow.apache.org/docs/task-sdk/1.3.2/api.html">Task SDK concurrency documentation</a>.</p>
+<p>For backfills in Airflow 3, the backfill's active-run limit is separate from the DAG's ordinary active-run limit. Both sets of work can still compete for pools and execution capacity. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.0/core-concepts/backfill.html#concurrency-control">Backfill concurrency</a>.</p>
+<h3 id="reasoning-about-the-effective-limit">Reasoning about the effective limit</h3>
+<p>Suppose twenty mapped tasks are ready in one run:</p>
+<pre tabindex="0"><code class="language-text">Available executor capacity:             12 task instances
+Remaining DAG-run task budget:             8 task instances
+Remaining max_active_tis_per_dag budget:    5 task instances
+Pool free slots:                           6 slots
+Each task needs:                           2 pool slots
+Matching worker capacity:                  7 task instances
+</code></pre>
+<p>At most <code>min(12, 8, 5, floor(6 / 2), 7) = 3</code> can make progress under these assumptions. This is a capacity illustration, not the scheduler's implementation formula; real admission also depends on existing queued work and other eligible tasks. Increase the pool only if the constrained external system can handle more work.</p>
+<h3 id="priority-weights">Priority weights</h3>
+<p><code>priority_weight</code> gives eligible tasks a relative preference. <code>weight_rule</code> controls how the effective priority is calculated:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Effective weight</th>
+<th>Typical effect with positive weights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>downstream</code></td>
+<td>Task's weight plus its downstream descendants' weights</td>
+<td>Favors upstream work that unlocks more tasks</td>
+</tr>
+<tr>
+<td><code>upstream</code></td>
+<td>Task's weight plus its upstream ancestors' weights</td>
+<td>Favors finishing downstream work</td>
+</tr>
+<tr>
+<td><code>absolute</code></td>
+<td>Task's own weight</td>
+<td>Makes explicit priorities easier to reason about</td>
+</tr>
+</tbody>
+</table></div>
+<p>The default is <code>downstream</code>. A high priority does not preempt a running task, override a full pool, or bypass failed dependencies. Scheduling is batched, so weights do not promise a strict global execution order. If freshness matters, reserve suitable capacity as well as giving current work higher priority. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.8/administration-and-deployment/priority-weight.html">Priority weights</a>, <a href="https://github.com/apache/airflow/blob/3.1.6/airflow-core/docs/administration-and-deployment/scheduler.rst">Scheduler behavior</a>.</p>
+<h2 id="7-catchup-backfills-retries--idempotency">7. Catchup, Backfills, Retries &amp; Idempotency</h2>
+<h3 id="catchup-vs-backfill-vs-clearing">Catchup vs. backfill vs. clearing</h3>
+<p>After fixing a revenue calculation, you may need to recompute last month. After a network failure, you may need only to retry one task. Airflow offers several ways to repeat work, and each changes a different execution scope. First identify the runs and data intervals you intend to revisit.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Mechanism</th>
+<th>Purpose</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Catchup</strong></td>
+<td>Automatically schedule missing eligible historical runs</td>
+<td>A newly enabled interval-based DAG needs previous days</td>
+</tr>
+<tr>
+<td><strong>Backfill</strong></td>
+<td>Explicitly create historical runs for a chosen range</td>
+<td>Recompute a month after fixing transformation logic</td>
+</tr>
+<tr>
+<td><strong>Retry</strong></td>
+<td>Repeat a failed task instance according to its policy</td>
+<td>A temporary source connection failure</td>
+</tr>
+<tr>
+<td><strong>Clear</strong></td>
+<td>Reset selected task-instance state so it can execute again</td>
+<td>Rerun a failed load and affected downstream validation</td>
+</tr>
+<tr>
+<td><strong>Manual trigger</strong></td>
+<td>Create an explicitly requested run</td>
+<td>An operational run with validated parameters</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>catchup=False</code> prevents automatic enumeration of the backlog; it does not forbid an explicit backfill. A manual run does not necessarily have the same data interval as a historical scheduled run. Clearing or retrying work does not reverse its external effects. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/core-concepts/dag-run.html">Catchup and reruns</a>, <a href="https://airflow.apache.org/docs/apache-airflow/3.1.0/core-concepts/backfill.html">Backfills</a>.</p>
+<h3 id="catchup-example">Catchup example</h3>
+<p>Assume an explicit daily UTC data-interval timetable, <code>start_date</code> at October 1 midnight, no previous runs, and activation at October 5 noon:</p>
+<ul>
+<li>With <code>catchup=True</code>, the scheduler can create the completed intervals starting October 1, 2, 3, and 4, subject to capacity and run limits.</li>
+<li>With <code>catchup=False</code>, it selects the latest completed interval, October 4 to October 5, rather than creating all four.</li>
+<li>The interval October 5 to October 6 has not finished yet.</li>
+</ul>
+<p>This example depends on the explicit interval timetable. A trigger timetable has different activation and interval semantics. A catchup-enabled task must read historical inputs correctly; querying only the source's current snapshot cannot reconstruct a lost historical snapshot.</p>
+<h3 id="airflow-3-backfill-controls">Airflow 3 backfill controls</h3>
+<pre tabindex="0"><code class="language-bash">airflow backfill create \
+  --dag-id daily_orders \
+  --start-date 2026-10-01 \
+  --end-date 2026-10-07 \
+  --reprocessing-behavior failed \
+  --max-active-runs 2
+</code></pre>
+<p>This example creates historical work in a configured Airflow deployment; it is not a read-only diagnostic. Airflow 2 examples often use <code>airflow dags backfill</code>, which is not the command used by this baseline.</p>
+<p>Airflow 3 supports <code>none</code>, <code>failed</code>, and <code>completed</code> reprocessing behavior. These respectively avoid dates with existing runs, allow reprocessing failed runs, or allow reprocessing finished runs including successful ones. The latest run being queued or running prevents creating another for that date. Use a dry run to inspect candidate dates before execution; actual creation also depends on run state at execution time. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.0/core-concepts/backfill.html">Backfill behavior and CLI</a>.</p>
+<p>Before a large reprocessing operation, establish:</p>
+<ol>
+<li><strong>The input contract:</strong> which source versions and windows are available, and how late data is included.</li>
+<li><strong>The write contract:</strong> which partitions or keys may change, and how old output is replaced safely.</li>
+<li><strong>The dependency contract:</strong> whether windows are independent or must execute in sequence.</li>
+<li><strong>The capacity budget:</strong> protect current production work and the source/target systems.</li>
+<li><strong>The validation contract:</strong> compare counts, totals, and business invariants before publication.</li>
+</ol>
+<h3 id="retries-and-timeout-budgets">Retries and timeout budgets</h3>
+<p>Set retries for transient failures, such as timeouts or temporary service unavailability. <code>retries=2</code> permits up to three ordinary attempts: the initial attempt and two retries. <code>retry_delay</code>, exponential backoff, and a maximum retry delay help avoid repeatedly hammering a struggling service.</p>
+<p>Retries do not repair deterministic errors such as invalid SQL, a missing required column, or rejected business data. Configure an execution timeout so a hung attempt eventually stops. Also consider the total elapsed time across attempts, waiting, and backoff when defining a freshness target. An Airflow timeout does not necessarily cancel an already-submitted external job; verify the operator's cancellation behavior. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/core-concepts/tasks.html">Task failure and timeout behavior</a>, <a href="https://airflow.apache.org/docs/task-sdk/1.3.2/api.html">Operator retry parameters</a>.</p>
+<h3 id="idempotency-and-the-ambiguous-success-window">Idempotency and the ambiguous-success window</h3>
+<p>An operation is <strong>idempotent</strong> if repeating it with the same intended input leaves the target in the same intended state.</p>
+<p>Consider this failure:</p>
+<pre tabindex="0"><code class="language-text">1. Worker inserts the day's orders.
+2. Warehouse commits successfully.
+3. Worker dies before reporting success to Airflow.
+4. Airflow retries the task.
+</code></pre>
+<p>A plain append duplicates rows. Airflow cannot infer whether the commit happened from the missing success report. Treat task execution as potentially repeated, including after a manual clear; Airflow does not provide end-to-end exactly-once business effects by itself.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Safer repeatable design</th>
+<th>Remaining question</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Load a daily partition</td>
+<td>Atomically replace that partition from validated staging</td>
+<td>Can two writers target it concurrently?</td>
+</tr>
+<tr>
+<td>Apply changed records</td>
+<td>Merge/upsert on a stable business key and source version</td>
+<td>Is the merge input deduplicated and deterministic?</td>
+</tr>
+<tr>
+<td>Submit an external job</td>
+<td>Stable idempotency key or lookup/reuse of an existing job</td>
+<td>Can submission succeed before the job ID is recorded?</td>
+</tr>
+<tr>
+<td>Publish files</td>
+<td>Write to staging, validate, then atomically publish a manifest/pointer</td>
+<td>Does the storage system support the chosen atomic operation?</td>
+</tr>
+<tr>
+<td>Send a notification or charge a payment</td>
+<td>Durable deduplication key supported by the receiving service</td>
+<td>What happens after an ambiguous network failure?</td>
+</tr>
+</tbody>
+</table></div>
+<p>Idempotent output and identical input are separate requirements. If the source changes between attempts, an upsert may still produce a different result. Pin an input snapshot or record the source version when reproducibility matters. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/best-practices.html#creating-a-task">Task design and repeatability</a>.</p>
+<h3 id="safe-partition-replacement">Safe partition replacement</h3>
+<p>For a database that supports transactional DML, a conceptual pattern is:</p>
+<pre tabindex="0"><code class="language-sql">BEGIN;
+
+DELETE FROM daily_orders
+WHERE order_date = :partition_date;
+
+INSERT INTO daily_orders (order_id, order_date, amount)
+SELECT order_id, order_date, amount
+FROM validated_staging_orders
+WHERE order_date = :partition_date;
+
+COMMIT;
+</code></pre>
+<p>Build and validate staging before this transaction, use a stable source version, and roll back on failure. Execute the statements in one transaction on one connection. The target must support these semantics; some DDL and overwrite operations commit independently. Concurrent writers need serialization or an equivalent target-side safeguard. Never delete a production partition first and assume a later Airflow task will definitely refill it.</p>
+<p>An idempotency key should reflect the business operation: dataset, interval, and possibly source or transformation version. <code>try_number</code> changes on retry, so it is unsuitable for deduplicating the same intended write. <code>run_id</code> distinguishes runs but may also differ across separate backfill runs for the same business interval.</p>
+<h3 id="late-data-and-cross-run-dependencies">Late data and cross-run dependencies</h3>
+<p>An interval closing does not guarantee source completeness. Choose a business policy: wait for an upstream completion signal, delay publication, reprocess a bounded lookback, or run explicit corrections. A lookback must still deduplicate or replace output safely.</p>
+<p><code>depends_on_past=True</code> adds a dependency on the same task in the previous scheduled run. It is not the same as an upstream dependency within one run, and it can block later windows after a failure. <code>max_active_runs=1</code> reduces overlap but does not itself establish data correctness or a dependency on the previous run's successful output. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/core-concepts/dags.html#depends-on-past">Cross-run dependencies</a>.</p>
+<h2 id="8-ha-monitoring--troubleshooting">8. HA, Monitoring &amp; Troubleshooting</h2>
+<h3 id="high-availability-by-component">High availability by component</h3>
+<p>A second scheduler can survive one scheduler's failure, yet the workflow still stops if the shared metadata database is unavailable. Availability therefore has to be considered along the whole execution path. The table below separates the redundancy options from the dependencies and recovery work they leave behind.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>HA approach</th>
+<th>What still needs attention</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Scheduler</td>
+<td>Run multiple schedulers against a supported shared metadata DB</td>
+<td>DB contention, aggregate task capacity, task recovery</td>
+</tr>
+<tr>
+<td>API server</td>
+<td>Multiple instances behind a load balancer</td>
+<td>Shared compatible authentication configuration and Execution API reachability</td>
+</tr>
+<tr>
+<td>Metadata DB</td>
+<td>Managed failover or database replication, backups, tested restores</td>
+<td>Failover disruption, connection limits, schema migrations</td>
+</tr>
+<tr>
+<td>Workers</td>
+<td>Multiple workers or replaceable task pods</td>
+<td>Task retries, external effects, runtime consistency</td>
+</tr>
+<tr>
+<td>Triggerer</td>
+<td>Multiple triggerers with enough capacity</td>
+<td>Trigger reassignment, async blocking, recovery delay</td>
+</tr>
+<tr>
+<td>DAG processor</td>
+<td>Supervise and scale parsing with the deployment's supported bundle configuration</td>
+<td>Consistent code distribution and parse health</td>
+</tr>
+<tr>
+<td>Celery infrastructure</td>
+<td>Appropriate broker and result-backend availability</td>
+<td>Transport recovery and preservation of queued work</td>
+</tr>
+<tr>
+<td>Logs and DAG artifacts</td>
+<td>Durable shared storage or versioned distribution</td>
+<td>Retention, access, and availability after worker replacement</td>
+</tr>
+</tbody>
+</table></div>
+<p>Schedulers coordinate through database transactions and locking rather than requiring a separate leader-election cluster. A second scheduler improves availability only if the shared DB and execution path remain available. More schedulers can also increase database load. <a href="https://github.com/apache/airflow/blob/3.1.6/airflow-core/docs/administration-and-deployment/scheduler.rst">Scheduler HA</a>.</p>
+<p>HA is not an exactly-once guarantee. After a crash, Airflow must reconcile recorded state with worker or external-system reality. Preserve the information needed to identify an external job and make a repeated attempt safe.</p>
+<h3 id="health-is-more-than-a-reachable-ui">Health is more than a reachable UI</h3>
+<p>In Airflow 3, <code>/api/v2/monitor/health</code> returns component health information. Its HTTP <code>200</code> means the endpoint responded; inspect the JSON component statuses and heartbeat timestamps to judge scheduler and other component health. Check individual instances as well as an aggregate endpoint when operating multiple replicas.</p>
+<p>Example read-only CLI checks in an installed deployment:</p>
+<pre tabindex="0"><code class="language-bash">airflow db check
+airflow jobs check --job-type SchedulerJob --local
+airflow dags list-import-errors
+</code></pre>
+<p>A healthy DB connection does not prove the scheduler is making progress, and a healthy scheduler does not prove a queue has workers. <a href="https://github.com/apache/airflow/blob/3.1.6/airflow-core/docs/administration-and-deployment/logging-monitoring/check-health.rst">Health-check behavior and commands</a>.</p>
+<h3 id="monitor-the-control-plane-and-the-business-outcome">Monitor the control plane and the business outcome</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>What it helps detect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Scheduler heartbeat and scheduling delay</td>
+<td>Dead scheduler or control-plane saturation</td>
+</tr>
+<tr>
+<td>DAG parsing time and import errors</td>
+<td>Slow discovery, broken dependencies, expensive top-level code</td>
+</tr>
+<tr>
+<td>Task time in scheduled/queued states</td>
+<td>Admission limits, missing workers, or execution startup problems</td>
+</tr>
+<tr>
+<td>Running duration and retry/failure rate</td>
+<td>Slow jobs, unstable integrations, deterministic failures</td>
+</tr>
+<tr>
+<td>Pool utilization and waiting work</td>
+<td>Pressure on a shared external resource</td>
+</tr>
+<tr>
+<td>Worker CPU/memory and pod events</td>
+<td>Overcommit, OOM termination, insufficient node capacity</td>
+</tr>
+<tr>
+<td>Triggerer capacity, heartbeat, and errors</td>
+<td>Deferred tasks that cannot resume</td>
+</tr>
+<tr>
+<td>Metadata DB latency, connections, and locks</td>
+<td>Database bottlenecks affecting the control plane</td>
+</tr>
+<tr>
+<td>Data freshness, row counts, and reconciliation totals</td>
+<td>Successful tasks that produced late or incorrect business data</td>
+</tr>
+</tbody>
+</table></div>
+<p>Airflow supports metric export through StatsD or OpenTelemetry. Exact metric names and dimensions depend on the version and configuration. Alert on symptoms that need action, such as a dataset missing its publication deadline, as well as component failures. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/administration-and-deployment/logging-monitoring/metrics.html">Metrics and metric descriptions</a>.</p>
+<h3 id="logs-and-correlation">Logs and correlation</h3>
+<p>Keep logs accessible after a worker or pod disappears. Capture the full task identity, attempt, and external job ID so an operator can connect an Airflow failure to the source or compute engine's logs. DAG parsing errors, scheduler errors, triggerer errors, and task logs belong to different components; one log stream will not explain every failure.</p>
+<p>Do not log credentials or unrestricted sensitive payloads. Use a small manifest, partition range, record count, and job identifier as evidence of progress. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/administration-and-deployment/logging-monitoring/logging-tasks.html">Task logging</a>.</p>
+<h3 id="troubleshooting-by-symptom">Troubleshooting by symptom</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Check first</th>
+<th>Likely direction</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DAG absent from UI</td>
+<td>Import errors, deployment/bundle path, DAG discovery, processor health</td>
+<td>The definition may never have loaded</td>
+</tr>
+<tr>
+<td>DAG exists but no scheduled run</td>
+<td>Paused state, timetable, start/end dates, catchup, active-run limit</td>
+<td>Scheduling eligibility or run capacity</td>
+</tr>
+<tr>
+<td>Task waits without entering execution</td>
+<td>Upstream states, trigger rule, retry time, pool and concurrency limits</td>
+<td>Dependencies or admission capacity</td>
+</tr>
+<tr>
+<td>Task remains queued</td>
+<td>Executor health, matching Celery consumers, pod events, worker capacity</td>
+<td>Dispatch or startup</td>
+</tr>
+<tr>
+<td>Task remains deferred</td>
+<td>Triggerer health/capacity, trigger errors, external condition, resume capacity</td>
+<td>Async waiting or resumption</td>
+</tr>
+<tr>
+<td>Task fails before useful user logs</td>
+<td>Image/runtime availability, imports, permissions, API connectivity</td>
+<td>Execution environment</td>
+</tr>
+<tr>
+<td>Running task loses heartbeats</td>
+<td>Worker/pod death, OOM, API/network failure, blocked process</td>
+<td>Lost execution or reporting</td>
+</tr>
+<tr>
+<td>Backfill duplicates records</td>
+<td>Target keys, atomic replacement, input versions, overlapping writers</td>
+<td>Non-idempotent output</td>
+</tr>
+<tr>
+<td>Green DAG with incorrect output</td>
+<td>Leaf trigger rules, skipped validation, weak quality checks</td>
+<td>Success semantics do not match the business contract</td>
+</tr>
+<tr>
+<td>Broad slowdown after scaling workers</td>
+<td>DB load, external-system saturation, pool limits, queue growth</td>
+<td>More execution has overloaded a shared dependency</td>
+</tr>
+</tbody>
+</table></div>
+<p>Use the task state to choose the next component to inspect. Changing global parallelism before locating the bottleneck can make an outage worse. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/troubleshooting.html">Troubleshooting task failures</a>, <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/administration-and-deployment/dagfile-processing.html">Parsing performance</a>.</p>
+<h3 id="a-practical-investigation-sequence">A practical investigation sequence</h3>
+<ol>
+<li>Identify the first affected dataset, interval, run, task, and attempt; distinguish data lateness from orchestration failure.</li>
+<li>Read the task state and dependency information before changing anything.</li>
+<li>Check the responsible component's logs and capacity: parser, scheduler, executor, worker, triggerer, or API server.</li>
+<li>Inspect the external job or target state. Work may have committed even if Airflow reports failure.</li>
+<li>Fix the cause, then choose the narrowest safe retry, clear, or backfill scope.</li>
+<li>Verify the resulting data and freshness, as well as the final task states.</li>
+</ol>
+<p>Avoid bulk-clearing a production DAG before establishing whether the tasks are safe to repeat. Marking a task successful bypasses execution; it is appropriate only when the required external result has been independently established.</p>
+<h3 id="changes-and-upgrades">Changes and upgrades</h3>
+<p>Deploy DAG code and dependencies consistently, preserve stable task identities where possible, and validate imports before deployment. For an upgrade, test representative scheduling, mappings, deferrals, retries, and backfills against the intended Airflow/provider combination. Back up the metadata DB and plan migrations and restore procedures. These checks matter because a syntactically valid DAG can still change which partitions it processes. <a href="https://airflow.apache.org/docs/apache-airflow/3.1.6/installation/upgrading_to_airflow3.html#step-2-clean-and-back-up-your-existing-airflow-instance">Upgrade preparation</a>.</p>
+<h2 id="9-interview-questions--scenarios">9. Interview Questions &amp; Scenarios</h2>
+<h3 id="short-answers-to-rehearse">Short answers to rehearse</h3>
+<p>Practice explaining a task that is ready but never starts, or a retry that duplicates output. Trace the definition, scheduling decision, execution environment, and external effect separately. The questions below help turn those distinctions into a clear account of what happened.</p>
+<p><strong>What does the scheduler do, and what does the DAG processor do?</strong></p>
+<p>The processor imports and serializes workflow definitions. The scheduler uses those definitions and recorded state to create runs, evaluate dependencies and capacity, and submit tasks through an executor. Expensive parsing and slow task execution are different bottlenecks.</p>
+<p><strong>Why does a daily DAG appear to run one day late?</strong></p>
+<p>First identify its timetable. With a daily data-interval timetable, the run for October 20 becomes eligible after that day's interval ends on October 21. Its logical date describes the interval rather than its actual execution time. A default Airflow 3 cron trigger schedule should not automatically be explained this way.</p>
+<p><strong>Is Airflow a processing engine?</strong></p>
+<p>It can execute task code, but commonly orchestrates warehouse queries and external jobs. Explain where the records are processed and what the worker does while that processing runs.</p>
+<p><strong>Can TaskGroups limit resource usage?</strong></p>
+<p>Grouping tasks does not create a resource boundary. Use pools and the applicable run/task concurrency controls; configure worker or pod resources for execution capacity.</p>
+<p><strong>Does passing an XCom copy a file between workers?</strong></p>
+<p>No. Passing a path passes an identifier. The producer must write to storage the consumer can access, and the consumer needs its own permission to read it.</p>
+<p><strong>Does a successful task mean exactly-once delivery?</strong></p>
+<p>No. A task can commit externally and fail before reporting success. Use repeatable writes, stable deduplication keys, and reconciliation with the target system.</p>
+<p><strong>Can a high-priority task start when its pool is full?</strong></p>
+<p>No. Priority orders eligible work; it does not remove resource limits or preempt running work.</p>
+<h3 id="scenario-5000-tasks-waiting-for-external-jobs">Scenario: 5,000 tasks waiting for external jobs</h3>
+<p><strong>Question:</strong> Workers are saturated, but CPU utilization is low. What would you investigate?</p>
+<p>Check whether tasks are using <code>poke</code> sensors or blocking waits. Use compatible deferrable operators and enough triggerer capacity, or reschedule sensors when deferral is unavailable. Preserve external job IDs across resumption. If an external-job pool should count in-flight jobs, configure it to include deferred tasks. Verify completion latency and external concurrency after the change.</p>
+<h3 id="scenario-six-months-of-history-must-be-rebuilt">Scenario: six months of history must be rebuilt</h3>
+<p><strong>Question:</strong> How would you backfill without breaking current reporting?</p>
+<p>Establish source availability, interval boundaries, target replacement semantics, and whether windows are independent. Validate a small range first. Use an explicit backfill with conservative concurrency, appropriate reprocessing behavior, and a shared external-resource budget. Account for the backfill's separate active-run limit. Protect current work with capacity allocation and priority, then compare data totals and completeness before publication.</p>
+<h3 id="scenario-retries-duplicate-rows">Scenario: retries duplicate rows</h3>
+<p><strong>Question:</strong> The warehouse contains twice the expected count, although only one run eventually succeeded. Why?</p>
+<p>The first attempt may have committed before losing its success acknowledgement. Inspect target write history and each attempt. Replace blind appends with a stable-key merge or atomic partition replacement, deduplicate the input, and handle overlapping writers. Reducing retries hides the failure window without repairing the write contract.</p>
+<h3 id="scenario-kubernetes-tasks-never-start">Scenario: Kubernetes tasks never start</h3>
+<p><strong>Question:</strong> Airflow shows queued tasks, but no task logs appear. What do you check?</p>
+<p>Determine whether the executor created pods. If not, inspect scheduler/executor errors and Kubernetes API permissions. If pods exist, inspect their events: pending resource requests, quotas, placement constraints, image pulls, or configuration. After a container starts, check runtime imports and Execution API connectivity. Airflow worker capacity and Kubernetes node capacity are separate constraints.</p>
+<h3 id="scenario-mapping-behaves-differently-from-expected">Scenario: mapping behaves differently from expected</h3>
+<p><strong>Question:</strong> Two lists of length 100 created 10,000 task instances. What happened?</p>
+<p>Two independently expanded arguments form a Cartesian product. If inputs represent pairs, build explicit argument dictionaries or use a supported zip operation. Then evaluate expansion limits, batch size, downstream reduction, and shared resource budgets before rerunning.</p>
+<h3 id="scenario-a-successful-dag-hides-a-transformation-failure">Scenario: a successful DAG hides a transformation failure</h3>
+<p><strong>Question:</strong> The transform failed, a final reporting task succeeded, and the DAG is green. How?</p>
+<p>Inspect the leaf tasks and trigger rules. An ordinary leaf with <code>all_done</code> can succeed despite an upstream failure and determine a successful run outcome. Make required validation and publication depend on successful processing, and implement cleanup so it preserves the intended failure semantics. Confirm that a green run corresponds to correct, complete output.</p>
+<h3 id="scenario-an-airflow-2-to-3-migration-changes-behavior">Scenario: an Airflow 2 to 3 migration changes behavior</h3>
+<p><strong>Question:</strong> The code still imports, but partition selection and task concurrency changed. What should you compare?</p>
+<p>Compare the actual timetable and scheduling configuration, logical dates and intervals, catchup settings, and concurrency scope. Check the Task SDK/provider versions and the worker-to-Execution-API path. Use explicit interval timetables and a shared pool where the business contract needs those guarantees. Passing an import check is only the first compatibility check.</p>
+<h3 id="a-useful-answer-structure">A useful answer structure</h3>
+<p>For any design or troubleshooting question, state the data window and output contract, describe the execution path, name the capacity constraint, and explain recovery after an ambiguous failure. Finish with the evidence you would inspect: task state, component logs, external job status, and data-quality results.</p>
+</main><footer><a href="#main">Back to top ↑</a></footer></body></html>

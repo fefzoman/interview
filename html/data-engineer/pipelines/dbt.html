@@ -1,0 +1,1143 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>dbt: Data Engineer Interview Guide</title><link rel="stylesheet" href="../../assets/style.css"></head><body><a class="skip" href="#main">Skip to content</a><header class="site-header"><a href="../../index.html">Interview preparation</a></header><main id="main"><h1 id="dbt-data-engineer-interview-guide">dbt: Data Engineer Interview Guide</h1>
+<p>An orders transformation may begin as one SQL file, then grow into a network of staging models, facts, tests, and reports. dbt makes that network explicit: it builds datasets from transformation code, manages their dependencies, and keeps tests and documentation alongside them. The useful questions remain concrete: what does one output row mean, how is it built, and what happens when a run is repeated?</p>
+<p><strong>Example baseline:</strong> dbt Core v1.10.5+ syntax, with a compatible adapter. This is a documentation baseline, not a claim about the latest release. Unit tests require v1.8+; YAML snapshots and microbatch require v1.9+, with adapter support. Current documentation also covers the Rust-based dbt v2 engine; engine generation, adapter version, and Platform features are separate compatibility questions. Examples use SQL models; date arithmetic marked <strong>Snowflake</strong> must be adapted for other warehouses. These are teaching snippets, not a complete runnable project. <a href="https://docs.getdbt.com/docs/introduction">dbt engines and versions</a>.</p>
+<h2 id="contents">Contents</h2>
+<ol>
+<li><a href="#1-architecture--fundamentals">Architecture &amp; Fundamentals</a></li>
+<li><a href="#2-data-modeling--materializations">Data Modeling &amp; Materializations</a></li>
+<li><a href="#3-incremental-processing">Incremental Processing</a></li>
+<li><a href="#4-testing--data-quality">Testing &amp; Data Quality</a></li>
+<li><a href="#5-jinja-macros--packages">Jinja, Macros &amp; Packages</a></li>
+<li><a href="#6-snapshots--historization">Snapshots &amp; Historization</a></li>
+<li><a href="#7-dag-execution--state-management">DAG Execution &amp; State Management</a></li>
+<li><a href="#8-performance--optimization">Performance &amp; Optimization</a></li>
+<li><a href="#9-production--advanced-topics">Production &amp; Advanced Topics</a></li>
+</ol>
+<h2 id="1-architecture--fundamentals">1. Architecture &amp; Fundamentals</h2>
+<h3 id="dbt-core-vs-dbt-platform">dbt Core vs. dbt Platform</h3>
+<p>Choosing dbt also means choosing who operates its development and execution environment. dbt Core provides the transformation framework and CLI; dbt Platform adds managed services around that work. Both normally rely on connected data-platform compute for processing, so distinguish the operating model from where the SQL runs.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>dbt Core</th>
+<th>dbt Platform</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Role</td>
+<td>Open-source transformation framework and CLI</td>
+<td>Managed development, deployment, and collaboration services around dbt</td>
+</tr>
+<tr>
+<td>Running jobs</td>
+<td>Your infrastructure and scheduler</td>
+<td>Managed jobs, scheduling, and CI capabilities</td>
+</tr>
+<tr>
+<td>Development</td>
+<td>Your editor, CLI, Git workflows</td>
+<td>Hosted development tools and integrations, including Studio IDE</td>
+</tr>
+<tr>
+<td>Operations</td>
+<td>You maintain runtime, secrets, artifacts, and monitoring</td>
+<td>Managed capabilities vary by plan and environment</td>
+</tr>
+<tr>
+<td>Data processing</td>
+<td>Normally executes transformation SQL on the connected data platform</td>
+<td>Also uses connected compute; Platform hosting does not imply storing your warehouse tables</td>
+</tr>
+</tbody>
+</table></div>
+<p>dbt Core can run production pipelines. Choosing Platform is an operating-model decision: managed services versus infrastructure your team maintains. Do not describe Core and Platform as two SQL dialects. The hosted Studio IDE supports editing, version control, compilation, and execution against your database. <a href="https://docs.getdbt.com/docs/platform/studio-ide/develop-in-studio">Studio IDE</a>, <a href="https://www.getdbt.com/product/dbt">dbt product overview</a>.</p>
+<h3 id="projects-models-resources-and-dag">Projects, models, resources, and DAG</h3>
+<p>A <strong>project</strong> groups transformation code and configuration. A SQL <strong>model</strong> usually contains a <code>select</code> statement; its materialization determines how dbt persists the result. <strong>Resources</strong> also include sources, seeds, snapshots, tests, macros, and exposures.</p>
+<pre tabindex="0"><code class="language-text">analytics/
+  dbt_project.yml
+  models/
+    staging/
+      sources.yml
+      stg_orders.sql
+    intermediate/
+      int_order_payments.sql
+    marts/
+      fct_orders.sql
+      schema.yml
+  macros/
+  tests/
+  seeds/
+  snapshots/
+  selectors.yml
+</code></pre>
+<p>The <strong>DAG</strong>, or directed acyclic graph, expresses resource dependencies. A model can run after its required upstream work succeeds. A cycle such as <code>orders -&gt; customers -&gt; orders</code> prevents a valid build order. Folder names organize code; dependencies come from references, not folder position.</p>
+<h3 id="compilation-execution-ref-and-source">Compilation, execution, ref(), and source()</h3>
+<pre tabindex="0"><code class="language-yaml"># models/staging/sources.yml
+version: 2
+
+sources:
+  - name: commerce
+    database: raw
+    schema: commerce
+    tables:
+      - name: orders
+</code></pre>
+<pre tabindex="0"><code class="language-sql">-- models/staging/stg_orders.sql
+select
+    id as order_id,
+    customer_id,
+    amount_cents / 100.0 as amount,
+    status,
+    updated_at
+from {{ source('commerce', 'orders') }}
+</code></pre>
+<pre tabindex="0"><code class="language-sql">-- models/marts/fct_orders.sql
+select order_id, customer_id, amount, status, updated_at
+from {{ ref('stg_orders') }}
+</code></pre>
+<p><code>source()</code> resolves a declared external relation and records source lineage; it does not ingest that table. <code>ref()</code> resolves a model, seed, or snapshot and records an internal dependency. It handles the physical relation name for the selected environment, including schema and alias configuration. Hardcoded table names bypass this dependency information. <a href="https://docs.getdbt.com/docs/build/sources">Sources</a>, <a href="https://docs.getdbt.com/reference/dbt-jinja-functions/ref">ref reference</a>.</p>
+<p>Think of execution in three steps:</p>
+<ol>
+<li><strong>Parse:</strong> read project resources, configuration, and dependencies into a manifest.</li>
+<li><strong>Compile:</strong> render Jinja and resolve references into SQL.</li>
+<li><strong>Execute:</strong> materialization logic issues warehouse DDL/DML and records results.</li>
+</ol>
+<p><code>dbt compile</code> does not materialize models, but it can access the warehouse for introspection and <code>run_query()</code> calls. In the v1 Jinja lifecycle, <code>execute</code> is false during parsing and true during node compilation/execution; it does not mean “this command is building tables.” <a href="https://docs.getdbt.com/reference/dbt-jinja-functions/execute">execute variable</a>.</p>
+<h3 id="adapters-connections-and-environments">Adapters, connections, and environments</h3>
+<p>An <strong>adapter</strong> supplies platform-specific connection handling, relation operations, SQL generation, and materializations. Examples include <code>dbt-snowflake</code>, <code>dbt-bigquery</code>, and <code>dbt-postgres</code>. Portable Jinja does not make every handwritten SQL expression portable.</p>
+<p>For local Core execution, <code>dbt_project.yml</code> names a profile, and <code>profiles.yml</code> defines connection outputs such as <code>dev</code> and <code>prod</code>. <code>--target</code> chooses an output. Connection fields differ by adapter; hosted Platform environments manage these settings through their own configuration. Keep credentials outside committed project files, using an appropriate secret mechanism. <a href="https://docs.getdbt.com/docs/local/profiles.yml">profiles.yml</a>.</p>
+<p>Development should have separate writable schemas and limited permissions. Changing <code>target.name</code> alone provides no isolation if both targets resolve to the same relations. Verify database, schema, role, and any custom schema-generation macro.</p>
+<h3 id="sql-jinja-and-yaml-configuration">SQL, Jinja, and YAML configuration</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Language</th>
+<th>Purpose</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SQL</td>
+<td>Row transformations, joins, aggregations</td>
+<td><code>select customer_id, sum(amount) ...</code></td>
+</tr>
+<tr>
+<td>Jinja</td>
+<td>Generate SQL and invoke dbt context functions</td>
+<td><code>{{ ref('stg_orders') }}</code></td>
+</tr>
+<tr>
+<td>YAML</td>
+<td>Project settings, resource properties, tests, documentation</td>
+<td><code>materialized: table</code></td>
+</tr>
+</tbody>
+</table></div>
+<pre tabindex="0"><code class="language-yaml"># dbt_project.yml
+name: interview_analytics
+version: '1.0.0'
+config-version: 2
+profile: interview_analytics
+
+models:
+  interview_analytics:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table
+</code></pre>
+<p>The model-file <code>config()</code> block can override inherited settings. Use folder defaults for shared behavior and local overrides for exceptions. A YAML properties file named <code>schema.yml</code> can describe many resources; the filename itself does not create a warehouse schema.</p>
+<p><strong>Interview answer:</strong> “dbt parses dependencies, compiles transformation code, and executes it through an adapter. The warehouse normally processes the rows; dbt manages how the transformations are built, tested, and documented.”</p>
+<h2 id="2-data-modeling--materializations">2. Data Modeling &amp; Materializations</h2>
+<h3 id="view-table-incremental-and-ephemeral">View, table, incremental, and ephemeral</h3>
+<p>A model's SQL describes its result, but its <strong>materialization</strong> determines how consumers get that result and when you pay to compute it. A small staging query, a frequently read report, and a large changing fact table can justify different choices. Consider build cost and consumer cost together.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Materialization</th>
+<th>What dbt builds</th>
+<th>Good fit</th>
+<th>Main cost or limitation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>view</code></td>
+<td>A stored query definition</td>
+<td>Lightweight staging with current upstream data</td>
+<td>Consumers repeatedly pay for the query; nested views can be expensive</td>
+</tr>
+<tr>
+<td><code>table</code></td>
+<td>A persisted result rebuilt on runs</td>
+<td>Reused datasets with affordable rebuilds</td>
+<td>Recompute and storage; contents stay as of the last build</td>
+</tr>
+<tr>
+<td><code>incremental</code></td>
+<td>A table maintained with selected changes</td>
+<td>Large datasets with a reliable change-processing rule</td>
+<td>Correctness depends on filtering, keys, strategy, and repair procedures</td>
+</tr>
+<tr>
+<td><code>ephemeral</code></td>
+<td>A CTE incorporated into downstream SQL</td>
+<td>Small internal transformations</td>
+<td>Repeated computation, larger compiled SQL, no standalone relation</td>
+</tr>
+</tbody>
+</table></div>
+<p>Ephemeral is code reuse, not a cache. A view is not a persisted query result. dbt also supports adapter-dependent materialized views; those are distinct from ordinary views and from dbt's <code>table</code> materialization. <a href="https://docs.getdbt.com/docs/build/materializations">Materializations</a>.</p>
+<p>For example, if five expensive marts repeat the same large ephemeral join, persisting that shared result may save more than removing one intermediate write. If a staging model only renames columns, a view may be sufficient. Choose using measured build and consumer costs.</p>
+<h3 id="custom-materializations">Custom materializations</h3>
+<p>A custom materialization defines a new persistence lifecycle using dbt's materialization blocks and adapter operations. It can implement behavior absent from built-ins, but becomes responsible for existing relations, full refresh, hooks, transactions, cleanup, and relation-cache consistency. Returning the built relations is part of that integration.</p>
+<p>A macro that generates a <code>case</code> expression is not a custom materialization. Prefer built-in configurations when they already implement the required behavior; a custom lifecycle needs adapter-specific validation and upgrade maintenance. <a href="https://docs.getdbt.com/guides/create-new-materializations">Creating materializations</a>.</p>
+<h3 id="staging-intermediate-and-marts">Staging, intermediate, and marts</h3>
+<pre tabindex="0"><code class="language-text">source orders ----&gt; stg_orders ------+
+                                    +--&gt; int_order_payments --&gt; fct_orders
+source payments --&gt; stg_payments ----+
+
+source customers -&gt; stg_customers ----------------------------&gt; dim_customers
+</code></pre>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Responsibility</th>
+<th>Typical grain</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Staging</td>
+<td>Rename, cast, standardize, apply source-specific cleanup</td>
+<td>Usually the source record grain</td>
+</tr>
+<tr>
+<td>Intermediate</td>
+<td>Joins, pivots, deduplication, reusable business steps</td>
+<td>Explicit grain required by the next transformation</td>
+</tr>
+<tr>
+<td>Marts</td>
+<td>Publish business entities, facts, dimensions, aggregates</td>
+<td>Consumer-facing business grain</td>
+</tr>
+</tbody>
+</table></div>
+<p>These are conventions, not enforced dbt resource types. Staging usually stays close to one source; intermediate models explain meaningful transformations; marts expose a stable business interface. Avoid copying source cleanup into every mart. <a href="https://docs.getdbt.com/best-practices/how-we-structure/1-guide-overview">Project layering</a>.</p>
+<h3 id="dimensional-modeling-facts-dimensions-and-grain">Dimensional modeling: facts, dimensions, and grain</h3>
+<p>Start with <strong>grain</strong>: exactly what does one row represent?</p>
+<ul>
+<li><code>fct_order_items</code>: one row per order line; measures include quantity and line revenue.</li>
+<li><code>fct_orders</code>: one row per order; order-level measures include shipping cost.</li>
+<li><code>dim_customers</code>: one row per customer, or per historical customer version for SCD Type 2.</li>
+</ul>
+<p>A <strong>fact</strong> records an event or state with measurements and dimension keys. A <strong>dimension</strong> provides descriptive attributes. A surrogate key identifies a dimensional row independently from a source business key; historical versions need distinct row identifiers.</p>
+<p><strong>Fanout example:</strong> order 10 has three lines and shipping cost 9. Joining its order record to every line and summing shipping produces 27. Aggregate line measures to order grain first, or allocate shipping using an explicit rule. A uniqueness test on <code>order_id</code> catches accidental grain changes in an order-level mart.</p>
+<p>Measures also have aggregation rules: revenue often sums across dates, an account balance usually does not, and percentages usually need recomputing from their numerator and denominator. A model name beginning with <code>fct_</code> proves none of these properties.</p>
+<h3 id="dependencies-and-dag-optimization">Dependencies and DAG optimization</h3>
+<p>Use <code>ref()</code> for internal dependencies and keep them acyclic. Split a model when the step has a clear grain, reuse value, or operational purpose. Combining trivial layers may simplify the graph; persisting expensive shared work may reduce repeated scans.</p>
+<p>Wall-clock time depends on the <strong>critical path</strong>, the longest chain of required work, as well as concurrency and warehouse contention. Ten independent two-minute models can overlap; ten two-minute models in a chain need roughly twenty minutes before overhead. Extra threads cannot remove that chain.</p>
+<p><strong>Interview pitfall:</strong> Choosing incremental for every large-looking table before defining its change semantics. An incorrect fast table is harder to operate than a correct affordable rebuild.</p>
+<h2 id="3-incremental-processing">3. Incremental Processing</h2>
+<h3 id="strategies-what-changes-in-the-target">Strategies: what changes in the target?</h3>
+<p>Selecting only changed input is half of an incremental design. The other half is deciding what those rows do to the target: append, replace matching keys, or rebuild complete partitions or time batches. Each strategy below needs a different completeness and replay rule.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Strategy</th>
+<th>Basic behavior</th>
+<th>Suitable use</th>
+<th>Correctness requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>append</code></td>
+<td>Insert all selected rows</td>
+<td>Immutable events with controlled ingestion</td>
+<td>Replays must not append duplicate logical records</td>
+</tr>
+<tr>
+<td><code>merge</code></td>
+<td>Match keys, update matched rows, insert unmatched rows</td>
+<td>Mutable records and current-state tables</td>
+<td>Deterministic source row per key and correct matching scope</td>
+</tr>
+<tr>
+<td><code>delete+insert</code></td>
+<td>Remove matching target keys, then insert selected rows</td>
+<td>Replacing complete records for selected keys</td>
+<td>Each selected key needs its complete replacement data</td>
+</tr>
+<tr>
+<td><code>insert_overwrite</code></td>
+<td>Replace selected partitions or adapter-defined overwrite scope</td>
+<td>Rebuilding affected date partitions</td>
+<td>Supply all rows belonging to each replacement scope</td>
+</tr>
+<tr>
+<td><code>microbatch</code></td>
+<td>Process configured event-time batches</td>
+<td>Large time-series datasets</td>
+<td>Appropriate event-time boundaries and complete batch recomputation</td>
+</tr>
+</tbody>
+</table></div>
+<p>Names do not guarantee identical implementation across adapters. Check the adapter/version support matrix, generated SQL, and transaction behavior. Ordinary key-based merge generally implements current state, not automatic SCD Type 2 or automatic hard-delete propagation. <a href="https://docs.getdbt.com/docs/build/incremental-strategy">Incremental strategies</a>.</p>
+<h3 id="is_incremental-and-unique_key">is_incremental() and unique_key</h3>
+<p><code>is_incremental()</code> is true when the model is configured as incremental, its target already exists as a table, and full refresh is not in effect. Both branches must produce valid SQL. <code>{{ this }}</code> refers to the model's target relation. <a href="https://docs.getdbt.com/docs/build/incremental-models">Configuring incremental models</a>.</p>
+<p><code>unique_key</code> tells a supported strategy how rows match. It does not create a uniqueness assertion, deduplicate the input, or necessarily create a physical constraint. Test it for uniqueness and nulls. For a composite key, supported adapters accept a column list such as <code>['order_id', 'line_id']</code>; avoid ambiguous string concatenation.</p>
+<p>The following <strong>Snowflake</strong> example maintains one current row per order. Assume <code>stg_order_changes</code> retains complete row images, non-null <code>updated_at</code>, and an <code>ingestion_sequence</code> that breaks ties within each order. This example processes inserts and updates; CDC deletes require a separate rule.</p>
+<pre tabindex="0"><code class="language-sql">{{ config(
+    materialized='incremental',
+    incremental_strategy='merge',
+    unique_key='order_id',
+    on_schema_change='fail'
+) }}
+
+with candidates as (
+    select order_id, customer_id, amount, updated_at, ingestion_sequence
+    from {{ ref('stg_order_changes') }}
+    {% if is_incremental() %}
+    where updated_at &gt;= (
+        select dateadd(
+            day, -3,
+            coalesce(max(updated_at), '1900-01-01'::timestamp)
+        )
+        from {{ this }}
+    )
+    {% endif %}
+),
+ranked as (
+    select
+        *,
+        row_number() over (
+            partition by order_id
+            order by updated_at desc, ingestion_sequence desc
+        ) as row_num
+    from candidates
+)
+select order_id, customer_id, amount, updated_at, ingestion_sequence
+from ranked
+where row_num = 1
+</code></pre>
+<p>Reason through the cases before calling this production-ready:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Expected behavior or required action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>First run</td>
+<td>No target-dependent filter; build from available history</td>
+</tr>
+<tr>
+<td>Existing empty target</td>
+<td><code>coalesce</code> prevents a null watermark from excluding all rows</td>
+</tr>
+<tr>
+<td>Retry with unchanged input</td>
+<td>Re-select and merge the same deterministic winners</td>
+</tr>
+<tr>
+<td>Two changes with the same timestamp</td>
+<td>Sequence determines the winning row</td>
+</tr>
+<tr>
+<td>Update arriving two days late</td>
+<td>Overlap can include it</td>
+</tr>
+<tr>
+<td>Update older than the overlap</td>
+<td>It can be missed; repair or a different change cursor is required</td>
+</tr>
+<tr>
+<td>Future-dated source timestamp</td>
+<td>Can advance the watermark incorrectly; validate timestamp quality</td>
+</tr>
+</tbody>
+</table></div>
+<p>If older event versions can arrive after newer ones, selecting only a narrow arrival batch and blindly merging can regress target state. Use a reliable change ordering and compare with existing target versions where necessary. An ingestion cursor can discover arrivals more reliably than business event time, but still requires deterministic conflict resolution.</p>
+<h3 id="incremental_predicates-and-partition-pruning">incremental_predicates and partition pruning</h3>
+<p>There are two different scan problems:</p>
+<ol>
+<li>The model's <code>where</code> clause limits source rows and transformation work.</li>
+<li><code>incremental_predicates</code> can limit which existing target rows participate in matching.</li>
+</ol>
+<p>For example, on Snowflake a target predicate could be:</p>
+<pre tabindex="0"><code class="language-yaml">incremental_predicates:
+  - &quot;DBT_INTERNAL_DEST.order_date &gt;= dateadd(day, -7, current_date)&quot;
+</code></pre>
+<p><strong>Correctness trap:</strong> suppose an incoming correction has key 42, whose existing row is thirty days old. The predicate hides that target row from the merge. The correction can be treated as unmatched and inserted as a duplicate. A three-day source arrival lookback does not prove that all matching target rows are seven days old or newer.</p>
+<p>Use target pruning only with a defensible invariant about match locations. Separately, align source filters with partition columns and inspect the query plan; a selective SQL condition does not always yield physical partition pruning.</p>
+<h3 id="on_schema_change-and-schema-evolution">on_schema_change and schema evolution</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Intent</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ignore</code></td>
+<td>Default behavior; do not automatically synchronize the target schema</td>
+</tr>
+<tr>
+<td><code>fail</code></td>
+<td>Stop when a supported schema comparison detects a mismatch</td>
+</tr>
+<tr>
+<td><code>append_new_columns</code></td>
+<td>Add newly selected columns without removing old ones</td>
+</tr>
+<tr>
+<td><code>sync_all_columns</code></td>
+<td>Synchronize additions/removals and supported type changes</td>
+</tr>
+</tbody>
+</table></div>
+<p>These settings do not backfill historical values for a new column. Dropped or renamed columns can still break SQL; type changes may be unsupported or expensive; nested-field handling is adapter-specific. A rename may appear as a removal plus an addition. Plan consumer changes and historical recomputation explicitly. <a href="https://docs.getdbt.com/docs/build/incremental-models?name=Fusion&amp;version=2.0">Schema-change behavior</a>.</p>
+<h3 id="full-refresh-late-data-and-backfills">Full refresh, late data, and backfills</h3>
+<p><code>dbt run --full-refresh --select fct_orders</code> requests a rebuild of the selected incremental model, subject to its <code>full_refresh</code> configuration. It does not restore source records that upstream retention has already deleted. Rebuilding a parent also does not automatically repair unselected materialized descendants.</p>
+<p>Choose a late-data policy from observed lateness and correction requirements:</p>
+<ul>
+<li><strong>Overlap window:</strong> replay recent changes using merge/deduplication.</li>
+<li><strong>Affected keys or partitions:</strong> identify and recompute the complete affected output scope.</li>
+<li><strong>Backfill:</strong> replay an explicit historical range with controlled downstream repair.</li>
+<li><strong>Full rebuild:</strong> use when complete source history exists and cost is acceptable.</li>
+</ul>
+<p>A changed order can alter an older customer's aggregate or a historical daily total. Filtering input events by recent arrival alone is insufficient if the output must recompute all contributing rows for an affected aggregate. Discover changed groups first, then rebuild each group's complete result.</p>
+<h3 id="microbatch">Microbatch</h3>
+<p>Microbatch uses <code>event_time</code>, <code>begin</code>, and <code>batch_size</code> to define bounded batches. <code>lookback</code> reprocesses previous batches; upstream models/sources need appropriate <code>event_time</code> configuration for automatic input filtering. Independent batches can be retried, and supported execution can parallelize them. It remains scheduled batch processing. <a href="https://docs.getdbt.com/docs/build/incremental-microbatch">Microbatch models</a>.</p>
+<pre tabindex="0"><code class="language-sql">{{ config(
+    materialized='incremental',
+    incremental_strategy='microbatch',
+    event_time='event_at',
+    begin='2025-01-01',
+    batch_size='day',
+    lookback=3
+) }}
+
+select event_id, customer_id, event_at, amount
+from {{ ref('stg_events') }}
+</code></pre>
+<pre tabindex="0"><code class="language-yaml">models:
+  - name: stg_events
+    config:
+      event_time: event_at
+</code></pre>
+<pre tabindex="0"><code class="language-bash">dbt run --select fct_events_microbatch \
+  --event-time-start '2025-02-01' \
+  --event-time-end '2025-02-08'
+</code></pre>
+<p>For this example, name the model file <code>fct_events_microbatch.sql</code>. The explicit range describes a backfill; the end boundary is exclusive. A correction outside the lookback still requires explicit reprocessing. Data without an event-time annotation may be read repeatedly rather than automatically filtered.</p>
+<h3 id="idempotency-deduplication-and-cdc">Idempotency, deduplication, and CDC</h3>
+<p><strong>Idempotency</strong> means replaying the same logical input leaves the same logical output. It needs a stable key, deterministic transformations, correct replacement scope, and a strategy that handles replay. <code>current_timestamp</code> in business output, random identifiers, or accumulating deltas can make repeated execution change results.</p>
+<p>For CDC, establish whether the source contains full images or partial patches, how ordering works, and how deletes are encoded. Deduplicate to the final change per key using a reliable sequence. Partial patches need reconstruction before replacing complete rows. A tombstone must either remain as a deleted state or trigger explicit deletion through supported logic; simply filtering tombstones out leaves old target rows behind.</p>
+<p><strong>Interview answer:</strong> “Incremental is a correctness contract: which changes can arrive, how I detect them, what output they affect, and how I replay or repair them. The strategy only implements part of that contract.”</p>
+<h2 id="4-testing--data-quality">4. Testing &amp; Data Quality</h2>
+<h3 id="generic-and-singular-data-tests">Generic and singular data tests</h3>
+<p>A model can build successfully and still contain duplicate keys or invalid relationships. dbt data tests express queries that identify those violations: normally, zero violating records means success, subject to configured thresholds. A <strong>generic test</strong> is reusable, parameterized SQL in a <code>{% test ... %}</code> block and attached through YAML; a <strong>singular test</strong> is a standalone query in the test directory.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Built-in test</th>
+<th>Checks</th>
+<th>Important boundary</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>unique</code></td>
+<td>Non-null values do not repeat</td>
+<td>Add <code>not_null</code> separately</td>
+</tr>
+<tr>
+<td><code>not_null</code></td>
+<td>Required values are populated</td>
+<td>Does not enforce uniqueness</td>
+</tr>
+<tr>
+<td><code>relationships</code></td>
+<td>Non-null child keys exist in the referenced parent</td>
+<td>Does not prove parent uniqueness or join cardinality</td>
+</tr>
+<tr>
+<td><code>accepted_values</code></td>
+<td>Non-null values belong to an allowed set</td>
+<td>Add <code>not_null</code> if nulls are prohibited</td>
+</tr>
+</tbody>
+</table></div>
+<p>Tests assess actual data; defining YAML does not install equivalent database constraints. <a href="https://docs.getdbt.com/docs/build/data-tests">Data tests</a>.</p>
+<pre tabindex="0"><code class="language-yaml">version: 2
+
+models:
+  - name: fct_orders
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null
+          - unique
+      - name: customer_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_id
+      - name: status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['placed', 'paid', 'cancelled']
+</code></pre>
+<p>This uses the v1.10.5+ <code>arguments</code> form. The <code>relationships</code> example assumes <code>dim_customers</code> has one row per <code>customer_id</code>, rather than multiple SCD versions.</p>
+<pre tabindex="0"><code class="language-sql">-- tests/order_amount_must_be_nonnegative.sql
+select order_id, amount
+from {{ ref('fct_orders') }}
+where amount &lt; 0
+</code></pre>
+<h3 id="custom-tests-macros-and-severity">Custom tests, macros, and severity</h3>
+<pre tabindex="0"><code class="language-sql">-- tests/generic/nonnegative.sql
+{% test nonnegative(model, column_name) %}
+select {{ column_name }}
+from {{ model }}
+where {{ column_name }} &lt; 0
+{% endtest %}
+</code></pre>
+<p>Attach it as <code>data_tests: [nonnegative]</code> on a column. Its null behavior is deliberate: combine it with <code>not_null</code> when needed. This is useful once the rule is reused; a single model-specific rule can remain a singular test.</p>
+<p><code>severity: error</code> evaluates <code>error_if</code> first, then <code>warn_if</code>; <code>severity: warn</code> only evaluates the warning condition. Defaults use nonzero failures. Warning promotion flags can make warnings fail a job. Define policy deliberately rather than downgrading a broken key constraint to keep the pipeline green. <a href="https://docs.getdbt.com/reference/resource-configs/severity">Test severity</a>.</p>
+<p>Useful production assertions include source-to-mart reconciliation at the same grain, SCD interval non-overlap, and an explicit tolerance for monetary rounding. Persisted failing rows can help diagnosis, but may contain sensitive data and need appropriate access and retention.</p>
+<h3 id="unit-tests">Unit tests</h3>
+<p>Unit tests compare a SQL model's output against expected rows using small fixture inputs. They test logic before full materialization, rather than validating production data. In the baseline they still use the warehouse; fixture-driven does not mean connection-free. Support and restrictions depend on the engine and adapter. <a href="https://docs.getdbt.com/docs/build/unit-tests">Unit tests</a>.</p>
+<pre tabindex="0"><code class="language-sql">-- models/marts/order_flags.sql
+select order_id, amount &gt; 0 as is_positive
+from {{ ref('stg_orders') }}
+</code></pre>
+<pre tabindex="0"><code class="language-yaml">unit_tests:
+  - name: classify_positive_zero_and_negative_amounts
+    model: order_flags
+    given:
+      - input: ref('stg_orders')
+        rows:
+          - {order_id: 1, amount: 10}
+          - {order_id: 2, amount: 0}
+          - {order_id: 3, amount: -5}
+    expect:
+      rows:
+        - {order_id: 1, is_positive: true}
+        - {order_id: 2, is_positive: false}
+        - {order_id: 3, is_positive: false}
+</code></pre>
+<p>Put the YAML under <code>models/</code>. For incremental logic, test both <code>is_incremental()</code> branches using supported overrides and fixture the existing <code>this</code> relation when required. These tests validate selected query output; warehouse integration tests must still verify actual merge/overwrite behavior across runs.</p>
+<h3 id="source-freshness">Source freshness</h3>
+<p>Freshness checks whether the source is recent enough according to its configured timestamp or supported metadata. It does not prove completeness: one recent row can hide a missing historical partition.</p>
+<pre tabindex="0"><code class="language-yaml">sources:
+  - name: commerce
+    schema: commerce
+    config:
+      loaded_at_field: _loaded_at
+      freshness:
+        warn_after: {count: 2, period: hour}
+        error_after: {count: 4, period: hour}
+    tables:
+      - name: orders
+</code></pre>
+<p>This is a separate illustrative source declaration; merge its settings into the earlier source rather than declaring the same source twice. <code>_loaded_at</code> must exist and represent the intended loading time. In the baseline, run <code>dbt source freshness</code> explicitly; <code>dbt build</code> does not perform it. Current v2 also provides <code>dbt freshness</code> for sources and models. <a href="https://docs.getdbt.com/reference/resource-configs/freshness">Freshness configuration</a>.</p>
+<h3 id="contracts-and-schema-enforcement">Contracts and schema enforcement</h3>
+<p>A contract enforces a model's declared output names and types for supported materializations/adapters. Column <code>data_type</code> declarations without <code>contract.enforced</code> are not equivalent enforcement.</p>
+<pre tabindex="0"><code class="language-yaml">models:
+  - name: order_flags
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: order_id
+        data_type: integer
+      - name: is_positive
+        data_type: boolean
+</code></pre>
+<p>Types must match actual warehouse output; the example assumes an integer source key. Contracts cover structure; data tests cover values. Physical constraint enforcement varies by warehouse. In the baseline, ephemeral models do not support contracts, and contracted incremental models require <code>on_schema_change: fail</code> or <code>append_new_columns</code>. <a href="https://docs.getdbt.com/docs/mesh/govern/model-contracts">Model contracts</a>.</p>
+<h3 id="ci-testing-and-validation">CI testing and validation</h3>
+<p>Use unit fixtures for edge cases, data tests for built results, and integration runs for materialization behavior. For a merge model, build an isolated target, replay the same input, introduce an update and duplicate, then verify key uniqueness and expected final rows. Check a schema mismatch and a late correction too.</p>
+<p>In <code>dbt build</code>, unit tests can gate model construction, while error-level data test failures can block downstream resources. This is not a transaction over the whole DAG: upstream relations may already have changed. A failed job can leave partially updated datasets. <a href="https://docs.getdbt.com/reference/commands/build">build behavior</a>.</p>
+<p><strong>Interview pitfall:</strong> “All tests passed, so the data is correct.” Tests only demonstrate the asserted properties on the selected data; they can miss incorrect grain, omitted records, or an untested business definition.</p>
+<h2 id="5-jinja-macros--packages">5. Jinja, Macros &amp; Packages</h2>
+<h3 id="templating-variables-and-environment-variables">Templating, variables, and environment variables</h3>
+<p>If a model repeats the same expression for several statuses, Jinja can generate that SQL before the warehouse executes it. <code>{{ ... }}</code> renders an expression, <code>{% ... %}</code> controls generation, and <code>{# ... #}</code> marks a template comment. A Jinja loop therefore repeats SQL text at generation time; it does not run a distributed loop over warehouse rows.</p>
+<pre tabindex="0"><code class="language-sql">{% set statuses = ['paid', 'cancelled'] %}
+
+select
+    customer_id,
+    {% for status in statuses %}
+    sum(case when status = '{{ status }}' then amount else 0 end)
+        as {{ status }}_amount{% if not loop.last %},{% endif %}
+    {% endfor %}
+from {{ ref('stg_orders') }}
+group by customer_id
+</code></pre>
+<p>The example uses a trusted fixed list. Do not insert untrusted strings into SQL identifiers or literals without validation and appropriate quoting.</p>
+<p><code>var('name', default)</code> reads project/CLI variables; <code>env_var('NAME')</code> reads process environment variables. For example, <code>dbt run --vars '{lookback_days: 3}'</code> supplies a variable; a macro must still validate a variable if it changes SQL structure. Environment variables are strings unless converted; secret values belong in supported credential configuration and must not be rendered into model SQL or logs.</p>
+<h3 id="macros-dispatch-and-adapter-specific-sql">Macros, dispatch, and adapter-specific SQL</h3>
+<p>A macro is a reusable Jinja function. It can render SQL, return a value, or perform a supported dbt operation. Keep repeated business logic understandable; generating a thousand columns makes compilation compact but the query expensive.</p>
+<pre tabindex="0"><code class="language-sql">-- macros/cents_to_currency.sql
+{% macro cents_to_currency(column_name) %}
+({{ column_name }} / 100.0)
+{% endmacro %}
+</code></pre>
+<p>Use it as <code>{{ cents_to_currency('amount_cents') }}</code> for a trusted column expression. Money still needs an explicit precision and rounding policy in the resulting model.</p>
+<p><code>adapter.dispatch()</code> resolves an adapter-specific implementation, using macro prefixes such as <code>snowflake__</code> and <code>default__</code> plus configured namespace search order. A package can expose one interface with different SQL underneath; dispatch does not translate arbitrary SQL. <a href="https://docs.getdbt.com/reference/dbt-jinja-functions/dispatch">Dispatch</a>.</p>
+<h3 id="run_query-and-statement-blocks">run_query() and statement blocks</h3>
+<p>In Core v1, <code>run_query()</code> returns an Agate table for a result-producing query and can return <code>none</code> for statements without a result. It does not automatically start a transaction. Guard result-dependent Jinja during parsing and keep compile-time queries bounded. <a href="https://docs.getdbt.com/reference/dbt-jinja-functions/run_query">run_query</a>.</p>
+<pre tabindex="0"><code class="language-sql">-- macros/log_order_count.sql
+{% macro log_order_count() %}
+    {% if execute %}
+        {% set query %}
+            select count(*) as row_count from {{ ref('stg_orders') }}
+        {% endset %}
+        {% set result = run_query(query) %}
+        {% if result is not none %}
+            {{ log('Order rows: ' ~ result.columns[0].values()[0], info=true) }}
+        {% endif %}
+    {% endif %}
+{% endmacro %}
+</code></pre>
+<p>Invoke this deliberately with <code>dbt run-operation log_order_count</code>; do not call it from every model. Its full count can be expensive. <code>execute</code> protects parsing, not compilation from warehouse access.</p>
+<p>For more control, <code>statement(name, fetch_result=True, auto_begin=True)</code> exposes execution settings; <code>load_result(name)</code> retrieves response metadata and fetched data. Dependencies hidden inside execution-only branches or statement blocks may require an explicit SQL dependency comment such as <code>-- depends_on: {{ ref('stg_orders') }}</code>. <a href="https://docs.getdbt.com/reference/dbt-jinja-functions/statement-blocks">Statement blocks</a>.</p>
+<h3 id="hooks">Hooks</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Hook</th>
+<th>Scope</th>
+<th>Typical purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pre-hook</code></td>
+<td>Before a resource is materialized</td>
+<td>Required session or preparation SQL</td>
+</tr>
+<tr>
+<td><code>post-hook</code></td>
+<td>After a resource is materialized</td>
+<td>Adapter-specific maintenance or auditing</td>
+</tr>
+<tr>
+<td><code>on-run-start</code></td>
+<td>Start of supported command invocation</td>
+<td>Shared setup</td>
+</tr>
+<tr>
+<td><code>on-run-end</code></td>
+<td>End of supported command invocation</td>
+<td>Summarize execution results</td>
+</tr>
+</tbody>
+</table></div>
+<p>Hooks are SQL or macros producing SQL. Invocation hooks also apply to commands such as compile, not only production model runs. <code>on-run-end</code> has additional context including results. It is not a guaranteed callback after process termination. <a href="https://docs.getdbt.com/reference/project-configs/on-run-start-on-run-end">Invocation hooks</a>.</p>
+<p>Hook transaction behavior depends on the adapter. A failing post-hook can leave a built relation in place; a retried audit insert can duplicate records. Make side effects replay-safe and use declarative configurations, such as supported grants configuration, where they cover the need.</p>
+<h3 id="packages-and-reusable-transformations">Packages and reusable transformations</h3>
+<p>Packages are dbt projects containing reusable macros, models, tests, and other resources. Install declared dependencies with <code>dbt deps</code>. Pin compatible versions and commit the dependency lockfile so development, CI, and deployment resolve consistently. Review package code and enabled resources as part of the project's execution surface. <a href="https://docs.getdbt.com/docs/build/packages">Packages</a>.</p>
+<p><code>dbt_utils</code>, for example, supplies reusable transformation and testing helpers. A package is useful for established functionality, but a two-line expression does not automatically justify a dependency. Macro reuse is not equivalent to sharing a governed model across independently deployed projects.</p>
+<p><strong>Interview answer:</strong> “Jinja runs in dbt to generate or inspect SQL; the warehouse runs the resulting SQL. I use macros for repeated rules and dispatch where the warehouse dialect genuinely differs.”</p>
+<h2 id="6-snapshots--historization">6. Snapshots &amp; Historization</h2>
+<h3 id="scd-type-2-and-change-detection-strategies">SCD Type 2 and change-detection strategies</h3>
+<p>If a source keeps only the customer's current region, today's row cannot by itself explain last year's report. <strong>Snapshots</strong> preserve observed versions of mutable records as SCD Type 2 history. A stable business <code>unique_key</code> connects those versions; the change-detection strategy determines when dbt records a new one.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Strategy</th>
+<th>Detects change using</th>
+<th>Best when</th>
+<th>Failure mode</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>timestamp</code></td>
+<td>A newer <code>updated_at</code></td>
+<td>Every relevant source update advances a reliable timestamp</td>
+<td>Changes with unchanged, null, or regressed timestamps can be missed</td>
+</tr>
+<tr>
+<td><code>check</code></td>
+<td>Differences in configured <code>check_cols</code></td>
+<td>No trustworthy update timestamp</td>
+<td>Unlisted columns are not tracked; volatile columns create noise</td>
+</tr>
+</tbody>
+</table></div>
+<p>Prefer timestamp when the source provides a reliable update time. Both approaches observe source state at snapshot execution; neither reconstructs changes that occur and disappear between runs. <a href="https://docs.getdbt.com/docs/build/snapshots">Snapshots</a>.</p>
+<pre tabindex="0"><code class="language-yaml"># snapshots/customers_snapshot.yml
+version: 2
+
+snapshots:
+  - name: customers_snapshot
+    relation: source('commerce', 'customers')
+    config:
+      schema: snapshots
+      unique_key: customer_id
+      strategy: timestamp
+      updated_at: updated_at
+      hard_deletes: invalidate
+</code></pre>
+<p>Declare <code>commerce.customers</code> as a source before using this example. This is v1.9+ YAML snapshot syntax and assumes an adapter supporting <code>hard_deletes</code>. For the check alternative, use <code>strategy: check</code> and <code>check_cols: ['name', 'segment']</code> instead of relying on <code>updated_at</code> for detection. Older projects may use SQL <code>{% snapshot %}</code> blocks.</p>
+<h3 id="validity-intervals-and-historical-joins">Validity intervals and historical joins</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>customer_id</th>
+<th>segment</th>
+<th>dbt_valid_from</th>
+<th>dbt_valid_to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>7</td>
+<td>standard</td>
+<td>2025-01-01</td>
+<td>2025-03-01</td>
+</tr>
+<tr>
+<td>7</td>
+<td>premium</td>
+<td>2025-03-01</td>
+<td>NULL</td>
+</tr>
+</tbody>
+</table></div>
+<p>Use half-open validity intervals: <code>[dbt_valid_from, dbt_valid_to)</code>. A fact at the boundary belongs to the new version. The current version normally has null <code>dbt_valid_to</code>; <code>dbt_valid_to_current</code> can configure a sentinel instead. <code>dbt_scd_id</code> identifies a snapshot version, while <code>dbt_updated_at</code> records snapshot change-detection metadata.</p>
+<pre tabindex="0"><code class="language-sql">select o.order_id, c.segment
+from {{ ref('fct_orders') }} as o
+left join {{ ref('customers_snapshot') }} as c
+  on o.customer_id = c.customer_id
+ and o.ordered_at &gt;= c.dbt_valid_from
+ and (o.ordered_at &lt; c.dbt_valid_to or c.dbt_valid_to is null)
+</code></pre>
+<p>This assumes compatible timestamp semantics, the default null current marker, and no overlapping intervals. The earlier minimal <code>fct_orders</code> example must expose <code>ordered_at</code> before using this join. Joining only on <code>customer_id</code> multiplies facts across versions.</p>
+<p>Timestamp strategy uses source update times for ordinary version boundaries; check strategy typically uses snapshot observation time when no update timestamp is supplied. Observation history is not necessarily exact business-effective history. A source timestamp alone also cannot recover unobserved intermediate states.</p>
+<h3 id="hard-deletes-and-historical-tracking">Hard deletes and historical tracking</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th><code>hard_deletes</code> value</th>
+<th>Deleted source record behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ignore</code></td>
+<td>Keep the previously current version open</td>
+</tr>
+<tr>
+<td><code>invalidate</code></td>
+<td>Close the current version when deletion is observed</td>
+</tr>
+<tr>
+<td><code>new_record</code></td>
+<td>Add an explicit deleted version with <code>dbt_is_deleted</code> metadata</td>
+</tr>
+</tbody>
+</table></div>
+<p>These newer settings require supported adapters and do not automatically migrate an existing snapshot table. Older <code>invalidate_hard_deletes</code> configuration should not be combined with <code>hard_deletes</code>. <a href="https://docs.getdbt.com/reference/resource-configs/hard-deletes">Hard-delete configuration</a>.</p>
+<p>Deletion detection requires a complete view of the intended source population. Snapshotting only today's source partition can falsely interpret older missing rows as deletions. A temporary empty source after an ingestion failure can likewise invalidate history if treated as authoritative.</p>
+<p>Protect snapshot tables as historical state. Starting a snapshot today does not recover yesterday's overwritten values, and dropping/recreating it loses observations unless they exist elsewhere. Snapshot execution is not full-refreshable in the same way as an incremental model.</p>
+<h3 id="snapshots-vs-incremental-models">Snapshots vs. incremental models</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Snapshot</th>
+<th>Incremental model</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Primary goal</td>
+<td>Capture observed historical versions</td>
+<td>Efficiently maintain a transformed dataset</td>
+</tr>
+<tr>
+<td>Typical row identity</td>
+<td>Business key plus historical version</td>
+<td>Model's configured grain/key</td>
+</tr>
+<tr>
+<td>History automatic?</td>
+<td>Yes, according to the snapshot strategy</td>
+<td>No; implement it explicitly if required</td>
+</tr>
+<tr>
+<td>Rebuild from raw history?</td>
+<td>Only if equivalent observations/history exist</td>
+<td>Possible when source history and logic are sufficient</td>
+</tr>
+</tbody>
+</table></div>
+<p>A common design snapshots mutable customer source records and derives an SCD dimension downstream, while incrementally processing order facts. If a complete ordered CDC log already exists, it can be a more precise basis for history than periodic observations.</p>
+<p><strong>Interview pitfall:</strong> “A snapshot captures every update.” It captures states visible at execution, subject to its detection strategy and source reliability.</p>
+<h2 id="7-dag-execution--state-management">7. DAG Execution &amp; State Management</h2>
+<h3 id="commands">Commands</h3>
+<p>The command you run defines which work dbt attempts. Building models, testing existing relations, compiling SQL, and updating snapshots are distinct operations. Know that boundary before interpreting a successful exit as proof that the entire dataset or project was validated.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Purpose</th>
+<th>Boundary to remember</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dbt run</code></td>
+<td>Materialize selected models</td>
+<td>Does not also run all data tests</td>
+</tr>
+<tr>
+<td><code>dbt build</code></td>
+<td>Build selected models, seeds, snapshots, and tests in DAG order</td>
+<td>Not an atomic deployment of the entire project</td>
+</tr>
+<tr>
+<td><code>dbt test</code></td>
+<td>Execute selected data/unit tests</td>
+<td>Data tests need their referenced relations</td>
+</tr>
+<tr>
+<td><code>dbt compile</code></td>
+<td>Render selected resources into SQL</td>
+<td>Can access the warehouse; does not build model relations</td>
+</tr>
+<tr>
+<td><code>dbt seed</code></td>
+<td>Load version-controlled CSV reference data</td>
+<td>Intended for small controlled datasets, not general ingestion</td>
+</tr>
+<tr>
+<td><code>dbt snapshot</code></td>
+<td>Update snapshot history</td>
+<td>Preserves state rather than recreating all past observations</td>
+</tr>
+</tbody>
+</table></div>
+<p>Also know <code>dbt debug</code> for connection/configuration diagnosis, <code>dbt deps</code> for dependencies, and <code>dbt ls</code> for inspecting selections. The table uses the stated v1 baseline; later versions add resource types and capabilities. <a href="https://docs.getdbt.com/reference/commands/build">Command reference</a>.</p>
+<h3 id="node-selection-graph-operators-tags-selectors">Node selection: graph operators, tags, selectors</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Selection</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fct_orders</code></td>
+<td>The named node, subject to command resource filtering</td>
+</tr>
+<tr>
+<td><code>+fct_orders</code></td>
+<td>Node and its ancestors</td>
+</tr>
+<tr>
+<td><code>fct_orders+</code></td>
+<td>Node and its descendants</td>
+</tr>
+<tr>
+<td><code>+fct_orders+</code></td>
+<td>Ancestors, node, and descendants</td>
+</tr>
+<tr>
+<td><code>1+fct_orders</code></td>
+<td>Node and one upstream generation</td>
+</tr>
+<tr>
+<td><code>tag:finance</code></td>
+<td>Resources carrying the finance tag</td>
+</tr>
+<tr>
+<td><code>tag:finance,config.materialized:incremental</code></td>
+<td>Intersection of both conditions</td>
+</tr>
+<tr>
+<td><code>tag:finance tag:daily</code></td>
+<td>Union of the two selections</td>
+</tr>
+</tbody>
+</table></div>
+<p>Graph selection does not override the command's purpose: <code>dbt run</code> will not load a selected seed. Quote selectors so the shell does not interpret them. <a href="https://docs.getdbt.com/reference/node-selection/graph-operators">Graph operators</a>.</p>
+<p>For a reused selection, define <code>selectors.yml</code>:</p>
+<pre tabindex="0"><code class="language-yaml">selectors:
+  - name: finance
+    definition:
+      method: tag
+      value: finance
+</code></pre>
+<p>Run <code>dbt ls --selector finance</code> to inspect it before <code>dbt build --selector finance</code>. Tests can be indirectly selected through their parents; multi-parent tests and indirect-selection modes affect the actual set. Inspect the selected tests rather than assuming a model selector isolates one table.</p>
+<h3 id="state-based-selection-and-artifacts">State-based selection and artifacts</h3>
+<p><strong>State selection</strong> compares the current project to prior artifacts. <code>state:modified</code> detects changes to resource definitions and relevant dependencies, not new rows in a warehouse table. A macro change may mark many dependent nodes modified. Variable/environment-value changes have comparison caveats. <a href="https://docs.getdbt.com/reference/node-selection/state-comparison-caveats">State comparison caveats</a>.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Artifact</th>
+<th>What it describes</th>
+<th>Useful for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>manifest.json</code></td>
+<td>Parsed project, dependencies, resource metadata</td>
+<td>State comparison, deferral, lineage</td>
+</tr>
+<tr>
+<td><code>run_results.json</code></td>
+<td>Results and timings for executed resources</td>
+<td>Failures, performance analysis, status monitoring</td>
+</tr>
+<tr>
+<td><code>catalog.json</code></td>
+<td>Warehouse relation/column metadata from v1 docs generation</td>
+<td>Generated documentation</td>
+</tr>
+<tr>
+<td><code>sources.json</code></td>
+<td>Source freshness observations in the baseline</td>
+<td>Source freshness monitoring</td>
+</tr>
+</tbody>
+</table></div>
+<p>Artifacts are versioned schemas, normally written under <code>target/</code>. A manifest describes the project; it does not prove every relation was successfully built. Publish a trusted successful production artifact set with its commit and invocation metadata. <a href="https://docs.getdbt.com/reference/artifacts/dbt-artifacts">Artifacts</a>.</p>
+<h3 id="slim-ci-and-defer">Slim CI and defer</h3>
+<p><strong>Slim CI</strong> builds changed resources and relevant descendants while reusing unchanged upstream production relations through deferral:</p>
+<pre tabindex="0"><code class="language-bash">dbt build --target ci \
+  --select 'state:modified+' \
+  --state artifacts/production \
+  --defer \
+  --favor-state \
+  --target-path target/ci
+</code></pre>
+<p>Assume <code>artifacts/production/manifest.json</code> is a compatible manifest from a successful production deployment. The CI target must resolve to an isolated writable namespace.</p>
+<p>State answers <strong>what changed</strong>; defer answers <strong>where an unselected reference resolves</strong>. By default, an eligible unselected node defers when its relation does not exist in the current target; <code>--favor-state</code> prefers the state relation even if a current-target relation exists. Ephemeral models are not deferred. <a href="https://docs.getdbt.com/reference/node-selection/defer">Deferral</a>.</p>
+<p>Keep the state input separate from the output <code>target-path</code>, so a command does not overwrite its comparison baseline. Selected models still build in CI. Deferral needs read access to referenced production relations; tests can compare mixed environments.</p>
+<p><strong>Critical CI gap:</strong> if a selected incremental model does not exist in the CI schema, its first build follows the full-build path. Slim CI alone does not test incremental updates. Prepare a representative existing target, through an isolated build or supported clone, then exercise a second run. Also retain broader validation for changes that state comparison cannot safely capture.</p>
+<h3 id="threads-concurrency-and-failure-propagation">Threads, concurrency, and failure propagation</h3>
+<p><code>threads</code> limits concurrent eligible work scheduled by dbt; it is not the number of warehouse workers or query-plan tasks. Available DAG nodes, warehouse slots, locks, and query duration determine achieved concurrency.</p>
+<p>A failed model normally blocks descendants; independent branches can continue unless fail-fast behavior stops the invocation. Error-level tests in <code>build</code> can also gate descendants; multi-parent tests have more specific blocking rules. Warnings normally do not block downstream work unless promoted. Capture the final exit status and resource results rather than reading only the last successful query.</p>
+<p>Rerunning only the failed node may leave skipped descendants stale. Select the required downstream scope, verify already-applied side effects, and avoid overlapping writers to the same target.</p>
+<p><strong>Interview answer:</strong> “A state manifest lets me compare project definitions, and defer lets CI reuse unchanged upstream relations. Neither mechanism proves an incremental replay works or that source data is unchanged.”</p>
+<h2 id="8-performance--optimization">8. Performance &amp; Optimization</h2>
+<h3 id="incremental-vs-full-refresh">Incremental vs. full refresh</h3>
+<p>An incremental model can process very little new data and still spend most of its time scanning the target for a merge. Count the whole cost: source reads, transformations, target matching and writes, and consumer queries. Incremental processing helps when the affected scope is much smaller than the table and maintenance stays efficient. Large merge scans, repeated small-file work, or difficult repair procedures can erase that advantage.</p>
+<p>A full rebuild can be simpler and competitive for small dimensions or frequently rewritten datasets. Compare total compute, elapsed time, freshness, and operating burden. Maintain a rebuild/backfill procedure even when the normal run is incremental.</p>
+<h3 id="warehouse-specific-sql-optimization">Warehouse-specific SQL optimization</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>Investigate</th>
+<th>Common mistake</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Snowflake</td>
+<td>Query profile, pruning, clustering, spilling, warehouse size/concurrency</td>
+<td>Assuming a selective predicate guarantees micro-partition pruning</td>
+</tr>
+<tr>
+<td>BigQuery</td>
+<td>Bytes scanned, partition filters, clustering, shuffle</td>
+<td>Reading all partitions to update a small date range</td>
+</tr>
+<tr>
+<td>Databricks/Spark</td>
+<td>Plan, shuffle/skew, file layout, partition/cluster choices, maintenance</td>
+<td>Repeatedly scanning many small files or overpartitioning</td>
+</tr>
+<tr>
+<td>Postgres/Redshift</td>
+<td>Plans, statistics, appropriate indexes or sort/distribution design</td>
+<td>Reusing a physical-design recipe from a different engine</td>
+</tr>
+</tbody>
+</table></div>
+<p>These are investigation directions, not universal tuning commands. Confirm supported adapter configuration and use the warehouse's plan and measurements before changing physical design. Materialization choices change where repeated computation is paid. <a href="https://docs.getdbt.com/docs/build/materializations">Materialization guidance</a>.</p>
+<h3 id="early-filtering-and-partition-pruning">Early filtering and partition pruning</h3>
+<p>Filter before expensive joins/windows when semantics allow it. Project needed columns. Use predicates compatible with physical partitioning and verify the resulting scan scope. Applying a function to a partition column can impede pruning on some systems; a direct range condition is often easier to optimize.</p>
+<p>Moving a filter can change meaning: ranking all versions and then filtering is not equivalent to filtering versions before ranking. Similarly, applying a <code>where</code> condition to the right side of a left join can remove unmatched rows. Optimize after identifying the intended output, not by mechanically moving every condition upward.</p>
+<h3 id="dag-parallelism-and-bottlenecks">DAG parallelism and bottlenecks</h3>
+<p>An interview investigation can follow this sequence:</p>
+<ol>
+<li>Compare wall-clock time with per-node timing in <code>run_results.json</code>.</li>
+<li>Find the critical dependency chain and repeated expensive subqueries.</li>
+<li>Separate warehouse queue time, execution time, and dbt parsing/compilation overhead.</li>
+<li>Inspect the slow query's actual plan: scans, joins, skew, spill, and writes.</li>
+<li>Change one cause and compare equivalent data/results and resource usage.</li>
+</ol>
+<p>If twelve models are waiting behind one twenty-minute model, raising threads from eight to sixteen may not help. If independent queries spend time queued, more threads can worsen contention. If compilation is slow because macros query metadata repeatedly, warehouse resizing may not fix the main issue.</p>
+<h3 id="query-cost-and-consumer-cost">Query cost and consumer cost</h3>
+<p>Measure the workload, not just build duration. A table may cost more to build than a view but save money when hundreds of dashboards reuse it. An ephemeral model may avoid storage but repeat its expensive logic in multiple consumers.</p>
+<p>Track processed bytes or platform-equivalent compute, rows affected, query history identifiers, build frequency, and downstream latency. Include tests, freshness queries, hooks, and documentation introspection in total cost. Avoid truncating CI data in a way that removes the edge cases the change is meant to validate.</p>
+<p><strong>Interview answer:</strong> “I identify whether time is spent waiting in the DAG, queued in the warehouse, scanning data, matching target rows, or executing expensive operators. Then I optimize that cause and verify output equivalence.”</p>
+<h2 id="9-production--advanced-topics">9. Production &amp; Advanced Topics</h2>
+<h3 id="cicd-environments-and-deployment">CI/CD, environments, and deployment</h3>
+<p>A tested SQL change is ready to release only when the deployed environment, selected models, and affected consumers are accounted for. A practical release flow carries the same reviewed revision from reproducible execution through validation and publication:</p>
+<ol>
+<li>Pin the engine, adapter, and package dependencies; run from a reproducible environment.</li>
+<li>Parse/compile and run unit tests plus selected integration/data checks in an isolated CI target.</li>
+<li>Review breaking contracts, changed grains, migration needs, and replay behavior.</li>
+<li>Deploy the approved commit using production credentials and an explicit command selection.</li>
+<li>Run source freshness and required builds/tests; collect exit status, artifacts, and query metadata.</li>
+<li>Publish the successful production state for later CI and alert on failures/freshness breaches.</li>
+</ol>
+<p>Use separate write permissions and credentials per environment. Limit production source access appropriately, and prevent CI from resolving its output schemas to production. Treat logs, compiled SQL, failure samples, and artifacts as potentially sensitive operational data.</p>
+<p>Deployment can partially succeed. Rolling back Git restores code but does not restore overwritten data, snapshot history, or an incompatible schema change. For risky changes, plan the data migration and recovery path alongside the code release. A two-phase versioned model migration can preserve old consumers while new ones move.</p>
+<h3 id="airflow-integration-and-scheduling">Airflow integration and scheduling</h3>
+<p>Airflow manages dependencies across ingestion, dbt, and consumers. dbt manages transformations inside its own graph. Typical coordination is:</p>
+<pre tabindex="0"><code class="language-text">ingest + validate source availability
+              |
+       check source freshness
+              |
+       dbt build selected DAG
+              |
+       publish success / refresh consumers
+</code></pre>
+<p>Run dbt through a controlled command/container task or trigger and monitor a managed dbt job. Choose the integration according to who owns scheduling and runtime. A single dbt invocation is often sufficient; one Airflow task per model adds coordination and artifact complexity and needs a concrete benefit.</p>
+<p>Wait for completion, propagate nonzero exit status, retain artifacts, and make retry behavior safe. Do not mark a managed job successful merely because its trigger request was accepted. Avoid independent schedules writing the same relations concurrently, and pass historical intervals explicitly for backfills instead of using only wall-clock “today.”</p>
+<h3 id="documentation-lineage-and-exposures">Documentation, lineage, and exposures</h3>
+<p>Document grain, business definitions, ownership, freshness expectations, and important limitations near the model. In the v1 baseline, <code>dbt docs generate</code> creates documentation artifacts and <code>dbt docs serve</code> previews the site. Source/model references provide lineage; hardcoded SQL references can leave gaps. Current v2 and Platform documentation hosting have different artifact and publishing workflows. <a href="https://docs.getdbt.com/docs/build/documentation">Documentation</a>.</p>
+<p>An <strong>exposure</strong> describes a downstream dashboard, application, or analysis and its dependencies. It supports impact analysis and selection; it does not run the dashboard.</p>
+<pre tabindex="0"><code class="language-yaml">exposures:
+  - name: revenue_dashboard
+    type: dashboard
+    owner:
+      name: Analytics
+      email: analytics@example.com
+    depends_on:
+      - ref('fct_orders')
+</code></pre>
+<p>Ask which consumers depend on a model before changing its grain or dropping a column. Exposure metadata makes that conversation easier, but only reflects declared or integrated consumers. <a href="https://docs.getdbt.com/docs/build/exposures">Exposures</a>.</p>
+<h3 id="semantic-layer-and-metrics">Semantic Layer and metrics</h3>
+<p>Use <a href="../storage-and-modeling/semantic-layer.html#3-dbt-semantic-layer--metricflow">Semantic Layer and MetricFlow</a> for semantic model configuration and query planning, and <a href="../storage-and-modeling/semantic-layer.html#2-metric-definitions--business-logic-centralization">metric definitions</a> for business rules and aggregation behavior.</p>
+<p>The dbt models supplying these definitions still need tested grain, keys, and historical validity. Keep semantic configuration aligned with the installed product/version.</p>
+<h3 id="model-versioning-and-contracts">Model versioning and contracts</h3>
+<p>Model versions allow an old interface and a breaking new interface to coexist. They are separate from Git commits and from a package's release version.</p>
+<pre tabindex="0"><code class="language-yaml">models:
+  - name: dim_customers
+    latest_version: 2
+    versions:
+      - v: 1
+      - v: 2
+</code></pre>
+<p>With the default naming convention, implement <code>dim_customers_v1.sql</code> and <code>dim_customers_v2.sql</code>. Consumers can pin <code>{{ ref('dim_customers', version=1) }}</code>; an unversioned reference resolves to the configured latest version. Use contracts, tests, documentation, and an explicit migration/deprecation process together. Versioning alone does not enforce equivalent business meaning or migrate downstream consumers. <a href="https://docs.getdbt.com/docs/mesh/govern/model-versions">Model versions</a>.</p>
+<h3 id="debugging-compilation-and-execution-failures">Debugging compilation and execution failures</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>First checks</th>
+<th>Likely area</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Missing <code>ref</code> or source</td>
+<td>Resource name, package, enabled state, YAML declaration</td>
+<td>Project/dependency definition</td>
+</tr>
+<tr>
+<td>Jinja undefined variable</td>
+<td>Macro arguments, <code>var</code>, environment, parse-time guards</td>
+<td>Template context</td>
+</tr>
+<tr>
+<td>SQL syntax/type error</td>
+<td>Rendered SQL, adapter dialect, actual column types</td>
+<td>Compilation output or warehouse SQL</td>
+</tr>
+<tr>
+<td>Permission or missing relation</td>
+<td>Current role/database/schema, defer target, build order</td>
+<td>Environment/access or missing upstream build</td>
+</tr>
+<tr>
+<td>Merge duplicate-match error</td>
+<td>Source duplicates, deterministic winner, target key quality</td>
+<td>Incremental grain/order</td>
+</tr>
+<tr>
+<td>Successful run, missing updates</td>
+<td>Watermark, lateness, target predicates, source retention</td>
+<td>Incremental completeness</td>
+</tr>
+<tr>
+<td>Slow run</td>
+<td>Node timings, query history, queueing, plans, macro queries</td>
+<td>DAG, warehouse, or compilation</td>
+</tr>
+</tbody>
+</table></div>
+<p>A focused baseline workflow is:</p>
+<pre tabindex="0"><code class="language-bash">dbt debug --target dev
+dbt ls --select '+fct_orders'
+dbt compile --target dev --select fct_orders
+dbt run --target dev --select fct_orders --debug
+</code></pre>
+<p>Run these deliberately in an isolated development environment; <code>run</code> changes its target. Inspect rendered SQL under <code>target/compiled</code>, executable materialization SQL under <code>target/run</code> when generated, and <code>logs/dbt.log</code>. Match the failure to warehouse query history where possible. A compile success does not prove permissions, data quality, or materialization success.</p>
+<p>Do not immediately “fix” a merge failure with full refresh. Identify the duplicate grain or faulty matching rule first, then repair affected data and add the assertion that would have exposed it.</p>
+<h3 id="interview-scenarios-to-practice">Interview scenarios to practice</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>A strong answer should cover</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>An incremental table has duplicate keys after retries. Why?</td>
+<td>Append/replay behavior, source deduplication, null keys, target pruning, concurrent writers</td>
+</tr>
+<tr>
+<td>Revenue corrections arrive thirty days late. What changes?</td>
+<td>Arrival detection, affected output grain, complete recomputation scope, bounded backfill, reconciliation</td>
+</tr>
+<tr>
+<td>CI passed but production incremental execution failed. Why?</td>
+<td>Missing existing target in CI, untested incremental branch, representative replay/integration checks</td>
+</tr>
+<tr>
+<td>Customer history is missing intermediate changes. Can snapshots recover it?</td>
+<td>Observation frequency, change strategy, whether ordered CDC or other historical evidence exists</td>
+</tr>
+<tr>
+<td>The project has more threads but no speedup. What next?</td>
+<td>Critical path, warehouse queueing, repeated work, actual query profiles</td>
+</tr>
+<tr>
+<td>A model's column must be renamed without breaking dashboards. How?</td>
+<td>Consumer inventory, new version/contract, coexistence, migration and retirement</td>
+</tr>
+<tr>
+<td>A job failed halfway through. Is the old dataset still intact?</td>
+<td>Per-resource changes, adapter transactions, partial deployment, downstream staleness, recovery plan</td>
+</tr>
+</tbody>
+</table></div>
+<p>For each answer, name the invariant, give a concrete failure example, describe the smallest correction, and explain the validation that would prove it works.</p>
+</main><footer><a href="#main">Back to top ↑</a></footer></body></html>
