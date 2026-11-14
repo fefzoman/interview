@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Monitoring &amp; Grafana — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>Monitoring &amp; Grafana — SRE Expert Checklist</title><script src="../assets/theme.js"></script><link rel="stylesheet" href="../assets/design-system.css"><script src="../assets/design-system.js" defer></script><link rel="stylesheet" href="../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
+<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-monitoring--observability-fundamentals"><span>02</span>1. Monitoring &amp; Observability Fundamentals</a></li><li><a href="#2-grafana-architecture--internals"><span>03</span>2. Grafana Architecture &amp; Internals</a></li><li><a href="#3-metrics--data-sources"><span>04</span>3. Metrics &amp; Data Sources</a></li><li><a href="#4-prometheus--promql"><span>05</span>4. Prometheus &amp; PromQL</a></li><li><a href="#5-dashboards--visualization"><span>06</span>5. Dashboards &amp; Visualization</a></li><li><a href="#6-grafana-alerting"><span>07</span>6. Grafana Alerting</a></li><li><a href="#7-grafana-deployment--high-availability"><span>08</span>7. Grafana Deployment &amp; High Availability</a></li><li><a href="#8-grafana-as-code--gitops"><span>09</span>8. Grafana as Code &amp; GitOps</a></li><li><a href="#9-security--access-control"><span>10</span>9. Security &amp; Access Control</a></li><li><a href="#10-performance--scalability"><span>11</span>10. Performance &amp; Scalability</a></li><li><a href="#11-kubernetes--cloud-monitoring"><span>12</span>11. Kubernetes &amp; Cloud Monitoring</a></li><li><a href="#12-reliability--troubleshooting"><span>13</span>12. Reliability &amp; Troubleshooting</a></li><li><a href="#13-expert-interview-scenarios"><span>14</span>13. Expert Interview Scenarios</a></li></ol></nav></aside>
+<main id="main"><header class="hero"><h1 id="monitoring--grafana--sre-expert-checklist">Monitoring &amp; Grafana — SRE Expert Checklist</h1></header><p>A dashboard shows healthy pods while customers report timeouts. Another dashboard is empty, but nobody knows whether traffic stopped or the monitoring pipeline failed. An SRE needs to explain both the service and the system measuring it: where data originates, how it changes in transit, what a query actually measures, and how a notification reaches someone who can act.</p>
+<p>This guide follows the supplied checklist and assumes basic Linux, HTTP, and Kubernetes knowledge. Examples use illustrative metrics, labels, and endpoints. Configuration fragments demonstrate mechanisms and need environment-specific authentication, resource limits, and validation. Grafana features differ by release, plugin, edition, and managed-service offering; the references point to official documentation checked while preparing this guide. No Grafana version is pinned by this repository.</p>
+<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<li><a href="#1-monitoring--observability-fundamentals">Monitoring &amp; Observability Fundamentals</a></li>
+<li><a href="#2-grafana-architecture--internals">Grafana Architecture &amp; Internals</a></li>
+<li><a href="#3-metrics--data-sources">Metrics &amp; Data Sources</a></li>
+<li><a href="#4-prometheus--promql">Prometheus &amp; PromQL</a></li>
+<li><a href="#5-dashboards--visualization">Dashboards &amp; Visualization</a></li>
+<li><a href="#6-grafana-alerting">Grafana Alerting</a></li>
+<li><a href="#7-grafana-deployment--high-availability">Grafana Deployment &amp; High Availability</a></li>
+<li><a href="#8-grafana-as-code--gitops">Grafana as Code &amp; GitOps</a></li>
+<li><a href="#9-security--access-control">Security &amp; Access Control</a></li>
+<li><a href="#10-performance--scalability">Performance &amp; Scalability</a></li>
+<li><a href="#11-kubernetes--cloud-monitoring">Kubernetes &amp; Cloud Monitoring</a></li>
+<li><a href="#12-reliability--troubleshooting">Reliability &amp; Troubleshooting</a></li>
+<li><a href="#13-expert-interview-scenarios">Expert Interview Scenarios</a></li>
+</ol>
+</section><section class="chapter" aria-labelledby="1-monitoring--observability-fundamentals"><h2 id="1-monitoring--observability-fundamentals">1. Monitoring &amp; Observability Fundamentals</h2><h3 id="monitoring-observability-and-measurement-boundaries">Monitoring, observability, and measurement boundaries</h3>
+<p><strong>Monitoring</strong> collects and evaluates signals to answer operational questions: is the service reachable, are errors increasing, is storage almost full? <strong>Observability</strong> is the ability to infer internal behavior from available outputs, including when investigating a failure that was not anticipated by an existing dashboard. Buying four telemetry backends does not guarantee observability; instrumentation must preserve enough context to test competing explanations.</p>
+<p><strong>White-box monitoring</strong> inspects internal state, such as queue depth, garbage collection, database locks, and application counters. <strong>Black-box monitoring</strong> tests externally visible behavior, such as completing an HTTPS request from another region. A successful health endpoint does not prove a checkout works; a failed external probe does not identify which internal dependency failed. Combine both perspectives.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>What it reveals</th>
+<th>Main limitation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Metrics</td>
+<td>Aggregated rates, distributions, utilization, trends</td>
+<td>Aggregation loses individual-event context; labels consume resources</td>
+</tr>
+<tr>
+<td>Logs</td>
+<td>Events, errors, state transitions, detailed context</td>
+<td>Volume, indexing cost, sensitive fields, inconsistent structure</td>
+</tr>
+<tr>
+<td>Traces</td>
+<td>Request paths, dependency latency, retries, causality</td>
+<td>Sampling and missing context can hide failures</td>
+</tr>
+<tr>
+<td>Profiles</td>
+<td>Where CPU time, allocations, or blocking occur in code</td>
+<td>Collection overhead and interpretation depend on profiler and runtime</td>
+</tr>
+</tbody>
+</table></div>
+<p>Use consistent service identity, timestamps, and trace IDs to move between signals. A latency metric establishes impact, an exemplar selects a representative trace, logs explain an error, and a profile identifies a costly code path. A sampled trace is evidence about that request, not a count of all requests.</p>
+<h3 id="golden-signals-red-and-use">Golden Signals, RED, and USE</h3>
+<p>The <strong>Golden Signals</strong> are latency, traffic, errors, and saturation. Split successful and failed request latency: fast errors can make aggregate latency look better during an outage. Saturation measures how close a resource is to its useful limit, often through queue length or waiting time rather than utilization alone.</p>
+<p><strong>RED</strong> measures Rate, Errors, and Duration for a request-oriented service. <strong>USE</strong> measures Utilization, Saturation, and Errors for each resource, such as CPU, disks, network interfaces, or connection pools. RED helps locate the affected service; USE helps explain which resource constrains it. For a worker queue, add arrival rate, completion rate, backlog age, and processing duration because HTTP request rate alone misses the actual work.</p>
+<h3 id="slis-slos-slas-and-budgets">SLIs, SLOs, SLAs, and budgets</h3>
+<p>An <strong>SLI</strong> is a measured reliability indicator with a precise numerator, denominator, measurement point, and time window. An availability SLI might be successful eligible requests divided by all eligible requests at the public edge. Define what counts as success: a business failure returned as HTTP 200 is not automatically a good event.</p>
+<p>An <strong>SLO</strong> is the target for that indicator over a window. An <strong>SLA</strong> is a contractual agreement with defined consequences and may use different exclusions or measurement rules. The <strong>error budget</strong> is the permitted unreliability: for a request SLO, <code>(1 − SLO) × eligible requests</code>. For a time-based availability SLO of 99.95% over 30 days, the allowance is 21.6 minutes. A request-based budget is not automatically equivalent to that many minutes when traffic varies.</p>
+<p><strong>Burn rate</strong> is <code>observed bad-event fraction / allowed bad-event fraction</code>. A burn rate of 1 consumes budget at the sustainable average rate; 10 consumes it ten times as quickly under comparable traffic. Use budget policy to guide release risk and reliability investment. Section 6 works through multi-window alerting, following the approach in the <a href="https://sre.google/workbook/alerting-on-slos/">Google SRE workbook</a>.</p>
+<h3 id="collection-models-and-monitoring-scope">Collection models and monitoring scope</h3>
+<p>With <strong>pull</strong>, a collector discovers targets and requests measurements. It controls scrape cadence and observes scrape failures, but needs network reachability. With <strong>push</strong>, producers send telemetry to a receiver, which suits outbound-only networks and event pipelines but requires explicit detection of missing producers. Backpressure, buffering, retries, and timestamps matter in both models. Prometheus remote write pushes collected samples; it does not mean applications necessarily push their metrics.</p>
+<p>An <strong>agent-based</strong> design runs a collector near workloads and can read local files, processes, or host metrics. An <strong>agentless</strong> design queries exposed APIs, network protocols, or managed-service endpoints. Agentless still requires a collector somewhere and often credentials with considerable access. Prometheus Pushgateway is mainly for appropriate short-lived batch-job patterns; retained series need lifecycle management and it is not a general replacement for scraping services.</p>
+<p>Infrastructure monitoring covers hosts and resources; application monitoring covers request and business behavior; network monitoring covers loss, latency, bandwidth, DNS, and reachability. <strong>Synthetic monitoring</strong> exercises a known transaction on a schedule. Define vantage points and test data so a synthetic check measures the intended path without creating real purchases or destructive actions.</p>
+<h3 id="dimensions-cardinality-and-operational-response">Dimensions, cardinality, and operational response</h3>
+<p>A dimensional metric identifies a series by metric name and its complete label set. If all combinations occur, 100 services × 10 routes × 5 methods × 6 status classes × 20 instances produce 600,000 series before adding histogram buckets. Actual combinations and churn determine real cost. A new pod label creates a new series even if the measurement describes the same logical service.</p>
+<p>Use bounded labels such as environment, region, cluster, service, route template, and status class. Avoid request IDs, raw URLs, emails, and arbitrary user input. Put per-request identity in logs, traces, or exemplars. Hashing a user ID does not reduce cardinality or necessarily make it safe to collect.</p>
+<p>Monitoring provides evidence. <strong>Alerting</strong> decides when a condition deserves attention and routes it. <strong>Incident management</strong> assigns ownership, coordinates mitigation and communication, and records learning. An alert without a response owner or useful next action creates noise even if its query is mathematically correct.</p>
+</section><section class="chapter" aria-labelledby="2-grafana-architecture--internals"><h2 id="2-grafana-architecture--internals">2. Grafana Architecture &amp; Internals</h2><h3 id="frontend-backend-and-storage">Frontend, backend, and storage</h3>
+<p>Grafana's browser frontend renders dashboards, query editors, Explore, and administration pages. Its backend serves APIs, authenticates requests, checks authorization, manages configuration, executes supported queries, and evaluates Grafana-managed alert rules. Plugins provide panel visualizations, applications, and data source integrations.</p>
+<p>Grafana normally queries telemetry stored elsewhere. Its configuration database stores dashboards, users, permissions, data source definitions, and other application state; it is not the Prometheus TSDB. Grafana Cloud bundles managed telemetry services, but that does not make a standalone Grafana server a metrics storage engine.</p>
+<pre><code class="language-text">Browser -&gt; reverse proxy -&gt; Grafana API / plugin backend -&gt; telemetry backend
+                                  |
+                                  +-&gt; configuration database
+Grafana alert evaluator ----------&gt; supported data source -&gt; alert routing
+</code></pre>
+<p>For a typical panel, the frontend substitutes variables and sends a query request to Grafana. Grafana applies access checks and the data source/plugin executes the upstream request. The telemetry backend evaluates its query language and returns results; Grafana returns data frames for rendering and transformations. SQL connects through a backend component. Historical browser/direct modes are plugin-specific and must not be assumed available in current releases.</p>
+<h3 id="plugins-and-query-execution">Plugins and query execution</h3>
+<p>A frontend plugin supplies browser code such as a query editor. A backend plugin also runs a server-side executable, communicating with Grafana over gRPC. This allows protocols, secrets, and scheduled queries that cannot depend on a user's browser. Grafana-managed alerting requires a compatible backend data source with alerting support; a panel that renders successfully does not prove that its source supports alerts. See the <a href="https://grafana.com/developers/plugin-tools/key-concepts/backend-plugins/">plugin backend architecture</a>.</p>
+<p>Browser transformations and dashboard variables are presentation features, not a shared computation engine for alert rules. When a dashboard calculation must drive an alert, express the logic in the backend query or a supported server-side expression and verify the resulting labels and values.</p>
+<h3 id="configuration-database-and-resource-model">Configuration database and resource model</h3>
+<p>SQLite is convenient for a single instance. PostgreSQL or MySQL provides a shared configuration database for an HA fleet. Database availability, connection limits, backups, and migrations become part of Grafana availability. An object-store bucket containing dashboards cannot replace this database.</p>
+<p>Dashboards have stable UIDs and contain panels and queries. Folders organize resources and access. Organizations separate groups of resources and memberships within one installation; users can belong to multiple organizations. Teams simplify access assignment. Service accounts represent automation and receive scoped permissions rather than borrowing a human's login. None of these concepts automatically configures tenant isolation inside a telemetry backend.</p>
+<h3 id="editions-apis-and-real-time-streaming">Editions, APIs, and real-time streaming</h3>
+<p>Grafana OSS provides core visualization, data source integrations, provisioning, and alerting. Enterprise adds commercial features such as selected enterprise plugins and finer access controls; Grafana Cloud operates a managed stack with plan-dependent features and limits. Authentication integrations, auditing, caching, and authorization capabilities need edition-specific checks before promising them in a design.</p>
+<p>Provisioning files, HTTP APIs, and Terraform automate resources. Preserve stable UIDs across environments where practical and check the API supported by the deployed release; resource APIs and legacy endpoints evolve independently. Do not automate by editing Grafana's database tables directly.</p>
+<p><strong>Grafana Live</strong> streams data over WebSockets instead of repeatedly polling for every update. Proxies must permit upgrades, appropriate idle timeouts, and allowed origins. Connection capacity and reconnect storms require planning. Multi-instance stream distribution needs its own HA design; the Live Redis engine is separate from alerting HA coordination. See <a href="https://grafana.com/docs/grafana/latest/setup-grafana/set-up-grafana-live/">Grafana Live setup</a>.</p>
+</section><section class="chapter" aria-labelledby="3-metrics--data-sources"><h2 id="3-metrics--data-sources">3. Metrics &amp; Data Sources</h2><h3 id="match-the-backend-to-the-signal-and-operating-model">Match the backend to the signal and operating model</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Backend</th>
+<th>Typical role</th>
+<th>Decision to explain in an interview</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Prometheus</td>
+<td>Scraping, local TSDB, PromQL, rules</td>
+<td>Simple local operation; each server has finite memory and disk</td>
+</tr>
+<tr>
+<td>VictoriaMetrics</td>
+<td>Metrics storage in single-server or cluster deployments</td>
+<td>Compare topology, ingestion, MetricsQL compatibility, and operational limits</td>
+</tr>
+<tr>
+<td>Mimir</td>
+<td>Multi-tenant scalable Prometheus-compatible storage</td>
+<td>Distributed ingestion/querying and object storage require more components</td>
+</tr>
+<tr>
+<td>InfluxDB</td>
+<td>Time-series workloads</td>
+<td>Query languages, APIs, and storage architecture differ materially by major version</td>
+</tr>
+<tr>
+<td>Graphite</td>
+<td>Hierarchical metric paths and time-series aggregation</td>
+<td>Naming and retention/aggregation schemas influence what can be queried later</td>
+</tr>
+<tr>
+<td>Loki</td>
+<td>Log storage with label-oriented indexing</td>
+<td>Keep indexed labels bounded; inspect log content for detailed fields</td>
+</tr>
+<tr>
+<td>Elasticsearch / OpenSearch</td>
+<td>Search and analytics over indexed documents</td>
+<td>Mapping, shard count, indexing, and retention determine cost and latency</td>
+</tr>
+<tr>
+<td>Tempo / Jaeger</td>
+<td>Distributed trace storage and search</td>
+<td>Sampling, context propagation, retention, and storage topology matter</td>
+</tr>
+<tr>
+<td>PostgreSQL / MySQL / ClickHouse</td>
+<td>SQL exploration and analytics</td>
+<td>Bound queries and use suitable schemas; plugin support varies by database</td>
+</tr>
+</tbody>
+</table></div>
+<p>ClickHouse is usually accessed through an installed data source plugin. SQL panels should apply time filters and sensible limits; a dashboard refreshing an unbounded analytical query can overload a production database. Metrics, logs, and traces should share service identity without forcing every backend to index every dimension.</p>
+<h3 id="exporters-discovery-and-authentication">Exporters, discovery, and authentication</h3>
+<p>An exporter translates system state into a metrics endpoint. Prometheus discovers potential targets through static configuration, Kubernetes, cloud APIs, DNS, or file discovery. Target relabeling selects targets and establishes labels before scraping; metric relabeling filters or changes samples after collection. Remote-write relabeling acts on the samples sent to a remote destination. These stages have different effects and troubleshooting locations.</p>
+<p>The collector must authenticate to the target, and Grafana must authenticate separately to the query backend. Use TLS with hostname and CA validation, narrowly scoped tokens, and private connectivity where appropriate. Server-side proxying protects upstream credentials from routine browser exposure, but makes Grafana an outbound network client that needs egress controls. Browser access, where a plugin supports it, adds CORS and client-network dependencies and is unsuitable for embedding shared secrets.</p>
+<h3 id="prometheus-mimir-and-thanos">Prometheus, Mimir, and Thanos</h3>
+<p>Prometheus combines discovery, scraping, local storage, querying, and rules in one server. An HA pair independently scrapes and stores similar data; it is not a shared-disk cluster. Shard collection when a server cannot handle the target/series volume, and retain local rules for failures that must be detected during a central outage.</p>
+<p>Mimir separates scalable ingestion, storage, query, and rule functions and supports tenancy and object storage. Current architectures can include Kafka-backed ingest storage, so describe the deployed architecture rather than assuming every Mimir installation uses the same write path. Thanos commonly extends existing Prometheus servers through sidecars, object storage, and a query layer; its Receive component also supports remote-write-oriented architectures. Deduplication needs consistent replica labels. See the <a href="https://grafana.com/docs/mimir/latest/references/architecture/">Mimir architecture</a> and <a href="https://thanos.io/tip/components/">Thanos components</a>.</p>
+<p>The decision is about local autonomy, tenant boundaries, global queries, retention, failure domains, and operating cost. Object storage alone does not solve current ingestion failures, query capacity, or durable buffering. Check each product's actual retention and downsampling capabilities rather than treating all Prometheus-compatible backends as identical.</p>
+<h3 id="correlation-and-federation">Correlation and federation</h3>
+<p>An <strong>exemplar</strong> associates a metric observation with metadata such as a trace ID without making that ID a metric label. Grafana can link the observation to a trace if storage, instrumentation, sampling, and data source configuration support it. Missing exemplars do not prove tracing failed, and an exemplar can reference a trace already expired or not retained.</p>
+<p>A mixed-source panel sends different queries to different data sources. Transformations can combine returned frames, but this is not an arbitrary distributed join executed inside Prometheus. Grafana correlations and data links navigate between signals using fields and labels. True federated queries require a backend capable of querying across the intended stores. Prometheus federation instead scrapes selected series from another Prometheus server; it is a distinct collection mechanism.</p>
+</section><section class="chapter" aria-labelledby="4-prometheus--promql"><h2 id="4-prometheus--promql">4. Prometheus &amp; PromQL</h2><h3 id="tsdb-wal-chunks-and-retention">TSDB, WAL, chunks, and retention</h3>
+<p>Recent samples enter the TSDB head and are protected by a write-ahead log so a restart can replay recent writes. Samples are encoded into chunks, and persisted blocks contain chunks, an index, and metadata. Compaction merges blocks and retention eventually removes eligible old data. A restart can take substantial time when replaying a large head; killing it repeatedly may prevent recovery. See the <a href="https://prometheus.io/docs/prometheus/latest/storage/">Prometheus storage documentation</a>.</p>
+<p>Storage demand includes the head, WAL, indexes, compacted blocks, and temporary compaction space. Retention limits are not an immediate disk-space guarantee. Use supported local storage and snapshots/backups suitable for the required recovery point; do not have multiple Prometheus servers write to the same TSDB directory.</p>
+<h3 id="collection-time-evaluation-time-and-missing-samples">Collection time, evaluation time, and missing samples</h3>
+<p>The <strong>scrape interval</strong> determines how often Prometheus collects a target. The <strong>evaluation interval</strong> determines how often rules run; individual groups can override it. Scrape timeout bounds collection and must fit the configured interval. A dashboard's query step is a third setting: it controls result evaluation timestamps, not collection frequency.</p>
+<p>An instant selector chooses a sufficiently recent sample before each evaluation time, subject to lookback and staleness. Staleness markers stop old series appearing current when a scrape or target disappears; removal timing differs by failure path. Range selectors collect samples in their window rather than filling gaps with zeros. A service producing no requests, a missing metric, and a failed scrape are three different states. See <a href="https://prometheus.io/docs/prometheus/latest/querying/basics/">PromQL query semantics</a>.</p>
+<h3 id="metric-and-expression-types">Metric and expression types</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Meaning</th>
+<th>Correct use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Counter</td>
+<td>Cumulative count that can reset</td>
+<td><code>rate()</code> or <code>increase()</code> before aggregation</td>
+</tr>
+<tr>
+<td>Gauge</td>
+<td>Current value that can rise or fall</td>
+<td>Direct value, aggregation, or suitable over-time functions</td>
+</tr>
+<tr>
+<td>Classic histogram</td>
+<td>Cumulative bucket counters plus count and sum</td>
+<td>Aggregate compatible bucket rates, retaining <code>le</code>, then estimate quantiles</td>
+</tr>
+<tr>
+<td>Native histogram</td>
+<td>Structured histogram samples with bucket information</td>
+<td>Use supported histogram-aware operations across a compatible pipeline</td>
+</tr>
+<tr>
+<td>Summary</td>
+<td>Client-computed quantiles and count/sum</td>
+<td>Quantiles describe each instrumented instance/window and cannot simply be aggregated</td>
+</tr>
+</tbody>
+</table></div>
+<p>An <strong>instant vector</strong> has one sample per selected series at an evaluation time. A <strong>range vector</strong> contains a window of samples for each series. A <strong>scalar</strong> is one numeric value; PromQL also has a string type with limited practical use. Native histograms add structured samples rather than turning every sample into a float. A range query is repeated evaluation of an expression at successive steps, not another name for a range-vector selector.</p>
+<h3 id="rates-and-aggregation">Rates and aggregation</h3>
+<pre><code class="language-promql"># Request throughput, with counter resets handled per instance.
+sum by (service) (
+  rate(http_requests_total{env=&quot;prod&quot;}[5m])
+)
+
+# Traffic-weighted server error fraction.
+sum by (service) (rate(http_requests_total{env=&quot;prod&quot;,code=~&quot;5..&quot;}[5m]))
+/
+sum by (service) (rate(http_requests_total{env=&quot;prod&quot;}[5m]))
+
+# Average current queue depth across the selected instances.
+avg by (service) (worker_queue_depth{env=&quot;prod&quot;})
+
+# Estimated requests over an hour; the result can be fractional.
+sum by (service) (increase(http_requests_total{env=&quot;prod&quot;}[1h]))
+</code></pre>
+<p><code>rate()</code> estimates the average per-second counter increase over a range, adjusts for resets, and extrapolates to its boundaries. <code>irate()</code> uses the latest two samples, making it more sensitive to bursts and poor scrape timing. <code>increase()</code> expresses the corresponding estimated increase over the window. Use sufficiently sampled windows and inspect raw counters when results look wrong; extrapolated increases need not be integers. Apply rates before sums so resets remain visible. See the <a href="https://prometheus.io/docs/prometheus/latest/querying/functions/">PromQL function reference</a>.</p>
+<p>The error expression can return no series if the error counter is never initialized. Zero traffic can produce <code>0/0</code>, which is not evidence of perfect availability. Initialize known bounded counters where appropriate, or use a carefully matched traffic-series baseline for missing error series. Do not use a global <code>or vector(0)</code> to declare all missing telemetry healthy. An average of instance error percentages also weights idle and busy instances equally; a ratio of summed counts measures the request-weighted result.</p>
+<h3 id="histograms-and-quantiles">Histograms and quantiles</h3>
+<pre><code class="language-promql"># Classic histogram: keep le while combining buckets across instances.
+histogram_quantile(
+  0.99,
+  sum by (service, le) (
+    rate(http_request_duration_seconds_bucket{env=&quot;prod&quot;}[5m])
+  )
+)
+
+# Native histogram, when the entire collection/query path supports it.
+histogram_quantile(
+  0.99,
+  sum by (service) (
+    rate(http_request_duration_seconds{env=&quot;prod&quot;}[5m])
+  )
+)
+</code></pre>
+<p>Classic histogram buckets are cumulative: the <code>le=&quot;0.3&quot;</code> bucket includes observations at or below 300 ms. Choose boundaries near SLO thresholds. Quantiles interpolate within buckets and their accuracy depends on the distribution and bucket resolution. Never average per-instance p99 values to get a fleet p99. Summary quantiles cannot reconstruct an aggregate distribution; their count and sum can still support a combined mean. Native histograms improve representation and resolution choices but still have estimation error and require compatible clients, scraping, remote write, storage, and query support. See <a href="https://prometheus.io/docs/practices/histograms/">histograms and summaries</a>.</p>
+<h3 id="vector-matching">Vector matching</h3>
+<p>Arithmetic between vectors matches label sets, which can silently remove unmatched series. <code>on(service, cluster)</code> selects the matching labels; <code>ignoring(instance)</code> excludes labels from the match. <code>group_left</code> permits many left-hand series per right-hand series, while <code>group_right</code> permits the reverse. The one side must actually be unique for the chosen keys; these modifiers do not make an ambiguous many-to-many arithmetic join valid.</p>
+<pre><code class="language-promql">sum by (cluster, service, code) (rate(http_requests_total[5m]))
+/
+on (cluster, service) group_left
+sum by (cluster, service) (rate(http_requests_total[5m]))
+</code></pre>
+<p>This preserves each status code and divides it by its service total. Removing <code>cluster</code> from the keys could combine unrelated services or cause a matching error. Verify input uniqueness with <code>count by (...)</code> before attaching metadata. Logical operators such as <code>or</code>, <code>and</code>, and <code>unless</code> have set semantics; comparisons usually filter series unless <code>bool</code> is used. See the <a href="https://prometheus.io/docs/prometheus/latest/querying/operators/">operator reference</a>.</p>
+<h3 id="recording-rules-downsampling-and-remote-storage">Recording rules, downsampling, and remote storage</h3>
+<p>Recording rules persist expensive or frequently reused expressions under a new metric name. They improve dashboard response and standardize SLI definitions, but consume evaluation and storage capacity and do not retroactively generate history. Keep the dimensions required for later debugging and apply a consistent naming convention. Rules that depend on earlier results need an evaluation ordering and timing design appropriate to the rule engine.</p>
+<p>Downsampling reduces temporal resolution or retains pre-aggregated data. A recording rule is not automatically a replacement for raw retention: both series remain until their storage policy removes them. Upstream downsampling must preserve counter and histogram semantics. A daily average cannot recover an hourly p99.</p>
+<p>Remote write sends samples to another backend through a buffered queue and retry path. Monitor lag, throughput, failures, and backlog capacity; the buffer is not unlimited. Federation retrieves selected current series and is useful for hierarchical aggregates, but is not a complete raw-history backup. Long-term storage requires explicit durability, retention, deduplication, and recovery decisions.</p>
+</section><section class="chapter" aria-labelledby="5-dashboards--visualization"><h2 id="5-dashboards--visualization">5. Dashboards &amp; Visualization</h2><h3 id="choose-panels-that-answer-a-question">Choose panels that answer a question</h3>
+<p>Time-series panels show change and correlation; stat panels show a clearly defined current or reduced value; gauges show position relative to a meaningful limit. Tables compare entities. Heatmaps show how a distribution evolves over time, while a histogram panel shows a distribution of values. Plotting raw cumulative histogram buckets as independent observations produces misleading distributions.</p>
+<p>Set units, legends, thresholds, and reduction functions deliberately. A stat showing the maximum over 24 hours answers a different question from the latest sample. Use readable contrast and text labels so color is not the only indicator of failure. Show gaps as gaps where absence is meaningful, and annotate deployments and known incidents.</p>
+<h3 id="variables-repetition-and-reuse">Variables, repetition, and reuse</h3>
+<p>Query variables populate selections from a data source. Chained variables narrow choices, such as region → cluster → namespace → service. Reference multi-value selections using the correct query-language formatting; in PromQL this commonly means a regex matcher such as <code>cluster=~&quot;$cluster&quot;</code>. Bound variable queries to relevant metrics and scopes instead of retrieving every label value in a large tenant.</p>
+<p>Repeating panels create a view for each selected entity, but selecting hundreds of pods multiplies query work and rendering cost. Prefer overview aggregates with drilldowns. Library panels reuse a common panel definition; changes affect its consumers, so review them as shared resources.</p>
+<h3 id="transformations-and-navigation">Transformations and navigation</h3>
+<p>Transformations filter, join, reshape, and calculate returned frames. Join keys and timestamps must align, and a many-to-many join can greatly expand rows. Field overrides customize units, naming, thresholds, and display for selected fields without changing stored telemetry. Push expensive filtering and aggregation into the backend before returning large frames to the browser.</p>
+<p>Dashboard links navigate between views; panel/data links pass context such as service, selected timestamp, or trace ID to a detailed view. Preserve time range and relevant variables, safely encode values, and avoid leaking credentials in URLs. A useful drilldown moves from fleet → service → instance → trace/log rather than opening an unrelated dashboard at the current time.</p>
+<h3 id="time-resolution-and-query-inspection">Time, resolution, and query inspection</h3>
+<p><code>$__interval</code> adapts a grouping interval to the displayed range and available resolution. It is not a safe universal range for <code>rate()</code>. For Prometheus, <code>$__rate_interval</code> is calculated as <code>max($__interval + scrape_interval, 4 × scrape_interval)</code>, using the query Min step when set or the data source scrape interval. Correct that setting if the actual scrape cadence differs. Dashboard variables do not exist in standalone alert evaluation. See <a href="https://grafana.com/docs/grafana/latest/datasources/prometheus/template-variables/">Prometheus template variables</a>.</p>
+<p>Max data points, query step, panel minimum intervals, and backend limits affect cost and the shape of results. A week-long chart with a large step can miss a brief spike even though raw samples exist. Compare exact query, expanded variables, start/end timestamps, step, and instant/range mode when Grafana differs from another client.</p>
+<p>The query inspector exposes request details, timings, returned data, and errors. Compare upstream query duration with transfer, transformation, and browser rendering time before tuning Grafana CPU. Grafana query caching is edition/data-source dependent; backend caches are a separate layer. Caching can reduce repeated work but must respect freshness and tenant boundaries.</p>
+<h3 id="dashboard-lifecycle-and-design">Dashboard lifecycle and design</h3>
+<p>Store dashboard JSON or the supported resource representation in Git, retaining stable UIDs and reviewing meaningful diffs. The dashboard schema evolves, so validate imports against the target version and strip only known volatile fields. A UI export may contain environment-specific data source references that need intentional mapping.</p>
+<p>An infrastructure dashboard should lead with constrained resources and affected nodes. An application dashboard should lead with RED and dependency behavior. An SLO dashboard should show objective, actual SLI, remaining budget, and burn over useful windows. Separate fleet overviews from forensic views and state the measurement definition next to ambiguous indicators.</p>
+</section><section class="chapter" aria-labelledby="6-grafana-alerting"><h2 id="6-grafana-alerting">6. Grafana Alerting</h2><h3 id="ownership-and-the-evaluation-pipeline">Ownership and the evaluation pipeline</h3>
+<p><strong>Grafana-managed rules</strong> are stored and evaluated by Grafana, can use supported data sources, and can combine server-side expressions. <strong>Data source-managed rules</strong> are evaluated by the backend rule engine, such as Prometheus or a compatible ruler; Grafana's management support depends on the integration. Choose one owner for each rule so editing, deployment, and troubleshooting are unambiguous.</p>
+<p>An evaluation queries the source, computes expressions, checks a condition, updates each alert instance, and hands firing/resolved changes to notification handling. One rule can produce an instance per label set. <strong>Reduce</strong> converts a time series to a number, <strong>Math</strong> combines numbers or series with label matching, and <strong>Resample</strong> aligns timestamps before operations. Reduction null/NaN handling and mismatched labels can change results; inspect intermediate outputs.</p>
+<h3 id="states-and-timing">States and timing</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>State</th>
+<th>Operational meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Normal</td>
+<td>The configured alerting condition is not met</td>
+</tr>
+<tr>
+<td>Pending</td>
+<td>The condition is met, but its pending period has not elapsed</td>
+</tr>
+<tr>
+<td>Alerting</td>
+<td>The condition has persisted long enough to fire</td>
+</tr>
+<tr>
+<td>Recovering</td>
+<td>The breach ended, but the keep-firing period retains the firing state</td>
+</tr>
+<tr>
+<td>No Data</td>
+<td>Evaluation produced no usable data, subject to configured handling</td>
+</tr>
+<tr>
+<td>Error</td>
+<td>Evaluation failed or timed out, subject to configured handling</td>
+</tr>
+</tbody>
+</table></div>
+<p>An evaluation group defines cadence; a pending period requires persistence across evaluations, and a keep-firing period delays resolution to reduce flapping. These are independent of notification grouping delays. A long query, a missed schedule, and a long pending period all increase detection latency for different reasons. See the <a href="https://grafana.com/docs/grafana/latest/alerting/fundamentals/alert-rule-evaluation/">Grafana alert lifecycle</a>.</p>
+<p>No Data and Error are Grafana-managed behaviors with configurable outcomes: dedicated states, Alerting, Normal, or Keep Last State. Current documentation applies the pending period to these state transitions; older versions can differ. Defaults can create separate <code>DatasourceNoData</code> and <code>DatasourceError</code> alerts, whose labels and routing differ from the original service alert. Keep Last State needs an independent stale-telemetry detector so a prolonged pipeline failure cannot preserve a misleading healthy state. See <a href="https://grafana.com/docs/grafana/latest/alerting/fundamentals/alert-rule-evaluation/nodata-and-error-states/">No Data and Error behavior</a>.</p>
+<h3 id="identity-routing-and-notification-timing">Identity, routing, and notification timing</h3>
+<p>Labels identify and route alerts: <code>service</code>, <code>team</code>, <code>severity</code>, <code>environment</code>, and cluster are common. Annotations carry explanation, measured values, dashboard links, and runbooks. Do not put a continuously changing value in a label; it creates new alert identities, breaks deduplication, and can prevent a pending timer from completing.</p>
+<p>Contact points define destinations such as Slack, email, or a paging system. Notification policies match labels in a routing tree and specify destinations, grouping, and timing. Know whether matching continues to siblings and which settings are inherited. Group by a useful incident boundary, such as team/service/alertname; grouping every pod separately produces storms, while grouping every service together hides distinct owners.</p>
+<p><code>group_wait</code> gives related first alerts time to join a group; <code>group_interval</code> controls updates to that group; <code>repeat_interval</code> controls reminders. Deduplication suppresses repeated equivalent notifications, while grouping bundles different alerts. Neither changes whether a rule is firing.</p>
+<h3 id="suppression-templates-and-alertmanager">Suppression, templates, and Alertmanager</h3>
+<p>A silence suppresses matching notifications for a bounded period. Mute timings express recurring suppression windows. Neither fixes the underlying condition or stops evaluation. <strong>Inhibition</strong> suppresses a dependent alert when another matching alert is active, such as suppressing many unreachable-instance alerts during a known cluster outage. Prometheus Alertmanager supports inhibition; verify support and management APIs for the chosen Grafana/Alertmanager version rather than assuming every UI exposes identical features.</p>
+<p>Grafana alert annotations and notification templates use Go templating with different input contexts. An annotation describes an individual alert; a notification template can receive a group of firing and resolved alerts. Include impact, scope, start time, useful evidence, and a runbook. Test escaping and receiver formatting, and never include secrets in messages.</p>
+<p>Alertmanager receives alerts, routes/groups them, applies silences and inhibition, deduplicates notifications, and retries deliveries. Prometheus HA replicas should deliver to all appropriate Alertmanager peers rather than depend on a single load-balanced recipient. A cluster exchanges notification and silence state; it does not replace identical routing configuration. Delivery is not an exactly-once guarantee, particularly during partitions or ambiguous receiver timeouts. See <a href="https://prometheus.io/docs/alerting/latest/high_availability/">Alertmanager HA</a>.</p>
+<h3 id="worked-slo-9995-over-30-days">Worked SLO: 99.95% over 30 days</h3>
+<p>Assume all eligible requests increment <code>slo_requests_total{service=&quot;checkout&quot;}</code> and every bad eligible request also increments <code>slo_errors_total</code> with the same service identity. Initialize both counters, define timeout handling at the measurement point, and evaluate no-traffic separately. The allowed bad-event fraction is <code>0.0005</code>.</p>
+<p>Create recording rules for the ratio of summed error rates to summed request rates over 5m, 30m, 1h, and 6h. For example, the 1h expression is:</p>
+<pre><code class="language-promql">sum by (service) (rate(slo_errors_total[1h]))
+/
+sum by (service) (rate(slo_requests_total[1h]))
+</code></pre>
+<p>For this hypothetical policy, page when either fast or sustained consumption is present:</p>
+<pre><code class="language-promql">(
+  service:slo_error_ratio:rate1h &gt; 14.4 * 0.0005
+  and on (service)
+  service:slo_error_ratio:rate5m &gt; 14.4 * 0.0005
+)
+or
+(
+  service:slo_error_ratio:rate6h &gt; 6 * 0.0005
+  and on (service)
+  service:slo_error_ratio:rate30m &gt; 6 * 0.0005
+)
+</code></pre>
+<p>These recording-rule names are illustrative and must be defined before using the expression. The thresholds are 0.72% and 0.30% bad requests. Over a 720-hour window, <code>14.4 × 1 / 720 = 2%</code> and <code>6 × 6 / 720 = 5%</code> of the budget, assuming comparable traffic. The long window establishes significance and the short window confirms the problem continues. Treat slower burn as a ticket using additional windows appropriate to the response policy; section 13 revisits this design.</p>
+<p>Low traffic makes ratios noisy and absent traffic is undefined. Use synthetic transactions or a separate availability indicator for critical quiet services. Any minimum-traffic gate must have a documented alternative detector, or it can suppress a real outage. The <a href="https://sre.google/workbook/alerting-on-slos/">SRE multi-window approach</a> explains the detection and reset trade-offs.</p>
+<h3 id="actionability-and-ha">Actionability and HA</h3>
+<p>Page for conditions requiring immediate action, usually user impact or imminent exhaustion. Use tickets for gradual capacity trends. A pending period rejects brief breaches; hysteresis uses different firing and recovery thresholds; keep-firing delays resolution. They solve different forms of flapping. Review false positives, repeated pages, and alerts nobody can act on.</p>
+<p>By default, each Grafana HA replica evaluates all rules. Notification coordination uses Memberlist, or Redis where direct peer communication is unsuitable; a shared SQL database alone does not deduplicate notifications. Some current releases offer single-node evaluation mode, so verify its availability and failover behavior before relying on it. Network partitions can still cause duplicates: test peer loss, not just process failure. See <a href="https://grafana.com/docs/grafana/latest/alerting/set-up/configure-high-availability/">Grafana alerting HA</a>.</p>
+</section><section class="chapter" aria-labelledby="7-grafana-deployment--high-availability"><h2 id="7-grafana-deployment--high-availability">7. Grafana Deployment &amp; High Availability</h2><h3 id="packaging-configuration-and-persistence">Packaging, configuration, and persistence</h3>
+<p>Bare-metal and VM installs commonly use a service manager and persistent local configuration. Containers make images reproducible but require explicit persistence and secrets injection. Kubernetes adds scheduling, probes, and rollout controls; it does not make a single Grafana pod or its database highly available.</p>
+<p>The Helm chart renders resources from values: image/plugin versions, <code>grafana.ini</code>, data sources, dashboards, ingress, persistence, and service settings. Inspect rendered manifests rather than assuming a chart value reached Grafana. A PVC is useful for a single-instance SQLite installation or local data, but sharing a SQLite file between replicas is not an HA design. Plugins can be baked into a pinned image to avoid startup dependence on downloads.</p>
+<p>Grafana loads shipped defaults, then its selected custom configuration. <code>GF_&lt;SECTION&gt;_&lt;KEY&gt;</code> environment variables override corresponding file settings. Startup arguments and the package/chart can select paths and introduce further overrides; inspect the actual process arguments and startup logs for the effective result. Authentication settings saved through supported UI/API workflows can also take precedence over file settings. Do not edit <code>defaults.ini</code>. Environment expansion in provisioning has its own rules, especially for values containing <code>$</code>. See <a href="https://grafana.com/docs/grafana/latest/setup-grafana/configure-grafana/">Grafana configuration</a>.</p>
+<h3 id="active-active-servers-and-sessions">Active-active servers and sessions</h3>
+<p>Place two or more Grafana instances behind a load balancer and use shared PostgreSQL or MySQL. Align secrets/encryption settings, authentication, plugins, and provisioned resources across replicas. Make the database independently resilient, since all frontends depend on it. Standard login session information is shared through the database, so ordinary HA operation does not require sticky sessions. See <a href="https://grafana.com/docs/grafana/latest/setup-grafana/set-up-for-high-availability/">Grafana HA architecture</a>.</p>
+<p>Configure the public <code>root_url</code>, scheme, subpath handling, forwarded headers, and secure cookies consistently. Trust forwarded identity only from the intended proxy. Allow WebSocket upgrades for Live and appropriate timeouts. Use readiness to withdraw a failing replica, and drain requests during termination; probe design should avoid restarting every replica during a transient dependency outage.</p>
+<h3 id="alerting-coordination-and-failure-domains">Alerting coordination and failure domains</h3>
+<p>For Memberlist-based alerting HA, configure peer discovery and routable advertise addresses and permit the required TCP/UDP peer traffic, commonly port 9094. Kubernetes deployments often use a headless service for peers rather than a normal service VIP. Redis coordination instead requires a supported pub/sub setup, authentication, and TLS. Alerting Redis support and Grafana Live Redis support are separate and need separate compatibility checks.</p>
+<p>Keep rule identities, labels, notification configuration, and receiver ownership consistent. Monitor peer membership and notification failures, and deliberately test a partition. Deduplicating notifications does not remove replicated query load. Sending the same rule through both Grafana and an independent Prometheus pipeline can also generate duplicates unrelated to cluster gossip.</p>
+<h3 id="backups-upgrades-and-rollback">Backups, upgrades, and rollback</h3>
+<p>Back up the configuration database with a database-consistent method, provisioned files, required secrets/encryption keys, certificates, and plugin/image version records. SQLite backups need a consistent snapshot, commonly with Grafana stopped or an appropriate database backup method. Keep metrics/log/trace backend backups as a separate recovery plan. A dashboard JSON export alone cannot restore users, credentials, and alerting configuration.</p>
+<p>Test restoration into an isolated environment with notification delivery disabled or redirected, then verify authentication, data source decryption, dashboards, and rules. Define RPO and RTO and include the SQL database in recovery exercises.</p>
+<p>For upgrades, read migration and plugin compatibility notes, pin versions, validate a restored copy, back up, and roll with sufficient spare capacity. Zero downtime depends on database migration behavior and supported version coexistence; it is an objective to verify, not a guarantee of rolling pods. An older binary may not understand the migrated schema. A rollback may require restoring the prior database and configuration, with an explicit accounting of changes lost since the backup.</p>
+</section><section class="chapter" aria-labelledby="8-grafana-as-code--gitops"><h2 id="8-grafana-as-code--gitops">8. Grafana as Code &amp; GitOps</h2><h3 id="data-sources-and-dashboards">Data sources and dashboards</h3>
+<p>Keep desired resource definitions in Git with stable UIDs, reviewed changes, and secrets supplied through a secret manager. This conventional data source fragment uses server-side access; set TLS and authentication appropriate to the actual endpoint:</p>
+<pre><code class="language-yaml">apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus-main
+    type: prometheus
+    access: proxy
+    url: https://prometheus.example.internal
+    isDefault: true
+    editable: false
+    jsonData:
+      httpMethod: POST
+      timeInterval: 30s
+</code></pre>
+<p>The value <code>timeInterval</code> describes the scrape cadence used for query calculations; it does not reconfigure Prometheus scraping. Dashboard providers then load JSON files from a configured path:</p>
+<pre><code class="language-yaml">apiVersion: 1
+providers:
+  - name: sre
+    orgId: 1
+    folder: SRE
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards
+</code></pre>
+<p>This example retains database dashboards when provisioning files disappear. Deliberate deletion therefore needs a separately reviewed action. Other policies can allow deletion, but file disappearance during a failed mount must not unexpectedly remove dashboards. Provisioned UI edits, if allowed, do not automatically update the Git files and can be overwritten by subsequent provisioning. See <a href="https://grafana.com/docs/grafana/latest/administration/provisioning/">Grafana provisioning</a>.</p>
+<h3 id="rules-policies-terraform-and-apis">Rules, policies, Terraform, and APIs</h3>
+<p>Alerting provisioning includes rules, contact points, policies, and mute timings, using schemas distinct from dashboard JSON. Export a minimal working resource from the target Grafana release, review its UIDs and data source references, and manage the full intended policy tree. A valid YAML parser cannot prove the alert query works or that a route reaches its receiver. Use supported provisioning APIs or files; do not assume an ordinary API export is directly importable as a provisioning file.</p>
+<p>The Terraform Grafana provider manages supported resources and exposes drift through plans. Pin provider versions, import existing resources before adopting them, and protect state because sensitive values can be stored there. HTTP APIs are useful for focused automation with service account tokens; use bounded privileges, avoid logging tokens, and handle retries without creating duplicate resources. Each resource should have one reconciliation owner rather than competing Terraform, file, and UI writers.</p>
+<h3 id="kubernetes-and-environment-strategy">Kubernetes and environment strategy</h3>
+<p>A Helm sidecar can discover labeled ConfigMaps or Secrets and write their content into provisioning directories. Scope its watch permissions and namespaces. Argo CD or Flux reconciles Kubernetes manifests; the sidecar and Grafana then perform subsequent steps. A healthy GitOps application does not prove a dashboard imported successfully or an alert rule evaluated successfully—observe every stage.</p>
+<p>Promote a shared dashboard definition with environment-specific data source UIDs or an explicit mapping. Scope resources by organization, folder, tenant, and service ownership, keeping actual tenant authorization in the backend. Validate JSON/YAML, render Helm, check UID uniqueness, review deletion effects, and test representative queries and routing before promotion.</p>
+</section><section class="chapter" aria-labelledby="9-security--access-control"><h2 id="9-security--access-control">9. Security &amp; Access Control</h2><h3 id="authentication-and-authorization">Authentication and authorization</h3>
+<p>OAuth2/OIDC delegates login to an identity provider; validate issuer, audience, redirects, scopes, and role mapping. LDAP integrates a directory, with group synchronization details depending on edition. SAML availability is edition-dependent. Auth proxy mode trusts an identity supplied by a reverse proxy, so direct access must be blocked and untrusted client identity headers stripped. Authentication does not prove the user is entitled to every data source. See <a href="https://grafana.com/docs/grafana/latest/setup-grafana/configure-access/configure-authentication/">Grafana authentication options</a>.</p>
+<p>Basic organization roles and folder/dashboard permissions handle common access patterns. Fine-grained RBAC, data source permissions, and audit features vary by edition. Dashboard access alone does not constrain which data a user can query: by default, organization users can query organization data sources independently of a dashboard's saved queries. Where available, data source permissions limit query access, but per-tenant or per-row restrictions still belong in the backend or a trusted gateway. See <a href="https://grafana.com/docs/grafana/latest/administration/data-source-management/">data source permissions</a>.</p>
+<p>Treat service account tokens as credentials: narrow their role/scope, set expiry where supported, rotate them, revoke unused accounts, and store them outside repositories. An API authenticated as a powerful service account can perform powerful actions regardless of the caller's intent. Prefer separate automation identities for distinct responsibilities.</p>
+<h3 id="secrets-transport-and-plugins">Secrets, transport, and plugins</h3>
+<p>Protect browser-to-Grafana and Grafana-to-backend traffic with TLS and valid trust chains. Restrict access to configuration, encryption keys, backups, and secret mounts. Encryption of stored data source secrets does not protect them from a compromised Grafana server that must decrypt and use them. Preserve encryption settings during restoration and rotate compromised credentials at the source.</p>
+<p>Use HTTPS, secure/HttpOnly cookies, appropriate SameSite behavior for the authentication flow, and a correct public URL. Restrict proxy and server egress to intended destinations to limit SSRF impact. Keep internal metadata endpoints and privileged admin services unreachable from untrusted query paths.</p>
+<p>Install trusted, signed plugins, pin their versions, and review compatibility and security advisories. Signing establishes provenance and integrity under the signing model, not absence of vulnerabilities. Backend plugins run executable code; frontend plugins run in users' browsers. Avoid broad unsigned-plugin exceptions and remove unused plugins.</p>
+<h3 id="query-safety-and-governance">Query safety and governance</h3>
+<p>Dashboard variables are user input, not an authorization boundary. Escaping depends on SQL, regex, or other query syntax; never assume interpolation makes arbitrary queries safe. Give SQL data sources dedicated read-only accounts constrained to approved views/schemas, with timeouts and resource limits. Prevent data modification at the database layer, not merely through a hidden query editor.</p>
+<p>Audit access changes, token creation, data source changes, rule edits, and administrative actions using supported audit facilities or complementary proxy/identity/database logs. Review memberships and service accounts regularly. Check tenant headers at a trusted gateway: a caller-supplied tenant ID must not grant access to another tenant's metrics.</p>
+</section><section class="chapter" aria-labelledby="10-performance--scalability"><h2 id="10-performance--scalability">10. Performance &amp; Scalability</h2><h3 id="understand-query-multiplication">Understand query multiplication</h3>
+<p>A hypothetical dashboard with 20 panels × 2 queries × 100 viewers refreshing every 10 seconds can create roughly 400 query requests per second before cache reuse, batching, and variable queries. Repeated panels and chained variable lookups add more work. Reducing refresh frequency or pre-aggregating a common expression may help more than adding Grafana replicas.</p>
+<p>Bound time ranges, returned series, and resolution. Increase concurrency only after identifying spare capacity; otherwise it converts a manageable queue into memory pressure and upstream overload. Query timeouts should form a coherent chain across browser/proxy, Grafana, plugin, and backend, leaving room to cancel work rather than abandoning expensive orphaned queries.</p>
+<h3 id="backend-and-server-bottlenecks">Backend and server bottlenecks</h3>
+<p>High cardinality expands active-series memory, indexes, ingestion work, query fan-out, and remote-write traffic. Churn adds series creation and compaction work even when concurrent series counts look stable. Start expensive PromQL with selective labels and aggregate at the right stage; a final <code>topk()</code> does not necessarily avoid scanning its expensive input.</p>
+<p>Recording rules amortize repeated calculations but increase continuous evaluation load. Caching helps repeated identical work and needs tenant-aware keys and acceptable freshness. Data source connection pools protect SQL systems, but pool size must respect the shared database connection budget across all Grafana replicas.</p>
+<p>Track Grafana HTTP latency/errors, CPU, memory, database latency/connections, plugin resource use, and query durations. For alerting, track evaluation duration, scheduling lag, failures, and rule-instance counts. Ensure evaluation duration fits cadence and reserve capacity for degraded backends. Default replicated Grafana evaluation multiplies backend query load with the number of replicas.</p>
+<h3 id="capacity-retention-and-geography">Capacity, retention, and geography</h3>
+<p>Estimate samples per second from active series divided by scrape interval, then measure real peak ingestion, histogram payload size, churn, compression, and query patterns. As a hypothetical starting point, 2 million scraped series at 30 seconds imply about 66,700 samples/second before recording rules, duplicated collection, and other streams. Size head memory, WAL, compaction disk headroom, network, object storage requests, and failure recovery separately.</p>
+<p>Retain fine resolution where it supports incident response and use suitable aggregate retention for older trends. Downsampling and retention differ across backends; Mimir, Thanos, and Prometheus do not all have identical native downsampling functions. Cost includes ingestion, storage, queries, cross-region transfer, and engineering effort, not just bytes at rest.</p>
+<p>For multi-cluster/region deployments, preserve local collection and critical rules, standardize labels, and provide a global query path with explicit handling of partial responses. HA scraping needs backend-supported deduplication or distinct semantics to avoid double counting. Monitor the monitoring system with an independent vantage point, not only its own dashboard.</p>
+</section><section class="chapter" aria-labelledby="11-kubernetes--cloud-monitoring"><h2 id="11-kubernetes--cloud-monitoring">11. Kubernetes &amp; Cloud Monitoring</h2><h3 id="distinguish-state-from-resource-consumption">Distinguish state from resource consumption</h3>
+<p><strong>kube-state-metrics</strong> exposes Kubernetes object state: desired replicas, phases, scheduling conditions, requests, and limits. <strong>node-exporter</strong> exposes host operating-system metrics. <strong>cAdvisor</strong>, commonly integrated through the kubelet, exposes container resource usage; kubelet metrics cover node-agent operations as well. These sources overlap in context but answer different questions. Permissions and available endpoints depend on the Kubernetes distribution and version.</p>
+<p>Prometheus Operator reconciles Prometheus and related resources. A <code>ServiceMonitor</code> selects Services and their named endpoints; a <code>PodMonitor</code> selects pods. Prometheus must also select the monitor resources and their namespaces. Correct pod labels alone are insufficient if the Prometheus selector excludes the ServiceMonitor or its namespace. See the <a href="https://prometheus-operator.dev/docs/api-reference/api/">Operator API reference</a>.</p>
+<h3 id="workloads-control-plane-and-scaling">Workloads, control plane, and scaling</h3>
+<p>Monitor API server request errors/latency, admission failures, etcd latency/quorum/disk, scheduler backlog, and controller work queues where exposed. For workloads, compare desired/available replicas, readiness, restart causes, rollout duration, and service-level RED. Managed control planes may expose only a subset, requiring provider signals and external symptoms.</p>
+<p>CPU usage can be low on average while CPU limits throttle bursts; inspect throttled periods/time alongside request latency and runnable pressure. OOMKilled indicates a container memory-limit failure in common cases; node-level OOM and eviction are different paths. Check termination reason, events, working set/RSS, limits, node pressure, and recent changes. A current gauge can miss the peak that already killed a process.</p>
+<p>HPA uses resource, custom, or external metrics through the relevant APIs. CPU utilization targets relate to requests, so missing or unsuitable requests affect behavior. KEDA scales from event-source signals and an adapter path; inspect lag, source authentication, trigger health, and min/max constraints. Cluster autoscaler responds to unschedulable workloads and node-group constraints, not simply a high CPU chart. Verify that scaling signals remain available under the failure they are meant to fix.</p>
+<h3 id="network-storage-probes-and-cloud-services">Network, storage, probes, and cloud services</h3>
+<p>Monitor DNS errors and latency, ingress/controller saturation, network drops/retransmits, CNI behavior, persistent-volume capacity/inodes, storage latency, and attach/mount failures. Correlate them with user-facing symptoms rather than paging separately for every transient pod event.</p>
+<p>Blackbox exporter probes HTTP, TCP, DNS, and TLS from the exporter's location. Collect both probe success and duration/phase information, and monitor certificate expiry separately from present TLS success. Prometheus scrapes the exporter, which then probes the requested target; correct relabeling must preserve the target identity. Restrict selectable probe destinations so the exporter cannot become an internal network scanner.</p>
+<p>Azure Monitor managed service for Prometheus stores Prometheus-compatible metrics, while Azure Managed Grafana is the managed visualization service. AWS Amazon Managed Service for Prometheus and Amazon Managed Grafana similarly separate collection/storage from visualization. Verify regional availability, supported APIs, identity, private networking, quotas, and pricing for the chosen offering rather than assuming parity with self-hosted software. See <a href="https://learn.microsoft.com/en-us/azure/azure-monitor/metrics/prometheus-metrics-overview">Azure managed Prometheus</a> and <a href="https://docs.aws.amazon.com/prometheus/latest/userguide/what-is-Amazon-Managed-Service-Prometheus.html">AWS managed Prometheus</a>.</p>
+<h3 id="collectors-and-cross-cluster-identity">Collectors and cross-cluster identity</h3>
+<p>OpenTelemetry Collector receives, processes, and exports telemetry using configured pipelines. Grafana Alloy is a collector distribution with OpenTelemetry and Prometheus integrations; it is not a telemetry database. Exporters expose or forward signals depending on context, so identify whether a named exporter is a scraped endpoint or an outbound pipeline component. Configure batching, memory limits, queues, retries, and persistent buffering where supported.</p>
+<p>Standardize environment, cluster, region, namespace, and service identity across clusters while retaining bounded cardinality. For OpenTelemetry-to-Prometheus translation, verify name, unit, resource-attribute, and histogram handling. Avoid collecting the same endpoints through both an Operator-managed Prometheus and Alloy without an intentional duplication/deduplication plan.</p>
+</section><section class="chapter" aria-labelledby="12-reliability--troubleshooting"><h2 id="12-reliability--troubleshooting">12. Reliability &amp; Troubleshooting</h2><h3 id="follow-the-data-through-each-boundary">Follow the data through each boundary</h3>
+<p>Start with the exact symptom, affected identity, and time range. Trace producer → discovery → scrape → local storage → remote ingestion → query → Grafana → alert evaluation → routing → receiver. Check the first boundary where expected evidence disappears. A successful later-stage health endpoint does not prove every earlier-stage input is present.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Evidence to inspect</th>
+<th>Likely branches</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Missing metric</td>
+<td>Exporter payload, discovered targets, relabeling, raw local query</td>
+<td>Disabled collector, wrong process, filter, scrape/sample limits, conditional metric</td>
+</tr>
+<tr>
+<td>Missing labels</td>
+<td>Discovery metadata, relabeling stages, rule expressions, remote-write filters</td>
+<td>Labels removed before scrape, aggregation removed dimensions, different remote path</td>
+</tr>
+<tr>
+<td>Healthy target, absent expected series</td>
+<td>Raw endpoint and sample counts, local vs remote query</td>
+<td><code>up=1</code> proves scrape success, not presence or correctness of every metric</td>
+</tr>
+<tr>
+<td>Unexpected rates</td>
+<td>Raw counter samples, scrape cadence, resets, instance identity</td>
+<td>Too few samples, wrong type, reset hidden by aggregation, exporter bug</td>
+</tr>
+<tr>
+<td>No Data alert</td>
+<td>Exact rule query, labels, latest sample time, expected-series inventory</td>
+<td>Empty query, stale identity, no requests, rolling pod replacement</td>
+</tr>
+<tr>
+<td>Error alert</td>
+<td>Evaluation error text, logs, data source health, query duration</td>
+<td>Authentication, timeout, syntax, backend failure</td>
+</tr>
+<tr>
+<td>Firing but no message</td>
+<td>Receiver path, route labels, silence/mute state, delivery logs</td>
+<td>Pending/group delay, wrong Alertmanager, failed webhook, blocked egress</td>
+</tr>
+<tr>
+<td>Duplicate messages</td>
+<td>Alert label sets, rule owners, HA membership, receiver configuration</td>
+<td>Distinct identities, independent evaluators, partition, duplicate contact routes</td>
+</tr>
+<tr>
+<td>Slow dashboard</td>
+<td>Query inspector and backend timings, returned rows/series</td>
+<td>Expensive query, fan-out, network transfer, browser transformation/rendering</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="missing-series-rolling-pods-and-counters">Missing series, rolling pods, and counters</h3>
+<p>Query a raw metric with minimal selectors, then add labels and aggregations one at a time. <code>sum by (service)</code> intentionally removes pod labels; a subsequent pod filter cannot recover them. A series absent on one replica or tenant may be present on another. Distinguish local and remote storage and confirm that historical and current queries use the same labels.</p>
+<p>For rolling deployments, alert on stable service/workload identity when user impact is service-wide. A pod-specific identity disappears naturally as pods are replaced. Grafana handles disappearance of some alert instances differently from an entire query returning No Data; check MissingSeries eviction behavior in the deployed version. Use desired-state inventory and <code>unless</code>-style comparisons when every expected entity must be accounted for. An <code>absent()</code> query alone cannot enumerate every missing label combination without an inventory.</p>
+<p>Inspect counter resets with <code>resets()</code> and look at scrape timestamps and gaps. Rates need at least two suitable samples and robust windows. Stable target identity, correct counter types, and applying <code>rate()</code> before aggregation prevent several spike patterns. Do not smooth away unexplained spikes until instrumentation and query semantics are understood.</p>
+<h3 id="prometheus-storage-and-remote-write">Prometheus storage and remote write</h3>
+<p>For OOM, correlate active series/churn, head memory, query concurrency, and large-range queries with the termination time. Add headroom or reduce the offending workload; restarting without changing the cause repeats the outage. For slow WAL replay, inspect progress, disk latency, corruption messages, and startup resource limits before deciding it is hung.</p>
+<p>If TSDB corruption is suspected, preserve the volume/snapshot and logs, identify the affected block/WAL region, and use version-appropriate documented recovery. Deleting the WAL or blocks can lose data; it is not a routine first troubleshooting step. Restore a known-good copy or isolate damaged data with explicit recovery trade-offs.</p>
+<p>For remote-write backlog, compare produced samples/second with successfully sent samples/second, oldest unsent timestamp, retries, HTTP status codes, and queue/shard utilization. A 429 suggests rate limits or receiver saturation; authentication and rejected-label/sample errors need different fixes from transient server errors. Monitor dropped, failed, and retried samples separately. Buffer exhaustion or prolonged receiver loss can cause permanent gaps even after connectivity returns. See <a href="https://prometheus.io/docs/practices/remote_write/">remote-write tuning</a>.</p>
+<h3 id="grafana-failures-and-blind-spots">Grafana failures and blind spots</h3>
+<p>Database errors can affect login, dashboard load, configuration writes, and alerting. Check connection exhaustion, locks, migrations, disk space, and database failover. Authentication failures need identity-provider logs, redirect/public URL checks, clock synchronization, and trusted proxy headers. Plugin failures need plugin-specific logs, version compatibility, and upstream connectivity; a backend plugin can fail while Grafana itself still answers health checks.</p>
+<p>Use Grafana <code>/metrics</code>, server logs, query inspector, and alert rule evaluation/state history together. State history requires the appropriate configuration/storage and may not retain the evidence you expect by default. Protect metrics and diagnostic endpoints according to deployment policy. A dashboard showing Grafana uptime does not prove its alert evaluator or notification delivery works.</p>
+<p>Use an external dead-man/heartbeat check, independent synthetic requests, and periodic test notifications to detect end-to-end pipeline failure. Watch freshness and expected target coverage, not only error counters. A broken collector can emit no errors because it emits nothing. Test loss of DNS, identity, regional networking, storage, and the monitoring cluster itself, including how responders access runbooks during that outage.</p>
+</section><section class="chapter" aria-labelledby="13-expert-interview-scenarios"><h2 id="13-expert-interview-scenarios">13. Expert Interview Scenarios</h2><h3 id="1-design-an-observability-platform-for-1000-kubernetes-nodes">1. Design an observability platform for 1,000+ Kubernetes nodes</h3>
+<p>Start with workload count, active series, churn, scrape cadence, telemetry volume, tenant boundaries, query concurrency, retention, and recovery goals. Node count alone cannot size the platform. Use per-cluster collection and local critical alerting, control cardinality at instrumentation/ingestion, and send metrics to a scalable backend such as Mimir or a Thanos-based architecture. Keep logs/traces/profiles in suitable stores with shared service identity. Explain HA ingestion deduplication, storage durability, limits per tenant, and measured capacity under a collector or zone failure. Finish with independent monitoring and a load test against realistic queries and churn.</p>
+<h3 id="2-explain-the-lifecycle-from-metric-generation-to-visualization">2. Explain the lifecycle from metric generation to visualization</h3>
+<p>Walk through a request incrementing a counter in process memory, an exporter endpoint, discovery and target relabeling, a scrape and timestamp, metric relabeling, WAL/head/block storage, optional remote write, Grafana's authenticated query, PromQL evaluation, returned frames, transformations, and rendering. Identify where labels change and where delays accumulate. A missing panel can originate anywhere along that path; Grafana is only the last part.</p>
+<h3 id="3-diagnose-missing-metrics-despite-healthy-targets">3. Diagnose missing metrics despite healthy targets</h3>
+<p>Confirm the metric exists in the raw endpoint of the actual scraped pod, not a different replica. Check conditional initialization, disabled collectors, target/metric labels, sample limits, and metric relabeling. Query local Prometheus before the remote backend, then remove selectors and check freshness. <code>up=1</code> establishes successful scraping; it does not prove that a particular metric was exported, retained, forwarded, or selected correctly.</p>
+<h3 id="4-explain-unexpected-rate-spikes-or-empty-results">4. Explain unexpected <code>rate()</code> spikes or empty results</h3>
+<p>Inspect the raw counter over the same timestamps and count available samples. Empty output often follows too-short windows, rolling series identities, or missing scrapes. Spikes can arise from bad exporter resets/types, changed label identity, irregular sampling, or aggregation before reset correction. Compare <code>rate()</code> with <code>irate()</code>, check <code>resets()</code>, and confirm Grafana's actual expanded window. Do not interpret <code>rate(gauge)</code> as a meaningful counter rate merely because the query parses.</p>
+<h3 id="5-design-grafana-ha-without-routine-duplicate-notifications">5. Design Grafana HA without routine duplicate notifications</h3>
+<p>Use active-active Grafana behind a load balancer with shared HA PostgreSQL/MySQL and consistent configuration. Configure alerting Memberlist peers and reachable advertise addresses, or a supported Redis coordination setup. Preserve stable alert labels and use one intended rule ownership path. Explain replicated evaluation load and optional version-dependent alternatives. Validate process/zone loss, rolling restarts, and network partitions; best-effort deduplication does not promise exactly-once delivery through every failure.</p>
+<h3 id="6-an-alert-fires-in-prometheus-but-never-reaches-slack">6. An alert fires in Prometheus but never reaches Slack</h3>
+<p>First confirm it is firing rather than pending and identify which Alertmanager receives it. Prometheus rules do not automatically use Grafana's contact points. Check Prometheus alert-delivery errors and Alertmanager's received alert, then walk label routing, silence/inhibition/mute rules, grouping delay, receiver selection, Slack credentials, channel permissions, response codes, and outbound network access. A contact-point test proves that test path at that moment; it does not prove the real alert matched that route.</p>
+<h3 id="7-build-slo-alerting-for-9995-availability">7. Build SLO alerting for 99.95% availability</h3>
+<p>Define eligible and bad events at a user-relevant measurement point, plus a rolling 30-day window. The budget is 0.05% of eligible events. Use the section 6 fast and slow multi-window expressions, with explicit recording rules and traffic handling. Add quiet-service synthetics, telemetry freshness checks, severity/owner labels, and runbook links. Validate with historical incidents and synthetic failures; explain that a time-based equivalent of 21.6 minutes is not automatically the request budget.</p>
+<h3 id="8-reduce-millions-of-series-without-losing-critical-visibility">8. Reduce millions of series without losing critical visibility</h3>
+<p>Find the largest metric families and label value counts, then inspect churn and which dimensions support actual incident questions. Replace raw URL paths with route templates, remove request/user IDs from metrics, reconsider bucket counts, and aggregate where instance detail is unnecessary. Move event-specific context into logs/traces. Estimate savings before rollout and compare critical SLI/rule results afterward. Do not blindly drop distinguishing labels from existing metrics: multiple streams can collapse into conflicting samples. Prefer producer changes or deliberate aggregation.</p>
+<h3 id="9-optimize-a-dashboard-taking-30-seconds-to-load">9. Optimize a dashboard taking 30 seconds to load</h3>
+<p>Measure slow panels and variable queries with query inspector, then compare query, transfer, transform, and rendering time. Reproduce the expensive query directly with identical range and step. Narrow selectors/ranges, reduce unnecessary repetitions, use appropriate resolution, precompute stable expensive expressions, and limit response cardinality. Inspect backend queues before raising concurrency and consider supported caching after query fixes. Report both load latency and backend work so an apparent frontend improvement does not merely move the bottleneck.</p>
+<h3 id="10-design-multi-region-monitoring-resilient-to-regional-outages">10. Design multi-region monitoring resilient to regional outages</h3>
+<p>Keep regional collectors, critical rules, and buffering independent of a central region. Provide external probes and an out-of-region notification path with independent identity/DNS assumptions. Replicate or separately ship telemetry according to RPO, cost, sovereignty, and supported backend replication semantics. Expose global query gaps and partial responses rather than showing a healthy global total with one region absent. Exercise a complete region loss, including object storage, dashboards, paging, and responder access.</p>
+<h3 id="11-grafana-differs-from-direct-prometheus-queries">11. Grafana differs from direct Prometheus queries</h3>
+<p>Compare the actual data source URL/tenant, expanded expression, time zone/display boundaries, start/end, step, instant/range mode, rate window, and query limits. Check transformations, unit conversion, stat reduction, and missing-value presentation. Different Prometheus replicas, remote-write lag, deduplication, cache freshness, and downsampled long-term data can also differ. Reproduce Grafana's inspector request directly; comparing similar-looking queries at different timestamps is insufficient evidence of a bug.</p>
+<h3 id="12-persistent-no-data-alerts-during-rolling-deployments">12. Persistent No Data alerts during rolling deployments</h3>
+<p>Inspect whether the entire rule is empty or only old pod instances disappeared. Check stable labels, ready replicas, discovery timing, scrape cadence, and whether each new counter has enough samples for the window. Aggregate service alerts before evaluating impact and retain separate rollout/readiness checks. Configure missing-series and No Data handling deliberately, with a bounded grace period backed by a freshness detector. Silencing every deployment or mapping all absence to Normal hides real failures.</p>
+<h3 id="13-design-gitops-dashboards-data-sources-and-rules">13. Design GitOps dashboards, data sources, and rules</h3>
+<p>Use versioned definitions, stable UIDs, environment mappings, secret references, and one owner per resource. Choose file provisioning or Terraform/API workflows per supported resource; reconcile Kubernetes manifests with Argo CD/Flux and observe subsequent Grafana imports. Validate syntax, render output, import against the target release, run representative queries, and exercise notification routing. Define UI-edit and deletion policy, state protection, promotion, and rollback before adopting existing resources.</p>
+<h3 id="14-monitor-kafka-postgresql-redis-kubernetes-and-applications">14. Monitor Kafka, PostgreSQL, Redis, Kubernetes, and applications</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>System</th>
+<th>Signals to connect to user impact</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kafka</td>
+<td>Consumer lag/age and drain rate, partition leadership, under-replicated partitions, ISR changes, broker disk/latency, produce/fetch failures</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>Query latency, locks/deadlocks, active/waiting connections, replication lag, WAL/disk growth, checkpoints, vacuum health, transaction failures</td>
+</tr>
+<tr>
+<td>Redis</td>
+<td>Command latency, memory/fragmentation, evictions, rejected connections, blocked clients, replication health, persistence/failover status</td>
+</tr>
+<tr>
+<td>Kubernetes</td>
+<td>Desired/ready capacity, scheduling failures, restarts/OOM, node pressure, control-plane and network/storage health</td>
+</tr>
+<tr>
+<td>Distributed applications</td>
+<td>RED, dependency traces, queue age, business success, SLO burn, profiles for resource-heavy paths</td>
+</tr>
+</tbody>
+</table></div>
+<p>Choose exporters and native telemetry with least-privilege access and bounded labels. Define SLOs around business behavior, then use infrastructure signals to explain causes. Kafka lag alone is not delay without traffic/processing context; Redis memory utilization alone does not reveal whether eviction is acceptable; PostgreSQL replication lag needs a clear unit and read-freshness requirement.</p>
+<h3 id="15-detect-blind-spots-when-monitoring-itself-fails">15. Detect blind spots when monitoring itself fails</h3>
+<p>Have an independent receiver expect a periodic heartbeat from the alerting pipeline, and probe customer paths plus monitoring endpoints from another failure domain. Check expected coverage and sample freshness against inventory, remote-write age, rule scheduling, and delivery success. Periodically send an end-to-end test through the real notification route. An independent heartbeat that depends on the same cluster, DNS, identity, and region is not sufficiently independent. Demonstrate detection by stopping collectors, blocking ingestion, breaking routing, and losing the monitoring cluster in controlled exercises.</p>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>

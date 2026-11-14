@@ -1,0 +1,841 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Data Ingestion Patterns: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Data Ingestion Patterns: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
+<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-batch-vs-streaming-vs-cdc"><span>02</span>1. Batch vs. Streaming vs. CDC</a></li><li><a href="#2-rest-and-graphql-apis"><span>03</span>2. REST and GraphQL APIs</a></li><li><a href="#3-rate-limiting-retries-and-exponential-backoff"><span>04</span>3. Rate Limiting, Retries, and Exponential Backoff</a></li><li><a href="#4-webhooks-polling-and-event-driven-ingestion"><span>05</span>4. Webhooks, Polling, and Event-Driven Ingestion</a></li><li><a href="#5-full-load-incremental-extraction-and-watermarks"><span>06</span>5. Full Load, Incremental Extraction, and Watermarks</a></li><li><a href="#6-bulk-ingestion-parallel-extraction-and-chunking"><span>07</span>6. Bulk Ingestion, Parallel Extraction, and Chunking</a></li><li><a href="#7-deduplication-idempotency-and-ordering"><span>08</span>7. Deduplication, Idempotency, and Ordering</a></li><li><a href="#8-schema-drift-error-handling-dlq-and-replay"><span>09</span>8. Schema Drift, Error Handling, DLQ, and Replay</a></li><li><a href="#9-end-to-end-design-scenarios"><span>10</span>9. End-to-End Design Scenarios</a></li><li><a href="#10-interview-questions-and-answer-framework"><span>11</span>10. Interview Questions and Answer Framework</a></li></ol></nav></aside>
+<main id="main"><header class="hero"><h1 id="data-ingestion-patterns-data-engineer-interview-guide">Data Ingestion Patterns: Data Engineer Interview Guide</h1></header><p>Getting the first page of orders from an API is usually straightforward. The harder question is whether you can get every order, keep up with changes, and recover after a failure without losing or duplicating work. That is the real job of ingestion: moving source data into a platform where it can be stored, processed, and analyzed, with a clear account of what arrived and what remains.</p>
+<p>Start with the requirements: acceptable freshness, volume and peak rate, source capabilities, update/delete behavior, retention, security, and recovery time. A daily reporting table and a fraud detection stream need different designs. Examples below illustrate patterns; API fields and guarantees depend on the source contract.</p>
+<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<li><a href="#1-batch-vs-streaming-vs-cdc">Batch vs. Streaming vs. CDC</a></li>
+<li><a href="#2-rest-and-graphql-apis">REST and GraphQL APIs</a></li>
+<li><a href="#3-rate-limiting-retries-and-exponential-backoff">Rate Limiting, Retries, and Exponential Backoff</a></li>
+<li><a href="#4-webhooks-polling-and-event-driven-ingestion">Webhooks, Polling, and Event-Driven Ingestion</a></li>
+<li><a href="#5-full-load-incremental-extraction-and-watermarks">Full Load, Incremental Extraction, and Watermarks</a></li>
+<li><a href="#6-bulk-ingestion-parallel-extraction-and-chunking">Bulk Ingestion, Parallel Extraction, and Chunking</a></li>
+<li><a href="#7-deduplication-idempotency-and-ordering">Deduplication, Idempotency, and Ordering</a></li>
+<li><a href="#8-schema-drift-error-handling-dlq-and-replay">Schema Drift, Error Handling, DLQ, and Replay</a></li>
+<li><a href="#9-end-to-end-design-scenarios">End-to-End Design Scenarios</a></li>
+<li><a href="#10-interview-questions-and-answer-framework">Interview Questions and Answer Framework</a></li>
+</ol>
+</section><section class="chapter" aria-labelledby="1-batch-vs-streaming-vs-cdc"><h2 id="1-batch-vs-streaming-vs-cdc">1. Batch vs. Streaming vs. CDC</h2><h3 id="separate-the-dimensions">Separate the dimensions</h3>
+<p>A common design question is whether to use batch, streaming, or CDC. Before choosing, separate what each term describes: batch and streaming concern how work is processed, while CDC concerns how source changes are captured. They can therefore appear in the same pipeline:</p>
+<ul>
+<li><strong>Batch:</strong> process a bounded dataset as a job, such as yesterday's files or rows changed in a fixed time interval.</li>
+<li><strong>Streaming:</strong> continuously consume an ongoing sequence of records. An individual event, small buffer, or micro-batch can be the unit of work.</li>
+<li><strong>Change Data Capture (CDC):</strong> detect changes to source data, usually inserts, updates, and deletes. Transaction logs, triggers, and change tables are possible capture mechanisms.</li>
+</ul>
+<p>CDC events can be delivered continuously or collected into periodic batches. Streaming can carry application events that never came from a database. Polling an API every minute is usually incremental batch ingestion, even if the business calls it near real time.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Batch</th>
+<th>Streaming</th>
+<th>Log-based CDC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Typical source</td>
+<td>Files, database queries, API exports</td>
+<td>Application events, telemetry, message streams</td>
+<td>Database transaction log</td>
+</tr>
+<tr>
+<td>Freshness</td>
+<td>Schedule interval plus job duration</td>
+<td>Often seconds or less, depending on buffering and load</td>
+<td>Depends on capture and downstream lag</td>
+</tr>
+<tr>
+<td>Work boundary</td>
+<td>File set, partition, extraction interval</td>
+<td>Offset range, checkpoint, window</td>
+<td>Log position and transaction metadata</td>
+</tr>
+<tr>
+<td>Main advantage</td>
+<td>Simple scheduling and efficient bulk work</td>
+<td>Low latency and continuous availability of new data</td>
+<td>Capture database changes without repeated full scans</td>
+</tr>
+<tr>
+<td>Main difficulty</td>
+<td>Batch windows, reruns, source scans</td>
+<td>Backpressure, ordering, state, continuous operations</td>
+<td>Snapshot handoff, log retention, source-specific semantics</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="when-to-choose-each-pattern">When to choose each pattern</h3>
+<p><strong>Batch</strong> fits periodic reporting, large historical loads, and sources that publish daily exports. It amortizes setup costs and can use bulk destination loaders. Its freshness cannot be better than the combined scheduling delay, source availability delay, and processing time.</p>
+<p><strong>Streaming</strong> fits operational dashboards, alerting, and continuously arriving events. It requires capacity for bursts, a durable buffer, recoverable progress, and a policy for late or malformed events. Low latency is a requirement to justify; continuous infrastructure has operational costs.</p>
+<p><strong>CDC</strong> fits keeping an analytical copy of mutable database tables current. Capture keys, operation types, source positions, and relevant schema information. Log access, retained history, supported database features, and a consistent initial snapshot must be available. CDC reduces repeated scanning but still consumes logging, decoding, storage, and network resources.</p>
+<p>Use a hybrid when appropriate: bulk snapshot for history, CDC for ongoing changes, and periodic reconciliation to detect gaps.</p>
+<h3 id="a-common-ingestion-architecture">A common ingestion architecture</h3>
+<pre><code class="language-text">Database / API / files / events
+              |
+              v
+Extractor / webhook receiver / CDC connector
+              |
+              v
+Durable landing area or retained event log
+              |
+              v
+Validation and normalization ----&gt; Quarantine / DLQ
+              |
+              v
+Idempotent destination writes
+              |
+              v
+Published tables and freshness/completeness checks
+</code></pre>
+<p>The durable landing boundary separates source availability from downstream availability. Preserve enough original content and metadata to explain and replay a record, subject to access and retention policies. A raw payload is still sensitive data.</p>
+<p>Track extraction and publication separately. A source offset durably landed in raw storage can be safe to acknowledge even while curated processing is behind, provided raw retention and independent downstream checkpoints support recovery.</p>
+<p><strong>Interview trap:</strong> A successful scheduler run proves that the job finished its code path. It does not prove that every expected source record arrived or became queryable.</p>
+</section><section class="chapter" aria-labelledby="2-rest-and-graphql-apis"><h2 id="2-rest-and-graphql-apis">2. REST and GraphQL APIs</h2><h3 id="rest-extraction">REST extraction</h3>
+<p>An endpoint such as <code>GET /orders</code> makes extraction look like a sequence of HTTP requests. Reliable extraction starts earlier, with the API's contract: which orders can you see, how can they be filtered and sorted, and what happens while they change? REST APIs commonly offer pagination and field selection, but those features alone do not establish completeness. Before designing the connector, answer these questions:</p>
+<ul>
+<li>Which records the authenticated account can see, including tenant and region boundaries.</li>
+<li>Whether filtering by creation time, modification time, or a durable change token is supported.</li>
+<li>The ordering, pagination termination rule, and consistency behavior during concurrent writes.</li>
+<li>How deletions, archived records, and historical retention are represented.</li>
+<li>Response size, request quotas, versioning, and available bulk exports.</li>
+</ul>
+<p>Illustrative request:</p>
+<pre><code class="language-http">GET /orders?updated_from=2026-10-01T00%3A00%3A00Z&amp;limit=500&amp;cursor=opaque-token HTTP/1.1
+Host: api.example.com
+Authorization: Bearer &lt;access-token&gt;
+Accept: application/json
+</code></pre>
+<p>Parameter names are source-specific. A filter named <code>updated_from</code> does not establish whether its boundary is inclusive, whether it reflects commit time, or whether results form a snapshot.</p>
+<p>Validate status, content type, response shape, and required fields. A response can be syntactically valid JSON while containing an application error or an unexpected envelope. Bound payload size, connection time, and response-read time.</p>
+<h3 id="graphql-extraction">GraphQL extraction</h3>
+<p>GraphQL lets clients select fields and traverse relationships. This can reduce unnecessary fields but does not remove pagination, quotas, or server-side execution costs. Deeply nested queries can be expensive even when the response is small.</p>
+<p>Many APIs use a connection model with edges, cursors, and <code>pageInfo</code>. This is a common convention rather than mandatory behavior for every GraphQL schema. Treat server-issued cursors as opaque. <a href="https://graphql.org/learn/pagination/">GraphQL pagination</a>.</p>
+<p>Illustrative schema-dependent query:</p>
+<pre><code class="language-graphql">query Orders($after: String) {
+  orders(first: 100, after: $after) {
+    edges {
+      cursor
+      node {
+        id
+        updatedAt
+        status
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+</code></pre>
+<p>Pass <code>endCursor</code> into the next request while <code>hasNextPage</code> is true. Detect a repeated cursor or a missing continuation cursor when more pages are reported; otherwise a connector can loop forever or silently stop.</p>
+<p>GraphQL can return partial <code>data</code> alongside <code>errors</code>. Check both; HTTP success alone is insufficient. If required fields or a required connection failed, do not mark that extraction page complete. <a href="https://graphql.org/learn/response/">GraphQL response format</a>.</p>
+<p>Nested lists can each have their own pagination. Fetching 100 orders does not prove that all line items for those orders were retrieved. Track each required connection or extract child entities separately.</p>
+<h3 id="authentication-and-authorization">Authentication and authorization</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Mechanism</th>
+<th>How it works</th>
+<th>Ingestion concerns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>API key</td>
+<td>A secret identifies a client, commonly through a header</td>
+<td>Rotation, scope, account-wide quota, accidental logging</td>
+</tr>
+<tr>
+<td>OAuth access token</td>
+<td>A client presents a token obtained through an authorization flow</td>
+<td>Expiry, scopes, audience, grant choice, refresh behavior</td>
+</tr>
+<tr>
+<td>Basic authentication</td>
+<td>Username/password credentials encoded in a header</td>
+<td>Requires TLS; encoding is not encryption</td>
+</tr>
+<tr>
+<td>Mutual TLS or signed requests</td>
+<td>Client proves identity using certificates or cryptographic signing</td>
+<td>Certificate/key rotation, canonical signing rules, clock requirements</td>
+</tr>
+</tbody>
+</table></div>
+<p>Use the provider-supported flow. A machine-to-machine client-credentials flow often obtains a new access token when needed; do not assume every OAuth flow issues a refresh token. Coordinate renewal across workers to avoid a refresh storm and persist rotated refresh credentials safely when applicable.</p>
+<p>Store credentials in a secret manager or the platform's existing secure configuration mechanism. Use least-privilege read scopes and TLS. Redact authorization headers, tokens, sensitive query parameters, and token-bearing pagination URLs from logs. Bind extraction state to the account/tenant and filters: reusing another tenant's cursor is a correctness and isolation failure.</p>
+<p>A <code>401</code> can justify one supported token renewal attempt; repeated failures need intervention. A <code>403</code> usually needs investigation of permissions, although some providers also use it for throttling. Interpret the documented error body rather than retrying by status alone.</p>
+<h3 id="pagination-strategies">Pagination strategies</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Strategy</th>
+<th>Example</th>
+<th>Strength</th>
+<th>Failure or limitation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Offset/page number</td>
+<td><code>offset=1000&amp;limit=500</code></td>
+<td>Simple; independent pages on a stable snapshot</td>
+<td>Inserts/deletes shift positions; deep offsets may be expensive</td>
+</tr>
+<tr>
+<td>Keyset/seek</td>
+<td><code>id &gt; last_id ORDER BY id</code></td>
+<td>Efficient indexed scans with stable ordering</td>
+<td>Requires a suitable ordered key; does not discover updates behind the cursor</td>
+</tr>
+<tr>
+<td>Opaque cursor</td>
+<td><code>after=&lt;token&gt;</code></td>
+<td>Provider owns traversal details</td>
+<td>Token may expire or depend on filters/session; no inherent snapshot guarantee</td>
+</tr>
+<tr>
+<td>Next-page link</td>
+<td>Response supplies a continuation URL</td>
+<td>Follows the provider's pagination contract</td>
+<td>Must validate destination before forwarding credentials</td>
+</tr>
+</tbody>
+</table></div>
+<p>Follow the documented continuation signal. A short or empty page is not necessarily the last page when a continuation token is present. Do not invent tokens by decoding an opaque cursor.</p>
+<p>Persist progress only after that page's records are durable at the chosen checkpoint boundary. If a token expires, restart from a durable extraction boundary using overlap and idempotency, or restart the snapshot if required by the source.</p>
+<p>Validate continuation URLs against the trusted scheme, host, and allowed endpoint rules, including redirects, before attaching credentials. A source-provided URL crosses a trust boundary.</p>
+<p><strong>Interview question:</strong> Does cursor pagination prevent missing records? Only if the source's consistency and ordering contract supports that claim. An opaque cursor can still represent an unstable offset.</p>
+</section><section class="chapter" aria-labelledby="3-rate-limiting-retries-and-exponential-backoff"><h2 id="3-rate-limiting-retries-and-exponential-backoff">3. Rate Limiting, Retries, and Exponential Backoff</h2><h3 id="rate-limits-vs-concurrency-limits">Rate limits vs. concurrency limits</h3>
+<p>Adding workers can make an API connector faster until they all compete for the same quota. A <strong>rate limit</strong> bounds work over time, such as 120 requests per minute; a <strong>concurrency limit</strong> bounds requests in flight at once. A source may also restrict bytes, query complexity, daily usage, or individual endpoints. When workers share a credential, they often share its allowance too.</p>
+<p>For example, 120 requests/minute with 500 records/request gives an ideal upper bound of 60,000 records/minute. Authentication, empty pages, retries, and smaller responses consume quota and reduce useful throughput. Extra workers cannot exceed the shared allowance.</p>
+<p>Use pacing or a token bucket for the relevant quota scope, with bounded concurrency and burst capacity. A per-worker limiter multiplied across ten workers can exceed a global quota by ten times. Reduce issuance when throttling grows; continuously retrying at the same rate prolongs overload.</p>
+<h3 id="classify-failures-before-retrying">Classify failures before retrying</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>Typical response</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Connection reset or temporary timeout</td>
+<td>Retry within a budget if the operation can be safely repeated</td>
+</tr>
+<tr>
+<td><code>429 Too Many Requests</code></td>
+<td>Respect provider delay and quota scope; slow request issuance</td>
+</tr>
+<tr>
+<td>Transient <code>502</code>, <code>503</code>, or <code>504</code></td>
+<td>Bounded retry with backoff; honor applicable server delay</td>
+</tr>
+<tr>
+<td><code>400</code> or GraphQL validation failure</td>
+<td>Correct the request; repeating it unchanged rarely helps</td>
+</tr>
+<tr>
+<td><code>401</code></td>
+<td>Renew credentials through the supported flow, then bound further attempts</td>
+</tr>
+<tr>
+<td><code>403</code></td>
+<td>Inspect permissions and provider-specific throttling indicators</td>
+</tr>
+<tr>
+<td><code>404</code></td>
+<td>Interpret the contract: deleted object, invalid endpoint, or temporary visibility can need different actions</td>
+</tr>
+<tr>
+<td>Invalid payload or incompatible schema</td>
+<td>Preserve context and quarantine or stop; network retries do not repair it</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>429</code> indicates rate limiting and may include <code>Retry-After</code>. The header can express delay seconds or an HTTP date. Do not treat every rate-limit header name or reset format as universal. <a href="https://www.rfc-editor.org/rfc/rfc6585.html#section-4">RFC 6585, section 4</a>, <a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3">RFC 9110, Retry-After</a>.</p>
+<h3 id="exponential-backoff-with-jitter">Exponential backoff with jitter</h3>
+<p>For retry number <code>n</code>, starting at zero:</p>
+<pre><code class="language-text">backoff_cap(n) = min(max_delay, base_delay * 2^n)
+jittered_delay = random value from 0 to backoff_cap(n)
+actual_delay = max(jittered_delay, valid_server_minimum_delay)
+</code></pre>
+<p>With a 1-second base and a 30-second cap, the random delay ranges are 0–1, 0–2, 0–4, 0–8 seconds, and eventually 0–30 seconds. Jitter spreads retries from clients that failed together. It reduces synchronization; it does not replace quota enforcement.</p>
+<p>Validate server delay values. If a valid required wait exceeds the remaining job deadline, defer the work or fail it for later recovery; do not shorten that wait and immediately retry. For an HTTP date, account for clock accuracy.</p>
+<p>Bound attempts, total elapsed time, per-request timeouts, and concurrent retries. Check whether the HTTP client, connector, and scheduler already retry: nested retry layers multiply attempts. A circuit breaker can pause traffic to a persistently failing dependency, but recoverable progress and retries are still required.</p>
+<h3 id="a-timeout-leaves-the-outcome-uncertain">A timeout leaves the outcome uncertain</h3>
+<p>A server may finish an operation even when its response never reaches the client. Repeating a read is generally safe in terms of side effects, but its result may change. Repeating a state-changing request can create duplicate work.</p>
+<p>Use a provider-supported idempotency key when creating export jobs or initiating other operations. Reuse the same key for the same logical attempt; generating a new key on every retry defeats deduplication. Scope, lifetime, and conflict behavior come from the provider contract.</p>
+<p>HTTP defines idempotency in terms of the intended server effect of repeated requests, not identical response bodies. Automatically retrying a non-idempotent request requires additional knowledge that repetition is safe. <a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2">RFC 9110, idempotent methods</a>.</p>
+<p><strong>Interview trap:</strong> Infinite retries turn a permanent failure into an invisible backlog. Failed work needs a visible state, an owner, and a recovery path.</p>
+</section><section class="chapter" aria-labelledby="4-webhooks-polling-and-event-driven-ingestion"><h2 id="4-webhooks-polling-and-event-driven-ingestion">4. Webhooks, Polling, and Event-Driven Ingestion</h2><h3 id="compare-the-triggering-mechanisms">Compare the triggering mechanisms</h3>
+<p>How does the pipeline learn that a new order exists? It can ask periodically, receive a notification, or read from a retained event log. These choices change detection delay and recovery options, so compare the triggering mechanism separately from the guarantees of the data transfer.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Pattern</th>
+<th>Initiator</th>
+<th>Good fit</th>
+<th>Main concern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Polling</td>
+<td>Consumer periodically asks for data</td>
+<td>Sources with query APIs or change feeds</td>
+<td>Empty calls, quota, missed changes, scheduling delay</td>
+</tr>
+<tr>
+<td>Webhook</td>
+<td>Source sends an HTTP notification</td>
+<td>Low-latency SaaS notifications</td>
+<td>Authentication, duplicates, limited retries, public receiver availability</td>
+</tr>
+<tr>
+<td>Broker/event log</td>
+<td>Producers publish; consumers subscribe or fetch</td>
+<td>Multiple consumers, buffering, retained history</td>
+<td>Retention, partition ordering, offsets, consumer lag</td>
+</tr>
+</tbody>
+</table></div>
+<p>Event-driven describes reacting to events. It does not establish delivery guarantees, persistence, or replay. A webhook is an event delivery mechanism, but it is not automatically a retained event log.</p>
+<h3 id="polling">Polling</h3>
+<p>Poll a bounded change interval or follow a durable change token. Schedule with jitter so many connectors do not hit the source at the same instant. Avoid overlapping runs that race to update the same checkpoint; use a single owner or a coordinated lease.</p>
+<p>For a polling interval <code>T</code>, average scheduling wait is approximately <code>T/2</code> only when changes arrive uniformly and polls start on schedule. Add source visibility delay and processing duration to estimate freshness.</p>
+<p>Conditional requests using <code>ETag</code>/<code>If-None-Match</code> or modification validators can reduce response transfer when supported. A <code>304</code> can avoid downloading unchanged content, but may still consume a request quota. Resource caching does not replace a reliable collection change feed.</p>
+<p>Polling current state can miss intermediate transitions. An order changing <code>created → paid → refunded</code> between polls may appear only as <code>refunded</code>. That can be acceptable for a current-state table and unacceptable for an audit history.</p>
+<h3 id="webhook-receiver-design">Webhook receiver design</h3>
+<pre><code class="language-text">Receive request
+    -&gt; authenticate and validate signature/replay constraints
+    -&gt; enforce payload limits and basic envelope validity
+    -&gt; durably enqueue or store accepted event
+    -&gt; acknowledge promptly
+
+Worker
+    -&gt; validate business payload
+    -&gt; deduplicate and apply with ordering rules
+    -&gt; retry or quarantine
+</code></pre>
+<p>Verify signatures using the provider's exact signed representation, timestamp rules, and key rotation procedure. For example, Stripe requires the unmodified raw body for verification and does not guarantee event delivery order. <a href="https://docs.stripe.com/webhooks">Stripe webhook documentation</a>.</p>
+<p>Acknowledge after durable acceptance. Returning success before storing the event creates a loss window if the process crashes. Waiting for all downstream transformations can instead cause sender timeouts and unnecessary redelivery. If durable acceptance fails, return the provider-appropriate failure response so it can retry.</p>
+<p>Deduplicate using provider event identity within its documented scope. Signature timestamp checks reduce replay attacks but do not replace event deduplication; legitimate retries can arrive later with valid signatures.</p>
+<p>Some webhooks contain only an object ID or an incomplete payload. Fetching the current object may be necessary, but adds API quota and can return a later state than the triggering event. It cannot reconstruct intermediate history that the source no longer exposes.</p>
+<h3 id="event-driven-ingestion-and-the-outbox-pattern">Event-driven ingestion and the outbox pattern</h3>
+<p>An application that separately commits a database update and publishes an event has a dual-write failure window: one can succeed while the other fails.</p>
+<p>The <strong>transactional outbox</strong> writes the business change and an outbox record in the same database transaction. A relay or CDC process publishes committed outbox records. Publication and acknowledgment can still fail independently, so relay delivery can contain duplicates and consumers still need idempotency.</p>
+<p>For retained brokers, acknowledge or commit offsets only after the chosen durable processing boundary. Track partition-specific progress and provision retention for outages plus recovery time. A queue or stream can redeliver, expire, or discard messages according to its configured semantics; verify those semantics.</p>
+<h3 id="combine-push-and-pull">Combine push and pull</h3>
+<p>Use webhooks for fast notification and scheduled incremental polling for reconciliation when the source supports both. The two paths can report the same change, so share identity and version rules.</p>
+<p>Reconciliation can repair current-state gaps only within the source's available history. It cannot recover an unseen hard delete or an intermediate transition unless the source exposes that information.</p>
+<p><strong>Interview question:</strong> Are webhooks more reliable than polling? Neither mechanism alone proves completeness. Compare persistence, retry duration, recoverable history, and reconciliation capabilities.</p>
+</section><section class="chapter" aria-labelledby="5-full-load-incremental-extraction-and-watermarks"><h2 id="5-full-load-incremental-extraction-and-watermarks">5. Full Load, Incremental Extraction, and Watermarks</h2><h3 id="full-load">Full load</h3>
+<p>When you first connect a source, you usually need its existing records before you can follow later changes. A <strong>full load</strong> extracts everything within a defined scope. It is also useful for small reference tables, rebuilding a destination, or sources without a reliable incremental interface. The key is to build the new version safely rather than destroy the only usable one before extraction succeeds.</p>
+<p>Prefer staging and validated publication over deleting the live table first:</p>
+<ol>
+<li>Define source scope and snapshot consistency.</li>
+<li>Extract into an isolated run or staging destination.</li>
+<li>Validate expected chunks, keys, counts, schema, and representative values.</li>
+<li>Publish through a supported atomic table swap, transactional replacement, or committed manifest.</li>
+<li>Retain the prior published version as required for rollback, then clean up safely.</li>
+</ol>
+<p>Atomic publication prevents partial visibility; it does not make an inconsistent source scan consistent. Parallel readers need a shared snapshot or a source-supported equivalent if they must represent one point in time.</p>
+<p>Do not infer deletes from absence unless the snapshot is complete for exactly the intended scope. A failed page, reduced account permission, or changed filter can otherwise cause mass deletion.</p>
+<h3 id="incremental-extraction">Incremental extraction</h3>
+<p>Incremental extraction transfers records changed since a saved boundary. Common boundaries have different guarantees:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Boundary</th>
+<th>Captures</th>
+<th>Assumptions and limits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Increasing row ID</td>
+<td>New rows</td>
+<td>IDs must become visible monotonically; updates/deletes are not captured</td>
+</tr>
+<tr>
+<td>Modification timestamp</td>
+<td>Inserts and updates</td>
+<td>Every relevant update changes it; late visibility and timestamp precision need handling</td>
+</tr>
+<tr>
+<td>Provider change token</td>
+<td>Changes exposed by a change feed</td>
+<td>Token validity, retention, scope, and delete semantics are source-specific</td>
+</tr>
+<tr>
+<td>Transaction-log position</td>
+<td>Supported database changes</td>
+<td>Log retention, transaction handling, connector semantics, and durable checkpoints</td>
+</tr>
+<tr>
+<td>File/object manifest</td>
+<td>New or changed published objects</td>
+<td>Stable identity/version, completion protocol, and discovery guarantees</td>
+</tr>
+</tbody>
+</table></div>
+<p>Auto-increment allocation is not commit order. A transaction with ID 100 can commit after ID 101 has already been ingested; blindly resuming at <code>id &gt; 101</code> misses it.</p>
+<h3 id="extraction-watermark-vs-event-time-watermark">Extraction watermark vs. event-time watermark</h3>
+<p>An <strong>extraction watermark</strong> records source progress, such as the end of a completed timestamp interval or a log position.</p>
+<p>An <strong>event-time watermark</strong> in stream processing estimates event-time progress and supports decisions about closing windows or handling late events. It is not a promise that no older event can ever arrive. Allowed lateness and correction policies determine how late data is handled.</p>
+<p>Neither should be confused with the ingestion timestamp, which records when the platform received data. Advancing an extraction timestamp to the connector's current wall clock is unsafe without a source contract that makes that boundary complete.</p>
+<h3 id="bounded-windows-and-composite-pagination">Bounded windows and composite pagination</h3>
+<p>Consider a source table with a maintained <code>updated_at</code>, a unique <code>id</code>, and indexed ordering on <code>(updated_at, id)</code>. For one run, fix an extraction interval <code>[L, H)</code> and paginate within it:</p>
+<pre><code class="language-sql">SELECT id, updated_at, status
+FROM orders
+WHERE updated_at &gt;= :window_start
+  AND updated_at &lt; :window_end
+  AND (
+    updated_at &gt; :last_timestamp
+    OR (updated_at = :last_timestamp AND id &gt; :last_id)
+  )
+ORDER BY updated_at, id
+LIMIT :page_size;
+</code></pre>
+<p>On the first page, omit the last-position predicate. On later pages, use the last emitted row's tuple. If 5,000 records share one timestamp and a page holds 1,000, resuming with only <code>updated_at &gt; last_timestamp</code> would skip 4,000 rows.</p>
+<p>The tie-breaker solves pagination across equal timestamps. It does <strong>not</strong> solve late commits, rows whose sort key changes during traversal, backdated updates, or changes that reuse the same timestamp and key. A consistent snapshot, a reliable change feed, or bounded overlap plus reconciliation is still needed according to the required guarantee.</p>
+<h3 id="overlap-safety-lag-and-checkpointing">Overlap, safety lag, and checkpointing</h3>
+<p>For timestamp extraction, a practical run may use:</p>
+<pre><code class="language-text">previous completed interval end = W
+window start L = W - overlap
+window end H = source reference time - safety lag
+extract all pages for [L, H)
+make accepted records durable
+save completed interval end H
+</code></pre>
+<p>Keep <code>H</code> fixed across pages and retries. Use a source-derived boundary where possible, preserve source timestamp precision, and define timezone handling. If no valid interval exists yet, wait rather than move progress backward.</p>
+<p>Overlap deliberately rereads recent records. Idempotent writes absorb duplicates. Safety lag gives recently committed or eventually visible changes time to appear. Choose both from source behavior and observed delay; neither proves completeness for arbitrarily late or backdated changes.</p>
+<p>Save the completed interval only after every required page or chunk is durably accepted. If an interval is empty, advancing to its fixed end can be valid only if the source contract supports complete enumeration of that interval. A transiently empty page is not proof of completeness.</p>
+<p>Crash cases explain the ordering:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Crash point</th>
+<th>Recovery</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Before records become durable</td>
+<td>Re-extract from the previous durable checkpoint</td>
+</tr>
+<tr>
+<td>After records are durable, before checkpoint update</td>
+<td>Re-extract; idempotency prevents duplicate effects</td>
+</tr>
+<tr>
+<td>After checkpoint update but before records are durable</td>
+<td>Records can be skipped permanently; avoid this sequence</td>
+</tr>
+</tbody>
+</table></div>
+<p>When data and progress share a transaction, commit them together. Otherwise favor replayable at-least-once delivery: durable writes first, checkpoint second. Use one owner or fenced checkpoint updates so an old worker cannot overwrite newer progress.</p>
+<h3 id="deletes-and-snapshot-to-cdc-handoff">Deletes and snapshot-to-CDC handoff</h3>
+<p>Timestamp queries against existing rows do not reveal hard deletes. Capture soft-delete markers, a delete feed, tombstones, an audit/change table, or log-based CDC. Periodic full reconciliation is another option when a complete comparable snapshot is available.</p>
+<p>For full load followed by CDC, coordinate the snapshot with a recoverable log boundary. Capture or retain changes covering the snapshot interval, complete the snapshot, and reconcile buffered changes according to source/connector semantics. An arbitrary log offset recorded before an unrelated scan does not establish a consistent handoff.</p>
+<p>Keep capture positions and source versions so snapshot rows cannot overwrite newer CDC state. If required logs expire before ingestion catches up, stop claiming continuity and recover through a supported resnapshot or other authoritative history.</p>
+<p><strong>Interview question:</strong> Why not use <code>MAX(updated_at)</code> from the target? It may reflect one fast partition, transformed data, or partial publication. Store explicit source progress at the correct dataset or partition scope.</p>
+</section><section class="chapter" aria-labelledby="6-bulk-ingestion-parallel-extraction-and-chunking"><h2 id="6-bulk-ingestion-parallel-extraction-and-chunking">6. Bulk Ingestion, Parallel Extraction, and Chunking</h2><h3 id="bulk-ingestion">Bulk ingestion</h3>
+<p>If a source holds millions of historical orders, fetching them one at a time wastes requests and transaction overhead. <strong>Bulk interfaces</strong> move many records per operation, often through exported files. They usually make large transfers more efficient, but the unit of recovery becomes the export job or chunk, so you still need to track completion.</p>
+<p>For a source bulk-export API, submit a job, persist its identity, poll to a terminal state, enumerate the complete result set, download bounded chunks, and validate completion. Job creation retries need the same uncertain-outcome handling as other state-changing requests. Export links can expire, and an asynchronous job does not necessarily provide snapshot consistency.</p>
+<p>For a destination bulk loader, stage supported files and use the existing loader's transaction or manifest mechanism. Check file identity, expected size or supplied checksum, schema, row counts, and load results. A transport checksum proves byte integrity, not business completeness. Do not assume a filename or object ETag universally identifies the same logical content.</p>
+<p>Stream large responses or process bounded files instead of loading an entire export into memory. Choose format and compression according to source/destination support and measured bottlenecks.</p>
+<h3 id="chunking-strategies">Chunking strategies</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Strategy</th>
+<th>Example</th>
+<th>Watch for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Key ranges</td>
+<td><code>id &gt;= 100000 AND id &lt; 200000</code></td>
+<td>Gaps/skew; numeric width does not predict row count</td>
+</tr>
+<tr>
+<td>Time ranges</td>
+<td><code>[2026-10-01, 2026-10-02)</code></td>
+<td>Hot periods, backdated changes, timezone boundaries</td>
+</tr>
+<tr>
+<td>Hash partitions</td>
+<td>Stable hash of key modulo worker count</td>
+<td>Full scans if not source-optimized; stable partition definition</td>
+</tr>
+<tr>
+<td>Existing source partitions</td>
+<td>Tenant, shard, table partition</td>
+<td>Uneven sizes, per-tenant quotas, independent progress</td>
+</tr>
+<tr>
+<td>Files or row groups</td>
+<td>Manifest-listed files or supported splits</td>
+<td>Incomplete publication; compression may prevent arbitrary splitting</td>
+</tr>
+</tbody>
+</table></div>
+<p>Use half-open ranges such as <code>[start, end)</code> to avoid boundary ambiguity. Chunk definitions must cover the intended source scope without gaps; intentional overlap requires deduplication. Keep the plan fixed for a run so retries reproduce the same scope.</p>
+<p>A single opaque cursor chain is generally sequential. Parallelize only across independently enumerable source partitions or provider-supported ranges. Guessing future cursor values or concurrently changing shared cursor state can lose records.</p>
+<h3 id="parallel-extraction-and-progress">Parallel extraction and progress</h3>
+<p>Maintain per-chunk or per-partition state: run identity, scope, fixed bounds, status, last durable position, row/byte counts, and errors. Retry failed chunks rather than restarting a completed terabyte export.</p>
+<p>The largest finished chunk does not determine safe global progress. If chunks 1, 2, and 4 finish while chunk 3 fails, the full run is incomplete. Publish only when required chunks are accounted for, or expose partition-level completeness explicitly.</p>
+<p>Parallel database extraction can create too many connections, overload indexes or replicas, or retain long-lived snapshots. Use bounded workers, source-approved limits, and compatible snapshot coordination. Reading a lagging replica also changes freshness and boundary assumptions.</p>
+<h3 id="throughput-skew-and-backpressure">Throughput, skew, and backpressure</h3>
+<p>End-to-end throughput is bounded by the slowest stage: source reads, API quota, network, decoding, durable landing, or destination writes.</p>
+<pre><code class="language-text">minimum transfer time &gt;= total bytes / sustainable end-to-end bytes per second
+</code></pre>
+<p>For example, transferring 1 TB at a sustained 100 MB/s takes at least 10,000 seconds, about 2.8 hours, using decimal units. Parsing, retries, source reads, and destination work can make it longer.</p>
+<p>Large chunks reduce setup overhead but increase retry cost and tail latency. Tiny chunks improve balancing but add requests, metadata, small files, and scheduling overhead. Size chunks from measured bytes and duration rather than row count alone.</p>
+<p>If one key range contains most rows, split it using observed boundaries or use smaller work units. Avoid changing the partition function mid-run without preserving ownership and coverage.</p>
+<p>Backpressure means slowing upstream issuance when downstream capacity is exhausted. Use bounded queues and limit in-flight pages or chunks. Adding unbounded memory buffers delays failure and makes recovery harder. If the source cannot slow down, durable buffering and sufficient retention are required.</p>
+<p><strong>Interview question:</strong> Why did doubling workers reduce throughput? Possible causes include shared throttling, database contention, connection limits, network saturation, and slower destination commits. Measure the bottleneck before increasing concurrency.</p>
+</section><section class="chapter" aria-labelledby="7-deduplication-idempotency-and-ordering"><h2 id="7-deduplication-idempotency-and-ordering">7. Deduplication, Idempotency, and Ordering</h2><h3 id="delivery-guarantees-have-a-boundary">Delivery guarantees have a boundary</h3>
+<p>A worker writes an order, then crashes before recording progress. On restart, should it skip the order or try again? The answer depends on where acknowledgment happens and whether repeating the write is safe. Delivery guarantees become useful only when you name the boundary they cover.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Guarantee</th>
+<th>Meaning</th>
+<th>Tradeoff</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>At-most-once</td>
+<td>A record is processed zero or one times</td>
+<td>Failures can lose records</td>
+</tr>
+<tr>
+<td>At-least-once</td>
+<td>Recoverable delivery retries until acknowledgment under stated availability/retention assumptions</td>
+<td>Duplicate deliveries are possible</td>
+</tr>
+<tr>
+<td>Exactly-once effects</td>
+<td>Each logical change affects a defined destination once despite retries</td>
+<td>Requires coordinated state/output or an equivalent idempotent protocol</td>
+</tr>
+</tbody>
+</table></div>
+<p>A broker's guarantee does not automatically include an external database write, email, or HTTP call. State the scope, failure assumptions, and retention. Idempotent application of at-least-once deliveries can produce exactly-once effects at a particular sink, while events still travel multiple times.</p>
+<h3 id="deduplication-vs-idempotency">Deduplication vs. idempotency</h3>
+<p><strong>Deduplication</strong> recognizes repeated logical records and removes or ignores them. <strong>Idempotency</strong> means repeating an operation has the same intended final effect as applying it once.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Workload</th>
+<th>Suitable identity</th>
+<th>Common mistake</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Append-only application events</td>
+<td>Producer event ID, scoped by source/tenant as required</td>
+<td>Deduplicating by customer ID removes valid separate events</td>
+</tr>
+<tr>
+<td>CDC events</td>
+<td>Stable source change identity, including row/event position where necessary</td>
+<td>Using only transaction ID when one transaction changes many rows</td>
+</tr>
+<tr>
+<td>Current-state entity table</td>
+<td>Entity key plus source version for apply decisions</td>
+<td>Keeping the first row for each key forever</td>
+</tr>
+<tr>
+<td>Delivered files</td>
+<td>Source object version or authoritative manifest identity</td>
+<td>Assuming the same filename always has identical content</td>
+</tr>
+</tbody>
+</table></div>
+<p>An entity ID identifies the object; an event ID identifies one change to it. Several valid events can share the same entity ID. A payload hash can be useful when source semantics justify it, but identical payloads can represent distinct events and equivalent JSON can serialize differently.</p>
+<p>For an append-only sink, atomically enforce unique event identity or use a transactional inbox. A separate “check then insert” is vulnerable to concurrent workers both observing absence. For current state, atomically compare versions and update the entity.</p>
+<h3 id="upsert-alone-does-not-solve-ordering">Upsert alone does not solve ordering</h3>
+<p>Suppose updates for order 42 arrive as:</p>
+<pre><code class="language-text">version 11: status = paid
+version 10: status = created
+</code></pre>
+<p>A plain upsert applies version 10 last and makes the table stale. Use a source-defined comparable version per entity and apply only newer state. Treat equal versions as duplicates only if the source guarantees they identify the same logical state; conflicting equal-version payloads need investigation.</p>
+<p>Illustrative apply rule:</p>
+<pre><code class="language-text">if incoming version is newer than stored version:
+    atomically apply incoming state and retain its version
+else:
+    ignore a known duplicate or older state
+</code></pre>
+<p>Application timestamps can tie or skew and are not automatically reliable versions. Broker offsets order one partition; they do not establish a global order or correct source order when producers publish out of order.</p>
+<p>For delta events such as <code>balance += 10</code>, dropping an older event because a newer one arrived can lose a valid change. Preserve required sequence and deduplicate event identity, or reconstruct state from an authoritative ordered history. Version-guarded replacement is appropriate for complete state images under a valid version contract.</p>
+<h3 id="ordering-scope-and-partition-keys">Ordering scope and partition keys</h3>
+<p>Global ordering can constrain throughput and often exceeds the requirement. Per-entity ordering is commonly sufficient: route related events using a stable entity key and preserve order through processing and retries.</p>
+<p>Parallel consumers or asynchronous destination writes can reorder effects even if the input log is ordered. A failed earlier event moved to a DLQ while later events continue also breaks strict sequence. Choose whether to block that key/partition, buffer later events, or use valid version-based state application.</p>
+<p>Per-key order does not preserve a transaction spanning multiple keys or tables. If consumers require transaction-level consistency, carry transaction metadata and use an apply/publication mechanism that preserves the required boundary.</p>
+<h3 id="deletes-deduplication-retention-and-side-effects">Deletes, deduplication retention, and side effects</h3>
+<p>When a delete at version 12 is applied, retain a deletion marker/version long enough to reject an arriving version-11 update. Physically removing all version state can resurrect deleted entities during delayed delivery or replay.</p>
+<p>An in-memory deduplication cache lasts only until restart. A time-limited store rejects duplicates only within its retention period. Size retention for redelivery and supported replay windows, or use a destination constraint/protocol that remains correct beyond that window.</p>
+<p>For increments and external side effects, coordinate the event identity and effect atomically where possible. Recording “processed” before the effect can lose work; recording it after the effect can repeat work after a crash. External APIs may need their own idempotency support.</p>
+<p>Keep current-state tables and event history distinct. Deduplicating deliveries should not erase legitimate history. Reprocessing an event through a corrected transformation may need a new output version rather than a global marker that suppresses all future processing.</p>
+<p><strong>Interview question:</strong> Is <code>MERGE</code> enough for idempotency? Only with a correct match key, deterministic source rows, version rules, and suitable transaction/concurrency behavior. An unordered merge can repeat or overwrite effects incorrectly.</p>
+</section><section class="chapter" aria-labelledby="8-schema-drift-error-handling-dlq-and-replay"><h2 id="8-schema-drift-error-handling-dlq-and-replay">8. Schema Drift, Error Handling, DLQ, and Replay</h2><h3 id="schema-drift">Schema drift</h3>
+<p>A connector can keep receiving successful HTTP responses even after the source changes an amount from a decimal to a string. The transport is healthy, but the data contract has changed. <strong>Schema drift</strong> covers unexpected differences in structure or meaning: fields, types, nesting, nullability, precision, enum values, and semantics all matter.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Change</th>
+<th>Risk</th>
+<th>Response</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Added optional field</td>
+<td>Strict readers may reject it; sensitive data can appear</td>
+<td>Preserve safely in raw; explicitly map or approve curated exposure</td>
+</tr>
+<tr>
+<td>Removed or renamed field</td>
+<td>Required columns become missing</td>
+<td>Version the contract or stop/quarantine affected records</td>
+</tr>
+<tr>
+<td>Integer becomes string</td>
+<td>Invalid casts or changed identifier semantics</td>
+<td>Validate; preserve original value; avoid silent coercion</td>
+</tr>
+<tr>
+<td>Decimal precision/scale changes</td>
+<td>Rounding, overflow, financial errors</td>
+<td>Use compatible exact types and validate ranges</td>
+</tr>
+<tr>
+<td>New enum value or null</td>
+<td>Unhandled branches or invalid assumptions</td>
+<td>Define unknown/null handling and alert on contract changes</td>
+</tr>
+<tr>
+<td>Timestamp unit/timezone changes</td>
+<td>Incorrect ordering and partitions</td>
+<td>Validate units, timezone, range, and source contract</td>
+</tr>
+</tbody>
+</table></div>
+<p>Compatibility is directional and depends on the format and reader/writer rules. “Adding a field is always safe” is too broad. CSV positional readers, strict JSON consumers, and serialized schemas have different constraints.</p>
+<p>Use explicit contracts at curated boundaries and preserve schema/version metadata with raw records when practical. Quarantine incompatible records with reasons. Broad automatic evolution can leak newly introduced personal data or silently widen a contract, so distinguish raw capture from curated publication.</p>
+<p>Do not convert identifiers to numbers merely because they contain digits; leading zeros and large values may matter. Distinguish missing fields from explicit nulls when the source gives them different meanings.</p>
+<h3 id="error-handling-by-scope">Error handling by scope</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Error scope</th>
+<th>Example</th>
+<th>Handling</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Record</td>
+<td>One invalid decimal</td>
+<td>Quarantine with context if independent records can safely continue</td>
+</tr>
+<tr>
+<td>Page/file/chunk</td>
+<td>Truncated download, malformed envelope</td>
+<td>Retry or reacquire the bounded unit; do not checkpoint incomplete content</td>
+</tr>
+<tr>
+<td>Source/job</td>
+<td>Revoked credentials, expired change history</td>
+<td>Stop progress, alert, and recover through an explicit procedure</td>
+</tr>
+<tr>
+<td>Destination</td>
+<td>Unavailable warehouse or storage</td>
+<td>Backpressure, bounded retries, retain durable input</td>
+</tr>
+<tr>
+<td>Contract</td>
+<td>Required field removed across all records</td>
+<td>Stop or quarantine affected scope; alert before producing misleading results</td>
+</tr>
+</tbody>
+</table></div>
+<p>Partial bulk responses need per-item handling when the interface supports it. Request success can contain failed rows. Retry only the failed subset where identity and ordering allow; otherwise retry the whole unit idempotently.</p>
+<p>Choose and expose a policy for invalid data. Continuing past a bad record is acceptable only when the rejected record is durable and the effect on downstream completeness is understood. A financial reconciliation table may need to remain unpublished until its missing rows are resolved.</p>
+<h3 id="dead-letter-queue-and-quarantine">Dead-letter queue and quarantine</h3>
+<p>A <strong>DLQ</strong> holds records that could not be processed under the chosen retry policy. Quarantine is a broader isolation area for invalid or suspicious data. Neither repairs data or proves successful business processing.</p>
+<p>Store enough context to reproduce the failure:</p>
+<ul>
+<li>Original payload or a secure reference, plus schema/content type.</li>
+<li>Source, tenant/account scope, entity/event identity, and operation type.</li>
+<li>Source position/version and relevant event/ingestion times.</li>
+<li>Error category, sanitized message, attempt count, and first/last failure time.</li>
+<li>Connector/transformation version and original run or trace identity.</li>
+</ul>
+<p>Restrict access and retention because payloads can contain sensitive data. Exclude credentials from diagnostic metadata. If quarantine storage fails, do not advance a checkpoint as if the record were safely retained.</p>
+<p>Define ownership, alerts, and a redrive procedure. Monitor both DLQ size and oldest unresolved age. A growing DLQ with green job status is degraded data delivery, even when extraction continues.</p>
+<h3 id="replay-and-backfill">Replay and backfill</h3>
+<p><strong>Replay</strong> processes retained input again, often after a bug fix or downstream failure. <strong>Backfill</strong> supplies historical data that was never loaded or needs rebuilding. Both can overlap with live ingestion and require explicit scope and write rules.</p>
+<p>For a controlled replay:</p>
+<ol>
+<li>Select an exact source range, file manifest, or offset range and confirm its retention.</li>
+<li>Record the schema and transformation version, target, and expected outcome.</li>
+<li>Reprocess in an isolated consumer/run so live progress is not silently reset.</li>
+<li>Apply idempotently with version/order rules, or rebuild a staged target.</li>
+<li>Throttle replay so live freshness remains within its requirement.</li>
+<li>Validate counts, keys, versions, errors, and business totals before publication.</li>
+</ol>
+<p>Replaying source history through an old delete boundary must not resurrect data or trigger unintended external actions. Apply access, deletion, and retention policies to replay inputs and outputs. Raw data is replayable only while it is retained and interpretable.</p>
+<p>Replaying a partial delta history cannot reconstruct state unless the required starting state and sequence are available. For corrected transformations, write a new derived version or rebuild the affected partition; ordinary deduplication may otherwise suppress the correction.</p>
+<h3 id="observability-and-reconciliation">Observability and reconciliation</h3>
+<p>Track extraction health, durability, and publication separately:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>What it tells you</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Last successful source contact and checkpoint movement</td>
+<td>Whether extraction can reach the source and make progress</td>
+</tr>
+<tr>
+<td>Source-to-landing and source-to-published freshness</td>
+<td>Where delay is introduced</td>
+</tr>
+<tr>
+<td>Rows/bytes extracted, landed, applied, rejected, and deduplicated</td>
+<td>Whether data is being lost, rejected, or repeatedly replayed</td>
+</tr>
+<tr>
+<td>Pending chunks, oldest unprocessed event, and log/token retention headroom</td>
+<td>Recovery risk and time until history becomes unavailable</td>
+</tr>
+<tr>
+<td>Request latency, throttling, retries, and destination latency</td>
+<td>Likely throughput bottleneck</td>
+</tr>
+<tr>
+<td>Counts, key coverage, checksums, and business totals for aligned scopes</td>
+<td>Evidence of completeness and semantic correctness</td>
+</tr>
+</tbody>
+</table></div>
+<p>Compare equivalent source snapshots or bounded intervals; live source counts naturally change during extraction. Row counts alone can match while different keys are missing and duplicated. Timestamp-based freshness needs trustworthy clocks and clear timestamp semantics.</p>
+<p>Separate “no new source data” from “connector stalled.” Source heartbeats or independent source checks help distinguish inactivity from failure. Alert on meaningful lag and unresolved data errors, not only process crashes.</p>
+<p><strong>Interview question:</strong> Can a pipeline commit past a DLQ record? It can commit extraction progress after durable quarantine under an explicit policy, but must still report the unresolved business-data gap. Strict ordered consumers may need to stop that key or partition.</p>
+</section><section class="chapter" aria-labelledby="9-end-to-end-design-scenarios"><h2 id="9-end-to-end-design-scenarios">9. End-to-End Design Scenarios</h2><h3 id="scenario-a-saas-orders-api-into-an-analytical-warehouse">Scenario A: SaaS orders API into an analytical warehouse</h3>
+<p>Consider a SaaS orders source with shared API quotas and webhook notifications. The warehouse needs historical orders, and later updates must become queryable within 15 minutes. Meeting that requirement means connecting the initial extraction to ongoing changes without leaving an unnoticed gap.</p>
+<p>Start with an authorized bulk export for history, if available. Establish an overlapping incremental boundary through a source-supported snapshot/change mechanism; if the API cannot provide a gap-free handoff, state that limitation and reconcile current state.</p>
+<p>Poll a change feed or bounded modification-time windows for ongoing extraction. Fix run bounds, paginate to completion, durably land each page, and advance progress after durable acceptance. Use overlap and version-aware upserts where timestamp semantics require them.</p>
+<p>Use signed webhooks to improve freshness. Durably accept before acknowledging, share event/version handling with the polling path, and pace enrichment requests under the same account quota. Extract hard deletes through a supported deletion mechanism; webhooks alone may not provide recoverable delete history.</p>
+<p>Track freshness through publication, quarantine invalid records visibly, and reconcile order keys and business totals. Explain that fetching the current order supports current state but cannot recreate all historical transitions.</p>
+<h3 id="scenario-b-mutable-database-into-analytics-with-low-latency">Scenario B: Mutable database into analytics with low latency</h3>
+<p><strong>Requirements:</strong> Capture inserts, updates, and deletes; retain changes for replay; recover after connector restarts.</p>
+<p>Use a consistent initial snapshot coordinated with log-based CDC. Retain enough source log for the snapshot and expected outages. Land changes in a durable log or raw store with entity keys, operation, source position, schema, and transaction metadata as needed.</p>
+<p>Apply current state with source-version checks and retained delete markers. Keep append-only change history separately if required. Checkpoint only durable work, maintain ordering at the required entity/transaction scope, and monitor log-retention headroom as well as downstream lag.</p>
+<p>If retained history expires, use a supported resnapshot procedure and reconcile; do not silently skip to the newest log position. If cross-table atomic visibility is required, include it explicitly in the destination publication design.</p>
+<h3 id="scenario-c-nightly-multi-terabyte-file-delivery">Scenario C: Nightly multi-terabyte file delivery</h3>
+<p><strong>Requirements:</strong> Files arrive over several hours; users need one complete daily dataset; failed downloads must be recoverable.</p>
+<p>Require a manifest or authoritative completion marker listing the expected versioned files. A prefix containing some files is not evidence that delivery is finished. Extract in bounded parallel tasks and record per-file verification and load status.</p>
+<p>Load into a staged daily partition or version. Validate manifest coverage, schema, row/key checks, and business totals, then publish through a supported atomic commit. Keep the previous published version available according to rollback requirements.</p>
+<p>Retry failed files idempotently. Handle corrected source files through explicit versions and replacement rules so the same pathname does not cause double counting or hide a changed dataset.</p>
+</section><section class="chapter" aria-labelledby="10-interview-questions-and-answer-framework"><h2 id="10-interview-questions-and-answer-framework">10. Interview Questions and Answer Framework</h2><h3 id="a-structure-for-a-system-design-answer">A structure for a system-design answer</h3>
+<p>In an interview, walk one record from its source to a published result. Explain where it becomes durable, how the next run knows where to resume, and what evidence would reveal a missing record. The following sequence keeps the answer focused on the boundaries that make the design reliable.</p>
+<ol>
+<li><strong>Requirements:</strong> Freshness, volume, burst rate, history, deletes, security, recovery objectives.</li>
+<li><strong>Source contract:</strong> Available exports/change feeds, consistency, authentication, quotas, retained history.</li>
+<li><strong>Extraction and progress:</strong> Snapshot scope, partitioning, pagination, fixed boundaries, checkpoint ownership.</li>
+<li><strong>Durability and apply:</strong> Landing boundary, identities, idempotency, versions, ordering, publication.</li>
+<li><strong>Failure recovery:</strong> Timeouts, retries, partial results, quarantine, replay, expired history.</li>
+<li><strong>Proof:</strong> Freshness metrics, source/destination reconciliation, key coverage, business checks, cost.</li>
+</ol>
+<p>Name the assumptions behind a guarantee. If the source exposes only mutable current state with no reliable change marker, no downstream tool can manufacture a complete history of all changes.</p>
+<h3 id="common-questions">Common questions</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>What a strong answer includes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>When would you choose batch over streaming?</td>
+<td>Required freshness, source interface, bulk efficiency, cost, operational complexity</td>
+</tr>
+<tr>
+<td>Is CDC the same as streaming?</td>
+<td>CDC is change detection; streaming is continuous delivery/processing; CDC can feed batches</td>
+</tr>
+<tr>
+<td>How do you avoid skipping equal timestamps?</td>
+<td>Stable <code>(timestamp, unique key)</code> pagination; separate discussion of late visibility and overlap</td>
+</tr>
+<tr>
+<td>When do you advance a watermark?</td>
+<td>After all required work through a fixed boundary is durable; account for chunk completeness</td>
+</tr>
+<tr>
+<td>How do you handle API quotas across workers?</td>
+<td>Shared quota scope, pacing, bounded concurrency, provider delays, retry budget</td>
+</tr>
+<tr>
+<td>What happens after a timeout creating an export?</td>
+<td>Outcome is uncertain; reconcile job identity or reuse a supported idempotency key</td>
+</tr>
+<tr>
+<td>Does an HTTP success mean GraphQL extraction succeeded?</td>
+<td>Inspect <code>errors</code>, required data, and every paginated connection</td>
+</tr>
+<tr>
+<td>How do you detect hard deletes?</td>
+<td>CDC, explicit delete feed/markers, or validated full reconciliation; timestamps alone cannot</td>
+</tr>
+<tr>
+<td>How do you prevent duplicate effects?</td>
+<td>Stable identity, atomic uniqueness or versioned apply, durable progress, sink-specific boundary</td>
+</tr>
+<tr>
+<td>Can you discard an older event?</td>
+<td>Possibly for complete versioned state; usually unsafe for an unapplied delta</td>
+</tr>
+<tr>
+<td>What does a DLQ guarantee?</td>
+<td>Failed input is retained for investigation/recovery if durably written; processing remains incomplete</td>
+</tr>
+<tr>
+<td>How do you recover after a week-long outage?</td>
+<td>Verify history retention first; replay from durable progress or resnapshot and reconcile if history is gone</td>
+</tr>
+<tr>
+<td>How do you prove completeness?</td>
+<td>Align source scope/boundaries; check expected chunks, keys, counts, versions, and business totals</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="failure-cases-to-walk-through-aloud">Failure cases to walk through aloud</h3>
+<ul>
+<li>A page lands successfully and the connector crashes before saving its cursor: replay that page without duplicate effects.</li>
+<li>Two workers receive the same event simultaneously: enforce atomic destination identity or apply rules, rather than check-then-write.</li>
+<li>A late update arrives after a delete: use retained deletion/version state to prevent resurrection.</li>
+<li>A required GraphQL field fails but HTTP returns success: keep the page incomplete and recover under the error policy.</li>
+<li>One extraction chunk fails after all others finish: preserve completed work but do not publish an allegedly complete dataset.</li>
+<li>A schema change invalidates every incoming record: stop or quarantine the affected scope, alert, and expose the delivery gap.</li>
+<li>A replay reaches already processed events: distinguish duplicate delivery from intentional recomputation through corrected logic.</li>
+</ul>
+<p>For deeper database capture details, see <a href="replication.html">Data Replication</a>. For event-log ingestion concepts, see <a href="kafka.html">Kafka</a>. For broader delivery and transaction concepts, see <a href="../foundations/core.html">Core Engineering Concepts</a>.</p>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>

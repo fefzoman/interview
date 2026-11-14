@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="ELK Stack — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>ELK Stack — SRE Expert Checklist</title><script src="../assets/theme.js"></script><link rel="stylesheet" href="../assets/design-system.css"><script src="../assets/design-system.js" defer></script><link rel="stylesheet" href="../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
+<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-fundamentals--architecture"><span>02</span>1. Fundamentals &amp; Architecture</a></li><li><a href="#2-elasticsearch-architecture--internals"><span>03</span>2. Elasticsearch Architecture &amp; Internals</a></li><li><a href="#3-elasticsearch-data-management"><span>04</span>3. Elasticsearch Data Management</a></li><li><a href="#4-elasticsearch-search--querying"><span>05</span>4. Elasticsearch Search &amp; Querying</a></li><li><a href="#5-logstash--ingestion-pipelines"><span>06</span>5. Logstash &amp; Ingestion Pipelines</a></li><li><a href="#6-beats-elastic-agent--log-collection"><span>07</span>6. Beats, Elastic Agent &amp; Log Collection</a></li><li><a href="#7-kibana--visualization"><span>08</span>7. Kibana &amp; Visualization</a></li><li><a href="#8-performance--capacity-planning"><span>09</span>8. Performance &amp; Capacity Planning</a></li><li><a href="#9-high-availability--disaster-recovery"><span>10</span>9. High Availability &amp; Disaster Recovery</a></li><li><a href="#10-kubernetes--cloud-native-deployment"><span>11</span>10. Kubernetes &amp; Cloud-Native Deployment</a></li><li><a href="#11-security--access-control"><span>12</span>11. Security &amp; Access Control</a></li><li><a href="#12-monitoring--troubleshooting"><span>13</span>12. Monitoring &amp; Troubleshooting</a></li><li><a href="#13-expert-interview-scenarios"><span>14</span>13. Expert Interview Scenarios</a></li></ol></nav></aside>
+<main id="main"><header class="hero"><h1 id="elk-stack--sre-expert-checklist">ELK Stack — SRE Expert Checklist</h1></header><p>A log line can exist on an application node, be acknowledged by a collector, and still be absent from Kibana. Each stage has its own durability, visibility, and failure behavior. An expert SRE should be able to explain those boundaries, measure the gaps between them, and recover without silently discarding evidence.</p>
+<p>This guide covers all thirteen sections of the supplied checklist. It assumes familiarity with Linux, HTTP, distributed systems, and Kubernetes. Examples target modern self-managed Elastic Stack deployments unless stated otherwise; they are teaching examples, not production defaults. No project version is pinned. Check the exact release, deployment type, integration version, and subscription before applying settings: Elastic Cloud Serverless exposes different operational controls from a self-managed cluster.</p>
+<p>Use each section as a study checklist: explain the mechanism, identify a failure mode, and describe the evidence that would confirm your diagnosis. Elasticsearch requests in <code>http</code> blocks use Kibana Dev Tools syntax and require appropriate privileges.</p>
+<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<li><a href="#1-fundamentals--architecture">Fundamentals &amp; Architecture</a></li>
+<li><a href="#2-elasticsearch-architecture--internals">Elasticsearch Architecture &amp; Internals</a></li>
+<li><a href="#3-elasticsearch-data-management">Elasticsearch Data Management</a></li>
+<li><a href="#4-elasticsearch-search--querying">Elasticsearch Search &amp; Querying</a></li>
+<li><a href="#5-logstash--ingestion-pipelines">Logstash &amp; Ingestion Pipelines</a></li>
+<li><a href="#6-beats-elastic-agent--log-collection">Beats, Elastic Agent &amp; Log Collection</a></li>
+<li><a href="#7-kibana--visualization">Kibana &amp; Visualization</a></li>
+<li><a href="#8-performance--capacity-planning">Performance &amp; Capacity Planning</a></li>
+<li><a href="#9-high-availability--disaster-recovery">High Availability &amp; Disaster Recovery</a></li>
+<li><a href="#10-kubernetes--cloud-native-deployment">Kubernetes &amp; Cloud-Native Deployment</a></li>
+<li><a href="#11-security--access-control">Security &amp; Access Control</a></li>
+<li><a href="#12-monitoring--troubleshooting">Monitoring &amp; Troubleshooting</a></li>
+<li><a href="#13-expert-interview-scenarios">Expert Interview Scenarios</a></li>
+</ol>
+</section><section class="chapter" aria-labelledby="1-fundamentals--architecture"><h2 id="1-fundamentals--architecture">1. Fundamentals &amp; Architecture</h2><h3 id="elk-elastic-stack-and-centralized-logging">ELK, Elastic Stack, and centralized logging</h3>
+<p><strong>ELK</strong> names Elasticsearch, Logstash, and Kibana. Elasticsearch stores and searches indexed documents; Logstash receives and transforms events; Kibana provides investigation, visualization, and management interfaces backed by Elasticsearch. <strong>Elastic Stack</strong> includes the broader ecosystem, including Beats, Elastic Agent, Fleet, and integrations. A deployment can use Elasticsearch and Kibana without Logstash when agents and ingest pipelines supply the required processing.</p>
+<p>Centralized logging preserves searchable evidence beyond individual process and machine lifetimes. It also creates a shared dependency: a noisy application or expensive investigation can affect everyone. Define tenant boundaries, retention, ingestion budgets, access controls, and failure isolation before selecting components.</p>
+<p>An <strong>unstructured</strong> message such as <code>checkout failed for order 42</code> requires parsing to recover fields. A <strong>structured</strong> JSON event gives stable fields such as <code>service.name</code>, <code>log.level</code>, and <code>trace.id</code>. JSON syntax alone does not establish consistent semantics: the same field must have a compatible type and meaning across services.</p>
+<h3 id="the-event-path">The event path</h3>
+<figure class="lesson-diagram vector-figure" aria-labelledby="figure-1-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-1-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 1130" width="680" height="1130" role="img" aria-labelledby="figure-1-title figure-1-desc"><title id="figure-1-title">The event path</title><desc id="figure-1-desc">Application: JSON logs → Agent: read, enrich, buffer; Agent: read, enrich, buffer → Kafka: optional durable buffer; Kafka: optional durable buffer → Logstash: parse and route; Agent: read, enrich, buffer → Logstash: parse and route; Logstash: parse and route → Elasticsearch: ingest, index, retain; Agent: read, enrich, buffer → Elasticsearch: ingest, index, retain; Elasticsearch: ingest, index, retain → Kibana: query and visualize</desc><defs><marker id="figure-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M180.0,128.0 L180.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,318.0 L180.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,508.0 L180.0,602.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M40.0,270.0 L20,270.0 L20,650.0 L40.0,650.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,698.0 L180.0,792.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M320.0,270.0 L660,270.0 L660,840.0 L320.0,840.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,888.0 L180.0,982.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><rect x="40.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="85.0" class="v-small" text-anchor="middle">Application: JSON logs</text><rect x="40.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="275.0" class="v-small" text-anchor="middle">Agent: read, enrich, buffer</text><rect x="40.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="465.0" class="v-small" text-anchor="middle">Kafka: optional durable buffer</text><rect x="40.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="655.0" class="v-small" text-anchor="middle">Logstash: parse and route</text><rect x="40.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="835.0" class="v-small" text-anchor="middle">Elasticsearch: ingest, index,</text><text x="180.0" y="855.0" class="v-small" text-anchor="middle">retain</text><rect x="40.0" y="982.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="1035.0" class="v-small" text-anchor="middle">Kibana: query and visualize</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Application: JSON logs → Agent: read, enrich, buffer; Agent: read, enrich, buffer → Kafka: optional durable buffer; Kafka: optional durable buffer → Logstash: parse and route; Agent: read, enrich, buffer → Logstash: parse and route; Logstash: parse and route → Elasticsearch: ingest, index, retain; Agent: read, enrich, buffer → Elasticsearch: ingest, index, retain; Elasticsearch: ingest, index, retain → Kibana: query and visualize</p><figcaption id="figure-1-caption">The event path</figcaption></figure>
+<p>The arrows show alternative deployment paths, not a requirement to send each event along every branch. Collection reads files or accepts network events. Processing decodes, validates, redacts, enriches, and routes them. Indexing builds searchable structures. Storage retains those structures and original document content according to policy. Querying retrieves and aggregates events; visualization presents the results. Acknowledgment at one stage does not prove successful completion of later stages.</p>
+<p>An <strong>agent</strong> runs near the source and understands local files, process identity, and container metadata. A <strong>collector</strong> centralizes receipt, transformation, or forwarding and can serve many agents. A <strong>push</strong> path sends events to a receiver; a <strong>pull</strong> path retrieves them from a source API or storage system. File tailing locally reads a file, but Filebeat normally pushes the resulting events downstream. Pulling an API requires checkpointing and pagination; pushing requires receiver availability, buffering, and sender backpressure handling.</p>
+<h3 id="ecs-json-logging-and-correlation">ECS, JSON logging, and correlation</h3>
+<p>The <a href="https://www.elastic.co/docs/reference/ecs">Elastic Common Schema</a> defines shared field names and types. Keep business-specific fields in controlled namespaces. For example:</p>
+<pre><code class="language-json">{
+  &quot;@timestamp&quot;: &quot;2026-10-31T12:00:00.000Z&quot;,
+  &quot;message&quot;: &quot;Payment provider timed out&quot;,
+  &quot;log&quot;: { &quot;level&quot;: &quot;error&quot; },
+  &quot;service&quot;: { &quot;name&quot;: &quot;checkout&quot;, &quot;environment&quot;: &quot;production&quot; },
+  &quot;event&quot;: { &quot;id&quot;: &quot;evt-7842&quot;, &quot;dataset&quot;: &quot;checkout.application&quot; },
+  &quot;trace&quot;: { &quot;id&quot;: &quot;0af7651916cd43dd8448eb211c80319c&quot; },
+  &quot;transaction&quot;: { &quot;id&quot;: &quot;b7ad6b7169203331&quot; }
+}
+</code></pre>
+<p>Propagate trace context across HTTP, RPC, and asynchronous messages, then emit its identifiers in logs. A request ID can correlate a local workflow, but it is not automatically a distributed trace. Retain event time separately from ingest time, commonly <code>@timestamp</code> and <code>event.ingested</code>, so ingestion lag remains measurable. Validate client-supplied identifiers and never treat them as authorization or put credentials into them.</p>
+<h3 id="elk-efk-loki-and-opensearch">ELK, EFK, Loki, and OpenSearch</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Stack</th>
+<th>Architecture and useful fit</th>
+<th>Trade-off to explain</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ELK / Elastic Stack</td>
+<td>Lucene-based search, field analytics, Kibana, broad integrations</td>
+<td>Indexing, mappings, lifecycle, and subscription choices require operational care</td>
+</tr>
+<tr>
+<td>EFK</td>
+<td>Elasticsearch and Kibana with Fluentd, often Fluent Bit at the edge</td>
+<td>Changes collection and processing; Elasticsearch storage and search constraints remain</td>
+</tr>
+<tr>
+<td>Grafana Loki</td>
+<td>Log streams selected by labels, with log content stored in compressed chunks</td>
+<td>Query cost depends on selected streams and scanned content; label cardinality matters</td>
+</tr>
+<tr>
+<td>OpenSearch</td>
+<td>Independent Lucene-based search and analytics engine with OpenSearch Dashboards</td>
+<td>Plugins, APIs, clients, security, and upgrade paths diverge from Elasticsearch</td>
+</tr>
+</tbody>
+</table></div>
+<p>Loki supports content filtering and parsing even though its core index is based on stream labels; it is not limited to searching label values. OpenSearch is not a drop-in replacement for every modern Elastic feature. Compare actual workloads and operating requirements rather than assuming a universally cheaper or faster engine. See <a href="https://grafana.com/docs/loki/latest/get-started/">Loki's architecture overview</a> and <a href="https://docs.opensearch.org/latest/getting-started/">OpenSearch's introduction</a>.</p>
+</section><section class="chapter" aria-labelledby="2-elasticsearch-architecture--internals"><h2 id="2-elasticsearch-architecture--internals">2. Elasticsearch Architecture &amp; Internals</h2><h3 id="nodes-indices-documents-and-shards">Nodes, indices, documents, and shards</h3>
+<p>A cluster consists of nodes sharing a cluster identity and coordinated metadata. An <strong>index</strong> groups documents with mappings and settings. It is partitioned into <strong>primary shards</strong>, each an independent Lucene index. A <strong>replica shard</strong> is another copy of a primary's data, placed on another node. Two primaries with one replica each produce four shard copies. Replicas improve availability and can serve searches; they also consume disk, indexing CPU, and network bandwidth.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Role</th>
+<th>Responsibility</th>
+<th>Operational implication</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Master-eligible</td>
+<td>Participate in elections; an elected master manages cluster state</td>
+<td>Protect CPU, heap, disk latency, and connectivity from application workloads</td>
+</tr>
+<tr>
+<td>Data</td>
+<td>Hold shards and execute indexing/search work</td>
+<td>Capacity depends on storage, shard distribution, and workload</td>
+</tr>
+<tr>
+<td>Ingest</td>
+<td>Execute ingest pipeline processors</td>
+<td>Heavy parsing competes for CPU unless isolated</td>
+</tr>
+<tr>
+<td>Coordinating</td>
+<td>Route requests and combine results</td>
+<td>Large bulk requests and aggregations can exhaust coordinator resources</td>
+</tr>
+</tbody>
+</table></div>
+<p>Every node coordinates requests that reach it. <code>node.roles: []</code> creates a coordinating-only node; this does not make it resource-free. Specialized data roles support tiers, and other features use roles such as <code>transform</code>, <code>ml</code>, and <code>remote_cluster_client</code>. Explicit role lists must include everything the deployment needs. See <a href="https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/node-settings">node settings</a>.</p>
+<h3 id="lucene-structures">Lucene structures</h3>
+<p>An <strong>inverted index</strong> maps a term to documents containing it. A <strong>postings list</strong> stores matching document identifiers and, depending on field options, frequencies and positions. An analyzer might turn <code>Payment provider timed out</code> into searchable tokens. Exact values and numeric/date queries use appropriate field-specific structures; Elasticsearch is not simply a hash table of JSON documents.</p>
+<p>Lucene writes immutable <strong>segments</strong>. Searches inspect the relevant segments, and background merges combine segments while reclaiming deleted-document space. An update generally marks the old Lucene document deleted and indexes a replacement; it is not an in-place field edit. Sorting and aggregations commonly use <strong>doc values</strong>, a column-oriented on-disk representation, while <code>_source</code> supplies document content. Avoid enabling heap-heavy fielddata on <code>text</code> as a substitute for a properly mapped <code>keyword</code> field.</p>
+<h3 id="indexing-routing-replication-acknowledgment-refresh-and-flush">Indexing: routing, replication, acknowledgment, refresh, and flush</h3>
+<ol>
+<li>A receiving node resolves the write target and arranges any configured ingest processing before indexing. Processors can transform fields and, where supported, change the destination.</li>
+<li>Each document is routed to a primary shard, normally using a hash of its ID or supplied routing value. The primary validates the operation against mappings, indexes it locally, and forwards it to replicas in the replication group.</li>
+<li>Each participating copy records operations in its translog. With default <code>request</code> durability, success waits for the required translog persistence on the primary and participating replicas. Replica failures must be handled through the replication protocol; inspect operation results rather than assuming the configured replica count was available.</li>
+<li>A <strong>refresh</strong> opens newly written data for search. An acknowledged event can therefore remain absent from a search until refresh. A real-time document GET has different visibility behavior from search.</li>
+<li>A <strong>flush</strong> performs a Lucene commit and starts a new translog generation. Recovery can replay acknowledged operations that are not yet in the last Lucene commit.</li>
+</ol>
+<p><code>wait_for_active_shards</code> is a precondition on available copies before starting a write; it is not a permanent guarantee that all configured copies survive the operation. Inspect failures and choose durability requirements explicitly. Switching translog durability to <code>async</code> creates a window in which acknowledged writes can be lost after a crash. See <a href="https://www.elastic.co/docs/reference/elasticsearch/index-settings/translog">translog durability</a>.</p>
+<p><strong>Near-real-time search</strong> means visibility follows refresh rather than each acknowledgment. Stack deployments commonly use a one-second refresh interval, subject to search-idle behavior and configuration; Serverless has different defaults and constraints. <code>refresh=wait_for</code> waits for visibility rather than routinely forcing a refresh. Forcing refresh per event produces small segments and extra merge work. See <a href="https://www.elastic.co/docs/reference/elasticsearch/rest-apis/refresh-parameter">refresh behavior</a>.</p>
+<h3 id="cluster-state-coordination-and-split-brain-prevention">Cluster state, coordination, and split-brain prevention</h3>
+<p>Cluster state describes membership, mappings, settings, and shard routing; it does not contain all log documents. The elected master publishes changes through a coordination protocol. Modern coordination, introduced in Elasticsearch 7 and often called <strong>Zen2</strong>, uses terms, voting configurations, and majority agreement to prevent competing partitions from independently advancing the same cluster state. Do not apply old <code>discovery.zen.minimum_master_nodes</code> advice to current versions.</p>
+<p>Three master-eligible voting nodes tolerate one failure because two remain a majority. Quorum concerns the current voting configuration, not the number of data nodes or shard replicas. Voting-only nodes can vote but cannot become elected master. A partition without a majority cannot elect a master; some reads may remain possible depending on configuration and routing, but normal cluster operation is impaired.</p>
+<p>Discovery seed hosts locate potential peers. <code>cluster.initial_master_nodes</code> bootstraps a new cluster once; remove it after formation and never reintroduce it during ordinary restarts or recovery. Accidentally bootstrapping a replacement cluster can create an incompatible cluster UUID and serious data-loss risk. See <a href="https://www.elastic.co/docs/deploy-manage/distributed-architecture/discovery-cluster-formation/modules-discovery-bootstrap-cluster">cluster bootstrapping</a>.</p>
+<h3 id="allocation-recovery-and-health">Allocation, recovery, and health</h3>
+<p><strong>Allocation</strong> chooses nodes for shard copies subject to roles, disk watermarks, awareness rules, filters, and limits. <strong>Rebalancing</strong> redistributes work and storage. <strong>Recovery</strong> builds or catches up a copy from another copy or a snapshot. <strong>Relocation</strong> transfers a shard to another node while maintaining service through the protocol. All consume resources, so excessive concurrent recovery can slow both ingestion and queries.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Health</th>
+<th>Meaning</th>
+<th>First interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Green</td>
+<td>All primary and replica shards assigned</td>
+<td>Redundancy is assigned; latency and completeness still need separate checks</td>
+</tr>
+<tr>
+<td>Yellow</td>
+<td>All primaries assigned; at least one replica unassigned</td>
+<td>Data is available, but some redundancy is missing</td>
+</tr>
+<tr>
+<td>Red</td>
+<td>At least one primary unassigned</td>
+<td>Some data is unavailable; identify affected indices immediately</td>
+</tr>
+</tbody>
+</table></div>
+<p>A single-node cluster with one configured replica is normally yellow because the primary and its replica cannot share a node. A red cluster can still answer queries for healthy shards; partial results must not be mistaken for a complete history.</p>
+<h3 id="heap-gc-and-the-filesystem-cache">Heap, GC, and the filesystem cache</h3>
+<p>JVM heap holds structures such as indexing buffers, cluster metadata, and query state. Garbage collection reclaims unreachable objects; sustained high old-generation occupancy and long pauses indicate pressure. Elasticsearch also needs native memory, thread stacks, and filesystem cache for Lucene data. Giving nearly all RAM to heap can make disk access and overall latency worse.</p>
+<p>Prefer automatic heap sizing when appropriate. If overriding it, keep equal minimum and maximum heap, allocate no more than 50% of memory available to the node, and account for container limits and compressed object pointer thresholds. An old universal claim such as “always set 31 GB” is not a sizing method. See <a href="https://www.elastic.co/docs/reference/elasticsearch/jvm-settings">JVM settings</a>.</p>
+</section><section class="chapter" aria-labelledby="3-elasticsearch-data-management"><h2 id="3-elasticsearch-data-management">3. Elasticsearch Data Management</h2><h3 id="mappings-and-field-types">Mappings and field types</h3>
+<p>A mapping determines how a JSON field is indexed. <strong>Dynamic mapping</strong> adds fields from incoming documents, which helps discovery but lets unexpected payloads change the schema. <strong>Explicit mapping</strong> establishes types before ingestion. Once indexed, incompatible type changes generally require a new index and reindexing; editing a template affects future indices, not all existing data.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Appropriate use</th>
+<th>Common mistake</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>text</code></td>
+<td>Analyzed human language such as <code>message</code></td>
+<td>Expecting a <code>term</code> query to analyze the supplied phrase</td>
+</tr>
+<tr>
+<td><code>keyword</code></td>
+<td>Service names, IDs, status labels, exact filtering</td>
+<td>Using unconstrained values for huge aggregations</td>
+</tr>
+<tr>
+<td>Numeric</td>
+<td>Counts, durations, byte sizes</td>
+<td>Storing values as strings and losing numerical semantics</td>
+</tr>
+<tr>
+<td><code>date</code></td>
+<td>Event and ingestion timestamps</td>
+<td>Ignoring timezone, units, or malformed date formats</td>
+</tr>
+<tr>
+<td><code>object</code></td>
+<td>Ordinary structured fields</td>
+<td>Assuming arrays of objects preserve pairwise associations</td>
+</tr>
+<tr>
+<td><code>nested</code></td>
+<td>Arrays whose fields must match within the same array element</td>
+<td>Forgetting extra internal documents and nested query cost</td>
+</tr>
+</tbody>
+</table></div>
+<p>For <code>[{&quot;name&quot;:&quot;alice&quot;,&quot;role&quot;:&quot;reader&quot;},{&quot;name&quot;:&quot;bob&quot;,&quot;role&quot;:&quot;admin&quot;}]</code>, a plain object representation can match <code>alice</code> and <code>admin</code> across different elements. A nested mapping preserves the association when queried with a nested query. Use it when that relationship is required, not for every JSON object.</p>
+<h3 id="analyzers-tokenizers-and-normalizers">Analyzers, tokenizers, and normalizers</h3>
+<p>An analyzer applies character filters, a tokenizer, and token filters to <code>text</code>. Index and search analysis must produce compatible tokens. A tokenizer defines boundaries; filters can lowercase, remove terms, or apply language processing. A normalizer transforms a <code>keyword</code> value while keeping it a single token, such as case normalization for exact matching. Validate examples with <code>_analyze</code>; analyzer behavior can explain a “missing” document even when ingestion succeeded.</p>
+<h3 id="templates-aliases-and-data-streams">Templates, aliases, and data streams</h3>
+<p><strong>Component templates</strong> hold reusable mapping and setting fragments. <strong>Composable index templates</strong> select index patterns and combine components at index creation. Resolve priorities deliberately, especially when built-in integration templates overlap. <strong>Aliases</strong> provide stable names and can support write-index selection or an atomic cutover during reindexing. A filtered alias is a query convenience, not a tenant security boundary.</p>
+<p>A <strong>data stream</strong> presents one logical name over backing indices for append-oriented time-series data. Events require <code>@timestamp</code>; new writes normally target the current write index. <strong>Rollover</strong> creates the next backing index based on size, age, or document conditions. Data streams simplify log retention without forcing one daily index per service. Frequent updates or last-write-wins document workflows may fit ordinary indices and aliases better. See <a href="https://www.elastic.co/docs/manage-data/data-store/data-streams">data streams</a>.</p>
+<h3 id="lifecycle-tiers-and-retention">Lifecycle, tiers, and retention</h3>
+<p><strong>Index Lifecycle Management (ILM)</strong> moves indices through configured hot, warm, cold, frozen, and delete phases and can perform rollover and other actions. Phase age after rollover is generally based on rollover time rather than the timestamp inside each event. <strong>Data stream lifecycle</strong> provides a stream-oriented mechanism for rollover, retention, and supported lifecycle operations. They are distinct managers; configure which owns each backing index rather than assuming both policies independently execute. ILM availability also differs by deployment type. See <a href="https://www.elastic.co/docs/manage-data/lifecycle/index-lifecycle-management">ILM</a> and <a href="https://www.elastic.co/docs/manage-data/lifecycle/data-stream">data stream lifecycle</a>.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>Typical workload</th>
+<th>Design consequence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hot</td>
+<td>Active writes and frequent recent searches</td>
+<td>Prioritize indexing throughput and low storage latency</td>
+</tr>
+<tr>
+<td>Warm</td>
+<td>Older, less frequently queried indices</td>
+<td>Favor capacity while retaining acceptable search performance</td>
+</tr>
+<tr>
+<td>Cold</td>
+<td>Infrequent historical searches</td>
+<td>Consider fully mounted searchable snapshots where supported</td>
+</tr>
+<tr>
+<td>Frozen</td>
+<td>Rare historical investigation</td>
+<td>Partially mounted searchable snapshots trade cache misses and repository access for lower local storage</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Searchable snapshots</strong> allow searches against snapshot-backed indices with local storage or cache behavior depending on the tier. Their repository is an active dependency; deleting required snapshots or losing repository access can affect availability. Regular cold indices still need their ordinary redundancy policy. Snapshot-backed storage can change replica requirements, but this must be justified by recovery objectives, not assumed for all cold data. See <a href="https://www.elastic.co/docs/deploy-manage/tools/snapshot-and-restore/searchable-snapshots">searchable snapshots</a>.</p>
+<p>Retention is not an exact per-document deletion deadline. Index-based removal and lifecycle scheduling can retain events longer than their nominal period, especially with late arrivals. Include snapshots, Kafka, quarantine storage, and exports in deletion requirements. <strong>Downsampling</strong> aggregates suitable time-series metric data, commonly TSDS, into statistical summaries. It is not a way to shrink arbitrary raw logs while preserving every event; preserve raw evidence when investigations require it. See <a href="https://www.elastic.co/docs/reference/elasticsearch/index-lifecycle-actions/ilm-downsample">the downsample lifecycle action</a>.</p>
+<h3 id="sizing-shards-and-preventing-mapping-explosion">Sizing shards and preventing mapping explosion</h3>
+<p>Too many small shards waste metadata, heap, file handles, and scheduling work. Very large shards prolong recovery and can concentrate load. Elastic's general starting guidance is roughly 10–50 GB per shard and fewer than 200 million documents, but benchmarks and recovery requirements determine the final choice. Do not use obsolete universal shards-per-GB-of-heap rules. See <a href="https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards">shard sizing</a>.</p>
+<p><strong>Mapping explosion</strong> occurs when arbitrary keys become fields, for example an object keyed by user ID. Each new field expands mappings and can increase cluster-state and memory costs. Use explicit schemas, appropriate <code>dynamic</code> behavior, field-count limits, and <code>flattened</code> for suitable arbitrary key-value collections. <code>dynamic: false</code> keeps unknown fields in source without indexing them; <code>dynamic: strict</code> rejects unexpected fields. Monitor rejections and quarantine them. Raising the field limit alone postpones the problem.</p>
+</section><section class="chapter" aria-labelledby="4-elasticsearch-search--querying"><h2 id="4-elasticsearch-search--querying">4. Elasticsearch Search &amp; Querying</h2><h3 id="query-dsl-and-search-semantics">Query DSL and search semantics</h3>
+<p>The Query DSL is Elasticsearch's JSON query interface. A <code>bool</code> combines clauses: <code>must</code> requires matches with scoring, <code>should</code> expresses optional or required alternatives depending on the surrounding bool, <code>filter</code> requires matches without scoring, and <code>must_not</code> excludes them. Set <code>minimum_should_match</code> explicitly when alternatives must match; <code>should</code> clauses do not always mean a required OR.</p>
+<pre><code class="language-http">GET logs-checkout-*/_search
+{
+  &quot;size&quot;: 20,
+  &quot;query&quot;: {
+    &quot;bool&quot;: {
+      &quot;filter&quot;: [
+        { &quot;term&quot;: { &quot;service.name&quot;: &quot;checkout&quot; } },
+        { &quot;range&quot;: { &quot;@timestamp&quot;: { &quot;gte&quot;: &quot;now-15m&quot;, &quot;lt&quot;: &quot;now&quot; } } }
+      ],
+      &quot;must&quot;: [
+        { &quot;match&quot;: { &quot;message&quot;: &quot;payment timeout&quot; } }
+      ]
+    }
+  }
+}
+</code></pre>
+<p><code>term</code> searches an exact indexed term and is appropriate for a correctly mapped <code>keyword</code>; <code>match</code> analyzes input for full-text search. <code>range</code> selects ordered values such as timestamps. Exact filtering on <code>log.level</code> and a full-text search of <code>message</code> solve different questions. Inspect the mapping before changing the query.</p>
+<p>In <strong>query context</strong>, Elasticsearch computes relevance scores where applicable. In <strong>filter context</strong>, it only evaluates whether a document matches; qualifying results can benefit from query caching, subject to eligibility and segment reuse. This does not mean every filter is cached. The shard request cache is separate and can cache eligible whole-shard responses, often aggregation requests with <code>size: 0</code>. Frequently changing indices, refreshes, and moving time boundaries affect reuse.</p>
+<h3 id="aggregations">Aggregations</h3>
+<p><strong>Terms</strong> aggregations group values, <strong>date histograms</strong> group time intervals, <strong>metric</strong> aggregations calculate values such as count, average, or percentiles, and <strong>pipeline</strong> aggregations derive results from other buckets or metrics. For incident analysis, group errors by service over time before examining example documents.</p>
+<p>Distributed terms aggregations may return approximate top-bucket counts, and cardinality/percentile implementations also have accuracy trade-offs. Bound bucket counts and inspect documented error information. A calendar-day histogram has different behavior from a fixed 24-hour interval across daylight saving changes. Set timezones deliberately. Aggregating a keyword is generally preferable to loading fielddata on text. See <a href="https://www.elastic.co/docs/explore-analyze/query-filter/aggregations">aggregations</a>.</p>
+<h3 id="esql-kql-and-lucene-query-syntax">ES|QL, KQL, and Lucene query syntax</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Language</th>
+<th>Execution model</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Query DSL</td>
+<td>JSON API for queries, filters, and aggregations</td>
+<td>The <code>_search</code> request above</td>
+</tr>
+<tr>
+<td>KQL</td>
+<td>Kibana filter language; no independent aggregation pipeline</td>
+<td><code>service.name: &quot;checkout&quot; and log.level: &quot;error&quot;</code></td>
+</tr>
+<tr>
+<td>Lucene query syntax</td>
+<td>Text query syntax exposed in supported interfaces; supports features such as fuzzy and regex searches</td>
+<td><code>service.name:checkout AND log.level:error</code></td>
+</tr>
+<tr>
+<td>ES|QL</td>
+<td>Elasticsearch piped language for filtering, transforming, and aggregating tabular results</td>
+<td><code>FROM logs-* | WHERE log.level == &quot;error&quot; | STATS errors = COUNT(*) BY service.name</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Escaping, field types, case handling, functions, and supported features differ. Do not paste one language into another interface and expect equivalent behavior. ES|QL capabilities evolve; check the deployed release, especially when correlating datasets. See <a href="https://www.elastic.co/docs/reference/query-languages/kql">KQL</a>, <a href="https://www.elastic.co/docs/explore-analyze/query-filter/languages/lucene-query-syntax">Lucene syntax in Kibana</a>, and <a href="https://www.elastic.co/docs/explore-analyze/query-filter/languages/esql">ES|QL</a>.</p>
+<h3 id="distributed-search-pagination-and-optimization">Distributed search, pagination, and optimization</h3>
+<p>In a conventional distributed query, the coordinating node sends work to one selected copy of each relevant shard. The <strong>query phase</strong> finds local top matches and aggregation contributions; the coordinator merges them. The <strong>fetch phase</strong> retrieves requested content for selected hits. Broad index patterns increase shard fan-out, and the slowest shard can dominate latency. Search thread pools and queues are finite, so excessive concurrency becomes queueing and rejected requests.</p>
+<p>Deep <code>from</code>/<code>size</code> pagination makes shards retain candidates that will be discarded. Use <strong><code>search_after</code></strong> with a stable sort and tie-breaker for sequential traversal. Add a <strong>Point in Time (PIT)</strong> to keep a consistent view across refreshes; use the latest returned PIT ID and sort values, and close the PIT when finished. PITs retain resources and can delay reclamation of old segments. They do not provide arbitrary random page access. See <a href="https://www.elastic.co/docs/reference/elasticsearch/rest-apis/paginate-search-results">pagination</a>.</p>
+<p>Narrow index and time selection first. Custom <strong>routing</strong> can reduce fan-out when all operations use the same routing key, but a dominant tenant can create a hot shard and a missing routing value can omit expected results. <strong>Index sorting</strong> can accelerate compatible searches and filters at the cost of indexing work and reduced flexibility. Use <code>_profile</code> on a bounded representative query; its overhead means it is not a faithful end-to-end latency measurement.</p>
+<p>Leading wildcards, broad regular expressions, scripts, large bucket trees, and unbounded high-cardinality aggregations can be expensive. Restrict workload shape and concurrency before increasing limits. Circuit breakers reject estimated memory-heavy work but do not account for every allocation or guarantee protection from out-of-memory failure. See <a href="https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/circuit-breaker-settings">circuit breakers</a>.</p>
+</section><section class="chapter" aria-labelledby="5-logstash--ingestion-pipelines"><h2 id="5-logstash--ingestion-pipelines">5. Logstash &amp; Ingestion Pipelines</h2><h3 id="inputs-filters-outputs-and-codecs">Inputs, filters, outputs, and codecs</h3>
+<p>A Logstash pipeline accepts events through <strong>inputs</strong>, transforms them through <strong>filters</strong>, and sends them through <strong>outputs</strong>. <strong>Codecs</strong> encode or decode the representation at an input or output boundary. Inputs include Beats protocol, Kafka, TCP, and HTTP, with plugin-specific acknowledgment and concurrency behavior. TCP provides a byte stream, so define framing; a successful socket write does not prove durable indexing. HTTP receivers need authentication, payload limits, and meaningful response handling.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Filter</th>
+<th>Use</th>
+<th>Failure or cost to anticipate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Grok</td>
+<td>Extract fields from irregular text using patterns</td>
+<td>Expensive regex and mismatch failures</td>
+</tr>
+<tr>
+<td>Dissect</td>
+<td>Split predictable delimiter-based records</td>
+<td>Breakage when the input layout varies</td>
+</tr>
+<tr>
+<td>Mutate</td>
+<td>Rename, remove, or convert fields</td>
+<td>Invalid conversion and accidental destructive edits</td>
+</tr>
+<tr>
+<td>Date</td>
+<td>Parse event time into the intended timestamp field</td>
+<td>Wrong timezone, missing year, or format mismatch</td>
+</tr>
+<tr>
+<td>JSON</td>
+<td>Decode JSON stored in a field</td>
+<td>Malformed JSON and conflicts with existing fields</td>
+</tr>
+</tbody>
+</table></div>
+<p>Prefer application JSON when possible. Use Dissect for stable layouts and reserve Grok for variable structure that requires it. Preserve enough source context to diagnose parsing failures while protecting sensitive data. Test pipeline configuration and representative good, malformed, and oversized events with the installed plugins.</p>
+<h3 id="ingest-pipelines-versus-logstash">Ingest pipelines versus Logstash</h3>
+<p>Elasticsearch <strong>ingest pipelines</strong> run processors before indexing, close to storage, and work well for direct agent ingestion and supported transformations. Logstash runs independently and offers inputs, outputs, routing, buffering, and plugins beyond Elasticsearch processors. Heavy processing in ingest nodes consumes cluster resources; separate Logstash adds another service to operate. Choose the smallest path that meets transformation and reliability requirements. Validate ingest processors through <code>_ingest/pipeline/_simulate</code> before rollout.</p>
+<h3 id="workers-batches-and-backpressure">Workers, batches, and backpressure</h3>
+<p><code>pipeline.workers</code> controls filter/output concurrency; <code>pipeline.batch.size</code> controls how many events a worker handles per batch. The approximate in-flight event count grows with workers multiplied by batch size, but actual heap also includes expanded events, plugins, and buffers. CPU-bound filters and output-bound pipelines need different tuning. More workers cannot fix slow storage or a throttled downstream service.</p>
+<p>Larger batches can amortize network overhead but increase memory, payload size, and latency. A blocked output fills downstream queues and propagates <strong>backpressure</strong> upstream. Isolate critical pipelines when one output can otherwise block unrelated traffic. Measure worker utilization, event duration, input/output rates, queue growth, and downstream response codes before changing concurrency.</p>
+<h3 id="persistent-queues-dead-letter-queues-and-delivery-guarantees">Persistent queues, dead-letter queues, and delivery guarantees</h3>
+<p>A <strong>persistent queue (PQ)</strong> stores queued events locally on disk and can replay unacknowledged work after a crash. Its protection depends on checkpoints, disk durability, acknowledgment-capable inputs, and queue capacity. A PQ is not replicated: losing its disk can lose queued events. When it fills, compatible inputs slow or stop; UDP cannot be made reliably backpressured by adding a PQ. See <a href="https://www.elastic.co/docs/reference/logstash/persistent-queues">persistent queues</a>.</p>
+<p>A <strong>dead-letter queue (DLQ)</strong> retains certain events that cannot be processed, rather than serving as a general outage buffer. The documented support covers Elasticsearch output failures such as document-level 400/404 errors and conditional evaluation errors. A Grok failure tag does not automatically send an event to the DLQ; route parsing failures explicitly to controlled quarantine storage. Monitor, repair, replay, and clean up DLQs. See <a href="https://www.elastic.co/docs/reference/logstash/dead-letter-queues">DLQ behavior</a>.</p>
+<p>Retries commonly produce <strong>at-least-once</strong> delivery: a sender can replay an event when the receiver persisted it but its acknowledgment was lost. Generated Elasticsearch IDs then create duplicates. A stable event ID can make repeated writes idempotent for the intended index and operation, but data-stream <code>create</code> conflicts need explicit handling and duplicate prevention across rollovers requires additional design. Hashing message text alone can collapse legitimate repeated events.</p>
+<p>Ordering is not generally preserved across multiple workers, batches, retries, and destinations. Configure ordered single-worker processing where required and supported, or carry sequence numbers and reconstruct the order later. A bulk request can return HTTP 200 while individual operations failed; inspect each item and retry only retryable failures. Handle 429 overload with bounded concurrency and exponential backoff with jitter, while separating permanent mapping errors.</p>
+<h3 id="kafka-as-an-outage-buffer">Kafka as an outage buffer</h3>
+<p>Kafka decouples collection from processing using durable, retained partitions. Partition keys distribute load and preserve order only within a partition. A consumer group shares partitions among consumers, so adding consumers beyond partition count does not increase active readers. Partitioning solely by a huge tenant can create a hot partition.</p>
+<p>Set producer acknowledgments, replication, minimum in-sync replicas, retention, and consumer offset behavior according to the loss budget. A committed Kafka offset is not proof of Elasticsearch indexing unless the consumer's handoff and acknowledgment behavior establish that guarantee. Even a Kafka-to-PQ handoff depends on PQ durability. Kafka transactions do not automatically make writes to an external Elasticsearch destination exactly once. Retention must cover the outage, delayed consumers, and recovery time; monitor both byte growth and age of the oldest unread event.</p>
+</section><section class="chapter" aria-labelledby="6-beats-elastic-agent--log-collection"><h2 id="6-beats-elastic-agent--log-collection">6. Beats, Elastic Agent &amp; Log Collection</h2><h3 id="collector-choices-and-management">Collector choices and management</h3>
+<p><strong>Filebeat</strong> ships logs, <strong>Metricbeat</strong> gathers metrics, and <strong>Auditbeat</strong> collects supported audit and integrity telemetry. Their modules and platform requirements vary. <strong>Elastic Agent</strong> packages multiple collection capabilities and integrations under one agent. <strong>Fleet-managed mode</strong> distributes policies and integration assets through Fleet infrastructure; <strong>standalone mode</strong> uses locally managed configuration. Fleet Server manages agents and is not a mandatory proxy for every data event. Check supported outputs and integration behavior for the chosen mode. See <a href="https://www.elastic.co/docs/reference/fleet">Elastic Agent</a>.</p>
+<p>Consolidating agents reduces configuration fragmentation but increases the importance of policy testing, staged rollout, and resource isolation. Avoid simultaneously running old and new collectors over the same paths unless duplicates are an intentional migration trade-off.</p>
+<h3 id="harvesting-offsets-registries-and-multiline-events">Harvesting, offsets, registries, and multiline events</h3>
+<p>A file harvester reads file content and tracks progress. Filebeat's registry persists state such as file identity and acknowledged progress so restarts can resume. Persist the registry and queue directories across collector replacement where appropriate. Deleting state can cause replay; retaining stale identity can also cause mistakes after source reuse.</p>
+<p>Choose file identity deliberately. Inode/device identity, path identity, and fingerprint identity have different failure modes. Modern <code>filestream</code> defaults differ from older Filebeat releases; do not carry assumptions across major upgrades. Inode reuse can make a new file resemble an old file, while changing fingerprint settings can trigger rereads. See <a href="https://www.elastic.co/docs/reference/beats/filebeat/file-log-rotation">rotation and identity behavior</a>.</p>
+<p>Assemble <strong>multiline</strong> stack traces close to the source before events from different files or containers are interleaved. Bound line counts, bytes, and timeout so a bad start pattern cannot buffer an entire file. Decode container framing before applying application multiline rules when the integration requires that order.</p>
+<p>Rename-based rotation with sufficient retained files gives collectors time to finish reading. Copy-and-truncate rotation has a race where newly written lines can be lost. Premature deletion, small rotation windows, aggressive close settings, and collector backlog can all remove unread data. A healthy collector process does not prove it has caught up.</p>
+<h3 id="kubernetes-docker-journald-syslog-and-opentelemetry">Kubernetes, Docker, journald, syslog, and OpenTelemetry</h3>
+<p>Run node-local collectors as <strong>DaemonSets</strong> when they must read every node's container logs. Mount the intended host paths read-only and persist collector state; limit other privileges. Kubernetes usually exposes container logs under host paths such as <code>/var/log/containers</code> with symlinks to pod log files. Parse the actual runtime format: CRI records are not identical to Docker JSON records. Enrich events with namespace, pod UID, container identity, node, and bounded workload metadata; pod names alone are not stable identities.</p>
+<p>The Docker JSON logging driver wraps application text in JSON metadata. Decode the wrapper, then decode application JSON if needed. <strong>journald</strong> collection uses journal fields and cursor/checkpoint behavior; preserve state and confirm permissions. <strong>Syslog</strong> requires agreement on transport, framing, timestamp, and hostname interpretation. UDP syslog can lose or reorder packets without acknowledgments; use an appropriate reliable transport when loss is unacceptable.</p>
+<p>An <strong>OpenTelemetry Collector</strong> can receive, process, and export logs alongside metrics and traces. OTLP export and Elasticsearch-oriented exporters have version-specific schemas, supported fields, and retry behavior; validate compatibility instead of assuming arbitrary OTLP is ECS-shaped. Bound batch processors and sending queues, configure persistence where supported, and check whether upstream acknowledgment occurs before or after durable storage. See <a href="https://opentelemetry.io/docs/collector/resiliency/">OpenTelemetry Collector resiliency</a>.</p>
+<h3 id="buffering-and-recovery">Buffering and recovery</h3>
+<p>Agents have finite memory or disk queues, configured per product and version. Full queues cause blocking, backoff, or dropping depending on the source and receiver. Provision buffer disk separately from application safety margins. Watch file descriptors, CPU, queue age, disk space, retransmissions, and dropped-event counters. An agent can recover perfectly from a restart and still lose logs if the application rotated them away during the outage.</p>
+</section><section class="chapter" aria-labelledby="7-kibana--visualization"><h2 id="7-kibana--visualization">7. Kibana &amp; Visualization</h2><h3 id="architecture-discover-and-data-views">Architecture, Discover, and data views</h3>
+<p>Kibana is a server application that queries Elasticsearch and stores internal configuration in Elasticsearch system indices. Multiple Kibana instances need compatible configuration, shared encryption keys where required, and suitable session/load-balancer behavior. Browser-to-Kibana success does not establish Kibana-to-Elasticsearch connectivity or authorization.</p>
+<p><strong>Discover</strong> explores documents through a <strong>data view</strong> selecting indices, aliases, or data streams and optionally a time field. A wrong time range, timezone assumption, field mapping, or data view can hide successfully indexed events. Verify the document directly in Elasticsearch before debugging chart rendering. Runtime fields can simplify exploration but move computation into query execution.</p>
+<h3 id="queries-lens-dashboards-and-drilldowns">Queries, Lens, dashboards, and drilldowns</h3>
+<p>Use KQL for document filtering, Lucene syntax where its features are required, and ES|QL for supported piped transformations and aggregation. <strong>Lens</strong> builds visualizations from fields and aggregations. Dashboards combine panels and controls; <strong>drilldowns</strong> carry context into another view or application. Preserve time range and service/trace filters so an incident workflow reaches the relevant evidence.</p>
+<p>Show error counts alongside traffic and ingestion lag. Missing events should not become an apparent zero-error interval. State units, timezone, aggregation interval, and percentile meaning. Avoid dashboards that fan out hundreds of expensive queries on every refresh. Correlate logs across services with exact trace/request ID filters, then widen time and service scope when context propagation is incomplete.</p>
+<h3 id="saved-objects-spaces-permissions-and-automation">Saved objects, spaces, permissions, and automation</h3>
+<p>Dashboards, data views, and related configurations are <strong>saved objects</strong>. <strong>Spaces</strong> organize them and scope Kibana feature privileges, but a space alone does not prevent direct access to Elasticsearch data. Combine Kibana privileges with index/data-stream privileges and any supported document/field controls. See <a href="https://www.elastic.co/docs/deploy-manage/manage-spaces">Kibana Spaces</a>.</p>
+<p>Export/import saved objects and use supported APIs for provisioning. Keep dependencies, stable identifiers, migration behavior, and target-version compatibility under review. Store intentional exports and configuration in Git, parameterize environment-specific references, and validate imports in staging. Do not edit Kibana system indices directly or commit credentials with exported objects.</p>
+<h3 id="alerting-rules-connectors-and-actions">Alerting, rules, connectors, and actions</h3>
+<p>A <strong>rule</strong> evaluates a condition on a schedule. A <strong>connector</strong> configures an external service, and an <strong>action</strong> invokes it when the rule's action conditions match. Rule execution depends on Kibana task processing, Elasticsearch availability, credentials/API-key privileges, and connector reachability. Detect late or failed execution separately from the monitored condition.</p>
+<p>Configure grouping, recovery notifications, suppression, and action frequency so one incident does not create thousands of messages. Protect connector secrets and restrict outbound destinations. An alert about “no logs” must distinguish an idle application from a broken pipeline using an independent signal. See <a href="https://www.elastic.co/docs/explore-analyze/alerts-cases/alerts">Kibana alerting</a>.</p>
+</section><section class="chapter" aria-labelledby="8-performance--capacity-planning"><h2 id="8-performance--capacity-planning">8. Performance &amp; Capacity Planning</h2><h3 id="measure-the-workload-before-sizing">Measure the workload before sizing</h3>
+<p>Measure events per second, raw bytes per second, event-size distribution, indexed primary bytes, replicas, query concurrency, and retention by dataset. Track p95/p99 indexing and search latency alongside <strong>event-to-searchable latency</strong>. An Elasticsearch indexing timer excludes time waiting in an agent, Kafka, or Logstash queue.</p>
+<p>Large bursts, stack traces, extra fields, and parsing expansion matter more than average event size alone. Sample representative production-shaped data to measure the indexed-to-raw storage ratio; compression does not imply indexed storage is always smaller than source logs.</p>
+<h3 id="a-worked-storage-estimate">A worked storage estimate</h3>
+<p>For ordinary replicated indices, estimate:</p>
+<pre><code class="language-text">retained_primary_bytes = raw_bytes_per_day × indexed_primary_to_raw_ratio × retention_days
+retained_copy_bytes    = retained_primary_bytes × (1 + replica_count)
+provisioned_disk       = retained_copy_bytes / target_utilization
+</code></pre>
+<p>Hypothetically, 2 TB/day × 0.8 × 30 days gives 48 TB of primary data. One replica gives 96 TB of shard data; a planned 70% utilization gives roughly 137 TB of provisioned disk. All units here are decimal. This is a baseline for this assumed storage model, not a complete bill: add recovery space, merges, translogs, growth, skew, and other disk consumers. Calculate each tier separately when replicas, compression, or snapshot mounting differ.</p>
+<p>If nodes must survive one zone's loss without exceeding safe utilization, model the remaining zones explicitly. Disk headroom alone does not prove that surviving CPU, I/O, network, or shard placement can sustain peak ingestion. Derive node count from the strongest of storage, write throughput, query throughput, and recovery constraints.</p>
+<h3 id="indexing-and-search-trade-offs">Indexing and search trade-offs</h3>
+<p>Bulk indexing amortizes request overhead. Increase batch size and client concurrency gradually until measured throughput plateaus or latency, heap, rejection rate, or disk pressure worsens. Bound both event count and bytes because one large event can dominate a batch. Reuse connections and inspect per-item results.</p>
+<p>A longer refresh interval reduces refresh and merge work but delays search visibility. Disabling refresh temporarily can help controlled bulk loads, but restore it afterward and account for hidden data. Temporarily reducing replicas increases exposure and is appropriate only when the source can safely replay and the loss risk is accepted. Forcing merges on actively written indices can create large segments and heavy I/O; reserve it for justified read-only lifecycle operations. See <a href="https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/indexing-speed">indexing performance</a>.</p>
+<h3 id="heap-shards-thread-pools-and-storage">Heap, shards, thread pools, and storage</h3>
+<p>Shard count and field count create overhead even when traffic is low. Measure post-GC heap, allocation rate, old-generation pressure, segment counts, and coordinator memory. Reduce unnecessary indices, fields, buckets, and concurrent work before increasing heap. JVM memory is only part of container memory consumption.</p>
+<p>Thread pools and queues are admission controls, not spare compute. Sustained queue growth and 429 rejections indicate demand exceeding service rate or a downstream constraint. Enlarging queues often increases tail latency and memory without improving capacity. Pool names and write/bulk coordination behavior vary by release; read <code>_nodes/stats/thread_pool</code> for the deployed cluster.</p>
+<p>Segment merging competes with reads, writes, and recovery for disk bandwidth and temporary space. SSD performance includes sustained throughput, IOPS, latency, and cloud volume limits, not merely the storage label. Compression can reduce bytes while consuming CPU. Benchmark the configured codec and workload rather than transferring an old compression ratio to every dataset.</p>
+<h3 id="disk-watermarks-and-blocked-writes">Disk watermarks and blocked writes</h3>
+<p>The low watermark restricts some allocations, the high watermark triggers relocation pressure, and flood stage protects a nearly full disk by setting <code>index.blocks.read_only_allow_delete</code> on affected indices. Exact thresholds, headroom caps, tier exceptions, and release behavior must be checked. Relocation cannot succeed if all eligible nodes are also full or awareness rules leave nowhere to move.</p>
+<p>Stop the growth cause, add usable capacity, or delete approved expired <strong>whole indices</strong> through supported APIs. Document deletion can require more space before merges reclaim bytes; never remove Lucene files manually. In modern releases flood-stage blocks normally clear after usage falls below the appropriate threshold; verify rather than repeatedly clearing blocks on a still-full disk. See <a href="https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/cluster-level-shard-allocation-routing-settings">disk allocation settings</a>.</p>
+</section><section class="chapter" aria-labelledby="9-high-availability--disaster-recovery"><h2 id="9-high-availability--disaster-recovery">9. High Availability &amp; Disaster Recovery</h2><h3 id="quorum-and-fault-domains">Quorum and fault domains</h3>
+<p>For a substantial production cluster, a common design uses three dedicated master-eligible nodes spread across three failure domains. Separate their control-plane workload from bulk indexing and queries. A majority of the voting configuration must remain connected; three nodes spread 2–1 across two zones do not tolerate loss of either zone symmetrically.</p>
+<p>Use shard allocation awareness to reflect zones, and enough replicas and capacity to survive the stated failure. Ordinary node separation does not imply zone separation. <strong>Forced awareness</strong> can deliberately leave replicas unassigned rather than concentrate all copies in the surviving zone. That protects placement expectations but does not create missing capacity. Test real loss and recovery, including network, DNS, storage, and certificate dependencies.</p>
+<p>Frequent mapping changes, shard creation, node churn, and slow master disks can destabilize cluster-state publication even when data-node CPU looks healthy. Protect the control plane and control schema churn. During a network partition, restore connectivity to the existing voting majority; do not try to make both partitions independently writable.</p>
+<h3 id="snapshots-slm-and-restore-scope">Snapshots, SLM, and restore scope</h3>
+<p>Register a supported snapshot repository outside the cluster's data disks and verify permissions and reachability. <strong>Snapshot Lifecycle Management (SLM)</strong> schedules snapshots and retention; monitor completion, failures, and the age of the latest successful backup. Use supported repository operations and a single writer for a shared repository; register other readers appropriately. See <a href="https://www.elastic.co/docs/deploy-manage/tools/snapshot-and-restore">snapshot and restore</a>.</p>
+<p>Snapshots reuse immutable segment data and are incremental in storage. They capture shard states over the snapshot interval rather than a single atomic instant across every shard. Copying Elasticsearch data directories, even with filesystem snapshots, is not a supported substitute for a cluster snapshot. Replicas do not protect against replicated deletion, and snapshots do not replace live availability.</p>
+<p>Index snapshots include mappings and index metadata. Cluster state and <strong>feature states</strong> cover additional items such as templates, policies, Kibana data, and security feature data when included. Node configuration files, external secrets, certificates, repository registration, and some surrounding infrastructure require separate recovery arrangements. Restoring global state or security feature state can replace configuration and credentials, so define scope and maintain tested administrative access. See <a href="https://www.elastic.co/docs/deploy-manage/tools/snapshot-and-restore#snapshot-contents">snapshot contents and exclusions</a>.</p>
+<h3 id="ccr-ccs-rpo-and-rto">CCR, CCS, RPO, and RTO</h3>
+<p><strong>Cross-cluster replication (CCR)</strong> asynchronously replicates selected leader indices to follower indices. Lag determines part of the achievable RPO, and failover/failback requires an explicit procedure. CCR is not a backup: unwanted changes can propagate. It also does not automatically copy every cluster configuration and security artifact.</p>
+<p><strong>Cross-cluster search (CCS)</strong> searches remote clusters without replicating their data. Define behavior when a remote is unavailable and surface partial or skipped results. Both features have release, security, and subscription considerations. See <a href="https://www.elastic.co/docs/deploy-manage/tools/cross-cluster-replication">CCR</a> and <a href="https://www.elastic.co/docs/solutions/search/cross-cluster-search">CCS</a>.</p>
+<p><strong>RPO</strong> is the acceptable data-loss window; derive it from successful snapshot coverage, replication lag, and retained replay sources. <strong>RTO</strong> is the acceptable recovery duration, including provisioning, authentication, restore bandwidth, shard recovery, and validation. A snapshot existing in storage does not prove either target; measure full restore drills.</p>
+<h3 id="draining-and-upgrading">Draining and upgrading</h3>
+<p>For planned removal, use supported node shutdown or allocation controls as appropriate to the platform. Confirm enough eligible capacity and wait for relocation before deleting storage. A restart and a permanent removal have different allocation objectives; blindly draining every restart can create avoidable I/O.</p>
+<p>Plan upgrades with the exact version compatibility matrix, supported path, plugins, clients, index creation versions, and deprecation checks. Back up and test restores first. For supported rolling upgrades, follow the documented order—typically tiered data nodes from frozen through hot, other relevant data nodes, non-master nodes, and master-eligible nodes last—and validate each step. Mixed versions are temporary; downgrade is unsupported. See <a href="https://www.elastic.co/docs/deploy-manage/upgrade/deployment-or-cluster/elasticsearch">the rolling upgrade procedure</a>.</p>
+<p>“Zero downtime” is an objective that requires redundancy, spare capacity, compatible clients, retries, and tested behavior. It is not a guarantee for every upgrade path or every request. A failed upgrade may require a fresh compatible cluster restored from the pre-upgrade snapshot rather than reusing upgraded data paths with old binaries.</p>
+</section><section class="chapter" aria-labelledby="10-kubernetes--cloud-native-deployment"><h2 id="10-kubernetes--cloud-native-deployment">10. Kubernetes &amp; Cloud-Native Deployment</h2><h3 id="eck-and-kubernetes-primitives">ECK and Kubernetes primitives</h3>
+<p><strong>Elastic Cloud on Kubernetes (ECK)</strong> is an operator that reconciles Elastic resources and handles operations such as TLS setup, rolling configuration changes, and cluster orchestration. It reduces manual coordination but does not remove storage, sizing, backup, or failure-domain responsibilities. See <a href="https://www.elastic.co/docs/deploy-manage/deploy/cloud-on-k8s">ECK</a>.</p>
+<p>Elasticsearch needs stable data storage and node identity; StatefulSets and PVCs provide Kubernetes building blocks. Headless services can expose individual pod DNS identities for discovery. With ECK, manage desired behavior through supported custom resources rather than editing operator-generated StatefulSets. A running pod with a fresh empty volume is not a recovered shard copy.</p>
+<p><strong>PodDisruptionBudgets</strong> constrain cooperating voluntary disruptions, not node crashes, every eviction, or every controller action. Anti-affinity and topology spread distribute pods across hosts and zones, while Elasticsearch awareness distributes shard copies. Both layers must agree. Overly strict scheduling can leave replacement pods pending when a zone is lost.</p>
+<h3 id="storage-resources-and-bootstrap-checks">Storage, resources, and bootstrap checks</h3>
+<p>Choose storage classes using latency, throughput, durability, binding mode, and zone constraints. Local disks can provide strong performance but tie recovery to node loss and replica/snapshot design. Network storage simplifies some reattachment cases but adds service limits and latency. Ensure the filesystem and volume behavior meet Elastic's requirements. PVC expansion requires support from the storage class, driver, filesystem, and orchestration workflow; do not assume shrinking is supported.</p>
+<p>Set CPU and memory requests from measured demand. CPU limits can throttle ingestion even when host CPU is idle. Memory limits must accommodate heap, native usage, and other charged memory; an OOM kill can occur without a Java heap exception. Verify automatic JVM sizing against the pod's actual resource constraints.</p>
+<p>Production bootstrap checks include virtual-memory mapping limits such as <code>vm.max_map_count</code>, file descriptors, and other OS settings. Required values can change across releases and storage modes, so use the target-version checks. Apply node-level changes through approved infrastructure configuration; an unprivileged container often cannot set host kernel parameters. See <a href="https://www.elastic.co/docs/deploy-manage/deploy/self-managed/bootstrap-checks">bootstrap checks</a>.</p>
+<h3 id="autoscaling-collectors-and-gitops">Autoscaling, collectors, and GitOps</h3>
+<p>Adding pods does not immediately add usable throughput: PVC provisioning, scheduling, shard relocation, and cache warming take time. Scale down only after safe evacuation and capacity checks. ECK autoscaling capabilities and licensing differ from a simple Kubernetes HPA; CPU-based HPA alone is a poor control loop for stateful shard placement.</p>
+<p>Run Filebeat or Elastic Agent DaemonSets with Kubernetes metadata enrichment and narrowly scoped RBAC. Bound enrichment labels and annotations to avoid field growth and leaked secrets. Handle new nodes, taints, log path changes, collector upgrades, and durable state placement deliberately.</p>
+<p>Helm can package installation and configuration; Argo CD can reconcile reviewed Git state. Keep operator-managed resources under operator ownership, avoid competing reconcilers, protect secrets, and stage disruptive changes. Pin compatible operator, stack, integration, and chart versions. Separate orchestration upgrades from application version changes when that improves observability of failures.</p>
+<p>Self-managed clusters expose OS, JVM, storage, and lifecycle responsibilities. Elastic Cloud Hosted manages more of that infrastructure; Serverless uses a different operational model. Compare control requirements, regional availability, workload limits, network access, subscription cost, and the team's ability to operate the system, rather than assuming identical settings apply everywhere.</p>
+</section><section class="chapter" aria-labelledby="11-security--access-control"><h2 id="11-security--access-control">11. Security &amp; Access Control</h2><h3 id="secure-every-connection-and-identity">Secure every connection and identity</h3>
+<p>Use TLS on the Elasticsearch <strong>transport layer</strong> between nodes and the <strong>HTTP layer</strong> used by clients. Mutual TLS authenticates both parties where configured; verify trust roots and hostnames rather than disabling verification to fix a certificate error. Secure agent-to-collector, collector-to-Elasticsearch, and Kibana connections as well. Encryption on one hop does not protect the others.</p>
+<p><strong>RBAC</strong> assigns users or service identities roles containing cluster, index/data-stream, and application privileges. Use separate identities for ingestion, lifecycle administration, dashboards, and recovery. Prefer scoped, expiring API keys for workloads where supported; revoke and rotate them. Template or pipeline management privileges should not be granted to every log producer merely for convenience.</p>
+<p>LDAP can integrate enterprise directory authentication, while OIDC and SAML support identity-provider-based login. Authentication establishes identity; role mappings establish authorization. Check realm, Kibana, API, and subscription support and preserve an emergency access method independent of the failing identity provider. See <a href="https://www.elastic.co/docs/deploy-manage/security">Elastic security</a>.</p>
+<h3 id="isolation-encryption-at-rest-and-secret-management">Isolation, encryption at rest, and secret management</h3>
+<p>Kibana Spaces separate saved content and feature permissions. Index-level privileges enforce access to data; supported <strong>document-level security</strong> and <strong>field-level security</strong> can narrow read access further. Validate role combinations because privileges are additive and another broad role can defeat an intended restriction. DLS/FLS are not a substitute for safe write isolation. See <a href="https://www.elastic.co/docs/deploy-manage/users-roles/cluster-or-deployment-auth/controlling-access-at-document-field-level">document and field security</a>.</p>
+<p>Multi-tenancy can use tenant-specific indices/data streams, shared storage with enforced document controls, or separate clusters. More indices improve some isolation boundaries but increase shard overhead. Tenant-supplied payloads must not choose arbitrary destination indices or ingest pipelines; derive and authorize routing from trusted identity.</p>
+<p>Encryption at rest usually involves the deployment's storage and key-management facilities, including snapshot repositories. Keep secrets in supported keystores or a secret manager, not Git, events, or shell history. Rotate certificates with overlapping trust where needed and validate every client and node. Watch expiration before rotation becomes an outage.</p>
+<h3 id="auditing-pii-and-least-privilege">Auditing, PII, and least privilege</h3>
+<p>Enable supported <strong>audit logging</strong> and monitor authentication failures, privilege changes, and unusual access. Route security evidence to protected storage with independent retention. Audit events can contain sensitive information and add volume, so scope collection according to documented behavior and compliance needs.</p>
+<p>Redact or tokenize sensitive data before it enters the durable pipeline whenever possible. Redaction after Kafka or a PQ does not remove the original secret from those buffers. Apply limits and parsers defensively to untrusted logs; arbitrary JSON fields, oversized events, pathological regex input, and forged routing metadata all cross trust boundaries.</p>
+<p>Enforce authenticated ingestion, payload/rate limits, network policies, and narrow egress. Allow only required traffic such as agent-to-collector and Kibana-to-Elasticsearch. Retention compliance must account for primary storage, replicas, snapshots, quarantine, exports, and legal holds. Test controls with representative restricted identities rather than only an administrator.</p>
+</section><section class="chapter" aria-labelledby="12-monitoring--troubleshooting"><h2 id="12-monitoring--troubleshooting">12. Monitoring &amp; Troubleshooting</h2><h3 id="start-with-scope-and-read-only-evidence">Start with scope and read-only evidence</h3>
+<p>Establish whether the failure affects all data, one index, one tenant, one zone, or only the Kibana view. Compare event time, source volume, queue age, accepted writes, indexing errors, and search visibility. Preserve logs and cluster identity before making changes. The following requests are diagnostic; the allocation example uses a hypothetical index and should be replaced with an affected one:</p>
+<pre><code class="language-http">GET /_cluster/health
+GET /_cat/nodes?v&amp;h=name,ip,node.role,master,heap.percent,cpu,load_1m
+GET /_cat/shards?v&amp;h=index,shard,prirep,state,unassigned.reason,node
+GET /_cluster/pending_tasks
+GET /_nodes/stats/jvm,process,fs,thread_pool,indices,breaker
+GET /_nodes/hot_threads
+GET /_cluster/allocation/explain
+{
+  &quot;index&quot;: &quot;logs-checkout-000123&quot;,
+  &quot;shard&quot;: 0,
+  &quot;primary&quot;: true
+}
+</code></pre>
+<p>CAT APIs suit interactive human inspection; use structured JSON APIs for automation. Scope heavy statistics and hot-thread requests when the cluster is already stressed. Allocation explain reports decision reasons such as disk limits, placement filters, or missing valid copies; <code>unassigned.reason</code> alone is not a complete diagnosis.</p>
+<h3 id="symptoms-evidence-and-next-steps">Symptoms, evidence, and next steps</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Evidence to inspect</th>
+<th>Likely next step</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unassigned replica</td>
+<td>Eligible nodes, awareness, disk, allocation explain</td>
+<td>Restore eligible capacity or correct placement rules</td>
+</tr>
+<tr>
+<td>Unassigned primary</td>
+<td>Valid shard copies, node history, recovery status, snapshots</td>
+<td>Recover a valid copy or restore; avoid destructive allocation</td>
+</tr>
+<tr>
+<td>High heap and GC pauses</td>
+<td>Post-GC occupancy, fielddata, shards, buckets, breakers</td>
+<td>Reduce memory-heavy work and unnecessary metadata</td>
+</tr>
+<tr>
+<td>High search latency</td>
+<td>Slow logs, shard fan-out, queues, hot threads, disk latency</td>
+<td>Narrow queries and resolve the actual saturated resource</td>
+</tr>
+<tr>
+<td>High ingestion latency, low CPU</td>
+<td>Queue age, Kafka lag, output retries, disk/network latency</td>
+<td>Resolve waiting, throttling, or constrained concurrency</td>
+</tr>
+<tr>
+<td>Flood-stage block</td>
+<td>Disk by eligible node, watermarks, growth source</td>
+<td>Restore headroom before verifying block removal</td>
+</tr>
+<tr>
+<td>Missing events in Kibana</td>
+<td>Direct search, time filter, mappings, permissions, parsing failures</td>
+<td>Fix the first stage at which evidence disappears</td>
+</tr>
+<tr>
+<td>Duplicate events</td>
+<td>Stable event IDs, collector overlap, registry history, retries</td>
+<td>Correct identity/checkpoint handling and replay semantics</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="slow-logs-and-component-metrics">Slow logs and component metrics</h3>
+<p>Elasticsearch <strong>search slow logs</strong> expose slow shard-level work, while <strong>indexing slow logs</strong> highlight slow document indexing. They do not represent complete client or pipeline latency. Enable thresholds deliberately and protect log contents: query bodies and source data can contain secrets. Correlate them with client timing, queueing, merges, recovery, GC, and storage telemetry. Profiling a bounded query helps distinguish inefficient query execution from time spent waiting elsewhere.</p>
+<p>Logstash monitoring should include per-pipeline input/output rates, worker utilization, processing duration, PQ bytes/events, queue growth, DLQ size, and output failures. Agent monitoring should include queue fill, oldest pending event, retries, harvesters, registry persistence errors, dropped events, and resource usage. Metric names vary by release; confirm semantics before writing alerts.</p>
+<p>For Kibana failures, distinguish DNS/TLS/connectivity errors from authentication, missing privileges, unavailable indices, failed saved-object migrations, task backlog, and expensive panel queries. Inspect server logs and Elasticsearch responses. Increasing an HTTP timeout can hide the symptom while keeping resource consumption high.</p>
+<p>Use Elastic Stack self-monitoring and/or validated Prometheus exporters with Grafana. Exporters may be third-party and require tightly scoped credentials. Keep an external health and alerting path so the same cluster outage does not remove all diagnostics. Infrastructure CPU graphs alone cannot establish that log ingestion is complete.</p>
+<h3 id="lag-skew-loss-and-duplicates">Lag, skew, loss, and duplicates</h3>
+<p>Compute ingestion lag from a trustworthy event timestamp to ingest/visibility time and inspect its distribution by source. Clock skew can produce negative lag or put events outside dashboards; compare NTP health and collection timestamps. Track Kafka offsets, agent/PQ age, and stage rates to locate accumulated delay rather than inferring it from one global average.</p>
+<p>Inject a low-volume identifiable canary through the production collection path and verify its searchable arrival within an objective. Compare source and destination counts over closed windows with allowance for late data and retries. A canary proves that path works for that event, not that every source is complete. Use per-source sequence numbers or durable source records when stronger loss detection is required.</p>
+</section><section class="chapter" aria-labelledby="13-expert-interview-scenarios"><h2 id="13-expert-interview-scenarios">13. Expert Interview Scenarios</h2><p>An effective answer names assumptions and user impact, gathers evidence, chooses a reversible mitigation, and then validates recovery and data completeness. Explain what could be lost before proposing any destructive operation.</p>
+<h3 id="1-explain-the-complete-lifecycle-of-a-log-event">1. Explain the complete lifecycle of a log event</h3>
+<p>Start with application buffering and structured emission, then describe local file persistence, collector framing and multiline handling, enrichment, queueing, parsing/redaction, and optional Kafka. Follow the event through index selection, ingest processing, shard routing, replication, translog persistence, refresh, and Kibana's time-filtered query. At each acknowledgment, state exactly which later failures can still lose or hide the event. End with correlation and an event-to-searchable latency objective.</p>
+<h3 id="2-explain-indexing-and-searching-internally">2. Explain indexing and searching internally</h3>
+<p>Describe mappings and analysis before inverted indices, postings, doc values, and immutable segments. Explain why an update creates replacement Lucene data, why refresh differs from flush, and how the translog supports recovery. For search, follow shard selection, local query execution, result merging, and fetch. Connect extra shards to scheduling/fan-out overhead and extra replicas to search concurrency and write cost.</p>
+<h3 id="3-design-centralized-logging-for-1000-kubernetes-nodes">3. Design centralized logging for 1,000+ Kubernetes nodes</h3>
+<p>Ask for bytes/sec, bursts, event sizes, tenant boundaries, retention, query workload, acceptable loss, and regional failures; node count alone is insufficient. Use node-local collectors, durable state, bounded queues, controlled schemas, and metadata enrichment. Introduce regional Kafka buffering if required by the outage budget, horizontally scaled processing, appropriate data streams, and zone-aware Elasticsearch tiers. Separate the control plane, isolate noisy tenants, and test collector upgrades, disk exhaustion, and downstream outage. Capacity-test the whole path using representative logs and queries.</p>
+<h3 id="4-diagnose-a-red-cluster-with-unassigned-primary-shards">4. Diagnose a red cluster with unassigned primary shards</h3>
+<p>Identify affected indices and whether queries return partial data. Inspect allocation explain, node departure history, disk, placement filters, and shard recovery errors. Restore the missing node or another valid copy where possible; otherwise restore a snapshot or replay a durable source into a safe target. Preserve damaged data before repair attempts. Allocating an empty primary or forcing a stale copy can permanently discard data; it is a last-resort, explicitly authorized recovery decision, not a routine health fix.</p>
+<h3 id="5-recover-from-failed-master-election-or-a-network-partition">5. Recover from failed master election or a network partition</h3>
+<p>Check the current voting configuration, reachable master-eligible nodes, transport TLS, DNS, publish addresses, disk latency, and GC pauses. Restore connectivity and enough original voting members with their persistent data. Do not reset bootstrap settings or create a competing cluster. If the voting majority is permanently lost, follow the exact disaster procedure, understanding that unsafe bootstrap can lose acknowledged cluster state. Verify one cluster UUID, stable publications, and healthy shard routing after recovery.</p>
+<h3 id="6-explain-why-replicas-do-not-necessarily-increase-indexing-throughput">6. Explain why replicas do not necessarily increase indexing throughput</h3>
+<p>Each write is processed by the primary and replicated, so more replicas add work, translog persistence, and network traffic. They can improve search capacity and availability, but they do not divide the primary's write stream into independent partitions. More primary shards may distribute indexing when they address a measured bottleneck and sufficient hardware exists; they also increase overhead. Check hot shards, routing skew, storage, and processing before changing counts.</p>
+<h3 id="7-buffer-a-multi-hour-elasticsearch-outage">7. Buffer a multi-hour Elasticsearch outage</h3>
+<p>Suppose a hypothetical source emits 50,000 events/sec at 1 KB each: that is 50 MB/sec, or 720 GB for four hours before serialization, compression, replication, and safety margins. Size Kafka or other durable queues for the actual representation and retained recovery window. With three Kafka copies, the uncompressed payload alone is about 2.16 TB. Preserve upstream rotation windows as well.</p>
+<p>If Elasticsearch recovers at 100 MB/sec while live traffic remains 50 MB/sec, only 50 MB/sec drains the backlog; clearing 720 GB takes another four hours. Retention must cover the oldest unread data throughout catch-up. Set overload priorities and alerts before storage exhaustion, test failure of a queue node, and verify replay for gaps and duplicates.</p>
+<h3 id="8-diagnose-missing-or-duplicated-logs-after-filebeat-restarts">8. Diagnose missing or duplicated logs after Filebeat restarts</h3>
+<p>Check whether registry and disk queue state survived, whether input IDs or file identity settings changed, and whether two collectors read the same files. Compare rotation policy, inode reuse, fingerprint behavior, retained source files, acknowledgment history, and destination IDs. Replayed unacknowledged events can be expected under at-least-once delivery; unread rotated-away files indicate loss. Repair configuration and test a controlled restart/rotation cycle before broad deployment. Do not delete the registry as a generic reset.</p>
+<h3 id="9-reduce-heap-usage-and-excessive-shard-overhead">9. Reduce heap usage and excessive shard overhead</h3>
+<p>Separate transient query allocation from high post-GC occupancy. Count shards, indices, mapped fields, segments, fielddata, and large aggregations. Reduce future small-index creation through data streams and size-based rollover; consolidate existing data through supported reindex/shrink workflows where suitable. Remove expired indices through approved retention and restrict dynamic fields and query bucket sizes. Validate heap, GC, latency, and recovery time after each change; merely increasing heap can starve the filesystem cache.</p>
+<h3 id="10-diagnose-rising-ingestion-latency-with-low-cpu">10. Diagnose rising ingestion latency with low CPU</h3>
+<p>Measure queue age and rates at every stage. Look for slow disk/fsync, cloud volume throttling, network loss, DNS/TLS stalls, Kafka consumer imbalance, output backoff, watermarks, blocked writes, or single-pipeline limits. Inspect per-node and per-pod CPU because fleet averages can hide one saturated worker or CPU throttling. Increase workers only when evidence shows concurrency is the limiting factor and downstream capacity can absorb the load.</p>
+<h3 id="11-design-hotwarmcold-retention-for-100-tb-of-logs">11. Design hot/warm/cold retention for 100 TB+ of logs</h3>
+<p>Clarify whether 100 TB means daily input or total retained data, then define investigation latency and retention per dataset. Hypothetically, keep frequently searched recent logs hot, an intermediate window warm, and older evidence in cold/frozen searchable snapshots where supported. Calculate each tier's primary bytes, replicas or snapshot-backed footprint, utilization, and failure headroom separately. Test rollover, lifecycle transitions, cold-cache searches, repository outage, and restore throughput. Do not apply metric downsampling to raw forensic logs.</p>
+<h3 id="12-recover-from-watermarks-and-blocked-writes">12. Recover from watermarks and blocked writes</h3>
+<p>Identify affected nodes and indices, then stop unnecessary growth and restore eligible disk capacity. Check whether placement constraints prevent relocation; adding capacity in the wrong tier or zone may not help. Remove only approved expired whole indices or expand storage through supported procedures. Once usage is safely reduced, verify allocation and write blocks, then replay the backlog at a controlled rate. Confirm retention and capacity planning prevent the same event during recovery merges.</p>
+<h3 id="13-optimize-a-query-causing-cpu-and-heap-pressure">13. Optimize a query causing CPU and heap pressure</h3>
+<p>Capture a bounded reproduction, mappings, selected indices, time range, concurrency, slow logs, and breaker evidence. Narrow the data selection, use exact filters on keyword/date fields, reduce wildcard/script work and buckets, and return only needed fields. Replace deep pagination with PIT plus <code>search_after</code> where appropriate. Profile representative shards, including skewed ones. Compare result semantics, error bounds, and latency under realistic concurrency; increasing breaker limits can convert a rejected query into a node failure.</p>
+<h3 id="14-design-a-multi-region-architecture-with-failure-isolation">14. Design a multi-region architecture with failure isolation</h3>
+<p>Prefer independent regional collection, buffering, and Elasticsearch clusters rather than a latency-sensitive cluster stretched across distant regions. Use CCS for a global view when its failure behavior is acceptable, CCR for selected replication needs, and appropriately isolated snapshots for recovery. Keep regional ingest functional when the global UI or another region fails. Define remote-cluster authentication, lag, data residency, costs, and failover/failback ownership; surface incomplete cross-region results explicitly.</p>
+<h3 id="15-execute-a-zero-downtime-cluster-upgrade">15. Execute a zero-downtime cluster upgrade</h3>
+<p>Verify the supported version path, index compatibility, clients, plugins, ECK/operator requirements, subscriptions, and deprecations. Take and restore-test a pre-upgrade snapshot, then rehearse with representative traffic. Confirm green health, spare capacity, stable masters, and replayable ingestion before proceeding. Use the target-version rolling procedure and documented node order, one safe step at a time, restoring temporary allocation settings and checking health between steps. Monitor errors, latency, lag, and elections. State the stop criteria and snapshot-based recovery path; an in-place downgrade is not available.</p>
+<h3 id="16-restore-production-logs-after-data-loss">16. Restore production logs after data loss</h3>
+<p>Determine the lost range and latest complete usable snapshot, protect the repository, and provision a compatible recovery target. Restore selected indices under separate names or into an isolated cluster first where possible; choose global and feature state explicitly. Recover templates, policies, pipelines, security, and Kibana configuration through the appropriate mechanisms, with external secrets restored separately. Validate counts, sample events, mappings, time coverage, permissions, and query behavior. Replay retained events with a deliberate duplicate policy, then switch aliases or clients and measure achieved RPO/RTO. Follow the <a href="https://www.elastic.co/docs/deploy-manage/tools/snapshot-and-restore/restore-snapshot">snapshot restore procedure</a> for target-version prerequisites and naming conflicts.</p>
+<h3 id="17-compare-elk-opensearch-and-loki-at-scale">17. Compare ELK, OpenSearch, and Loki at scale</h3>
+<p>Start with required full-text and field analytics, query selectivity, retention, tenant isolation, integrations, operational staffing, and commercial constraints. Elastic and OpenSearch both require disciplined Lucene shard/mapping management, while their features and operational APIs have diverged. Loki's stream-label model can reduce index footprint but broad content scans and high-cardinality streams still cost resources. Benchmark ingestion, representative investigations, cold historical access, failure recovery, and total operating cost. Choose the system whose measured behavior meets the requirements, including the team's ability to operate it during an incident.</p>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>

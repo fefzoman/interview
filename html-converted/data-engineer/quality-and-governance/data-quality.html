@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Data Quality &amp; Observability: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Data Quality &amp; Observability: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
+<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-data-quality-dimensions"><span>02</span>1. Data Quality Dimensions</a></li><li><a href="#2-great-expectations-soda-and-dbt-tests"><span>03</span>2. Great Expectations, Soda, and dbt Tests</a></li><li><a href="#3-data-profiling-statistical-validation-and-anomaly-detection"><span>04</span>3. Data Profiling, Statistical Validation, and Anomaly Detection</a></li><li><a href="#4-freshness-volume-schema-and-distribution-monitoring"><span>05</span>4. Freshness, Volume, Schema, and Distribution Monitoring</a></li><li><a href="#5-data-lineage-impact-analysis-and-root-cause-analysis"><span>06</span>5. Data Lineage, Impact Analysis, and Root Cause Analysis</a></li><li><a href="#6-data-quality-slas-slos-and-slis"><span>07</span>6. Data Quality SLAs, SLOs, and SLIs</a></li><li><a href="#7-data-reconciliation-quality-gates-and-quarantine"><span>08</span>7. Data Reconciliation, Quality Gates, and Quarantine</a></li><li><a href="#8-openlineage-and-datahub"><span>09</span>8. OpenLineage and DataHub</a></li><li><a href="#9-interview-scenarios"><span>10</span>9. Interview Scenarios</a></li></ol></nav></aside>
+<main id="main"><header class="hero"><h1 id="data-quality--observability-data-engineer-interview-guide">Data Quality &amp; Observability: Data Engineer Interview Guide</h1></header><p>The pipeline is green, but finance says yesterday's revenue is wrong. That is where execution monitoring stops being enough. <strong>Data quality</strong> asks whether the data is fit for its intended use; <strong>data observability</strong> gathers the signals needed to detect a problem, understand its impact, and restore trust. A completed job can publish bad numbers, while a failed job can leave an older, valid result available but stale.</p>
+<p>In an interview, connect each check to a business risk, a clearly defined measurement, an owner, and a response. A dashboard full of metrics is useful only if someone can act on it.</p>
+<p><strong>Running example:</strong> An orders pipeline ingests source transactions, builds an <code>orders</code> table, and publishes daily revenue. The analytical grain is one row per order; revenue includes only completed orders, grouped by order date and currency. Refunds require an explicitly agreed accounting rule. Examples are teaching snippets, not a complete deployed project. SQL uses broadly supported constructs; adapt date arithmetic and metadata queries to your engine.</p>
+<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<li><a href="#1-data-quality-dimensions">Data Quality Dimensions</a></li>
+<li><a href="#2-great-expectations-soda-and-dbt-tests">Great Expectations, Soda, and dbt Tests</a></li>
+<li><a href="#3-data-profiling-statistical-validation-and-anomaly-detection">Data Profiling, Statistical Validation, and Anomaly Detection</a></li>
+<li><a href="#4-freshness-volume-schema-and-distribution-monitoring">Freshness, Volume, Schema, and Distribution Monitoring</a></li>
+<li><a href="#5-data-lineage-impact-analysis-and-root-cause-analysis">Data Lineage, Impact Analysis, and Root Cause Analysis</a></li>
+<li><a href="#6-data-quality-slas-slos-and-slis">Data Quality SLAs, SLOs, and SLIs</a></li>
+<li><a href="#7-data-reconciliation-quality-gates-and-quarantine">Data Reconciliation, Quality Gates, and Quarantine</a></li>
+<li><a href="#8-openlineage-and-datahub">OpenLineage and DataHub</a></li>
+<li><a href="#9-interview-scenarios">Interview Scenarios</a></li>
+</ol>
+</section><section class="chapter" aria-labelledby="1-data-quality-dimensions"><h2 id="1-data-quality-dimensions">1. Data Quality Dimensions</h2><h3 id="completeness-accuracy-consistency-and-validity">Completeness, accuracy, consistency, and validity</h3>
+<p>Before adding a check, name the kind of failure you want to catch. A missing order, an incorrect amount, conflicting totals, and an invalid status are all quality problems, but they require different evidence. The dimensions below turn a vague concern about trust into a measurable question.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Dimension</th>
+<th>Question</th>
+<th>Orders example</th>
+<th>Typical evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Completeness</td>
+<td>Is all required data present?</td>
+<td>Every expected order arrived; required IDs are populated</td>
+<td>Expected-key reconciliation, partition coverage, missing-value rate</td>
+</tr>
+<tr>
+<td>Accuracy</td>
+<td>Does the value represent reality correctly?</td>
+<td>Recorded amount matches the authoritative transaction</td>
+<td>Reconciliation against an authoritative system or reviewed reference data</td>
+</tr>
+<tr>
+<td>Consistency</td>
+<td>Do related representations agree under the same rules?</td>
+<td>Revenue uses the same currency conversion and cancellation rules in finance and analytics</td>
+<td>Cross-system comparisons and business invariants</td>
+</tr>
+<tr>
+<td>Validity</td>
+<td>Does data satisfy its allowed format, domain, and rules?</td>
+<td>Status is allowed; amount has the expected type and range</td>
+<td>Type, domain, range, format, and relationship checks</td>
+</tr>
+</tbody>
+</table></div>
+<p>A plausible positive amount can be valid and inaccurate: an order really cost 120, but the warehouse stores 12. Two tables can consistently contain the same wrong value. Accuracy needs evidence beyond a syntactically valid field.</p>
+<p><strong>Completeness has multiple levels:</strong></p>
+<ul>
+<li><strong>Field:</strong> Required <code>customer_id</code> is present on each eligible order.</li>
+<li><strong>Record:</strong> All orders in an agreed source snapshot reached the destination.</li>
+<li><strong>Partition:</strong> Every expected hour or business date has arrived.</li>
+<li><strong>Relationship:</strong> Required parent or child records exist for the business process.</li>
+</ul>
+<p>A table with no nulls can still be missing half its records. A row count alone cannot establish completeness when duplicates compensate for missing rows.</p>
+<h3 id="define-the-population-before-the-percentage">Define the population before the percentage</h3>
+<pre><code class="language-text">required-field completeness = populated required fields / eligible required fields
+record completeness = distinct expected keys found / distinct expected source keys
+validity rate = records satisfying a rule / records eligible for that rule
+</code></pre>
+<p>Specify whether empty strings, whitespace, placeholders such as <code>UNKNOWN</code>, and nulls count as missing. An optional delivery timestamp should not fail completeness for an order that has not shipped. For zero eligible records, report the rate as not applicable or unknown according to policy; do not silently turn it into 100%.</p>
+<p>An exact expected population may be unavailable. Use a source manifest, control total, sequence range, or closed-window source snapshot when possible. A historical row-count estimate measures unusual volume, not proven completeness.</p>
+<h3 id="related-dimensions-and-business-rules">Related dimensions and business rules</h3>
+<p><strong>Uniqueness</strong> checks that a business key occurs at the intended grain. Order IDs can repeat legitimately in a line-item table; uniqueness should then apply to <code>(order_id, line_id)</code>. <strong>Timeliness</strong> checks whether usable data arrives by the time consumers need it.</p>
+<p>Cross-field rules catch problems that individual-column checks miss: <code>shipped_at &gt;= ordered_at</code>, a completed order has a settlement reference, and header totals agree with line totals under the defined rounding policy. Make exceptions explicit rather than applying a universal rule such as “all monetary values must be positive” to refunds.</p>
+<p><strong>Interview check:</strong> Explain how you would prove that a dataset is complete, why validity does not prove accuracy, and who defines the authoritative source when two systems disagree.</p>
+</section><section class="chapter" aria-labelledby="2-great-expectations-soda-and-dbt-tests"><h2 id="2-great-expectations-soda-and-dbt-tests">2. Great Expectations, Soda, and dbt Tests</h2><h3 id="what-each-tool-contributes">What each tool contributes</h3>
+<p>Once a rule is clear, you need a way to execute it, retain the result, and act on failure. Great Expectations, Soda, and dbt offer overlapping approaches to that work. Choose around the execution environment and ownership of the rule, rather than expecting a tool to supply the business definition.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Main approach</th>
+<th>Useful context</th>
+<th>Operational consideration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Great Expectations (GX)</td>
+<td>Express assertions as Expectations and run validations on defined batches</td>
+<td>Python-integrated validation and reusable validation results</td>
+<td>Configure data access, execution, result storage, and orchestration</td>
+</tr>
+<tr>
+<td>Soda</td>
+<td>Declare data quality checks in YAML and evaluate them against datasets</td>
+<td>Readable checks and contracts shared across teams</td>
+<td>Match configuration to the installed Soda generation and connector</td>
+</tr>
+<tr>
+<td>dbt</td>
+<td>Define SQL-based data tests alongside transformation models</td>
+<td>Testing warehouse transformations within a dbt project</td>
+<td>Schedule tests and freshness checks, retain artifacts, and handle failures</td>
+</tr>
+</tbody>
+</table></div>
+<p>These tools can overlap. Assign ownership so that one critical rule has one authoritative definition and response policy. Tests do not automatically provide complete lineage, statistically calibrated detection, or an incident process.</p>
+<h3 id="great-expectations">Great Expectations</h3>
+<p>An <strong>Expectation</strong> is an assertion about data. An <strong>Expectation Suite</strong> groups assertions. A <strong>Batch Definition</strong> describes the data slice to validate; a <strong>Validation Definition</strong> associates that slice with a suite. A <strong>Checkpoint</strong> runs validation definitions and configured actions. <strong>Validation Results</strong> record outcomes, and <strong>Data Docs</strong> present expectations and results for people. <a href="https://docs.greatexpectations.io/docs/core/introduction/gx_overview/">GX workflow</a>, <a href="https://docs.greatexpectations.io/docs/reference/learn/glossary/">GX glossary</a>.</p>
+<p>For the orders pipeline, validate each ingestion batch for required IDs, allowed statuses, and amount rules before publication. Keep the batch identifier and ruleset version with the results so a later investigation can reproduce the decision. Protect unexpected-value samples because they can contain customer data.</p>
+<p>GX is a validation framework; the surrounding pipeline must interpret results and enforce publication decisions. Check installed GX versions before copying Python examples because older Validator-based tutorials and current workflows use different APIs.</p>
+<h3 id="soda">Soda</h3>
+<p>Soda supports declarative checks for dataset and column properties. The following illustrates its current <strong>data contract language</strong>, using a configured data source named <code>warehouse</code> and a dataset in <code>analytics.public</code>. It is distinct from classic SodaCL configurations that begin with <code>checks for orders:</code>; use syntax matching your installed release. <a href="https://docs.soda.io/reference/contract-language-reference">Soda contract reference</a>.</p>
+<pre><code class="language-yaml">dataset: warehouse/analytics/public/orders
+
+checks:
+  - row_count:
+      threshold:
+        must_be_greater_than: 0
+
+columns:
+  - name: order_id
+    checks:
+      - missing:
+  - name: status
+    checks:
+      - invalid:
+          valid_values: [pending, completed, cancelled]
+</code></pre>
+<p>This checks a nonempty table, populated IDs, and allowed nonmissing status values. Add a missing-value check to <code>status</code> if it is required. A production hourly feed needs a window-specific volume rule rather than only a whole-table nonempty check. Scheduling and blocking publication remain pipeline responsibilities.</p>
+<h3 id="dbt-generic-and-singular-data-tests">dbt generic and singular data tests</h3>
+<p>Use the <a href="../pipelines/dbt.html#4-testing--data-quality">dbt testing guide</a> for test definitions, YAML and SQL examples, null handling, relationship checks, severity, and unit tests. Keep each rule in one place alongside the model that owns it.</p>
+<p>For monitoring, schedule source freshness separately from model builds and tests. A fresh source does not prove that the final mart refreshed. Record the tested batch, ruleset version, and publication decision as part of the quality result.</p>
+<h3 id="design-useful-results">Design useful results</h3>
+<p>Record the dataset, partition or batch, check identifier, check version, observed value, threshold, status, execution time, and owner. Distinguish <strong>passed</strong>, <strong>failed</strong>, and <strong>could not evaluate</strong>. A query timeout or expired credential is not proof that the data passed.</p>
+</section><section class="chapter" aria-labelledby="3-data-profiling-statistical-validation-and-anomaly-detection"><h2 id="3-data-profiling-statistical-validation-and-anomaly-detection">3. Data Profiling, Statistical Validation, and Anomaly Detection</h2><h3 id="profiling-discover-what-is-in-the-data">Profiling: discover what is in the data</h3>
+<p>Before deciding which values are unusual, find out what the dataset actually contains. <strong>Profiling</strong> summarizes the data to support rule selection and investigation: inspect schema, row counts, null rates, distinct counts, duplicate keys, ranges, quantiles, string lengths, frequent categories, and relationships between columns. The orders query below provides a first look at several of those signals.</p>
+<pre><code class="language-sql">select
+    count(*) as row_count,
+    count(customer_id) as populated_customer_ids,
+    count(distinct order_id) as distinct_order_ids,
+    1.0 * sum(case when customer_id is null then 1 else 0 end)
+        / nullif(count(*), 0) as missing_customer_rate,
+    min(amount) as minimum_amount,
+    max(amount) as maximum_amount,
+    avg(amount) as average_amount
+from orders
+where order_date = DATE '2026-10-01';
+</code></pre>
+<p>The query returns a null missing rate for an empty partition; pair it with the row count to distinguish no data from no missing values. <code>count(distinct order_id)</code> excludes nulls, so this is not a standalone uniqueness test. The average also excludes null amounts.</p>
+<p>Profile by meaningful segments: date, region, producer version, customer type, and payment method. A stable global average can hide a broken regional feed. Aggregate changes can also reflect a legitimate change in segment mix rather than a defect within each segment.</p>
+<h3 id="statistical-validation-compare-with-an-explicit-expectation">Statistical validation: compare with an explicit expectation</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Useful for</th>
+<th>Important limitation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fixed business bounds</td>
+<td>Impossible amounts, required domains, mandatory keys</td>
+<td>Bounds require domain knowledge and maintenance</td>
+</tr>
+<tr>
+<td>Mean and standard deviation</td>
+<td>Fairly stable numerical metrics</td>
+<td>Outliers, skew, and seasonality can invalidate simple thresholds</td>
+</tr>
+<tr>
+<td>Median and median absolute deviation (MAD)</td>
+<td>Robust baselines with occasional extreme values</td>
+<td>Zero MAD needs a fallback; seasonality still matters</td>
+</tr>
+<tr>
+<td>Quantile or prediction intervals</td>
+<td>Skewed metrics and expected ranges</td>
+<td>Historical coverage must match future conditions</td>
+</tr>
+<tr>
+<td>Two-sample Kolmogorov–Smirnov test</td>
+<td>Changes in a continuous numeric distribution</td>
+<td>Ties, dependence, and large samples complicate interpretation</td>
+</tr>
+<tr>
+<td>Chi-squared test</td>
+<td>Categorical proportion changes</td>
+<td>Needs suitable expected counts and aligned categories</td>
+</tr>
+<tr>
+<td>Jensen–Shannon divergence</td>
+<td>Changes in aligned categorical or binned distributions</td>
+<td>Bin definitions and sparse categories affect the result</td>
+</tr>
+</tbody>
+</table></div>
+<p>A familiar score is <code>z = (observed - baseline_mean) / baseline_stddev</code>. A rule such as <code>abs(z) &gt; 3</code> is a heuristic, not a universal probability guarantee. It is especially weak for low counts, skewed revenue, or autocorrelated time series. Define a fallback when baseline variance is zero.</p>
+<p>A small p-value indicates evidence against the test's null hypothesis under its assumptions; it is not the probability that the pipeline is broken. Combine significance with an operational effect size, such as a material shift in median order value, and the number of affected records.</p>
+<p>When testing thousands of columns, false positives accumulate. Use business prioritization, minimum sample sizes, multiple-testing control where appropriate, and incident-level grouping. Compare like-for-like cohorts rather than unrelated populations.</p>
+<h3 id="anomaly-detection-identify-unexpected-behavior-over-time">Anomaly detection: identify unexpected behavior over time</h3>
+<ol>
+<li>Choose the metric and granularity: hourly accepted orders for each region.</li>
+<li>Build a baseline from comparable historical windows: similar hour of week and business calendar.</li>
+<li>Account for trend, holidays, promotions, and known upstream releases.</li>
+<li>Evaluate a residual or prediction interval, with minimum absolute and relative changes.</li>
+<li>Require persistence where appropriate and group related alerts.</li>
+<li>Review incidents and false positives to recalibrate thresholds.</li>
+</ol>
+<p>Keep hard constraints separate from learned expectations. A campaign can legitimately double volume, but a null primary key remains invalid. Conversely, a perfectly valid dataset with a 40% unexplained volume drop still deserves investigation.</p>
+<p>Do not automatically teach an ongoing incident into the baseline. Exclude or label confirmed bad windows, version the detector, and handle new datasets with insufficient history explicitly. Planned backfills need separate treatment from normal arrivals.</p>
+<h3 id="sampling-and-approximate-metrics">Sampling and approximate metrics</h3>
+<p>Sampling reduces profiling cost but can miss rare, high-impact defects. If independent uniform samples see a defect rate <code>p</code>, the probability of missing every defect in <code>n</code> draws is <code>(1 - p)^n</code>; clustered defects make this simple model unreliable.</p>
+<p>Use full checks for critical keys, control totals, and financially material reconciliation when feasible. Approximate distinct counts and sketches are useful for trends, but their error bounds make them unsuitable as unquestioned proof of exact uniqueness or equality.</p>
+<p><strong>Interview check:</strong> Explain why “use a three-sigma threshold on every column” creates noise, and how you would detect a regional failure hidden by stable total volume.</p>
+</section><section class="chapter" aria-labelledby="4-freshness-volume-schema-and-distribution-monitoring"><h2 id="4-freshness-volume-schema-and-distribution-monitoring">4. Freshness, Volume, Schema, and Distribution Monitoring</h2><h3 id="freshness-and-end-to-end-timeliness">Freshness and end-to-end timeliness</h3>
+<p>A table updated one minute ago may contain orders that were already hours late when they arrived. To measure timeliness from the consumer's perspective, distinguish when the event happened, when the source committed it, when ingestion received it, and when validated output became readable:</p>
+<pre><code class="language-text">event time:        when the business event occurred
+source commit:     when the source recorded the change
+ingestion time:    when the platform received it
+publication time:  when consumers could read validated output
+</code></pre>
+<p><strong>Ingestion lag</strong> measures arrival delay relative to event or source commit time. <strong>Consumer-visible lag</strong> measures delay until validated data is published. <strong>Freshness age</strong> might be <code>now - latest qualifying timestamp</code>, but specify exactly which timestamp and population are used.</p>
+<p><code>max(event_time)</code> alone is weak: one recent record can mask a missing hour, and a future-dated event can make data appear fresh. Validate timestamps and combine freshness with partition coverage, volume, and source offsets or watermarks. A watermark is an estimate or guarantee under a particular system's rules, not proof that late data is impossible.</p>
+<p>For a daily feed, monitor “the expected business-date partition is complete and validated by 07:00 in the agreed timezone.” A quiet source might legitimately emit no events; distinguish silence from a stalled connector through source heartbeats, offsets, or explicit empty manifests.</p>
+<h3 id="volume">Volume</h3>
+<p>Measure rows received, accepted, rejected, and published for each logical window. Compare against both historical expectations and source control totals when available. Track distinct business keys as well as physical row counts.</p>
+<p>An overall increase can be caused by duplicate replay. A decrease can be caused by missing input, an intentional filter, or a changed business process. Monitor join expansion and filter rejection rates between stages to localize changes.</p>
+<p>For streaming feeds, inspect per-partition lag and throughput: healthy aggregate throughput can hide one stalled partition. Separate normal incremental processing from backfills and replay traffic.</p>
+<h3 id="schema">Schema</h3>
+<p>Monitor column additions and removals, type changes, nullability, nested fields, and changes to required semantics. Compare against an explicit producer-consumer contract, not only yesterday's observed schema.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Change</th>
+<th>Potential effect</th>
+<th>Response to consider</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Optional column added</td>
+<td>Explicit projections may continue; positional readers or <code>select *</code> consumers can break</td>
+<td>Check consumer compatibility before accepting</td>
+</tr>
+<tr>
+<td>Required column removed or renamed</td>
+<td>Queries fail or silently lose meaning</td>
+<td>Block incompatible publication and coordinate migration</td>
+</tr>
+<tr>
+<td>Integer widened to a larger integer</td>
+<td>Some consumers accept it; strict serializers may reject it</td>
+<td>Verify compatibility across the actual path</td>
+</tr>
+<tr>
+<td>Numeric field becomes a string</td>
+<td>Parsing failures, null casts, changed sorting</td>
+<td>Reject or quarantine unless explicitly supported</td>
+</tr>
+<tr>
+<td>Amount changes from dollars to cents</td>
+<td>Schema can remain identical while values become wrong</td>
+<td>Enforce semantic contracts and reconciliation</td>
+</tr>
+</tbody>
+</table></div>
+<p>A schema registry or model contract checks only what it expresses and enforces. It does not prove business accuracy or compatibility for every downstream consumer.</p>
+<h3 id="distribution">Distribution</h3>
+<p>Monitor null rates, cardinality, quantiles, category proportions, and relationships such as amount per order or settlement rate. Mean alone misses tail changes and can remain stable when two segments move in opposite directions.</p>
+<p>Use stable comparison bins and explicit handling for new categories, nulls, and empty windows. Compare region-specific metrics with region-specific baselines; seasonal mix changes can otherwise look like incidents.</p>
+<h3 id="operate-the-monitors">Operate the monitors</h3>
+<ul>
+<li>Check that evaluations actually run: last successful evaluation time, runtime, query errors, and notification delivery.</li>
+<li>Route critical failures to a named owner with a runbook and affected downstream assets.</li>
+<li>Include the observed value, baseline, threshold, window, first occurrence, and investigation link.</li>
+<li>Group cascading failures around the earliest relevant upstream incident.</li>
+<li>Use partition pruning, cheap metadata where reliable, and targeted deep scans to control cost.</li>
+</ul>
+<p>Measure detection delay and false-alert burden. Repeated unactionable alerts train people to ignore the system. A missing monitor result should remain visible as unknown, with escalation based on the dataset's criticality.</p>
+</section><section class="chapter" aria-labelledby="5-data-lineage-impact-analysis-and-root-cause-analysis"><h2 id="5-data-lineage-impact-analysis-and-root-cause-analysis">5. Data Lineage, Impact Analysis, and Root Cause Analysis</h2><h3 id="use-lineage-during-an-incident">Use lineage during an incident</h3>
+<p>When a revenue total changes unexpectedly, lineage helps identify the inputs and transformations that could have contributed. Use the dependency graph together with run IDs, partitions, timestamps, and dataset versions to locate the affected execution. The <a href="governance.html#1-data-catalogs-metadata-management-and-lineage">governance guide</a> covers lineage levels, design versus runtime lineage, and the coverage gaps to keep in mind.</p>
+<p>Keep data dependencies distinct from scheduling dependencies. A task can depend on another task for control flow without consuming its data. Conversely, a shared lookup table can affect a result without an obvious scheduler dependency.</p>
+<h3 id="impact-analysis-look-downstream">Impact analysis: look downstream</h3>
+<p>Before removing <code>orders.currency</code>, find downstream models, reports, exports, and other consumers that use it. Identify owners and business deadlines, then coordinate a migration or versioned contract. Table-level dependencies can overestimate affected consumers; column-level detail can narrow the scope if it is trustworthy.</p>
+<p>During an incident, downstream traversal identifies what may be contaminated and what should be blocked, marked stale, or rebuilt. A dataset being reachable in the graph does not establish that every partition or historical result was affected.</p>
+<h3 id="root-cause-analysis-trace-upstream-with-evidence">Root cause analysis: trace upstream with evidence</h3>
+<p>For a 40% drop in reported revenue:</p>
+<ol>
+<li>Confirm the metric definition, affected time window, currency, and consumer-visible result.</li>
+<li>Compare revenue, order counts, and amount distributions with the authoritative source for the same window.</li>
+<li>Trace upstream lineage to find the earliest stage whose output diverges while its inputs remain correct.</li>
+<li>Compare run IDs, input snapshots, code and configuration changes, rejection rates, and execution logs.</li>
+<li>Check causes such as missing partitions, CDC lag, join drops, duplicate dimension keys, or an incorrect status filter.</li>
+<li>Contain publication, repair the cause, replay affected data, and reconcile before restoring consumers.</li>
+</ol>
+<p>Correlation is a starting point. A deployment near the incident time is a hypothesis until a changed rule, input, or execution explains the observed differences. Sometimes raw data is correct but a BI filter or cached result is wrong.</p>
+<p>Preserve evidence before reruns overwrite staging data or logs. Record the incident timeline, impact, cause, recovery, and one targeted prevention improvement. Lineage accelerates investigation; it does not infer causality by itself.</p>
+<p><strong>Interview check:</strong> Describe how you would distinguish an upstream delivery problem from a transformation bug when both produce the same downstream volume alert.</p>
+</section><section class="chapter" aria-labelledby="6-data-quality-slas-slos-and-slis"><h2 id="6-data-quality-slas-slos-and-slis">6. Data Quality SLAs, SLOs, and SLIs</h2><h3 id="measurement-objective-and-agreement">Measurement, objective, and agreement</h3>
+<p>A promise such as 'orders arrive quickly' leaves both the measurement and the response to failure unclear. First define what users experience, then the target, then any agreement about consequences. SLIs, SLOs, and SLAs describe those separate parts.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SLI: service-level indicator</td>
+<td>A precisely defined measurement of user-relevant behavior</td>
+<td>Fraction of eligible order changes visible in validated output within 15 minutes of source commit</td>
+</tr>
+<tr>
+<td>SLO: service-level objective</td>
+<td>A target for an SLI over a defined window</td>
+<td>At least 99.5% of eligible changes meet that latency over a rolling 30 days</td>
+</tr>
+<tr>
+<td>SLA: service-level agreement</td>
+<td>An agreement with consumers specifying commitments and consequences</td>
+<td>A contracted daily delivery deadline, incident communication, and agreed remedies</td>
+</tr>
+</tbody>
+</table></div>
+<p>An SLA can be internal or external; its exact obligations come from the agreement. An internal SLO can be stricter than an SLA to create room for recovery. “The pipeline usually finishes quickly” is neither a measurable indicator nor an objective.</p>
+<h3 id="define-a-defensible-sli">Define a defensible SLI</h3>
+<pre><code class="language-text">latency SLI = eligible changes published within 15 minutes / eligible source changes
+validity SLI = published eligible records meeting required rules / published eligible records
+delivery SLI = deliveries meeting deadline and required checks / scheduled eligible deliveries
+</code></pre>
+<p>For the latency SLI, use a source-based denominator and count missing changes as failures once their 15-minute deadline passes. Measuring only changes that arrived hides lost records. Allow measurements to mature until the deadline and define how source manifests or offsets establish the population.</p>
+<p>Specify the dataset and grain, source of truth, evaluation window, timezone, late-arrival policy, required checks, exclusions, and handling of unavailable measurements. Keep exclusions narrow and agreed in advance. Report observability outages rather than silently removing them from the denominator.</p>
+<p>A validity SLI over published records describes what consumers received; it does not prove that expected records were delivered. Pair it with completeness and freshness indicators. Keeping the last valid snapshot can protect validity while freshness worsens.</p>
+<h3 id="error-budgets">Error budgets</h3>
+<p>For a 99.5% objective, the tolerated bad fraction is 0.5%. With 2,000,000 eligible source changes, the budget is 10,000 changes that miss the latency objective. This event budget is different from a time-based availability budget or a budget of failed daily deliveries.</p>
+<pre><code class="language-text">allowed bad fraction = 1 - SLO target
+burn rate = observed bad fraction / allowed bad fraction
+</code></pre>
+<p>If the bad fraction is 2% against a 0.5% allowance, the burn rate is <code>4×</code>. Use both short and long windows to detect rapid degradation and sustained problems, accounting for sparse traffic. A single delayed daily batch may have a large business impact despite a small incident duration.</p>
+<h3 id="choose-objectives-with-consumers">Choose objectives with consumers</h3>
+<p>Set objectives from decision deadlines and the cost of incorrect data. Financial close may require exact reconciliation before publication; an exploratory dashboard may tolerate a clearly labeled delay. Split objectives by critical dataset or consumer tier rather than hiding failures in a platform-wide average.</p>
+<p>Assign a producer owner, a consumer contact, escalation, a recovery procedure, and a way to communicate status. Revisit objectives when source behavior or business needs change. An aspirational target without measurement or response ownership is not an operating agreement.</p>
+<p><strong>Interview check:</strong> Explain why “99.9% of tests pass” can be a poor SLI: adding many trivial checks can improve it while the one critical reconciliation still fails.</p>
+</section><section class="chapter" aria-labelledby="7-data-reconciliation-quality-gates-and-quarantine"><h2 id="7-data-reconciliation-quality-gates-and-quarantine">7. Data Reconciliation, Quality Gates, and Quarantine</h2><h3 id="reconciliation-compares-equivalent-populations">Reconciliation compares equivalent populations</h3>
+<p>A source and a warehouse can disagree simply because you compared different currencies or different points in time. <strong>Reconciliation</strong> checks agreement across systems or stages under an explicit mapping. Before counting or summing, align the grain, business filters, currency, timezone, cutoff, and snapshot or CDC position. Otherwise the comparison cannot tell you whether data is missing.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Level</th>
+<th>What to compare</th>
+<th>What it misses</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Counts</td>
+<td>Records per batch, partition, or business segment</td>
+<td>Missing rows offset by duplicates or extra rows</td>
+</tr>
+<tr>
+<td>Control totals</td>
+<td>Revenue or quantity by date and currency</td>
+<td>Offsetting value errors</td>
+</tr>
+<tr>
+<td>Keys</td>
+<td>Missing, extra, and duplicate business keys</td>
+<td>Incorrect non-key values</td>
+</tr>
+<tr>
+<td>Row values</td>
+<td>Selected fields for aligned business keys</td>
+<td>Uncompared fields and undefined equivalence rules</td>
+</tr>
+<tr>
+<td>Hashes</td>
+<td>Canonicalized row or partition digests</td>
+<td>Hash collisions and canonicalization errors</td>
+</tr>
+</tbody>
+</table></div>
+<p>For changing sources, compare a consistent snapshot or an agreed CDC high-water mark. Comparing a live source at 10:00 with a target loaded through 09:55 reports expected lag as a discrepancy.</p>
+<p>For CDC, distinguish <strong>events processed</strong> from <strong>current rows</strong>. Multiple updates and deletes can produce many events but one or zero final rows. Check offsets or sequence coverage and final state according to the source's semantics.</p>
+<h3 id="example-daily-control-totals">Example: daily control totals</h3>
+<p>Assume <code>source_orders</code> and <code>orders</code> have already passed key, required-date, required-currency, and required-amount checks. They represent the same settled snapshot and use the same amount semantics. This query returns mismatched date-and-currency groups:</p>
+<pre><code class="language-sql">with source_totals as (
+    select
+        order_date,
+        currency,
+        count(*) as order_count,
+        sum(amount) as revenue
+    from source_orders
+    where status = 'completed'
+    group by order_date, currency
+), target_totals as (
+    select
+        order_date,
+        currency,
+        count(*) as order_count,
+        sum(amount) as revenue
+    from orders
+    where status = 'completed'
+    group by order_date, currency
+)
+select
+    coalesce(s.order_date, t.order_date) as order_date,
+    coalesce(s.currency, t.currency) as currency,
+    s.order_count as source_count,
+    t.order_count as target_count,
+    s.revenue as source_revenue,
+    t.revenue as target_revenue
+from source_totals s
+full outer join target_totals t
+    on s.order_date = t.order_date
+    and s.currency = t.currency
+where s.order_count is null
+   or t.order_count is null
+   or s.order_count &lt;&gt; t.order_count
+   or s.revenue &lt;&gt; t.revenue;
+</code></pre>
+<p>The full outer join catches groups present on only one side. Use exact decimal or integer minor-unit arithmetic for money. If transformation rules legitimately introduce rounding, define the tolerance from those rules rather than choosing one to make the check pass. Matching totals still require key and row-level checks when material offsetting errors are possible.</p>
+<p>For hash comparison, fix column order, type representation, timezone, null encoding, delimiters, and row ordering or order-independent aggregation. A simple sum of hashes can hide multiplicity problems; a digest is evidence with assumptions, not mathematical proof of equality.</p>
+<h3 id="quality-gates-control-publication">Quality gates control publication</h3>
+<p>A <strong>quality gate</strong> evaluates required results before allowing data to advance. A check that pages someone after publication is a detection control, but it did not prevent that release.</p>
+<pre><code class="language-text">ingest immutable raw input
+    -&gt; validate and transform into a candidate dataset
+    -&gt; evaluate required checks and reconciliation
+    -&gt; atomically publish the validated candidate
+    -&gt; monitor the consumer-visible result
+</code></pre>
+<p>Choose gate behavior explicitly:</p>
+<ul>
+<li><strong>Block:</strong> Missing critical source partitions, duplicate primary keys, or failed financial reconciliation prevent publication.</li>
+<li><strong>Warn:</strong> A noncritical distribution change creates an investigation while publication continues under an agreed policy.</li>
+<li><strong>Quarantine:</strong> Isolate identifiable invalid records or affected partitions, and release the rest only if consumers accept partial coverage.</li>
+</ul>
+<p>Do not quarantine rows for a table-level anomaly when no individual row is proven invalid. A volume drop may require holding the entire partition. A failed evaluation of a mandatory check should prevent publication unless an explicit, auditable override policy applies.</p>
+<p>Validation and publication must refer to the same candidate version. Otherwise data can change after checks pass. Use transactions, immutable versions with a pointer switch, or an equivalent platform mechanism. Validate the whole declared scope; checking only new rows does not prove that an incremental merge preserved all historical invariants.</p>
+<h3 id="quarantine-preserves-recoverability">Quarantine preserves recoverability</h3>
+<p>Retain the original payload or a secure reference, source identity and offset, batch ID, event and ingestion timestamps, violated rule, rule version, and replay state. Restrict access and retention because rejected records can contain the same sensitive data as accepted records.</p>
+<p>Track counts and business value in quarantine. A feed can look perfectly valid after silently discarding every problematic customer. Include quarantined records in completeness and delivery accounting where the contract requires them.</p>
+<p>Fix the producer, transformation, or rule, then replay with stable identities and idempotent writes. Record successful replay before marking records resolved. Keep failed records recoverable, avoid unbounded retry loops, and re-evaluate downstream reconciliation after repair.</p>
+<p><strong>Interview check:</strong> Explain how to prevent a rerun from double-counting revenue, and how consumers discover that a published partition excludes quarantined records.</p>
+</section><section class="chapter" aria-labelledby="8-openlineage-and-datahub"><h2 id="8-openlineage-and-datahub">8. OpenLineage and DataHub</h2><h3 id="openlineage-a-standard-for-emitting-lineage-metadata">OpenLineage: a standard for emitting lineage metadata</h3>
+<p>To investigate a failed revenue publication, you need to connect the logical transformation, the particular execution, and its inputs and outputs. OpenLineage defines an event model around those identities: a <strong>Job</strong> is the logical process, a <strong>Run</strong> is one execution, and <strong>Datasets</strong> are its inputs and outputs. Jobs and datasets have names with namespaces; each run has its own identifier. <a href="https://openlineage.io/docs/spec/object-model/">OpenLineage object model</a>.</p>
+<p>For example, an orders transformation emits events associating one run of <code>build_daily_revenue</code> with its input <code>orders</code> and output <code>daily_revenue</code>. Run lifecycle events such as start, completion, and failure describe execution state. A stable job identity lets repeated runs be associated with the same process, while distinct run identities distinguish attempts. <a href="https://openlineage.io/docs/spec/run-cycle/">OpenLineage run cycle</a>.</p>
+<p><strong>Facets</strong> attach structured metadata to jobs, runs, and datasets, including schemas, code references, and supported quality information. Integration support determines what is emitted; the existence of a facet in the specification does not mean every producer populates it. <a href="https://openlineage.io/docs/spec/facets/">OpenLineage facets</a>.</p>
+<p>OpenLineage standardizes metadata exchange. It is not itself a warehouse, a quality gate, or a guarantee of correct business data. You need a backend to retain and query emitted metadata.</p>
+<h3 id="datahub-a-metadata-platform-and-catalog">DataHub: a metadata platform and catalog</h3>
+<p>DataHub organizes metadata about datasets and related assets so people can discover data and understand ownership and dependencies. Its lineage capabilities include upstream and downstream exploration, with column detail where available. Impact analysis helps identify consumers of a changed or failing asset. <a href="https://docs.datahub.com/docs/features/feature-guides/lineage">DataHub lineage</a>, <a href="https://docs.datahub.com/docs/act-on-metadata/impact-analysis">impact analysis</a>.</p>
+<p>Metadata comes from configured integrations, APIs, or manual curation; a catalog cannot display dependencies it never received. Its usefulness depends on ingestion coverage and the freshness of ownership and lineage records.</p>
+<h3 id="how-they-fit-together">How they fit together</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>OpenLineage</th>
+<th>DataHub</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Primary role</td>
+<td>Standard event model and instrumentation ecosystem</td>
+<td>Metadata storage, discovery, and exploration platform</td>
+</tr>
+<tr>
+<td>Main artifact</td>
+<td>Events describing jobs, runs, datasets, and facets</td>
+<td>Connected metadata entities and relationships</td>
+</tr>
+<tr>
+<td>Use in an incident</td>
+<td>Identify execution inputs, outputs, and context when emitted</td>
+<td>Explore dependencies and find affected assets and owners</td>
+</tr>
+<tr>
+<td>Key limitation</td>
+<td>Collection quality depends on producer support</td>
+<td>The graph depends on ingested metadata and identity matching</td>
+</tr>
+</tbody>
+</table></div>
+<p>DataHub can receive OpenLineage events through its documented integration. Align dataset identities across emitters and catalog ingestion so the same physical table does not appear as disconnected assets. Confirm supported event and facet mappings for your deployed versions. <a href="https://docs.datahub.com/docs/lineage/openlineage/">DataHub OpenLineage integration</a>.</p>
+<p>For the running example, instrument transformation runs, send lineage metadata to the configured backend, and associate validation results with the same dataset and execution identifiers. During a revenue incident, the graph helps locate upstream candidates and downstream consumers; reconciliation and execution evidence establish what actually failed.</p>
+<p>Monitor metadata delivery too. Missing events, inconsistent namespaces, and stale edges can produce a convincing but incomplete graph. Avoid embedding credentials, unrestricted row samples, or unnecessary personal data in metadata events.</p>
+</section><section class="chapter" aria-labelledby="9-interview-scenarios"><h2 id="9-interview-scenarios">9. Interview Scenarios</h2><h3 id="the-pipeline-is-green-but-the-dashboard-is-wrong-what-do-you-check">“The pipeline is green, but the dashboard is wrong. What do you check?”</h3>
+<p>Begin with the number the consumer is questioning: its definition, filters, timezone, and freshness. Compare it with the authoritative source at the same cutoff, then follow lineage through the stages. Look for missing inputs, join fan-out, filter losses, duplicate replay, currency semantics, and stale BI caches. A green job tells you execution completed; the comparison tells you whether it produced the intended result.</p>
+<h3 id="yesterdays-order-count-dropped-35-would-you-block-publication">“Yesterday's order count dropped 35%. Would you block publication?”</h3>
+<p>Check source counts and manifests, seasonality, source lag, affected segments, and recent changes. If expected orders are missing and the dataset drives a critical decision, hold the affected candidate. If the source confirms a legitimate reduction, publish with evidence. An anomaly alone is not proof of invalid rows.</p>
+<h3 id="all-rows-pass-validation-how-could-the-data-still-be-bad">“All rows pass validation. How could the data still be bad?”</h3>
+<p>Entire records or partitions may be missing; valid values may be inaccurate; records may be duplicated at the business grain; a join may multiply amounts; or the data may be stale. Add population reconciliation, semantic invariants, uniqueness, and end-to-end timeliness measurements.</p>
+<h3 id="a-schema-change-broke-ten-reports-how-do-you-recover">“A schema change broke ten reports. How do you recover?”</h3>
+<p>Use downstream impact analysis to identify owners and affected consumers. Stop the incompatible release, restore a compatible dataset version if available, and coordinate a corrected or versioned contract. Replay affected windows and validate results. Prevent recurrence with consumer compatibility checks and a publication gate.</p>
+<h3 id="how-would-you-design-quality-checks-for-a-new-orders-pipeline">“How would you design quality checks for a new orders pipeline?”</h3>
+<p>Define grain, consumers, source truth, business rules, and delivery deadline first. Add required IDs, key uniqueness, allowed statuses, timestamp rules, and source reconciliation. Monitor freshness, volume, schema, and segmented distributions. Assign owners and choose which failures block, warn, or quarantine. Retain raw input and make replay idempotent.</p>
+<h3 id="why-are-we-receiving-hundreds-of-quality-alerts">“Why are we receiving hundreds of quality alerts?”</h3>
+<p>Look for one upstream incident causing many downstream failures, unmodeled seasonality, weak sample sizes, and thresholds with no operational effect size. Group related failures, distinguish hard constraints from anomaly warnings, and route actionable incidents. Measure false alerts and detection delay before changing thresholds.</p>
+<h3 id="what-is-your-first-response-to-failed-reconciliation">“What is your first response to failed reconciliation?”</h3>
+<p>Verify the comparison uses the same snapshot, grain, cutoff, filters, and monetary rules. Identify missing and extra keys, duplicates, and value differences by partition. Preserve evidence, hold affected publication where required, repair the cause, and replay safely. Never adjust the expected total merely to clear the alert.</p>
+<h3 id="how-would-you-explain-the-whole-approach-in-one-minute">“How would you explain the whole approach in one minute?”</h3>
+<p>“I define trustworthy data in terms of the consumer's decision and the dataset's grain. I validate critical rules and reconcile with the source before publication, then monitor freshness, volume, schema, and distributions. Every important signal has an owner and response policy. Lineage helps identify impact and trace upstream; reproducible checks and preserved raw data let us repair and replay safely. SLIs and SLOs measure whether consumers actually receive usable data on time.”</p>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>

@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="DuckDB: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>DuckDB: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
+<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-architecture--fundamentals"><span>02</span>1. Architecture &amp; Fundamentals</a></li><li><a href="#2-storage-engine--internals"><span>03</span>2. Storage Engine &amp; Internals</a></li><li><a href="#3-query-processing--optimization"><span>04</span>3. Query Processing &amp; Optimization</a></li><li><a href="#4-sql--analytical-capabilities"><span>05</span>4. SQL &amp; Analytical Capabilities</a></li><li><a href="#5-data-formats--external-storage"><span>06</span>5. Data Formats &amp; External Storage</a></li><li><a href="#6-python--arrow-integration"><span>07</span>6. Python &amp; Arrow Integration</a></li><li><a href="#7-lakehouse--extensions"><span>08</span>7. Lakehouse &amp; Extensions</a></li><li><a href="#8-performance--resource-management"><span>09</span>8. Performance &amp; Resource Management</a></li><li><a href="#9-production--advanced-topics"><span>10</span>9. Production &amp; Advanced Topics</a></li></ol></nav></aside>
+<main id="main"><header class="hero"><h1 id="duckdb-data-engineer-interview-guide">DuckDB: Data Engineer Interview Guide</h1></header><p>Documentation reviewed: 2026-10-27, using the DuckDB 2.0 documentation. Check <code>SELECT version()</code> in the interview or deployment environment: Python APIs, storage compatibility, Iceberg support, and Quack maturity differ across releases.</p>
+<p>Suppose a daily pipeline reads Parquet from object storage, joins it to a small customer table, and produces a report. Running a distributed cluster may cost more time and money than the transformation itself. DuckDB lets the application run analytical SQL directly against those files, using the CPU cores, memory, and temporary disk of one machine. Understanding that boundary explains both its performance and its operational limits.</p>
+<p><strong>A useful interview answer:</strong> “DuckDB is an embedded analytical database with columnar storage and vectorized execution. It runs inside the calling process, parallelizes work across local cores, and can query Parquet without importing it. Its optimizer reduces data movement through pruning, pushdown, and join ordering. It can spill supported intermediate state to local disk, but it does not turn a query into distributed MPP execution.” <a href="https://duckdb.org/docs/2.0/internals/overview">DuckDB internals</a>, <a href="https://duckdb.org/2024/07/09/memory-management">Memory management</a></p>
+<p><strong>Priority:</strong> Explain vectorized execution, storage internals, query optimization, Parquet scans, Python/Arrow integration, and memory limits before memorizing extension options. For shared concepts, review <a href="../foundations/database.html">database internals</a>, <a href="../foundations/sql.html">SQL</a>, and <a href="../foundations/python.html">Python</a>.</p>
+<p>The local SQL examples build on the small <code>events</code> fixture below unless they define their own input. File examples use paths created earlier or explicitly describe a required external dataset. Python examples are independent. Local examples were checked with DuckDB 2.0.0 and PyArrow 26.0.0. Remote storage, catalogs, extensions, and service connections require their own setup and were not executed; illustrative remote paths are placeholders.</p>
+<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<li><a href="#1-architecture--fundamentals">Architecture &amp; Fundamentals</a></li>
+<li><a href="#2-storage-engine--internals">Storage Engine &amp; Internals</a></li>
+<li><a href="#3-query-processing--optimization">Query Processing &amp; Optimization</a></li>
+<li><a href="#4-sql--analytical-capabilities">SQL &amp; Analytical Capabilities</a></li>
+<li><a href="#5-data-formats--external-storage">Data Formats &amp; External Storage</a></li>
+<li><a href="#6-python--arrow-integration">Python &amp; Arrow Integration</a></li>
+<li><a href="#7-lakehouse--extensions">Lakehouse &amp; Extensions</a></li>
+<li><a href="#8-performance--resource-management">Performance &amp; Resource Management</a></li>
+<li><a href="#9-production--advanced-topics">Production &amp; Advanced Topics</a></li>
+</ol>
+</section><section class="chapter" aria-labelledby="1-architecture--fundamentals"><h2 id="1-architecture--fundamentals">1. Architecture &amp; Fundamentals</h2><h3 id="embedded-olap-and-in-process-execution">Embedded OLAP and in-process execution</h3>
+<p>An embedded database is a library loaded by an application. A Python program can create a DuckDB connection and execute SQL without starting a separate database server. In this deployment, calls cross a function boundary rather than a network connection, and the engine shares the application's process and failure domain.</p>
+<p>OLAP queries usually scan many rows, select a subset of columns, join datasets, and aggregate. DuckDB targets that shape of work. Embedding makes notebooks, command-line tools, batch workers, and application analytics convenient, but the application must still control memory, concurrency, credentials, and lifecycle. “Serverless” here does not imply a managed cloud service.</p>
+<pre><code class="language-python">import duckdb
+
+memory = duckdb.connect(&quot;:memory:&quot;)
+persistent = duckdb.connect(&quot;analytics.duckdb&quot;)
+print(persistent.execute(&quot;SELECT version()&quot;).fetchone()[0])
+memory.close()
+persistent.close()
+</code></pre>
+<p>The first connection has no durable database file; the second opens or creates one. In-memory mode can still read files and use temporary disk for supported spilling. Persistence describes the database's lifetime, not whether query processing uses RAM. <a href="https://duckdb.org/docs/2.0/clients/python/dbapi">Python connection API</a>, <a href="https://duckdb.org/docs/2.0/operations_manual/footprint_of_duckdb/files_created_by_duckdb">Files created by DuckDB</a></p>
+<h3 id="columnar-storage-and-vectorized-execution-solve-different-problems">Columnar storage and vectorized execution solve different problems</h3>
+<p>Columnar storage places values from the same column together, reducing reads for narrow projections and exposing patterns for compression. Vectorized execution describes how operators process data after reading it: batches of column values flow through compiled engine code.</p>
+<p>DuckDB's standard vector capacity is <strong>2,048 values</strong>. A <code>DataChunk</code> contains vectors for several columns with a shared row count. Flat vectors store values directly; constant vectors store one repeated value; dictionary vectors use a child vector and selection indices; sequence vectors represent an offset and increment. These representations can avoid copying or expanding values unnecessarily.</p>
+<p>Batch processing amortizes dispatch overhead and improves cache locality. Some operations also use SIMD instructions, but vectorized SQL execution and CPU SIMD are different concepts. A vector may be partially filled, and 2,048 is neither a storage row-group size nor a Python result-batch requirement. <a href="https://duckdb.org/docs/2.0/internals/vector">Execution format</a></p>
+<h3 id="single-node-processing-versus-distributed-mpp">Single-node processing versus distributed MPP</h3>
+<p>DuckDB can use many local cores. Scan tasks, joins, sorts, and aggregations may run in parallel, sharing the machine's resources. Distributed MPP engines instead coordinate workers across machines and exchange data over a network, often through repartitioning or shuffle stages.</p>
+<p>This makes DuckDB attractive when one well-sized machine can finish within the required time. It avoids cluster scheduling and network shuffle overhead, but cannot add another machine's RAM or CPU to a normal embedded query. Reading a petabyte-scale lake does not mean a particular query processes a petabyte: selective partition and row-group pruning may reduce it dramatically. Conversely, a much smaller many-to-many join can create intermediates too large for the available disk and memory.</p>
+<p>In an interview, size the <strong>selected input, intermediate state, output, concurrency, and completion time</strong>. Dataset size alone is a poor engine-selection rule. Quack changes remote access; DuckLake changes shared table storage. Neither automatically distributes one DuckDB query across a cluster. <a href="https://duckdb.org/docs/2.0/connect/concurrency">Concurrency models</a>, <a href="https://duckdb.org/quack/faq">Quack FAQ</a></p>
+<h3 id="duckdb-versus-adjacent-systems">DuckDB versus adjacent systems</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>System</th>
+<th>Typical role</th>
+<th>Decision to explain</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DuckDB</td>
+<td>Embedded batch analytics and SQL over files</td>
+<td>Few deployment components; each ordinary query uses one machine</td>
+</tr>
+<tr>
+<td>SQLite</td>
+<td>Embedded application state and transactional lookups</td>
+<td>Similar embedding model; row-oriented access serves a different workload</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>Shared transactional database with rich server features</td>
+<td>Prefer it for application transactions and many independent clients; offload suitable analytics when scans burden the service</td>
+</tr>
+<tr>
+<td>ClickHouse</td>
+<td>Analytical serving and high-volume ingestion</td>
+<td>Server operations and distributed deployment support a different concurrency and availability requirement</td>
+</tr>
+<tr>
+<td>Spark</td>
+<td>Distributed ETL and large-scale processing</td>
+<td>Cluster compute, shuffle, scheduling, and recovery can justify their overhead when one machine is insufficient</td>
+</tr>
+</tbody>
+</table></div>
+<p>These are workload choices, not universal speed rankings. Compare the actual SQL, storage layout, hardware, cold and warm reads, correctness requirements, and concurrent load. Continue with the <a href="clickhouse.html">ClickHouse</a> and <a href="../processing/spark.html">Spark</a> guides for their execution and operational models.</p>
+</section><section class="chapter" aria-labelledby="2-storage-engine--internals"><h2 id="2-storage-engine--internals">2. Storage Engine &amp; Internals</h2><h3 id="row-groups-column-segments-and-blocks">Row groups, column segments, and blocks</h3>
+<p>Keep three units separate when explaining native DuckDB storage:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Unit</th>
+<th>Purpose</th>
+<th>Relevant default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Execution vector</td>
+<td>Batch of values processed by operators</td>
+<td>2,048 values</td>
+</tr>
+<tr>
+<td>Row group</td>
+<td>Horizontal range of table rows, with separate column storage</td>
+<td>122,880 rows</td>
+</tr>
+<tr>
+<td>Storage block</td>
+<td>Physical allocation unit in the database file</td>
+<td>256 KiB; configurable for new files</td>
+</tr>
+</tbody>
+</table></div>
+<p>A row group contains the same row range across columns. Each column is represented through segments and associated metadata; blocks provide the physical space. A row group is not one block: row width, compression, and variable-length data affect its footprint. Row groups also provide scan work that can be assigned to local threads. <a href="https://duckdb.org/docs/2.0/internals/storage">Storage format</a>, <a href="https://duckdb.org/docs/2.0/sql/statements/attach">ATTACH storage options</a></p>
+<p>The native format is columnar but is <strong>not a Parquet container</strong>. A <code>.duckdb</code> file also stores database metadata and database-specific structures. Reading an external Parquet file uses its own metadata and encoding; importing it creates native table storage.</p>
+<h3 id="compression-and-encoding">Compression and encoding</h3>
+<p>DuckDB chooses compression suited to the column's values. Constant encoding helps when a segment repeats one value. Run-length encoding represents repeated runs; dictionary encoding replaces repeated values with references. Bit packing reduces the bits used for small integer ranges, and frame-of-reference encoding represents values relative to a base. String and floating-point codecs address their own data patterns.</p>
+<p>Compression saves I/O, and lightweight decoding keeps the CPU cost manageable. Sorting by a useful column can improve both compression and pruning, although the sort itself costs time and temporary space. Native persistent storage is compressed by default; in-memory compression requires an explicit compressed attachment. The available codecs depend on storage version. <a href="https://duckdb.org/2022/10/28/lightweight-compression">Lightweight compression</a>, <a href="https://duckdb.org/docs/2.0/internals/storage">Storage compression</a></p>
+<h3 id="zone-maps-proving-that-data-cannot-match">Zone maps: proving that data cannot match</h3>
+<p>Zone maps hold summaries such as minimum and maximum values. If one row group has <code>event_time</code> between January 1 and January 3, a predicate requesting January 10 cannot match it. DuckDB can skip that group without checking every row. If the range overlaps, the engine still evaluates the predicate on candidate data; min/max metadata does not prove that a value exists.</p>
+<p>Ordered timestamps usually produce narrower, more useful ranges than timestamps randomly mixed throughout the table. This explains why the same selective predicate can perform differently on two copies of the same logical dataset. DuckDB creates zone maps automatically. ART indexes serve another purpose, such as selective lookups and constraint enforcement; adding an index to every analytical column is rarely a sensible first optimization. <a href="https://duckdb.org/docs/2.0/guides/performance/indexing">Indexing and ordering</a></p>
+<h3 id="mvcc-transactions-wal-and-checkpoints">MVCC, transactions, WAL, and checkpoints</h3>
+<p>Multi-version concurrency control lets a transaction read a consistent snapshot while other transactions make changes. Uncommitted changes remain isolated. DuckDB guarantees <strong>snapshot isolation</strong>, described as repeatable reads in its transaction documentation; do not claim that all possible serializable schedules or cross-row business invariants are enforced automatically. <a href="https://duckdb.org/docs/2.0/sql/statements/transactions">Transaction management</a></p>
+<p>For persistent databases, the write-ahead log records recoverable changes. A checkpoint incorporates logged state into the database file. After a crash, opening the database with its WAL allows recovery by replay. A checkpoint does not create an independent backup, and deleting a WAL after a crash can discard committed data needed for recovery. <a href="https://duckdb.org/docs/2.0/sql/statements/checkpoint">CHECKPOINT</a>, <a href="https://duckdb.org/docs/2.0/guides/troubleshooting/crashes">Crash recovery</a></p>
+<pre><code class="language-sql">CREATE TABLE events (
+    event_id BIGINT PRIMARY KEY,
+    customer_id BIGINT,
+    country VARCHAR,
+    event_time TIMESTAMP,
+    amount DECIMAL(12, 2)
+);
+
+INSERT INTO events VALUES
+    (1, 101, 'US', '2026-01-01 09:00:00', 10.00),
+    (2, 101, 'US', '2026-01-02 10:00:00', 25.00),
+    (3, 102, 'GB', '2026-01-02 11:00:00', 15.00),
+    (4, 103, 'US', '2026-01-03 08:00:00', 40.00),
+    (5, 102, 'GB', '2026-01-03 12:00:00', 20.00),
+    (6, 101, 'US', '2026-01-03 13:00:00', 5.00);
+
+BEGIN TRANSACTION;
+UPDATE events SET amount = 99.00 WHERE event_id = 1;
+ROLLBACK;
+
+SELECT amount FROM events WHERE event_id = 1;
+</code></pre>
+<p>The result remains <code>10.00</code>. Use explicit transactions when several statements must succeed together. The guarantees of a native transaction do not automatically cover a remote database plus output files plus orchestration metadata.</p>
+<h3 id="concurrency-inside-the-embedding-process">Concurrency inside the embedding process</h3>
+<p>One read-write process can run concurrent transactions through separate connections. DuckDB uses optimistic conflict detection: writers that update or delete the same rows can conflict. Appends do not conflict at the row-update level, although constraints such as a duplicate primary key can still reject them. Schema changes can also conflict with concurrent work.</p>
+<p>Retry a failed transaction as a unit, with a bounded policy, after considering whether its inputs and external effects can safely repeat. Different Python threads should use their own connection/cursor handles rather than concurrently executing on one shared handle. Multiple application processes opening the same native file for writes are a separate problem, covered in section 9. <a href="https://duckdb.org/docs/2.0/connect/concurrency">Concurrency</a>, <a href="https://duckdb.org/docs/2.0/guides/python/multiple_threads">Multiple Python threads</a></p>
+<h3 id="buffer-management-and-temporary-state">Buffer management and temporary state</h3>
+<p>The buffer manager keeps useful database pages in memory and evicts them when other work needs space. Clean cached pages already exist in the database file, so eviction need not write another copy. Query intermediates are different: supported joins, sorts, and aggregations may need temporary files so that their state can be reloaded later.</p>
+<p>This distinction explains why scanning data larger than RAM can be cheap while grouping it into almost as many distinct groups as input rows can be expensive. The scan streams chunks; the aggregation must retain substantial state. <code>memory_limit</code> governs buffer-managed memory, not the entire host process. Section 8 connects that limit to Python objects, result materialization, and out-of-memory failures. <a href="https://duckdb.org/2024/07/09/memory-management">Memory management</a></p>
+</section><section class="chapter" aria-labelledby="3-query-processing--optimization"><h2 id="3-query-processing--optimization">3. Query Processing &amp; Optimization</h2><h3 id="from-sql-to-logical-and-physical-plans">From SQL to logical and physical plans</h3>
+<p>The parser recognizes SQL structure. The binder resolves tables, columns, functions, and types. A logical plan describes operations such as filtering, joining, and grouping. Optimization rewrites that plan; the physical plan selects concrete operators that execute it.</p>
+<p>For example, “join orders to customers” is a logical requirement. Building a hash table on filtered customers and probing it with orders is one physical strategy. The final plan can differ from the order in which the SQL is written, while preserving SQL semantics. <a href="https://duckdb.org/docs/2.0/internals/overview">Internals overview</a></p>
+<h3 id="vectorized-pipelines-and-blocking-operators">Vectorized pipelines and blocking operators</h3>
+<p>A pipeline passes chunks from a source through operators to a sink. A scan, filter, and projection can process a chunk and move it onward without materializing the whole dataset. Independent pieces of scan work, often called morsels, let multiple threads do useful local work.</p>
+<p>A hash join's build phase must prepare state before probing. Grouping and sorting also introduce boundaries where state must accumulate or be finalized before the next stage can consume results. These are reasons why a query that returns ten rows may still need substantial memory. A <code>LIMIT</code> after a large aggregation does not necessarily avoid building the aggregation state. <a href="https://duckdb.org/docs/2.0/internals/overview">Execution model</a>, <a href="https://github.com/duckdb/duckdb/blob/main/src/include/duckdb/parallel/meta_pipeline.hpp">Pipeline dependencies in the implementation</a></p>
+<h3 id="cost-based-optimization-and-cardinality-estimation">Cost-based optimization and cardinality estimation</h3>
+<p>The optimizer uses statistics to estimate how many rows operators produce and what alternative join orders may cost. Filtering a dimension first can shrink downstream joins; building a hash table on a smaller input can reduce memory. Estimates can still be wrong when columns are correlated, distributions are skewed, or statistics are missing or stale.</p>
+<p>Run <code>ANALYZE events;</code> when refreshing native table statistics is relevant, especially after significant data changes. It does not create a detailed multi-column model of every distribution or rewrite external files. Check estimated and actual cardinalities at the first operator where they diverge. Do not disable join ordering as a general tuning step. <a href="https://duckdb.org/docs/2.0/guides/performance/join_operations">Join optimization</a>, <a href="https://duckdb.org/docs/2.0/sql/statements/analyze">ANALYZE</a></p>
+<h3 id="predicate-pushdown-and-projection-pruning">Predicate pushdown and projection pruning</h3>
+<p>Predicate pushdown moves filters toward scans so fewer rows enter expensive work. Projection pruning removes columns that no later operator needs, including wide payloads that would otherwise enlarge join state. Columns used in predicates and joins remain necessary even when absent from the final output.</p>
+<p>For Parquet, these optimizations reach the reader: required column chunks can be selected, and statistics can eliminate row groups. Pushdown and pruning are related but different: a pushed filter may still match every row group's min/max range. An opaque Python UDF or an expression the reader cannot translate can limit scan-level filtering.</p>
+<pre><code class="language-sql">EXPLAIN
+SELECT customer_id, sum(amount) AS revenue
+FROM events
+WHERE event_time &gt;= TIMESTAMP '2026-01-02 00:00:00'
+GROUP BY customer_id;
+</code></pre>
+<p>Look for the timestamp filter near the scan and the necessary projected columns. Exact plan labels depend on the version and data. Filter propagation across equality joins and Top-N optimization can further reduce work. <a href="https://duckdb.org/2024/11/14/optimizers">Optimizer examples</a></p>
+<h3 id="join-algorithms-join-order-and-aggregation">Join algorithms, join order, and aggregation</h3>
+<p>Hash joins commonly handle equality predicates: build hash state from one input, then probe it with the other. The build footprint depends on retained columns, key representation, and row count, not just source-file bytes. For larger-than-memory hash joins, partitioning permits subsets to be processed while others remain on disk. <a href="https://vldb.org/pvldb/vol18/p2748-kuiper.pdf">External hash join design</a></p>
+<p>Other conditions need other strategies. Range predicates can use merge-oriented or specialized inequality joins; tiny inputs may favor nested loops. ASOF joins express nearest-match semantics directly. The SQL predicate and input cardinalities determine eligible algorithms; inspect the plan instead of assuming every join is a hash join. <a href="https://duckdb.org/2023/09/15/asof-joins-fuzzy-temporal-lookups">ASOF join implementation</a>, <a href="https://duckdb.org/2022/05/27/iejoin">Range joins</a></p>
+<p>Parallel grouped aggregation uses local pre-aggregation and partitioned combination. Grouping by country has little state; grouping by a nearly unique identifier can be much larger. Exact distinct counts and large list aggregates can also dominate memory. Pre-aggregate before a join only when the business grain and required columns make the rewrite equivalent. For example, averaging per-partition averages is wrong unless weighted by the corresponding counts. <a href="https://duckdb.org/2024/03/29/external-aggregation">External aggregation</a></p>
+<h3 id="explain-explain-analyze-and-profiling">EXPLAIN, EXPLAIN ANALYZE, and profiling</h3>
+<p><code>EXPLAIN</code> shows a plan and estimates without running the query. <code>EXPLAIN ANALYZE</code> runs it and reports observed rows and operator timings. On a data-changing statement, analyzing it can change data; use a safe environment. Parallel operator timings can overlap, so adding them does not reliably reproduce end-to-end latency. <a href="https://duckdb.org/docs/2.0/sql/statements/profiling">Query profiling</a></p>
+<pre><code class="language-sql">EXPLAIN ANALYZE
+SELECT country, sum(amount) AS revenue
+FROM events
+WHERE event_time &gt;= TIMESTAMP '2026-01-02 00:00:00'
+GROUP BY country;
+</code></pre>
+<p>For deeper inspection, enable a JSON profile around the target query:</p>
+<pre><code class="language-sql">SET enable_profiling = 'json';
+SET profiling_output = 'duckdb-profile.json';
+
+SELECT country, sum(amount) AS revenue
+FROM events
+GROUP BY country;
+
+PRAGMA disable_profiling;
+</code></pre>
+<p>Read scan volume, intermediate cardinalities, operator time, and the memory/temp-storage metrics exposed by that version. Profile the same input snapshot and consume the full result when comparing runs. Separate cold remote reads from warm cached runs. <a href="https://duckdb.org/docs/2.0/dev/profiling">Profiling guide</a></p>
+<p><strong>Interview question: A query became slower after the data doubled. What do you check?</strong></p>
+<p>First establish whether bytes scanned, join output, or group count grew. Then compare plans and estimates, inspect pruning, and check whether intermediate state crossed the memory threshold and began spilling. Doubling source data need not double runtime when the plan or memory regime changes.</p>
+</section><section class="chapter" aria-labelledby="4-sql--analytical-capabilities"><h2 id="4-sql--analytical-capabilities">4. SQL &amp; Analytical Capabilities</h2><h3 id="windows-aggregations-ctes-and-qualify">Windows, aggregations, CTEs, and QUALIFY</h3>
+<p>An aggregation changes the row grain; a window function computes over related rows while retaining them. Specify the window frame and a deterministic order when the distinction matters. The following running sum uses a row frame and breaks timestamp ties with <code>event_id</code>:</p>
+<pre><code class="language-sql">SELECT event_id, customer_id, amount,
+       sum(amount) OVER (
+           PARTITION BY customer_id
+           ORDER BY event_time, event_id
+           ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+       ) AS running_amount
+FROM events
+ORDER BY customer_id, event_time, event_id;
+</code></pre>
+<p>Customer 101's running amounts are <code>10.00</code>, <code>35.00</code>, and <code>40.00</code>. <code>QUALIFY</code> filters after window evaluation, allowing a latest-record query without another nesting level:</p>
+<pre><code class="language-sql">SELECT *
+FROM events
+QUALIFY row_number() OVER (
+    PARTITION BY customer_id
+    ORDER BY event_time DESC, event_id DESC
+) = 1
+ORDER BY customer_id;
+</code></pre>
+<p><code>WHERE</code> filters input rows, <code>HAVING</code> filters groups, and <code>QUALIFY</code> filters window results. They cannot be interchanged freely. <a href="https://duckdb.org/docs/2.0/sql/functions/window_functions">Window functions</a>, <a href="https://duckdb.org/docs/2.0/sql/query_syntax/qualify">QUALIFY</a></p>
+<p>CTEs name intermediate logic, including recursive queries. DuckDB generally materializes CTEs but can inline eligible ones. <code>AS MATERIALIZED</code> and <code>AS NOT MATERIALIZED</code> influence this choice; neither is a universal optimization. Reusing an expensive result can justify materialization, while materializing a large result can add work or constrain rewrites. Inspect the resulting plan. <a href="https://duckdb.org/docs/2.0/sql/query_syntax/with">WITH and materialization</a></p>
+<h3 id="asof-join-positional-join-and-lateral-join">ASOF JOIN, POSITIONAL JOIN, and LATERAL JOIN</h3>
+<p>ASOF answers “which known value applied at this time?” With <code>&gt;=</code>, each trade matches the latest eligible earlier or equal price for its symbol. A left ASOF join preserves trades without an eligible price:</p>
+<pre><code class="language-sql">WITH trades(symbol, trade_time) AS (
+    VALUES ('ABC', TIMESTAMP '2026-01-01 10:05:00'),
+           ('XYZ', TIMESTAMP '2026-01-01 10:05:00')
+), prices(symbol, price_time, price) AS (
+    VALUES ('ABC', TIMESTAMP '2026-01-01 10:00:00', 100),
+           ('ABC', TIMESTAMP '2026-01-01 10:04:00', 105)
+)
+SELECT t.symbol, t.trade_time, p.price
+FROM trades t
+ASOF LEFT JOIN prices p
+  ON t.symbol = p.symbol AND t.trade_time &gt;= p.price_time
+ORDER BY t.symbol;
+</code></pre>
+<p>The prices are <code>105</code> and <code>NULL</code>. ASOF returns at most one right-side match per left row. If the reference data has duplicate symbol/timestamp keys, establish the business tie-breaking rule before joining.</p>
+<p>A <code>POSITIONAL JOIN</code> pairs the first row with the first row, then the second with the second. It is full outer: unmatched trailing rows receive <code>NULL</code>. Use it only when position is a real input contract, such as aligned arrays. Equal row counts do not prove alignment, and a filter or reorder can silently invalidate the relationship.</p>
+<pre><code class="language-sql">SELECT *
+FROM (VALUES (10), (20), (30)) AS a(x)
+POSITIONAL JOIN (VALUES ('a'), ('b')) AS b(label);
+</code></pre>
+<p><code>LATERAL</code> lets a right-side subquery refer to preceding input rows and emit zero, one, or many rows for each. DuckDB can detect many lateral uses automatically. The syntax expresses correlation; the optimizer may transform execution rather than literally run an interpreter loop. <a href="https://duckdb.org/docs/2.0/sql/query_syntax/from">Join syntax and semantics</a></p>
+<pre><code class="language-sql">SELECT e.event_id, u.adjusted_amount
+FROM events e,
+LATERAL (
+    SELECT e.amount * multiplier AS adjusted_amount
+    FROM range(1, 3) t(multiplier)
+) u
+WHERE e.event_id = 1
+ORDER BY u.adjusted_amount;
+</code></pre>
+<h3 id="pivot-and-unpivot">PIVOT and UNPIVOT</h3>
+<p><code>PIVOT</code> turns category values into columns and aggregates within the chosen row grain:</p>
+<pre><code class="language-sql">PIVOT events
+ON country IN ('GB', 'US')
+USING sum(amount)
+GROUP BY customer_id
+ORDER BY customer_id;
+</code></pre>
+<p>Customer 101 has <code>US = 40.00</code>; customer 102 has <code>GB = 35.00</code>. Explicit categories stabilize the output schema. Dynamic pivots can add columns when new categories arrive, which matters to downstream contracts. <a href="https://duckdb.org/docs/2.0/sql/statements/pivot">PIVOT</a></p>
+<p><code>UNPIVOT</code> turns columns into name/value rows:</p>
+<pre><code class="language-sql">WITH monthly(customer_id, jan, feb) AS (
+    VALUES (101, 10, 20), (102, 30, 40)
+)
+UNPIVOT monthly
+ON jan, feb
+INTO NAME month VALUE amount;
+</code></pre>
+<p>It reshapes a wide dataset for analysis. It cannot reconstruct individual source rows lost through a pivot's aggregation. Check null handling and compatible value types when reshaping production data. <a href="https://duckdb.org/docs/2.0/sql/statements/unpivot">UNPIVOT</a></p>
+<h3 id="list-struct-map-and-unnest">LIST, STRUCT, MAP, and UNNEST</h3>
+<p>Nested types preserve structure without converting every operation to text parsing. A <code>LIST</code> contains ordered elements of one type, a <code>STRUCT</code> has a fixed set of named typed fields, and a <code>MAP</code> holds key/value entries with unique keys and consistent key/value types. These distinctions matter when choosing a schema for semi-structured input. <a href="https://duckdb.org/docs/2.0/sql/data_types/overview">Nested types</a></p>
+<pre><code class="language-sql">SELECT [10, 20, 30][1] AS first_value,
+       {'city': 'Kyiv', 'active': true}.city AS city,
+       map(['source'], ['web'])['source'] AS source;
+
+SELECT customer_id, unnest(tags) AS tag
+FROM (VALUES (101, ['new', 'paid']), (102, []::VARCHAR[]))
+     AS t(customer_id, tags);
+</code></pre>
+<p>The first query returns <code>10</code>, <code>Kyiv</code>, and <code>web</code>. The second emits two rows for customer 101 and none for customer 102. Empty and null lists unnest to zero rows. Multiple list unnests in the same <code>SELECT</code> align side by side and pad shorter lists with nulls; they do not create a Cartesian product. A struct unnest expands fields into columns. Losing parent rows with empty lists is a common correctness trap. <a href="https://duckdb.org/docs/2.0/sql/query_syntax/unnest">UNNEST</a></p>
+<h3 id="json-functions-and-sql-macros">JSON functions and SQL macros</h3>
+<p>DuckDB can read JSON documents into typed columns or operate on the <code>JSON</code> type. Use extraction functions for individual fields and <code>from_json</code>/<code>json_transform</code> when a known nested schema should be decoded in bulk. JSON arrays use zero-based indexing, while SQL lists and arrays use one-based indexing. <a href="https://duckdb.org/docs/2.0/data/json/overview">JSON overview</a>, <a href="https://duckdb.org/docs/2.0/data/json/json_functions">JSON functions</a></p>
+<pre><code class="language-sql">SELECT json_extract_string('{&quot;customer&quot;:{&quot;id&quot;:&quot;101&quot;}}', '$.customer.id')
+       AS customer_id;
+
+CREATE MACRO cents_to_amount(cents) AS
+    CAST(cents AS DECIMAL(18, 2)) / 100;
+
+SELECT cents_to_amount(1250) AS amount;
+</code></pre>
+<p>A SQL macro expands reusable SQL into the calling query, keeping the expression available to the optimizer. It is not a Python callback invoked for each row. For financial work, explicitly choose the final decimal type and rounding policy; division can change expression types, and a convenient conversion example is not a complete currency model. <a href="https://duckdb.org/docs/2.0/sql/statements/create_macro">CREATE MACRO</a></p>
+</section><section class="chapter" aria-labelledby="5-data-formats--external-storage"><h2 id="5-data-formats--external-storage">5. Data Formats &amp; External Storage</h2><h3 id="direct-file-queries-parquet-csv-json-and-arrow">Direct file queries: Parquet, CSV, JSON, and Arrow</h3>
+<p>External file queries need no <code>CREATE TABLE</code> import step. A view over files stores a query definition, not a durable copy of their contents. Materializing a native table can pay off for repeated joins and reuse, but duplicates data and creates another refresh responsibility.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Format/interface</th>
+<th>Main advantage</th>
+<th>Cost or correctness issue</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Parquet</td>
+<td>Typed columnar storage with row-group metadata</td>
+<td>Layout, statistics, compression, and file count affect scans</td>
+</tr>
+<tr>
+<td>CSV</td>
+<td>Broad compatibility</td>
+<td>Text parsing, weak type information, and schema inference</td>
+</tr>
+<tr>
+<td>JSON</td>
+<td>Flexible nested interchange</td>
+<td>Parsing cost and changes in inferred structure/types</td>
+</tr>
+<tr>
+<td>Arrow</td>
+<td>Typed columnar interchange in memory</td>
+<td>Producer lifetime, conversion rules, and result materialization</td>
+</tr>
+</tbody>
+</table></div>
+<pre><code class="language-sql">COPY (
+    SELECT * FROM events ORDER BY event_time, event_id
+) TO 'events.parquet' (
+    FORMAT PARQUET, COMPRESSION ZSTD, ROW_GROUP_SIZE 122880
+);
+
+SELECT customer_id, sum(amount) AS revenue
+FROM read_parquet('events.parquet')
+GROUP BY customer_id;
+</code></pre>
+<p>The small fixture produces only a tiny file; the configured row-group size becomes relevant with more rows. DuckDB also supports glob patterns, explicit lists of files, and schema combination through <code>union_by_name = true</code>. Missing columns then become nulls; that convenience does not validate a schema contract. <a href="https://duckdb.org/docs/2.0/data/parquet/overview">Parquet reader/writer</a>, <a href="https://duckdb.org/docs/2.0/data/multiple_files/combining_schemas">Combining file schemas</a></p>
+<p>For production CSV and JSON feeds, specify expected types and parsing rules rather than trusting a sample to represent every file. A late string in an inferred numeric column can fail a pipeline or change its schema. Validate malformed records and required fields explicitly. <a href="https://duckdb.org/docs/2.0/data/csv/auto_detection">CSV auto-detection</a>, <a href="https://duckdb.org/docs/2.0/data/json/loading_json">Loading JSON</a></p>
+<h3 id="how-a-selective-parquet-scan-avoids-work">How a selective Parquet scan avoids work</h3>
+<p>Consider this query against an external dataset with Hive-style date folders:</p>
+<pre><code class="language-sql">SELECT customer_id, sum(amount) AS revenue
+FROM read_parquet('lake/event_date=*/*.parquet', hive_partitioning = true)
+WHERE event_date = DATE '2026-01-03'
+  AND event_time &gt;= TIMESTAMP '2026-01-03 12:00:00'
+GROUP BY customer_id;
+</code></pre>
+<p>The stages eliminate different costs:</p>
+<ol>
+<li><strong>Partition pruning</strong> uses <code>event_date=2026-01-03</code> in the path to exclude unrelated files.</li>
+<li><strong>Projection pruning</strong> selects columns required by the filter and aggregation.</li>
+<li><strong>Row-group pruning</strong> uses Parquet statistics to skip groups whose timestamp range cannot match.</li>
+<li><strong>Row filtering</strong> tests candidate values that remain, before later operators process them.</li>
+</ol>
+<p>Metadata and file-discovery requests may still be necessary. Missing or broad statistics reduce pruning, and one giant row group limits scan parallelism. Filtering on a partition column explicitly is often clearer than relying on the optimizer to derive a partition predicate from another timestamp expression. <a href="https://duckdb.org/docs/2.0/data/partitioning/hive_partitioning">Hive partitioning</a>, <a href="https://duckdb.org/docs/2.0/data/parquet/overview">Parquet partial reads</a></p>
+<p>Inspect the actual layout rather than guessing:</p>
+<pre><code class="language-sql">SELECT row_group_id, row_group_num_rows, path_in_schema,
+       stats_min_value, stats_max_value, compression
+FROM parquet_metadata('events.parquet');
+</code></pre>
+<p>For a larger dataset, compare the same filter on sorted and shuffled data. Sorting can tighten ranges; selecting only a few rows does not by itself prove that the reader skipped bytes. <a href="https://duckdb.org/docs/2.0/data/parquet/metadata">Parquet metadata</a></p>
+<h3 id="hive-partitioning-and-partitioned-writes">Hive partitioning and partitioned writes</h3>
+<p>Hive partitioning encodes values in folders such as <code>event_date=2026-01-03/</code>. DuckDB can expose those values as columns and use them during file selection. Write a local example with:</p>
+<pre><code class="language-sql">COPY (
+    SELECT *, CAST(event_time AS DATE) AS event_date
+    FROM events
+) TO 'events_partitioned' (FORMAT PARQUET, PARTITION_BY (event_date));
+</code></pre>
+<p>Choose a partition column that queries filter and that produces reasonably sized partitions. Partitioning by a nearly unique identifier creates excessive folders and small files. Adding a partition level also does not guarantee good ordering inside each file. Repeated writes need a deliberate overwrite/append/publication policy; do not assume a directory write is an atomic table update. <a href="https://duckdb.org/docs/2.0/data/partitioning/partitioned_writes">Partitioned writes</a></p>
+<h3 id="s3-gcs-azure-blob-and-authentication">S3, GCS, Azure Blob, and authentication</h3>
+<p><code>httpfs</code> provides HTTP and S3-compatible access. S3 authentication can use the <code>aws</code> extension's credential chain, letting a workload use its configured role or short-lived credentials without embedding keys in SQL. The following is illustrative setup for an already authorized S3 environment; it does not provision access:</p>
+<pre><code class="language-sql">INSTALL httpfs;
+LOAD httpfs;
+INSTALL aws;
+LOAD aws;
+
+CREATE SECRET lake_read (
+    TYPE s3,
+    PROVIDER credential_chain,
+    REGION 'eu-west-1',
+    SCOPE 's3://example-bucket/interview/'
+);
+
+SELECT count(*)
+FROM read_parquet('s3://example-bucket/interview/*.parquet');
+</code></pre>
+<p>Secret scope chooses which credential configuration applies to a path. It does not grant or restrict IAM permissions by itself; the underlying identity must have appropriate storage permissions. <a href="https://duckdb.org/docs/2.0/core_extensions/httpfs/s3api">S3 authentication</a>, <a href="https://duckdb.org/docs/2.0/core_extensions/aws">AWS extension</a></p>
+<p>GCS can be queried through <code>httpfs</code> using its interoperability/HMAC credentials and <code>gs://</code> paths; do not assume an arbitrary Google OAuth token is interchangeable with an HMAC secret. Azure Blob/ADLS uses the <code>azure</code> extension and supports providers such as credential-chain authentication, including managed identity configurations. Use each provider's documented path scheme and authentication flow. <a href="https://duckdb.org/docs/2.0/guides/network_cloud_storage/gcs_import">GCS import</a>, <a href="https://duckdb.org/docs/2.0/core_extensions/azure">Azure extension</a></p>
+<h3 id="remote-io-range-requests-and-caching">Remote I/O, range requests, and caching</h3>
+<p>For remote Parquet, DuckDB can fetch metadata and issue HTTP range requests for needed file regions. This can avoid downloading entire files, provided the endpoint supports the necessary access. CSV generally requires much more sequential reading because it lacks Parquet's typed column chunks and row-group statistics. <a href="https://duckdb.org/docs/2.0/core_extensions/httpfs/https">HTTP partial reads</a></p>
+<p>DuckDB 2.0 adds asynchronous I/O for supported scans, including Parquet and native storage. Worker threads process available data while I/O requests run through a separate pool. <code>threads</code> and <code>async_threads</code> control different pools. More in-flight work can hide latency but increases request pressure and buffering needs; it cannot repair poor pruning or a bandwidth limit. <a href="https://duckdb.org/docs/2.0/data/io">I/O model</a></p>
+<p>Caching includes several different resources: OS pages, native database buffers, remote file data, HTTP metadata, and reusable connections. Current DuckDB enables an external file cache; cache behavior and available settings are version-dependent. A fast repeated query may be measuring cache reuse rather than object-storage throughput. Compare cold and warm runs and record request counts and transferred bytes. <a href="https://duckdb.org/docs/2.0/configuration/overview">Cache configuration</a></p>
+</section><section class="chapter" aria-labelledby="6-python--arrow-integration"><h2 id="6-python--arrow-integration">6. Python &amp; Arrow Integration</h2><h3 id="keep-computation-in-the-engine-and-choose-the-output-boundary">Keep computation in the engine and choose the output boundary</h3>
+<p>DuckDB can scan pandas DataFrames and Arrow objects through Python integration. Explicit registration gives a SQL name to an object without importing it into a persistent table. Python replacement scans can also resolve an in-scope variable by name, which is convenient interactively but creates a less visible dependency than registration.</p>
+<p>The relational API builds query expressions lazily; fetching, exporting, or writing a result triggers execution. Keep filters, joins, and aggregation in SQL when they can reduce data before it crosses into Python. Fetching a large input into Python only to discard most of it adds allocations and work. <a href="https://duckdb.org/docs/2.0/guides/python/sql_on_pandas">SQL on pandas</a>, <a href="https://duckdb.org/docs/2.0/clients/python/relational_api">Relational API</a></p>
+<h3 id="arrow-input-and-bounded-output-batches">Arrow input and bounded output batches</h3>
+<p>Arrow provides typed columnar buffers and an interchange interface that can avoid row-by-row Python object conversion. DuckDB can scan supported Arrow inputs with little copying, but <strong>zero-copy end to end is not a general guarantee</strong>. Type conversion, expression evaluation, joins, and output construction may allocate new buffers. Arrow is an in-memory representation; Parquet is a storage format. <a href="https://duckdb.org/docs/2.0/guides/python/sql_on_arrow">SQL on Arrow</a>, <a href="https://duckdb.org/docs/2.0/clients/python/conversion">Python conversions</a></p>
+<p>This independent example requires <code>duckdb</code> and <code>pyarrow</code>:</p>
+<pre><code class="language-python">import duckdb
+import pyarrow as pa
+
+source = pa.table({
+    &quot;customer_id&quot;: [101, 101, 102],
+    &quot;amount_cents&quot;: [100, 250, 80],
+})
+
+with duckdb.connect() as con:
+    con.register(&quot;arrow_events&quot;, source)
+    reader = con.sql(
+        &quot;&quot;&quot;
+        SELECT customer_id, sum(amount_cents) AS revenue_cents
+        FROM arrow_events
+        WHERE amount_cents &gt;= ?
+        GROUP BY customer_id
+        ORDER BY customer_id
+        &quot;&quot;&quot;,
+        params=[100],
+    ).to_arrow_reader(1024)
+
+    rows = []
+    for batch in reader:
+        rows.extend(batch.to_pylist())
+
+    assert rows == [{&quot;customer_id&quot;: 101, &quot;revenue_cents&quot;: 350}]
+</code></pre>
+<p>The tiny example collects rows only to assert the answer. A large pipeline should send each batch to its consumer rather than retain them all. Keep the connection and registered input alive until the reader is consumed, and consume or close the reader before reusing its connection for another operation. Batch iteration bounds the output handed to Python; it does not remove an upstream sort or aggregation's state requirements. <a href="https://duckdb.org/docs/2.0/guides/python/export_arrow">Arrow export</a>, <a href="https://duckdb.org/docs/2.0/clients/python/reference">Python API reference</a></p>
+<h3 id="materialization-types-udfs-and-threads">Materialization, types, UDFs, and threads</h3>
+<p><code>fetchall()</code> creates Python row objects. <code>.df()</code>/<code>.to_df()</code> materializes a pandas DataFrame, and <code>.to_arrow_table()</code> materializes an Arrow table. A batch reader can avoid retaining the complete output, while <code>COPY ... TO</code> can avoid bringing output into Python at all. Choose the interface according to the consumer, not just convenience. <a href="https://duckdb.org/docs/2.0/clients/python/conversion">Python conversion methods</a></p>
+<p>Check nullability, decimal precision, timestamp units, timezone meaning, and nested type mappings across the boundary. A Python integer, pandas nullable integer, and SQL <code>BIGINT</code> have different constraints. A conversion that works on a small sample may fail on an out-of-range value. <a href="https://duckdb.org/docs/2.0/clients/python/conversion">Python type conversion</a></p>
+<p>Prefer built-in SQL expressions when available. A scalar Python UDF can reintroduce per-value interpreter overhead; an Arrow UDF can work in batches but still needs correct null and exception behavior. DuckDB's native query execution can use local threads, but this does not make Python callbacks automatically parallel or remove Python runtime constraints. Use separate connection handles for concurrent queries and budget engine threads across the host process. <a href="https://duckdb.org/docs/2.0/clients/python/function">Python UDFs</a>, <a href="https://duckdb.org/docs/2.0/guides/python/multiple_threads">Threading</a></p>
+<p><strong>Interview question: The SQL finishes, then the notebook dies. Why?</strong></p>
+<p>The result may fit inside engine-managed memory while conversion creates a much larger Python object graph or DataFrame. Inspect the fetch step, output cardinality, types, process RSS, and retained notebook variables. Reduce output in SQL or consume batches; increasing <code>memory_limit</code> can make less headroom available to Python.</p>
+</section><section class="chapter" aria-labelledby="7-lakehouse--extensions"><h2 id="7-lakehouse--extensions">7. Lakehouse &amp; Extensions</h2><h3 id="file-formats-table-formats-and-catalogs">File formats, table formats, and catalogs</h3>
+<p>Parquet describes files. A lakehouse table format additionally describes which files constitute a table snapshot, how changes become visible, and how schema and deletion metadata are interpreted. A catalog helps discover tables and coordinate metadata access. Querying a glob of Parquet files does not supply those table-level guarantees.</p>
+<p>DuckDB can act as a lakehouse query and transformation engine: read a snapshot, join and transform its rows, then write through the supported table integration. The catalog and object store remain separate dependencies with their own permissions and failure modes. See the <a href="iceberg.html">Iceberg guide</a> for format fundamentals. <a href="https://duckdb.org/docs/2.0/lakehouse_formats">DuckDB lakehouse formats</a></p>
+<h3 id="apache-iceberg-and-rest-catalogs">Apache Iceberg and REST catalogs</h3>
+<p>The <code>iceberg</code> extension supports direct reads from table metadata and catalog-managed access. A direct <code>iceberg_scan(...)</code> does not provide the same write path as attaching a REST catalog. Current documentation supports writes through an attached REST catalog, while direct storage scans are read-only. Avoid the outdated blanket statement that DuckDB's Iceberg support is always read-only. <a href="https://duckdb.org/docs/2.0/core_extensions/iceberg/overview">Iceberg overview</a></p>
+<p>Conceptually, the integration must resolve a snapshot, read metadata and manifests, select data files, and apply the table's deletion and schema rules. Scanning the data directory as ordinary Parquet bypasses those rules and may return obsolete or deleted rows. Supported writes require publishing updated metadata through the catalog's commit protocol. <a href="https://duckdb.org/docs/2.0/core_extensions/iceberg/writing_to_iceberg">Writing to Iceberg</a></p>
+<p>Catalog authentication and data-file authentication are distinct. An OAuth token for a REST catalog does not necessarily authorize object storage; some catalogs vend scoped credentials for the files. Match the extension version, catalog implementation, storage backend, Iceberg format version, and required operations before promising compatibility. The extension repository still marks the integration experimental. <a href="https://duckdb.org/docs/2.0/core_extensions/iceberg/catalogs">Iceberg catalogs</a>, <a href="https://github.com/duckdb/duckdb-iceberg">Iceberg extension status</a></p>
+<h3 id="ducklake-architecture-and-metadata-management">DuckLake architecture and metadata management</h3>
+<p>DuckLake is a separate lakehouse format: bulk data lives in Parquet, while an ACID SQL database stores table metadata. DuckDB accesses it through the <code>ducklake</code> extension. A server catalog such as PostgreSQL allows separate DuckDB processes to coordinate access through shared transactional metadata; they are not all opening one native <code>.duckdb</code> file for writes. <a href="https://ducklake.select/">DuckLake architecture</a>, <a href="https://ducklake.select/docs">DuckLake documentation</a></p>
+<figure class="lesson-diagram vector-figure" aria-labelledby="figure-1-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-1-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 370" width="800" height="370" role="img" aria-labelledby="figure-1-title figure-1-desc"><title id="figure-1-title">DuckLake architecture and metadata management</title><desc id="figure-1-desc">DuckDB worker A → SQL metadata catalog; DuckDB worker B → SQL metadata catalog; DuckDB worker A → Parquet files in shared storage; DuckDB worker B → Parquet files in shared storage</desc><defs><marker id="figure-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M180.0,128.0 L180.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M620.0,128.0 L620.0,175.0 L180.0,175.0 L180.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,128.0 L180.0,175.0 L620.0,175.0 L620.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M620.0,128.0 L620.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><rect x="40.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="85.0" class="v-small" text-anchor="middle">DuckDB worker A</text><rect x="480.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="85.0" class="v-small" text-anchor="middle">DuckDB worker B</text><rect x="40.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="275.0" class="v-small" text-anchor="middle">SQL metadata catalog</text><rect x="480.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="275.0" class="v-small" text-anchor="middle">Parquet files in shared storage</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">DuckDB worker A → SQL metadata catalog; DuckDB worker B → SQL metadata catalog; DuckDB worker A → Parquet files in shared storage; DuckDB worker B → Parquet files in shared storage</p><figcaption id="figure-1-caption">DuckLake architecture and metadata management</figcaption></figure>
+<p>Snapshots identify visible table state. Schema evolution, partition information, data-file references, and deletion information are tracked through the format. Small inserts can be inlined into the metadata database instead of creating tiny Parquet files immediately. Data inlining means that a complete backup may need actual row data from the catalog as well as files from storage. <a href="https://ducklake.select/docs/stable/duckdb/introduction">DuckLake introduction</a>, <a href="https://ducklake.select/docs/stable/duckdb/advanced_features/data_inlining">Data inlining</a></p>
+<p>A local learning example uses a DuckDB file as the metadata catalog:</p>
+<pre><code class="language-sql">INSTALL ducklake;
+LOAD ducklake;
+
+ATTACH 'ducklake:interview.ducklake' AS lake (
+    DATA_PATH 'interview_lake_files'
+);
+
+CREATE TABLE lake.main.daily_revenue AS
+SELECT CAST(event_time AS DATE) AS event_date,
+       sum(amount) AS revenue
+FROM events
+GROUP BY event_date;
+</code></pre>
+<p>This demonstrates the format, not a multi-process server catalog. Native metadata-file concurrency limits still apply to this local setup. For shared writers, choose a catalog backend with the required concurrency behavior and compatible client versions. DuckLake 1.1 requires DuckDB 2.0 or later. <a href="https://ducklake.select/docs/stable/duckdb/usage/connecting">Connecting to DuckLake</a>, <a href="https://ducklake.select/docs/stable/duckdb/introduction">Client requirements</a></p>
+<p>Maintenance remains necessary: compact small files when useful, reconcile delete overhead, expire snapshots according to retention, and clean unreferenced files through supported procedures. Never delete old-looking Parquet files blindly; retained snapshots or active readers may still reference them. <a href="https://ducklake.select/docs/stable/duckdb/maintenance/recommended_maintenance">DuckLake maintenance</a></p>
+<h3 id="httpfs-postgres-spatial-and-extension-lifecycle">httpfs, postgres, spatial, and extension lifecycle</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Extension</th>
+<th>What it adds</th>
+<th>Operational implication</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>httpfs</code></td>
+<td>HTTP/S3-compatible file access</td>
+<td>Credentials, request costs, network behavior, and endpoint support</td>
+</tr>
+<tr>
+<td><code>postgres</code></td>
+<td>Read/write access to PostgreSQL through DuckDB</td>
+<td>Source load, network transfer, connection limits, and remote transaction behavior</td>
+</tr>
+<tr>
+<td><code>spatial</code></td>
+<td>Geospatial functions and data access</td>
+<td>Coordinate reference systems, geometry semantics, and explicit loading</td>
+</tr>
+<tr>
+<td><code>iceberg</code></td>
+<td>Iceberg scans and catalog integration</td>
+<td>Format and catalog compatibility</td>
+</tr>
+<tr>
+<td><code>ducklake</code></td>
+<td>DuckLake table access</td>
+<td>Shared metadata service plus data-file lifecycle</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>INSTALL</code> obtains an extension artifact; <code>LOAD</code> activates it in the process. Some known extensions autoinstall/autoload, while <code>spatial</code> requires explicit loading. Pin compatible engine and extension artifacts when reproducibility matters. Extensions run native code inside the application, so repository trust is part of the deployment boundary. <a href="https://duckdb.org/docs/2.0/extensions/installing_extensions">Extension installation</a>, <a href="https://duckdb.org/docs/2.0/core_extensions/spatial/overview">Spatial extension</a></p>
+<p>For PostgreSQL, use a read-only attachment when analytics should not modify the source. Projection and available filter pushdown can reduce transfer, but do not assume an arbitrary join is fully delegated to PostgreSQL. Inspect the plan and source load; a direct analytical scan can compete with application traffic. Store credentials through secrets rather than password-bearing connection strings. <a href="https://duckdb.org/docs/2.0/core_extensions/postgres/overview">PostgreSQL extension</a></p>
+</section><section class="chapter" aria-labelledby="8-performance--resource-management"><h2 id="8-performance--resource-management">8. Performance &amp; Resource Management</h2><h3 id="configure-a-budget-for-the-whole-application">Configure a budget for the whole application</h3>
+<p>The following values illustrate a budget; they are not universal production defaults. Run them before the workload, with enough free space for the chosen temporary directory:</p>
+<pre><code class="language-sql">SET threads = 4;
+SET memory_limit = '2GB';
+SET temp_directory = 'duckdb_tmp';
+SET max_temp_directory_size = '10GB';
+
+SELECT name, value
+FROM duckdb_settings()
+WHERE name IN ('threads', 'memory_limit', 'temp_directory',
+               'max_temp_directory_size');
+</code></pre>
+<p>More threads can improve throughput when enough scan tasks and CPU work exist. They can also add intermediate state, compete for memory bandwidth, and worsen performance under concurrent load. Several orchestrated workers each using all cores can oversubscribe the host. In 2.0, budget the asynchronous I/O pool too; lowering query-worker threads alone does not describe every thread in the process. <a href="https://duckdb.org/docs/2.0/guides/performance/how_to_tune_workloads">Workload tuning</a>, <a href="https://duckdb.org/docs/2.0/data/io">Asynchronous I/O</a></p>
+<p>The default memory budget is based on roughly 80% of system RAM, but it is not a hard process-RSS cap. Python objects, result buffers, some engine allocations, and other libraries need headroom. Container limits and multiple database instances also matter. Lowering the engine limit can help the process survive by reserving space for allocations outside the buffer manager. <a href="https://duckdb.org/docs/2.0/configuration/pragmas">Memory-limit scope</a>, <a href="https://duckdb.org/docs/2.0/guides/performance/oom">OOM guidance</a></p>
+<h3 id="out-of-core-execution-what-spilling-does-and-cannot-do">Out-of-core execution: what spilling does and cannot do</h3>
+<p>Supported operators partition or write intermediate state to temporary storage and reload manageable pieces. This trades additional I/O for lower resident memory requirements. A large streaming scan with a small aggregate may need little state; a high-cardinality group-by, sort, distinct, or join can spill heavily.</p>
+<p>Spilling is not a promise that every query will complete. Some complex aggregate states, including large <code>list()</code> and <code>string_agg()</code> states, have spilling limitations. Multiple blocking operators can compete for memory, and <code>PIVOT</code> can inherit list-aggregation limits. A full or unwritable temporary disk is another failure mode. <a href="https://duckdb.org/docs/2.0/guides/performance/how_to_tune_workloads">Larger-than-memory limits</a></p>
+<p>Use a fast local temporary disk with sufficient capacity, observe its usage, and reduce unnecessary state before increasing limits. Reducing threads can reduce simultaneous allocations. Disabling insertion-order preservation can help eligible bulk operations if the pipeline does not require that ordering; correctness must use explicit <code>ORDER BY</code> where order matters. <a href="https://duckdb.org/docs/2.0/guides/performance/oom">OOM troubleshooting</a></p>
+<pre><code class="language-sql">SELECT tag, memory_usage_bytes, temporary_storage_bytes
+FROM duckdb_memory()
+ORDER BY memory_usage_bytes DESC;
+
+SELECT * FROM duckdb_temporary_files();
+</code></pre>
+<p>These functions show engine-managed allocations and current spill files, not every allocation in the application. A snapshot after completion may miss a query's peak; combine it with profiling and operating-system metrics. <a href="https://duckdb.org/2024/07/09/memory-management">Memory inspection</a></p>
+<h3 id="optimize-joins-and-aggregation-by-reducing-state">Optimize joins and aggregation by reducing state</h3>
+<p>Start with correctness: verify join-key uniqueness, null behavior, required grain, and expected output cardinality. A duplicate dimension key can multiply a fact table and inflate both runtime and revenue. No memory setting repairs that logical mistake.</p>
+<p>Then remove unused payloads, filter early, and check build-side size. Pre-aggregate only when equivalent to the required result. Consider approximate aggregates only when their error properties satisfy the requirement. For repeated join-heavy analysis over the same files, compare loading native tables against repeated file scans rather than assuming either is always faster. <a href="https://duckdb.org/docs/2.0/guides/performance/join_operations">Join tuning</a>, <a href="https://duckdb.org/docs/2.0/guides/performance/file_formats">Native storage versus Parquet</a></p>
+<h3 id="parquet-row-groups-file-sizes-and-scan-optimization">Parquet row groups, file sizes, and scan optimization</h3>
+<p>Row-group sizing balances several pressures. Larger groups amortize metadata and can improve compression. Smaller groups offer finer pruning and more independent tasks, but create more metadata overhead. Very small groups waste work; a single huge group can leave cores idle.</p>
+<p>The performance guide suggests roughly <strong>100,000 to 1,000,000 rows per row group</strong> as a starting range, not a guarantee. Row width, selectivity, ordering, storage latency, and compression change the result. Provide enough total row groups across scanned files to occupy the query workers. Consolidate tiny files when discovery and request overhead dominate, while retaining useful partition granularity. <a href="https://duckdb.org/docs/2.0/guides/performance/file_formats">Parquet sizing guidance</a>, <a href="https://duckdb.org/docs/2.0/data/parquet/tips">Parquet writing tips</a></p>
+<p>For the fixture export, <code>ROW_GROUP_SIZE 122880</code> is an explicit starting choice. A production benchmark should vary one layout factor at a time and measure bytes read, elapsed time, CPU, peak memory, and request counts against representative filters. “Bigger Parquet files are faster” is too broad: file size and row-group size control different units of work.</p>
+<h3 id="diagnose-cpu-memory-disk-and-remote-io-bottlenecks">Diagnose CPU, memory, disk, and remote-I/O bottlenecks</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Observation</th>
+<th>Likely explanation to investigate</th>
+<th>Useful next step</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>High CPU and little I/O</td>
+<td>Decoding, expressions, hashing, or sorting</td>
+<td>Inspect expensive operators and projected types/columns</td>
+</tr>
+<tr>
+<td>Low CPU, many remote requests</td>
+<td>Latency, small files, metadata discovery</td>
+<td>Measure requests and pruning; inspect I/O concurrency</td>
+</tr>
+<tr>
+<td>High local disk traffic and temp growth</td>
+<td>Spilling intermediates</td>
+<td>Reduce retained state and check join/group cardinality</td>
+</tr>
+<tr>
+<td>One busy core</td>
+<td>Too few scan tasks or a serial stage</td>
+<td>Inspect row groups and pipeline boundaries</td>
+</tr>
+<tr>
+<td>Process dies without a DuckDB OOM</td>
+<td>OS/container kill or host-side allocations</td>
+<td>Check RSS, runtime limits, fetch conversion, and competing processes</td>
+</tr>
+<tr>
+<td>Large warm-run improvement</td>
+<td>Reused metadata or cached data</td>
+<td>Compare cold/warm runs with the same snapshot</td>
+</tr>
+</tbody>
+</table></div>
+<p>Treat these as hypotheses to test, not diagnoses from one metric. First validate results, then inspect a profile, identify the limiting resource, change one variable, and rerun representative work. Include result consumption and publication in an end-to-end pipeline measurement.</p>
+</section><section class="chapter" aria-labelledby="9-production--advanced-topics"><h2 id="9-production--advanced-topics">9. Production &amp; Advanced Topics</h2><h3 id="embedded-deployment-and-multi-process-access">Embedded deployment and multi-process access</h3>
+<p>Native embedded access has two common modes: one process opens a database read-write, or multiple processes open it read-only with no writer. Multiple threads and connections inside the writer process are supported; independent processes directly writing the same file are not the ordinary native-file model. A shared filesystem does not change this contract and may introduce locking hazards. <a href="https://duckdb.org/docs/2.0/connect/concurrency">Native concurrency</a></p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Suitable approach to evaluate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One scheduled batch worker</td>
+<td>Embedded connection, optionally with a durable local database</td>
+</tr>
+<tr>
+<td>Several immutable-file readers</td>
+<td>Independent workers querying published Parquet or read-only databases</td>
+</tr>
+<tr>
+<td>Several clients sharing one native database</td>
+<td>A service that owns the database, including evaluation of Quack</td>
+</tr>
+<tr>
+<td>Independent workers sharing lakehouse tables</td>
+<td>DuckLake with a concurrent server catalog, or a supported Iceberg catalog</td>
+</tr>
+<tr>
+<td>One query needs several machines</td>
+<td>A distributed engine such as Spark; remote DuckDB access alone is insufficient</td>
+</tr>
+</tbody>
+</table></div>
+<p>For embedded deployments, close connections, bound concurrent queries, provide writable temporary storage, and pin versions. A native extension crash or an OS OOM kill affects the hosting process, so a separate batch worker can provide a useful failure boundary.</p>
+<h3 id="quack-protocol-versus-ducklake">Quack protocol versus DuckLake</h3>
+<p>Quack is DuckDB's remote protocol: clients send work to a DuckDB server instead of independently opening the same native file for writing. The server owns the database and coordinates client operations. It supports remote execution, <strong>not distributed query processing across a cluster</strong>.</p>
+<p>As of the review date, Quack was introduced in 1.5.3 and improved in 2.0, but the official FAQ still labels it beta and warns of protocol and API changes. Do not present it as a fully stable production service. Evaluate authentication, authorization, transport security, upgrade compatibility, resource isolation, and recovery against the actual deployment requirements. <a href="https://duckdb.org/quack/faq">Quack FAQ</a></p>
+<p>DuckLake solves a different problem: several engines coordinate table state through a SQL metadata catalog and access shared data files. Their query execution remains local unless a separate distributed execution layer is involved. Quack is a client/server access protocol; DuckLake is a table and catalog format. One does not substitute for the other.</p>
+<h3 id="persistence-backup-and-recovery">Persistence, backup, and recovery</h3>
+<p>For a physical backup of a native database, quiesce writers, finish transactions, checkpoint and close the database cleanly, then copy the stable file. Do not assume copying a live <code>.duckdb</code> file alone creates a consistent backup. Preserve the file and WAL together after a crash and let DuckDB attempt recovery; a missing WAL can prevent complete recovery. <a href="https://duckdb.org/docs/2.0/operations_manual/footprint_of_duckdb/files_created_by_duckdb">Database files and WAL</a>, <a href="https://duckdb.org/docs/2.0/guides/troubleshooting/crashes">Recovery</a></p>
+<p>A logical export writes schema/load SQL and table data. These commands are separate source and restore sessions:</p>
+<pre><code class="language-sql">EXPORT DATABASE 'duckdb_backup' (FORMAT PARQUET);
+</code></pre>
+<pre><code class="language-sql">IMPORT DATABASE 'duckdb_backup';
+</code></pre>
+<p>Import into a fresh database and test representative queries and counts. An export is not a backup of every external dependency or secret. DuckDB 2.0.0 also omits triggers from exports, so databases that use them need explicit restoration steps. <a href="https://duckdb.org/docs/2.0/sql/statements/export">EXPORT and IMPORT</a></p>
+<p>Storage compatibility is separate from SQL compatibility. A database created with the default 2.0 storage format cannot be opened by pre-2.0 engines. Validate rollback plans before upgrading files. For DuckLake, coordinate metadata backup, inlined data, object retention, and recovery to the same recoverable table state; copying only the catalog or only the Parquet files is incomplete. <a href="https://duckdb.org/docs/2.0/internals/storage">Storage versions</a>, <a href="https://ducklake.select/docs/stable/duckdb/advanced_features/data_inlining">DuckLake data inlining</a></p>
+<h3 id="orchestration-idempotency-and-testing">Orchestration, idempotency, and testing</h3>
+<p>DuckDB is an execution component; Airflow, Dagster, another scheduler, or a simple job runner can own retries and dependencies. Give each task an explicit input snapshot or immutable file list, logical processing interval, output destination, and resource budget.</p>
+<p>For a daily report, a reliable publication sequence is:</p>
+<ol>
+<li>Read the intended input version, validate its schema, and transform the day's data.</li>
+<li>Write to a unique staging/run location and validate output counts, keys, and business totals.</li>
+<li>Publish through a transactional table commit or an explicitly designed manifest/pointer mechanism.</li>
+<li>Record successful publication and clean abandoned staging data according to retention.</li>
+</ol>
+<p>A retry must not blindly append another copy of the same output. A native <code>BEGIN</code>/<code>COMMIT</code> does not make arbitrary object-store file writes atomic with the local database. If publication succeeds but the scheduler loses the acknowledgement, the next attempt must recognize that success or safely reproduce the same visible result. Cross-system publication is a pipeline design responsibility.</p>
+<p>Test nulls, duplicate keys, empty inputs, timestamp ties, decimal behavior, schema changes, and late data. Re-run a partition to check idempotency and test failure between output creation and publication. For performance tests, generate enough rows and distinct groups to exercise pruning, parallelism, and spilling; the six-row fixture only checks SQL semantics. Review the <a href="../quality-and-governance/testing.html">pipeline testing</a> and <a href="../pipelines/airflow.html">orchestration</a> guides for the shared patterns.</p>
+<h3 id="object-storage-reliability-credentials-and-secrets">Object-storage reliability, credentials, and secrets</h3>
+<p>Use immutable or versioned input objects when a query needs a reproducible snapshot. A plain glob over a changing folder has no table-level snapshot contract. Retrying a failed request should read the intended object version; retrying a whole transformation should not publish duplicate data. Distinguish a successful upload of one object from successful publication of a multi-file dataset. <a href="https://duckdb.org/docs/2.0/core_extensions/httpfs/s3api">S3 access and object-version pinning</a></p>
+<p>Prefer scoped, short-lived credentials delivered through supported providers. Catalog and file access may require different identities. Persistent DuckDB secrets are stored in unencrypted form protected by filesystem permissions; persistence is not encryption. Keep credentials out of SQL committed to Git, logs, and password-bearing connection strings. <a href="https://duckdb.org/docs/2.0/configuration/secrets_manager">Secrets manager</a>, <a href="https://duckdb.org/docs/2.0/core_extensions/postgres/overview">PostgreSQL credential handling</a></p>
+<p>An embedded SQL connection inherits powerful access from its process: file readers, exports, extensions, and configured secrets can reach external resources. Parameterize untrusted values, and do not treat arbitrary user-supplied SQL as a safe sandbox. Enforce the intended file/network/extension boundaries in the embedding application and deployment. <a href="https://duckdb.org/docs/2.0/operations_manual/securing_duckdb/overview">Securing DuckDB</a></p>
+<h3 id="duckdb-versus-spark-for-etl-workloads">DuckDB versus Spark for ETL workloads</h3>
+<p>Choose DuckDB when a local worker can meet the workload's runtime and concurrency requirements, particularly for SQL over Parquet, Python integration, and transformations with manageable intermediate state. Include the time to discover files, read remote bytes, spill, consume results, and publish output in that decision.</p>
+<p>Choose Spark when distributing work and recovery across machines addresses a demonstrated capacity or reliability requirement, or when an existing Spark platform supplies needed integrations and operations. Its scheduling, serialization, and shuffle overhead may be justified by the workload. Avoid fixed claims such as “DuckDB below 100 GB, Spark above 100 GB”: pruning, group cardinality, join expansion, hardware, skew, and SLA make that boundary unreliable.</p>
+<p>A useful hybrid is Spark for broad distributed processing and DuckDB for development samples, quality checks, and selective downstream analysis. Validate SQL semantics, decimals, timestamps, null ordering, and supported table features before treating results from two engines as interchangeable. See the <a href="../processing/spark.html">Spark guide</a>.</p>
+<h3 id="interview-scenarios-and-common-traps">Interview scenarios and common traps</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Interview prompt</th>
+<th>Strong answer should connect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>“Why is DuckDB fast?”</td>
+<td>Selected columns, compression, pruning, optimized plans, vectorized execution, and local parallelism</td>
+</tr>
+<tr>
+<td>“Why is this selective Parquet query slow?”</td>
+<td>File discovery, missing/broad statistics, row-group layout, required columns, remote requests, and actual bytes scanned</td>
+</tr>
+<tr>
+<td>“Why did a small query run out of memory?”</td>
+<td>Intermediate cardinality and state, blocking operators, output conversion, process headroom, and spill limits</td>
+</tr>
+<tr>
+<td>“Can two Airflow tasks write the same database?”</td>
+<td>Processes versus connections; ownership of the native file; shared catalog or service alternatives</td>
+</tr>
+<tr>
+<td>“Does Arrow mean zero-copy?”</td>
+<td>Efficient columnar interchange, supported types, buffer ownership, and allocations introduced by computation/conversion</td>
+</tr>
+<tr>
+<td>“Can DuckDB replace Spark?”</td>
+<td>Selected workload and SLA, one-machine limits, concurrency, failure recovery, and measured cost</td>
+</tr>
+<tr>
+<td>“What changes with DuckLake or Quack?”</td>
+<td>Shared lakehouse metadata versus remote server access; neither inherently adds distributed execution</td>
+</tr>
+<tr>
+<td>“Is a Parquet folder a transactional table?”</td>
+<td>File format versus snapshots, commit coordination, deletes, schema evolution, and publication</td>
+</tr>
+</tbody>
+</table></div>
+<p>Avoid claiming that columnar storage implies vectorization, that in-memory mode forbids disk use, that a pushed filter guarantees row-group skipping, or that a memory limit caps the whole Python process. These mistakes conflate different layers. In a strong answer, trace one query from file discovery through pruning, execution, intermediate state, result conversion, and publication, then explain where correctness or resource limits can fail.</p>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>

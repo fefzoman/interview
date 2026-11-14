@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Load Balancing — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>Load Balancing — SRE Expert Checklist</title><script src="../assets/theme.js"></script><link rel="stylesheet" href="../assets/design-system.css"><script src="../assets/design-system.js" defer></script><link rel="stylesheet" href="../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
+<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-fundamentals--architecture"><span>02</span>1. Fundamentals &amp; Architecture</a></li><li><a href="#2-load-balancing-algorithms"><span>03</span>2. Load Balancing Algorithms</a></li><li><a href="#3-network--protocol-internals"><span>04</span>3. Network &amp; Protocol Internals</a></li><li><a href="#4-health-checks--traffic-routing"><span>05</span>4. Health Checks &amp; Traffic Routing</a></li><li><a href="#5-high-availability--fault-tolerance"><span>06</span>5. High Availability &amp; Fault Tolerance</a></li><li><a href="#6-performance--capacity-planning"><span>07</span>6. Performance &amp; Capacity Planning</a></li><li><a href="#7-load-balancer-technologies"><span>08</span>7. Load Balancer Technologies</a></li><li><a href="#8-kubernetes--cloud-native-load-balancing"><span>09</span>8. Kubernetes &amp; Cloud-Native Load Balancing</a></li><li><a href="#9-security"><span>10</span>9. Security</a></li><li><a href="#10-observability--troubleshooting"><span>11</span>10. Observability &amp; Troubleshooting</a></li><li><a href="#11-expert-interview-scenarios"><span>12</span>11. Expert Interview Scenarios</a></li></ol></nav></aside>
+<main id="main"><header class="hero"><h1 id="load-balancing--sre-expert-checklist">Load Balancing — SRE Expert Checklist</h1></header><p>A service can have healthy replicas and still fail because traffic reaches them unevenly, connections outlive their destinations, or retries consume the remaining capacity. Load balancing determines where work goes, but reliability depends on the entire path: discovery, routing, admission, transport, application behavior, and recovery.</p>
+<p>This guide follows the supplied checklist. It assumes basic networking and Linux knowledge and emphasizes mechanisms, operational trade-offs, and interview reasoning. Product capabilities vary by version, edition, cloud SKU, and configuration; verify those details for the system you operate. Numerical examples are hypothetical, not sizing recommendations.</p>
+<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<li><a href="#1-fundamentals--architecture">Fundamentals &amp; Architecture</a></li>
+<li><a href="#2-load-balancing-algorithms">Load Balancing Algorithms</a></li>
+<li><a href="#3-network--protocol-internals">Network &amp; Protocol Internals</a></li>
+<li><a href="#4-health-checks--traffic-routing">Health Checks &amp; Traffic Routing</a></li>
+<li><a href="#5-high-availability--fault-tolerance">High Availability &amp; Fault Tolerance</a></li>
+<li><a href="#6-performance--capacity-planning">Performance &amp; Capacity Planning</a></li>
+<li><a href="#7-load-balancer-technologies">Load Balancer Technologies</a></li>
+<li><a href="#8-kubernetes--cloud-native-load-balancing">Kubernetes &amp; Cloud-Native Load Balancing</a></li>
+<li><a href="#9-security">Security</a></li>
+<li><a href="#10-observability--troubleshooting">Observability &amp; Troubleshooting</a></li>
+<li><a href="#11-expert-interview-scenarios">Expert Interview Scenarios</a></li>
+</ol>
+</section><section class="chapter" aria-labelledby="1-fundamentals--architecture"><h2 id="1-fundamentals--architecture">1. Fundamentals &amp; Architecture</h2><h3 id="distribution-availability-and-scalability">Distribution, availability, and scalability</h3>
+<p>A load balancer selects an eligible destination for incoming work. Distribution can improve utilization and horizontal scalability; health filtering and redundancy can improve availability. Neither creates backend capacity nor makes application state resilient. A balancer that sends requests fairly to an overloaded database-backed fleet still produces an outage.</p>
+<p>Selection usually happens in stages: match a listener and route, choose a pool or locality, filter eligible endpoints, apply affinity or a balancing algorithm, then acquire a connection and dispatch. When investigating imbalance, inspect every stage. An algorithm cannot select endpoints excluded by topology, readiness, or a stale discovery snapshot.</p>
+<h3 id="layer-4-versus-layer-7">Layer 4 versus Layer 7</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Dimension</th>
+<th>L4: TCP/UDP</th>
+<th>L7: HTTP/HTTPS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Selection input</td>
+<td>Addresses, ports, flow metadata</td>
+<td>Host, path, headers, cookies, request metadata</td>
+</tr>
+<tr>
+<td>Typical decision unit</td>
+<td>TCP connection or UDP flow</td>
+<td>HTTP request or RPC, subject to implementation</td>
+</tr>
+<tr>
+<td>Encryption</td>
+<td>Can carry encrypted payloads without terminating TLS</td>
+<td>Usually terminates TLS to inspect HTTP</td>
+</tr>
+<tr>
+<td>Routing strengths</td>
+<td>General transport support, low processing overhead</td>
+<td>Content routing, HTTP observability, application policy</td>
+</tr>
+<tr>
+<td>Operational costs</td>
+<td>Flow state, NAT ports, limited application visibility</td>
+<td>Parsing, TLS, buffering, pools, more policy complexity</td>
+</tr>
+</tbody>
+</table></div>
+<p>These are capabilities, not universal performance rankings. An L4 full proxy still has sockets and may terminate TLS. A TLS-aware router can inspect an available ClientHello SNI without decrypting application traffic. An L7 proxy does not usually redistribute messages inside an established WebSocket or streaming RPC.</p>
+<h3 id="reverse-proxy-forward-proxy-load-balancer-and-api-gateway">Reverse proxy, forward proxy, load balancer, and API gateway</h3>
+<p>A <strong>reverse proxy</strong> receives traffic on behalf of servers and can provide TLS termination, caching, authentication, or balancing. A <strong>forward proxy</strong> acts on behalf of clients to reach other destinations, commonly for egress control. The difference is whose access boundary it represents.</p>
+<p>A <strong>load balancer</strong> distributes work; it may be a reverse proxy or a packet-forwarding system. An <strong>API gateway</strong> adds API-facing policy such as authentication, quotas, transformations, and API routing. Products overlap: one component may perform all reverse-proxy, gateway, and balancing roles. Explain the required behavior before choosing a product label.</p>
+<h3 id="hardware-software-and-managed-services">Hardware, software, and managed services</h3>
+<p>Hardware appliances can offer dedicated acceleration and predictable interfaces, with appliance lifecycle and capacity constraints. Software proxies run on ordinary hosts or containers and expose flexible configuration, but the operator owns upgrades, resource limits, and redundancy. Cloud-managed services move much of that operation to a provider while retaining customer responsibility for health checks, policies, quotas, networking, and sufficient backend capacity.</p>
+<p>Compare failure domains, throughput and connection limits, protocol support, observability, change safety, and cost. A managed endpoint can still fail through a bad certificate, incorrect security group, exhausted quota, or a shared regional dependency.</p>
+<h3 id="centralized-versus-distributed-balancing">Centralized versus distributed balancing</h3>
+<p>A centralized tier gives clients a stable entry point and consistent policy, but concentrates traffic and needs its own scaling and availability design. Distributed balancing moves endpoint selection into clients, node agents, sidecars, or local proxies. It can remove an extra network hop while creating many independent views of health and load.</p>
+<p>With distributed selection, each client usually sees only its own outstanding requests. A globally idle-looking endpoint may already be busy with other clients. Discovery freshness, randomized selection, and bounded control-plane behavior become important.</p>
+<h3 id="traffic-directions-and-the-two-planes">Traffic directions and the two planes</h3>
+<p><strong>North–south</strong> traffic crosses a system boundary, such as the internet entering a cluster. <strong>East–west</strong> traffic moves between services within the system. These are architectural directions, not security guarantees: internal traffic also requires authentication and policy.</p>
+<p>The <strong>data plane</strong> accepts connections, forwards packets, terminates TLS, and processes requests. The <strong>control plane</strong> supplies routes, endpoints, certificates, and policy. A robust data plane can often continue with its last accepted configuration when the control plane fails. Define how long that remains safe when certificates expire or endpoints change; a stale configuration is not indefinitely correct.</p>
+<h3 id="connections-requests-discovery-and-mesh">Connections, requests, discovery, and mesh</h3>
+<p>Connection-level balancing chooses a backend when a transport flow begins. Every request on a persistent connection can therefore reach the same backend. Request-level balancing can distribute successive requests independently, including separate HTTP/2 streams when the proxy implements that behavior. It cannot move an in-flight request to another backend without replay or application support.</p>
+<p><strong>Service discovery</strong> answers which endpoints exist. <strong>Load balancing</strong> selects one for work. A <strong>service mesh</strong> combines distributed proxies or node-level mechanisms with identity, policy, telemetry, and traffic management. DNS returning multiple addresses provides discovery; whether those addresses receive balanced traffic depends on client behavior.</p>
+</section><section class="chapter" aria-labelledby="2-load-balancing-algorithms"><h2 id="2-load-balancing-algorithms">2. Load Balancing Algorithms</h2><h3 id="match-the-signal-to-the-work">Match the signal to the work</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Algorithm</th>
+<th>Mechanism</th>
+<th>Best fit and limitation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Round Robin</td>
+<td>Cycles through eligible destinations</td>
+<td>Simple for similar work and capacity; equal selections do not imply equal CPU</td>
+</tr>
+<tr>
+<td>Weighted Round Robin</td>
+<td>Allocates selections in proportion to configured weights</td>
+<td>Models unequal capacity; static weights age as conditions change</td>
+</tr>
+<tr>
+<td>Least Connections</td>
+<td>Prefers the fewest active connections</td>
+<td>Useful when connection count tracks work; misleading with idle or multiplexed connections</td>
+</tr>
+<tr>
+<td>Weighted Least Connections</td>
+<td>Normalizes active connections by capacity weight</td>
+<td>Handles unequal servers, but still depends on connection count being meaningful</td>
+</tr>
+<tr>
+<td>Least Outstanding Requests</td>
+<td>Prefers fewer in-flight requests</td>
+<td>Better for multiplexed HTTP and variable request duration; request cost still varies</td>
+</tr>
+<tr>
+<td>Least Response Time</td>
+<td>Uses observed latency, often with active work</td>
+<td>Avoids slow endpoints; stale observations and fast failures can mislead it</td>
+</tr>
+<tr>
+<td>Random</td>
+<td>Samples an eligible endpoint</td>
+<td>Cheap, decentralized, and avoids synchronized round-robin phases; short windows are noisy</td>
+</tr>
+<tr>
+<td>Power of Two Choices (P2C)</td>
+<td>Samples two endpoints, chooses the less loaded</td>
+<td>Reduces hotspots with small selection cost; quality depends on the load signal</td>
+</tr>
+</tbody>
+</table></div>
+<p>Weighted algorithms differ in their exact scoring and tie-breaking. Ask whether counters are per worker, per proxy, or shared, and whether idle connections or active requests count. Algorithm names alone do not establish behavior.</p>
+<h3 id="ip-hash-consistent-hashing-and-rendezvous-hashing">IP hash, consistent hashing, and rendezvous hashing</h3>
+<p><strong>IP hash</strong> maps a source address to a backend. It offers simple affinity, but many users behind carrier NAT can become one hot key. Address changes also break affinity. A simple modulo hash changes many mappings when the number of endpoints changes.</p>
+<p><strong>Consistent hashing</strong> places nodes and keys into a mapping designed to limit movement when membership changes. Ring implementations often use virtual nodes to improve distribution. <strong>Rendezvous hashing</strong> scores each candidate for a key and selects the highest score; adding or removing a node moves only keys whose winner changes. Straightforward rendezvous selection evaluates all candidates, though optimized variants exist.</p>
+<p>All participants need compatible membership, keys, weights, and hashing behavior. Stable placement reduces cache churn and aids affinity; it does not replicate state or eliminate hot keys. Never treat possession of a routing cookie or hash key as authorization.</p>
+<h3 id="resource-aware-latency-aware-and-adaptive-choices">Resource-aware, latency-aware, and adaptive choices</h3>
+<p>Resource-aware balancing can use CPU, queue length, concurrency, or reported capacity. Latency-aware balancing can use a smoothed response-time estimate. Both introduce a feedback loop: delay, noise, and aggressive reactions can cause oscillation or synchronized traffic shifts. A fast error must not be mistaken for useful service capacity.</p>
+<p>Static weights encode an operator estimate. Dynamic weights respond to measurements, but should have bounded changes, smoothing, and fallback behavior when telemetry is missing. Measure completed useful work and saturation together rather than optimizing one number.</p>
+<p><strong>Slow start</strong> gradually raises a newly eligible endpoint’s traffic share while caches, runtime compilation, and connection pools warm up. Least-connections can otherwise overwhelm a new server because it starts with no active work. Slow start does not create spare capacity when the entire fleet starts cold. Envoy documents its implementation and its low-traffic and locality limitations in <a href="https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/slow_start">slow start mode</a>.</p>
+<h3 id="long-lived-connections-and-uneven-workloads">Long-lived connections and uneven workloads</h3>
+<p>Ten idle keep-alive connections can cost less than one CPU-heavy request. One HTTP/2 connection may carry hundreds of concurrent RPCs. A WebSocket remains assigned for its lifetime, so adding replicas may help only new sessions. Rebalancing existing connections requires reconnecting clients or application-level migration, which has user-visible consequences.</p>
+<p>For interviews, identify the scheduling unit first, then compare the distribution of connections, requests, in-flight work, bytes, and CPU. An algorithm that equalizes one of these cannot necessarily equalize the others.</p>
+</section><section class="chapter" aria-labelledby="3-network--protocol-internals"><h2 id="3-network--protocol-internals">3. Network &amp; Protocol Internals</h2><h3 id="tcp-handshake-lifecycle-fin-rst-and-time_wait">TCP handshake, lifecycle, FIN, RST, and TIME_WAIT</h3>
+<p>A TCP connection normally starts with SYN, SYN-ACK, ACK. Endpoints negotiate transport options and maintain sequencing, retransmission, congestion control, and receive windows. Packet loss or a full accept queue can cause delays before HTTP exists.</p>
+<p>FIN closes one direction gracefully; the peer can still send until it closes its direction. RST aborts the connection and may indicate a closed port, application abort, stale state, or an intermediary decision. Its meaning depends on where it originated and what happened immediately before it.</p>
+<p>The active closer normally enters TIME_WAIT to handle delayed segments and retransmitted final acknowledgments. Simultaneous close can put both endpoints there. A high TIME_WAIT count can reflect healthy connection churn; investigate allocation failures and tuple pressure before changing kernel behavior. A terminating proxy maintains separate client-side and backend-side TCP lifecycles.</p>
+<h3 id="tcp-proxying-packet-forwarding-snat-dnat-and-dsr">TCP proxying, packet forwarding, SNAT, DNAT, and DSR</h3>
+<p>A <strong>full TCP proxy</strong> accepts the client connection and creates an independent backend connection. It controls buffering and timeouts on both legs. <strong>Packet forwarding</strong> selects a destination and forwards packets, preserving transport endpoint behavior rather than implementing two independent TCP sessions.</p>
+<p><strong>DNAT</strong> changes the destination address or port. <strong>SNAT</strong> changes the source, often ensuring replies return through the translator. Connection tracking records mappings so reverse packets receive the corresponding translation. NAT changes addressing; it does not itself imply TLS termination or application parsing.</p>
+<p>With <strong>Direct Server Return (DSR)</strong>, requests traverse the balancer while backend responses return directly to clients. This can remove the response-bandwidth bottleneck and preserve client addresses. It requires appropriate VIP handling, routing, and network support. The backend must respond with the expected service address, and stateful firewalls or reverse-path checks must permit the asymmetric path.</p>
+<h3 id="http11-http2-and-http3">HTTP/1.1, HTTP/2, and HTTP/3</h3>
+<p>HTTP/1.1 keep-alive reuses connections across requests. Without pipelining, one connection usually has one outstanding request at a time. Client and backend reuse are separate choices: a proxy can reuse an upstream connection for requests arriving on different client connections.</p>
+<p>HTTP/2 multiplexes streams over one TCP connection. Independent streams remove HTTP/1.1 application-level serialization, but packet loss can stall all streams sharing that TCP transport. Backend selection at the HTTP request layer can spread streams; an L4 balancer sees a single TCP flow.</p>
+<p>HTTP/3 runs HTTP over QUIC, using UDP and stream-level transport behavior. Loss affecting one stream need not block delivery on unrelated streams, though congestion and resource limits remain shared. QUIC supports connection migration using connection IDs, so a five-tuple-only balancer may need additional routing support to preserve the correct destination. UDP support alone does not establish correct HTTP/3 behavior.</p>
+<h3 id="tls-termination-passthrough-re-encryption-and-mtls">TLS termination, passthrough, re-encryption, and mTLS</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Where TLS ends</th>
+<th>Operational consequence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Termination</td>
+<td>At the balancer; backend may receive plaintext</td>
+<td>Enables HTTP policy; protect the internal plaintext leg if used</td>
+</tr>
+<tr>
+<td>Passthrough</td>
+<td>At the backend</td>
+<td>Backend owns certificates and TLS; encrypted HTTP is unavailable to the balancer</td>
+</tr>
+<tr>
+<td>Re-encryption</td>
+<td>Client TLS ends at balancer; separate TLS goes upstream</td>
+<td>Encrypts both legs; requires independent backend identity validation</td>
+</tr>
+<tr>
+<td>mTLS</td>
+<td>Both peers present certificates on a TLS leg</td>
+<td>Authenticates both sides; authorization still requires policy</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>SNI</strong> identifies the requested server name in a TLS ClientHello when available to the receiving component. It helps choose a certificate or passthrough route. <strong>ALPN</strong> negotiates application protocols such as HTTP/2. The certificate must match the intended hostname; sending SNI does not replace validation. Encrypted ClientHello can limit what intermediaries can inspect.</p>
+<p>A client certificate authenticated at an edge proxy is not automatically an authenticated backend connection. Propagate verified identity through an explicitly trusted mechanism, and prevent untrusted clients from supplying that identity metadata.</p>
+<h3 id="client-ip-preservation-and-trust">Client IP preservation and trust</h3>
+<p>A backend behind a full proxy commonly sees the proxy’s source address. HTTP proxies can provide <code>X-Forwarded-For</code> or standardized <code>Forwarded</code> metadata. A layer that first receives untrusted traffic should sanitize incoming forwarding metadata and construct an authoritative value. Later layers should accept only the expected trusted chain.</p>
+<p>Do not blindly take the leftmost address. Define trusted proxies and walk the chain according to the chosen library’s semantics, accounting for every intermediary. An attacker can supply forwarding headers directly if the backend is exposed.</p>
+<p><strong>PROXY protocol</strong> carries connection metadata before application traffic, including for protocols without HTTP headers. Both ends must agree to use it, and the receiver must restrict senders. It provides metadata, not cryptographic proof of identity. Enabling it on only one end commonly breaks TLS or application parsing.</p>
+<h3 id="pools-idle-timeouts-draining-and-streams">Pools, idle timeouts, draining, and streams</h3>
+<p>Connection pools reduce handshakes and port churn but consume sockets and can concentrate work. Limit both idle and active connections; an idle-cache setting is not necessarily an active-connection cap. Align proxy reuse lifetimes with backend idle behavior so a connection already closed upstream is not repeatedly reused.</p>
+<p>Distinguish connect timeout, TLS handshake timeout, request/header timeout, response/read-idle timeout, and total deadline. A read-idle timer may reset whenever bytes arrive; it is not necessarily a maximum response duration. Order timeouts so an inner operation can fail and return a useful error before the outer deadline expires.</p>
+<p>Draining stops new assignments and allows existing work to finish within a bound. HTTP/2 GOAWAY can signal clients to establish replacement connections, while existing streams complete. WebSockets, server-sent events, gRPC streams, and long downloads need explicit lifetime and reconnection policies. gRPC keepalive pings are not application deadlines, and a stream timeout must match its intended semantics.</p>
+<p>UDP has no transport handshake or FIN. Balancers often use pseudo-flow state with idle expiry; request and response routing, packet size, fragmentation, and protocol-specific retry behavior still matter.</p>
+<h3 id="ephemeral-ports-and-conntrack">Ephemeral ports and conntrack</h3>
+<p>Outbound proxy and SNAT connections require usable address/port tuples. A common pressure point is many connections from a limited set of source IPs to the same destination IP and port. Tuple reuse rules, active connections, TIME_WAIT, and NAT implementation determine effective capacity; there is no universal 64K-connection limit for an entire host.</p>
+<p>Conntrack is a separate resource: entries consume memory and persist until timeout or cleanup. Exhaustion can drop new flows even when application CPU is low. Diagnose source-port allocation failures and conntrack drops separately; adding file descriptors does not fix either one.</p>
+</section><section class="chapter" aria-labelledby="4-health-checks--traffic-routing"><h2 id="4-health-checks--traffic-routing">4. Health Checks &amp; Traffic Routing</h2><h3 id="active-passive-and-application-level-health">Active, passive, and application-level health</h3>
+<p><strong>Active checks</strong> generate probes. <strong>Passive checks</strong> infer health from real traffic, including connection failures, resets, and selected application errors. Active checks can find failures without user traffic; passive checks cover paths that a synthetic probe may miss. Both need care when a local network failure is mistaken for a globally unhealthy backend.</p>
+<p>A TCP check proves that something accepts a connection. An HTTP check can validate a status, body, host, or route. An application-level check should represent the minimum capability required to accept useful work. A lightweight health endpoint can remain green while expensive requests fail, so compare probe success with real request outcomes.</p>
+<p><strong>Liveness</strong> asks whether restarting can recover the process. <strong>Readiness</strong> asks whether it should receive new work. <strong>Startup</strong> allows initialization before normal failure decisions apply. Including a shared database outage in every liveness probe can restart the whole fleet without repairing the database. Dependency-aware readiness can also remove all capacity at once; define degraded behavior deliberately.</p>
+<h3 id="intervals-thresholds-hysteresis-and-ejection">Intervals, thresholds, hysteresis, and ejection</h3>
+<p>Check intervals determine observation frequency; timeouts bound probe duration; failure and recovery thresholds control transitions. <strong>Hysteresis</strong> uses different conditions or sustained evidence for entering and leaving unhealthy state to reduce flapping. Jitter avoids synchronized probing.</p>
+<p>Detection time depends on the failure’s position in the probe schedule, probe duration, threshold, and routing propagation. Do not promise failover in exactly interval × threshold. Recovery may also require warm-up and capacity checks.</p>
+<p>A <strong>circuit breaker</strong> bounds admission to a dependency through concurrency, pending requests, connection limits, or an open/half-open state machine. <strong>Outlier detection</strong> identifies endpoints whose observed behavior differs and may temporarily eject them. These are related but separate mechanisms. Bound ejection so removing endpoints does not overload survivors, and understand whether an all-unhealthy policy fails closed or sends traffic anyway.</p>
+<h3 id="routing-and-affinity">Routing and affinity</h3>
+<p>Host routing selects by hostname; path routing selects by URL; header routing can select a tenant, API version, or experiment. Define precedence and normalization explicitly so overlapping rules and rewrites do not route sensitive paths incorrectly. Weighted routing splits traffic among pools, while a separate algorithm distributes within each pool.</p>
+<p><strong>Cookie affinity</strong> tracks a browser or session more accurately than a source IP, but must have expiry and safe handling when a target disappears. <strong>Source-IP affinity</strong> is simple but suffers from NAT concentration and address changes. <strong>Consistent-hash affinity</strong> limits remapping during membership changes but still moves some sessions. Affinity reduces scheduling freedom and can trap a heavy tenant on one replica.</p>
+<p>Connection draining and deregistration delay protect in-flight work during removal. Endpoint removal does not necessarily terminate established connections, and a delay alone does not prove that a stale proxy has stopped assigning new requests. Measure convergence and completion.</p>
+<h3 id="retries-budgets-deadlines-and-hedging">Retries, budgets, deadlines, and hedging</h3>
+<p>Retry only failures and operations that are safe to replay. A request can commit a payment and lose its response; retrying it needs application-level idempotency with a durable result, not merely a new connection. Request bodies must also be replayable, and a partially delivered response usually cannot be transparently retried.</p>
+<p>Use an end-to-end deadline, a maximum attempt count, jittered backoff, and a <strong>retry budget</strong> that caps extra attempts relative to original traffic. Coordinate layers: if three layers each permit three total attempts, one original request can produce up to 27 attempts at the deepest layer. Retrying an overloaded backend immediately consumes the capacity needed for recovery.</p>
+<p><strong>Hedged requests</strong> issue a second attempt after a delay to reduce tail latency. They increase load and are suitable only for safe operations with spare capacity. Cancel redundant work when possible; cancellation does not guarantee that a backend stopped processing or avoided a side effect.</p>
+<h3 id="canary-blue-green-shadow-traffic-and-progressive-delivery">Canary, blue-green, shadow traffic, and progressive delivery</h3>
+<p>A canary sends a limited share to a new version and advances based on errors, latency, saturation, and business outcomes. A weighted split is a statistical target, not an exact request count; affinity and long-lived streams can distort it.</p>
+<p>Blue-green deployment switches between two environments, requiring compatible state and a tested rollback. Shadowing copies traffic to a candidate without using its response for the user. Prevent shadow requests from triggering real writes, messages, payments, or sensitive-data exposure, and bound the additional work. Progressive delivery combines gradual routing changes, observation periods, and automatic or deliberate rollback criteria.</p>
+</section><section class="chapter" aria-labelledby="5-high-availability--fault-tolerance"><h2 id="5-high-availability--fault-tolerance">5. High Availability &amp; Fault Tolerance</h2><h3 id="active-active-and-active-passive">Active-active and active-passive</h3>
+<p>Active-active balancers serve traffic concurrently and can provide capacity as well as redundancy. Active-passive keeps a standby ready to take over an address or route. Either design must retain enough capacity after a failure. Configuration, certificates, and dependency health must be correct on every instance before traffic moves.</p>
+<p>Failover may preserve a VIP while losing connection state. Existing TCP sessions can reset even though new sessions succeed immediately. State synchronization helps only for the state the product actually replicates; application sessions and TLS connections may have different recovery behavior.</p>
+<h3 id="vrrp-keepalived-and-a-floating-vip">VRRP, Keepalived, and a floating VIP</h3>
+<p>VRRP elects ownership of a virtual address among participating routers or hosts. Keepalived commonly implements VRRP and health-driven priority changes on Linux. On takeover, address advertisements help neighboring devices learn the new owner. Network filtering, L2 adjacency, and provider restrictions determine whether the design works.</p>
+<p>A partition can leave multiple nodes believing they own the VIP: <strong>split-brain</strong>. Use appropriate network design and fencing where required; a priority number alone cannot guarantee exclusive ownership under every partition. Validate both failure and recovery paths, including stale neighbor caches and gratuitous ARP or NDP behavior.</p>
+<h3 id="anycast-bgp-and-ecmp">Anycast, BGP, and ECMP</h3>
+<p>Anycast advertises the same service address from multiple locations. BGP influences which location receives traffic according to routing policy and topology; this is not a guarantee of the lowest application latency. Route withdrawal can redirect future packets, but a stateful connection may fail if it lands at a site without its state.</p>
+<p>ECMP distributes flows across equal-cost next hops, commonly using a flow hash. It is usually connection-level distribution, not request-level application scheduling. Changes in next-hop membership can remap flows; resilient hashing can reduce movement. BGP convergence and application health detection are separate delays.</p>
+<h3 id="dns-balancing-gslb-and-geography">DNS balancing, GSLB, and geography</h3>
+<p>DNS-based balancing returns different addresses based on weights, health, location, or policy. TTL controls how long compliant caches may reuse an answer, but resolver behavior, client caches, stale answers, and persistent connections extend practical failover time. Updating DNS does not migrate established sessions.</p>
+<p>Global Server Load Balancing (GSLB) chooses among sites, often through DNS or a global proxy. Geo-routing estimates a suitable site from resolver or client information; geography is an imperfect substitute for measured network latency. Combine routing with capacity, data residency, and dependency readiness rather than selecting the nearest site unconditionally.</p>
+<h3 id="availability-zones-regions-and-failure-domains">Availability zones, regions, and failure domains</h3>
+<p>Multi-AZ balancing protects against a local failure only if the remaining zones can carry the shifted load. Cross-zone selection can smooth uneven endpoint placement but introduces network cost and potentially a larger dependency surface. Region failover additionally requires usable data, authentication, secrets, and dependencies in the destination.</p>
+<p>Health-based traffic shifting should incorporate destination capacity and avoid moving the entire load repeatedly between unhealthy regions. Define recovery hysteresis and a controlled failback. A healthy HTTP endpoint does not prove acceptable replication lag or write safety.</p>
+<p>Asymmetric routing occurs when request and response paths differ. It may be intentional with DSR, but it can break NAT and stateful firewalls. Trace both directions before declaring the service healthy.</p>
+<p>A redundant balancer fleet can still share a single control plane, bad configuration, DNS zone, certificate process, or power domain. Reduce blast radius through independent cells, bounded route changes, and staged configuration rollout. Test what continues working when each shared dependency disappears.</p>
+</section><section class="chapter" aria-labelledby="6-performance--capacity-planning"><h2 id="6-performance--capacity-planning">6. Performance &amp; Capacity Planning</h2><h3 id="throughput-concurrency-connection-rate-and-tail-latency">Throughput, concurrency, connection rate, and tail latency</h3>
+<p>RPS measures requests per second; Mbps/Gbps measure bandwidth; CPS measures new connections per second. Concurrency measures simultaneous active requests or connections. A balancer handling large downloads can saturate bandwidth at low RPS, while short TLS connections can saturate CPU at low concurrent request count.</p>
+<p>p50 represents typical latency; p95 and p99 reveal slower tails. State whether latency includes queueing, connection setup, retries, and response transfer. A percentile averaged across replicas is not the fleet percentile: combine compatible histogram counts or retain an appropriate distribution.</p>
+<p>As utilization approaches capacity, queueing and variance can make tail latency rise sharply before throughput visibly collapses. A growing queue is an early capacity signal, not evidence that the queue should be made larger.</p>
+<h3 id="littles-law-and-sizing">Little’s Law and sizing</h3>
+<p>For a stable system measured over a consistent boundary:</p>
+<pre><code class="language-text">L = λ × W
+L: average work in the system
+λ: average arrival/completion rate
+W: average time spent in that system
+
+100,000 requests/s × 0.050 s = 5,000 average concurrent requests
+100,000 requests/s × 0.500 s = 50,000 average concurrent requests
+</code></pre>
+<p>The second case needs ten times the in-flight capacity at the same RPS. Use means in Little’s Law; multiplying RPS by p99 is not the law. Model connections separately: keep-alive and multiplexing mean request concurrency is not socket count. In an unstable, growing queue, steady-state averages do not predict a bounded system.</p>
+<p>Suppose a representative test finds that one backend sustains 4,000 RPS within its latency target. Operating at 60% of that tested rate gives 2,400 RPS per backend; 100,000 RPS then needs at least 42 healthy backends. If three equally populated zones must tolerate losing one, 63 total provides 42 survivors. Validate this estimate against skew, dependencies, deployment surge, and actual failure tests. Size the balancer fleet independently.</p>
+<h3 id="host-resources-and-kernel-limits">Host resources and kernel limits</h3>
+<p>Track CPU by worker and core, memory, file descriptors, socket buffers, NIC bandwidth, packet rate, drops, and conntrack pressure. A full proxy typically needs sockets on both legs, plus listeners, logs, and control connections. TLS state and buffered bodies can dominate memory before descriptor limits are reached.</p>
+<p>On Linux, application listen backlog and <code>net.core.somaxconn</code> affect the completed-connection accept queue. SYN queue behavior has separate controls such as <code>net.ipv4.tcp_max_syn_backlog</code>. TCP keepalive detects some dead idle peers after configured delays; it is not an HTTP deadline or a readiness check. The ephemeral-port range, NAT allocation, and reserved ports affect outbound connection capacity.</p>
+<p>Tune only after identifying a measured limit and checking the running kernel’s semantics. Larger queues can hide overload and consume deadlines. Reducing connection lifetimes can worsen CPS, TLS cost, and port churn.</p>
+<h3 id="tls-multiplexing-buffering-and-backpressure">TLS, multiplexing, buffering, and backpressure</h3>
+<p>TLS handshakes consume CPU and network round trips. Connection reuse and session resumption reduce repeated work. Hardware acceleration may help a specific cipher or workload, but measure the full path. TLS 1.3 early data has replay considerations, so application replay safety matters before enabling it for sensitive operations.</p>
+<p>HTTP/2 saves connections but concentrates work if selection occurs below the stream layer. A few persistent clients can pin most work to a few backends. Track streams and outstanding requests rather than assuming connection counts represent load.</p>
+<p>Buffering can isolate a backend from slow clients and support replay, but costs memory or disk and adds delay. Streaming reduces full-body buffering and supports long responses, while tying up resources for longer. Backpressure should limit producers when consumers slow; otherwise queues merely move from sockets into application memory. Bound request size, pending work, and concurrency, and reject overload before expensive processing.</p>
+<h3 id="representative-load-tests-and-autoscaling">Representative load tests and autoscaling</h3>
+<p>Use k6 for scripted user journeys and arrival-rate scenarios; wrk and hey for focused HTTP tests; iperf3 for transport bandwidth baselines. Verify protocol support in the chosen tool: a fast HTTP/1.1 benchmark does not validate production gRPC or HTTP/3 behavior.</p>
+<p>Include realistic payloads, TLS, keep-alive, request mixes, streams, slow clients, skew, and backend failures. A closed-loop generator sends less work as responses slow and can hide the full impact of overload, often discussed as coordinated omission. Use an appropriate arrival model and verify that generators themselves are not saturated. Record offered, admitted, completed, rejected, and timed-out work.</p>
+<p>Autoscaling reacts after metric collection, decision, provisioning, discovery, and warm-up delays. Maintain headroom for that interval and for the chosen failure domain. A 10× instantaneous spike needs admission control or pre-existing capacity; autoscaling alone cannot absorb it. Managed balancers also have scaling behavior and quotas to validate with representative tests.</p>
+</section><section class="chapter" aria-labelledby="7-load-balancer-technologies"><h2 id="7-load-balancer-technologies">7. Load Balancer Technologies</h2><h3 id="nginx">NGINX</h3>
+<p>NGINX uses event-driven workers to proxy requests and serve content. An upstream group defines destinations; proxy configuration connects routes to that group. Important operational choices include request and response buffering, upstream keepalive, resolver behavior, retry policy, and per-worker or shared upstream state.</p>
+<p>A graceful reload starts workers with a new configuration and lets old workers finish existing work. Long-lived sessions can keep old workers and their configuration alive, so test retirement and resource overlap. Validate configuration before reload and confirm that all processes adopted the intended version.</p>
+<p>Upstream keepalive is an idle-connection cache, not a general active-connection limit. Feature availability and defaults vary by release and edition; use the installed-version documentation rather than assuming every online example applies. See the <a href="https://nginx.org/en/docs/http/ngx_http_upstream_module.html">NGINX upstream reference</a>.</p>
+<h3 id="haproxy">HAProxy</h3>
+<p>HAProxy organizes traffic through frontends, backend pools, and ACLs that match request or connection properties. It provides detailed connection and HTTP controls suited to dedicated proxy tiers. Stick tables retain keyed observations such as rates or affinity; their sizing, expiry, and replication affect behavior.</p>
+<p>The runtime API can change supported live state such as server availability, weights, and maps. Live changes are not automatically durable across restart; reconcile them with the source configuration. Protect administrative sockets and test graceful reload behavior for long-lived connections. See the <a href="https://www.haproxy.com/documentation/haproxy-configuration-manual/latest/">HAProxy configuration manual</a> and select the deployed version and edition.</p>
+<h3 id="envoy">Envoy</h3>
+<p>Envoy listeners accept downstream connections, filters process transport or HTTP behavior, routes choose destinations, and clusters define upstream pools and connection policy. It commonly appears as a service proxy, gateway data plane, or mesh component.</p>
+<p>The xDS API family distributes resources such as listeners, routes, clusters, endpoints, and secrets. Configuration validation and acceptance are separate from end-to-end correctness. A rejected update can leave the previous version serving; expose accepted versions and rejection reasons. Independent resources also create ordering and dependency concerns during updates. See the <a href="https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/arch_overview">Envoy architecture overview</a>.</p>
+<h3 id="traefik">Traefik</h3>
+<p>Traefik uses entry points, routers, services, and middleware to accept traffic, match routes, select backends, and apply policy. Providers watch sources such as Kubernetes or container metadata to build dynamic configuration. This reduces manual endpoint management while making provider permissions, label ownership, and reconciliation visibility operational concerns. See <a href="https://doc.traefik.io/traefik/reference/routing-configuration/dynamic-configuration-methods/">Traefik dynamic configuration</a>.</p>
+<h3 id="cloud-managed-options">Cloud-managed options</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>Main distinction</th>
+<th>What an SRE must verify</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AWS</td>
+<td>ALB provides HTTP-aware routing; NLB provides transport-oriented balancing, including TLS listener options</td>
+<td>Listener/target protocols, target type, address preservation, health behavior, zone policy, quotas</td>
+</tr>
+<tr>
+<td>Azure</td>
+<td>Application Gateway provides HTTP-aware routing; Azure Load Balancer handles L4 traffic</td>
+<td>SKU and frontend scope, probes, outbound SNAT, backend connectivity, TLS behavior</td>
+</tr>
+<tr>
+<td>Google Cloud</td>
+<td>Application Load Balancers handle HTTP; Network Load Balancers include proxy and passthrough families</td>
+<td>Regional/global scope, internal/external mode, proxy versus passthrough, supported protocols</td>
+</tr>
+</tbody>
+</table></div>
+<p>Cloud product names do not imply identical semantics. For example, AWS ALB enables cross-zone balancing at the load-balancer level, with target-group controls, while NLB defaults differ. Google Cloud separates proxy and passthrough network products, which changes the packet path and address visibility. Consult the <a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html">AWS architecture guide</a>, <a href="https://learn.microsoft.com/en-us/azure/application-gateway/overview">Azure Application Gateway overview</a>, <a href="https://learn.microsoft.com/en-us/azure/load-balancer/load-balancer-overview">Azure Load Balancer overview</a>, and <a href="https://docs.cloud.google.com/load-balancing/docs/load-balancing-overview">Google Cloud overview</a>.</p>
+<h3 id="ipvs-nftables-ebpf-and-xdp">IPVS, nftables, eBPF, and XDP</h3>
+<p>IPVS implements kernel transport load balancing with multiple schedulers. nftables programs kernel packet filtering and translation rules. eBPF allows verified programs at networking and other hooks; XDP runs at an early receive hook and can make efficient forwarding or dropping decisions. These are building blocks, not interchangeable products.</p>
+<p>Their speed and visibility depend on the chosen hook, state management, NIC support, and implementation. Kernel forwarding avoids some full-proxy work but does not automatically provide HTTP parsing, TLS termination, or request-level retries. Preserve a usable debugging path when packets bypass familiar capture points.</p>
+<h3 id="haproxy-versus-nginx-versus-envoy">HAProxy versus NGINX versus Envoy</h3>
+<p>All three use asynchronous networking and can perform well. HAProxy is often a good fit for focused connection and HTTP traffic control; NGINX combines proxying with content-serving and buffering behavior; Envoy offers a rich extensible proxy model and dynamic control-plane integration. These are tendencies, not exclusive capabilities.</p>
+<p>Choose based on protocol correctness, operational familiarity, configuration lifecycle, observability, and measured workload. Compare tail latency, CPU per useful request, memory per connection, reload overlap, and behavior during failures. A benchmark with different TLS, logging, buffering, or retry settings is not an architecture comparison.</p>
+</section><section class="chapter" aria-labelledby="8-kubernetes--cloud-native-load-balancing"><h2 id="8-kubernetes--cloud-native-load-balancing">8. Kubernetes &amp; Cloud-Native Load Balancing</h2><h3 id="service-types-and-the-packet-path">Service types and the packet path</h3>
+<p>A <strong>ClusterIP</strong> Service provides a stable virtual address for eligible endpoints. <strong>NodePort</strong> exposes a service port on nodes, subject to proxy mode and address configuration. <strong>LoadBalancer</strong> requests an external load-balancing implementation; the actual path depends on the controller and target mode. It may send traffic through NodePorts or directly to Pod addresses.</p>
+<p>A headless Service publishes endpoints without a normal ClusterIP forwarding path. Clients then need suitable discovery and selection behavior. A Service object itself is not a running proxy process. See <a href="https://kubernetes.io/docs/concepts/services-networking/service/">Kubernetes Services</a>.</p>
+<pre><code class="language-text">Possible node-target path:
+client -&gt; cloud LB -&gt; node:NodePort -&gt; Service forwarding -&gt; Pod
+
+Possible Pod-target path:
+client -&gt; cloud LB -&gt; Pod IP
+
+Possible HTTP ingress path:
+client -&gt; cloud LB -&gt; ingress/gateway proxy -&gt; application Pod
+</code></pre>
+<p>The last hop may use discovered Pod endpoints directly or traverse a Service address. Trace the controller’s implementation rather than assuming every diagram contains kube-proxy.</p>
+<h3 id="kube-proxy-endpointslices-and-ebpf-replacements">kube-proxy, EndpointSlices, and eBPF replacements</h3>
+<p>kube-proxy watches Service and EndpointSlice state and programs node forwarding. In iptables mode, rules select endpoints for new flows; conntrack normally preserves the selection. IPVS mode uses the kernel IPVS mechanism. nftables mode uses newer packet-rule infrastructure. eBPF-based dataplanes can replace kube-proxy functionality, but policy, source-address handling, and observability depend on the implementation.</p>
+<p>Kubernetes documents nftables mode as stable since v1.33 and IPVS mode as deprecated since v1.35. Check the cluster release, kernel, and CNI compatibility before changing modes. See <a href="https://kubernetes.io/docs/reference/networking/virtual-ips/">Virtual IPs and Service Proxies</a>.</p>
+<p>EndpointSlices describe endpoint addresses and conditions, including readiness and termination information. Their changes reach consumers asynchronously. Readiness filtering governs eligibility for new work; it does not move existing TCP connections or guarantee every proxy has observed an update.</p>
+<h3 id="ingress-controllers-and-gateway-api">Ingress controllers and Gateway API</h3>
+<p>Ingress defines HTTP routing intent; an ingress controller implements it. Gateway API separates infrastructure ownership from route ownership through resources such as GatewayClass, Gateway, and HTTPRoute. It offers a broader model for routing and cross-team delegation, with support depending on the controller and installed API versions.</p>
+<p>Neither API automatically creates correct certificates, safe reference permissions, or healthy routes. Inspect controller status and route acceptance as well as the desired YAML. See <a href="https://kubernetes.io/docs/concepts/services-networking/ingress/">Ingress</a> and <a href="https://gateway-api.sigs.k8s.io/docs/concepts/api-overview/">Gateway API concepts</a>.</p>
+<h3 id="traffic-policies-topology-and-source-addresses">Traffic policies, topology, and source addresses</h3>
+<p><code>externalTrafficPolicy: Cluster</code> allows eligible endpoints across the cluster, potentially adding a node hop and source translation. <code>Local</code> restricts external Service forwarding to node-local endpoints and can preserve the source address through that hop. Nodes without eligible local endpoints need appropriate external health filtering; unequal Pod placement can produce unequal backend load.</p>
+<p><code>internalTrafficPolicy: Local</code> restricts internal Service traffic to local eligible endpoints. If none exist, the node has no eligible destination under that policy. Locality preferences and topology-aware routing are softer mechanisms where supported; distinguish a preference from a strict local-only requirement.</p>
+<p>Even with Local, an external proxy may already have replaced the network source address. After an HTTP ingress proxy, use trusted forwarding metadata for application-level attribution. See <a href="https://kubernetes.io/docs/reference/networking/virtual-ips/#traffic-policies">Service traffic policies</a>.</p>
+<p>Cross-zone cloud balancing and Kubernetes topology selection are separate decisions. A local-first policy saves hops only when local capacity is sufficient; it can concentrate traffic during uneven placement or partial failure.</p>
+<h3 id="controllers-metallb-and-service-mesh">Controllers, MetalLB, and service mesh</h3>
+<p>Cloud load balancer controllers reconcile Kubernetes resources into provider objects. Permissions, quotas, API failures, and eventual consistency can leave declared state different from actual routing. Monitor reconciliation errors and provider target registration, not just Service existence.</p>
+<p>MetalLB allocates addresses and advertises reachability. In L2 mode, one selected node advertises a service IP using ARP or NDP; that node becomes an ingress point for that IP. In BGP mode, nodes advertise reachability to routers, which may spread flows with ECMP. MetalLB advertisement is not itself per-request HTTP balancing. See <a href="https://metallb.io/concepts/">MetalLB concepts</a>.</p>
+<p>Istio commonly uses Envoy proxies for mesh traffic management. Linkerd uses its own proxy implementation. Both can influence service-to-service selection, identity, and policy; exact retry, routing, and protocol behavior differs. Avoid duplicating retries at application, ingress, and mesh layers without one shared deadline and load budget. See <a href="https://istio.io/latest/docs/concepts/traffic-management/">Istio traffic management</a> and <a href="https://linkerd.io/2/reference/architecture/">Linkerd architecture</a>.</p>
+<h3 id="pod-termination-and-zero-downtime-rollouts">Pod termination and zero-downtime rollouts</h3>
+<p>Termination changes endpoint conditions while kubelet also runs the shutdown sequence. Routing propagation and application shutdown are not a globally ordered transaction. A terminating Pod can still see traffic from stale consumers or existing connections.</p>
+<p>Allow time for routing convergence while the application can still respond, then stop accepting new work and drain in-flight requests. A preStop hook consumes part of the termination grace period; it does not add extra time. Size the grace period for propagation, hook execution, application drain, and sidecar behavior. Fixed sleep alone is not proof of safe draining.</p>
+<p>Keep sufficient ready capacity through rolling-update settings, readiness behavior, and warm-up. Disruption budgets constrain supported voluntary evictions; they do not prevent all failures or replace rollout configuration. Test actual HTTP, gRPC, and streaming connections during termination. See <a href="https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination">Pod termination</a>.</p>
+</section><section class="chapter" aria-labelledby="9-security"><h2 id="9-security">9. Security</h2><h3 id="certificates-backend-identity-and-rotation">Certificates, backend identity, and rotation</h3>
+<p>Rotate certificates and private keys before expiry and verify that every serving instance loaded them. Include intermediate chains, hostname validation, trust stores, and clock correctness. Monitor the certificate actually presented on each path, rather than just the file or secret stored in the control plane.</p>
+<p>Use appropriate TLS versions and cipher policy for required clients. With upstream TLS, verify the backend certificate chain and intended identity, and send the correct SNI where needed. Encryption without peer validation does not establish which backend received the request. mTLS adds peer authentication; map that identity to explicit authorization.</p>
+<h3 id="waf-ddos-protection-and-limits">WAF, DDoS protection, and limits</h3>
+<p>A WAF evaluates application traffic and may detect malicious request patterns. It does not by itself protect a saturated internet link or all non-HTTP traffic. Volumetric DDoS defense may need provider or upstream filtering before traffic reaches the origin.</p>
+<p>Rate limits bound work per time unit; connection limits bound sockets; concurrency limits bound simultaneous work. Choose keys carefully: source-IP limits penalize shared NAT users, while unauthenticated tenant headers are spoofable. Distributed enforcement can be approximate, and a remote rate-limit service becomes another dependency. Define overload behavior when it is unavailable.</p>
+<h3 id="request-smuggling-and-malformed-input">Request smuggling and malformed input</h3>
+<p>HTTP request smuggling arises when intermediaries disagree about message boundaries or parsing. Conflicting length and transfer-encoding information, duplicate headers, protocol downgrades, and ambiguous normalization can cause one request to be interpreted as part of another. Reject malformed or ambiguous input and use patched, compatible parsers across the chain.</p>
+<p>Validate headers and routing fields before forwarding. Prevent CR/LF injection, unsafe rewrites, and trust in client-supplied internal identity headers. Do not expose origins directly if gateway policy assumes all traffic passed through the gateway. See the HTTP message-framing requirements in <a href="https://www.rfc-editor.org/rfc/rfc9112.html#section-6.3">RFC 9112</a>.</p>
+<h3 id="network-boundaries-and-management-access">Network boundaries and management access</h3>
+<p>Limit frontend and backend access with appropriate network ACLs, firewalls, security groups, and private endpoints. Account for health checker sources and return traffic. A firewall rule that permits a proxy’s address is insufficient if that proxy forwards an attacker-controlled destination without validation.</p>
+<p>Restrict configuration, runtime APIs, dashboards, and secret access using strong authentication, authorization, and least privilege. Audit route, weight, certificate, and policy changes. Logs should support investigations without recording credentials, session cookies, or sensitive request bodies unnecessarily.</p>
+</section><section class="chapter" aria-labelledby="10-observability--troubleshooting"><h2 id="10-observability--troubleshooting">10. Observability &amp; Troubleshooting</h2><h3 id="red-metrics-and-capacity-signals">RED metrics and capacity signals</h3>
+<p>Use RED metrics—request rate, errors, duration—at both listener and upstream boundaries. Separate original requests from retry attempts and local rejections from backend responses. Track active and idle connections, CPS, outstanding requests, pending queue depth, ejections, and healthy endpoint counts.</p>
+<p>Correlate these with backend CPU, memory, thread or event-loop saturation, downstream pool usage, and network drops. Low LB CPU does not rule out a saturated backend connection pool or a per-worker hot spot. Limit metric label cardinality: raw paths, request IDs, and arbitrary user identities belong in controlled logs or traces rather than unbounded labels.</p>
+<h3 id="status-codes-and-failure-ownership">Status codes and failure ownership</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Common meaning</th>
+<th>What to investigate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>408</td>
+<td>Request timeout</td>
+<td>Which server timed out receiving the request; slow client or header/body delivery</td>
+</tr>
+<tr>
+<td>429</td>
+<td>Too many requests</td>
+<td>Which quota or rate limiter acted; retry guidance and client behavior</td>
+</tr>
+<tr>
+<td>499</td>
+<td>Nonstandard code commonly logged by NGINX for client disconnect</td>
+<td>Caller deadline, cancellation, or an earlier proxy closing the connection</td>
+</tr>
+<tr>
+<td>502</td>
+<td>Bad gateway response</td>
+<td>Upstream connect/reset/TLS/protocol failures or invalid response; product mapping varies</td>
+</tr>
+<tr>
+<td>503</td>
+<td>Service unavailable</td>
+<td>No eligible destination, overload, maintenance, local rejection, or application response</td>
+</tr>
+<tr>
+<td>504</td>
+<td>Gateway timeout</td>
+<td>Upstream connect/read/response deadline, depending on implementation</td>
+</tr>
+</tbody>
+</table></div>
+<p>A code alone cannot locate the fault. Backends may generate the same codes as proxies, and different products map transport failures differently. Record response origin, upstream address, failure reason, and timings before choosing a fix. Standard HTTP semantics are described in <a href="https://www.rfc-editor.org/rfc/rfc9110.html">RFC 9110</a>.</p>
+<h3 id="logs-timings-tracing-and-dashboards">Logs, timings, tracing, and dashboards</h3>
+<p>Access logs should identify listener, route, upstream, status origin, attempts, bytes, and relevant timings. Connect time, TLS time, queue time, time to response headers, and total duration expose different bottlenecks. Confirm whether reported timers overlap before adding them together.</p>
+<p>Propagate trace context across trusted boundaries and represent retries as distinct attempts. Trace sampling may miss rare failures, so retain aggregate counters and targeted error logs. Check whether reset or TLS failures occur before HTTP logging begins.</p>
+<p>Prometheus exporters and native metrics can feed Grafana dashboards for traffic, latency distributions, health, resource pressure, and configuration convergence. Alert primarily on user-visible SLO burn, with supporting alerts for capacity exhaustion, certificate expiry, and failing configuration rollout. A dashboard with only average latency and healthy target count cannot explain tail failures.</p>
+<h3 id="focused-diagnostic-tools">Focused diagnostic tools</h3>
+<p>Run probes from the affected network location and compare equivalent requests. The following commands use example addresses and assume the tools support the shown flags. Packet capture normally requires elevated privileges; capture only approved traffic and protect the resulting data.</p>
+<pre><code class="language-bash">curl -sv --connect-timeout 3 --max-time 10 https://api.example.com/health
+curl -sv --resolve api.example.com:443:192.0.2.10 https://api.example.com/health
+openssl s_client -connect api.example.com:443 -servername api.example.com -alpn h2 -verify_hostname api.example.com -verify_return_error &lt;/dev/null
+ss -s
+ss -tan state time-wait
+dig api.example.com A
+dig api.example.com AAAA
+mtr -rw -c 20 api.example.com
+tcpdump -ni any -c 100 'host 192.0.2.10 and tcp port 443'
+</code></pre>
+<p><code>curl --resolve</code> changes destination resolution while preserving the URL hostname for Host and TLS. It is useful for testing one LB address without changing public DNS. Do not disable certificate validation when validating the production trust path.</p>
+<p><code>ss</code> shows socket state; tcpdump and Wireshark reveal handshakes, retransmissions, FIN/RST, and advertised windows. Encrypted payloads remain encrypted. <code>dig</code> tests a particular resolver view, which can differ from an application cache. <code>mtr</code> helps compare routes and loss, but an intermediate router deprioritizing probes is not proof of end-to-end packet loss.</p>
+<h3 id="a-repeatable-troubleshooting-sequence">A repeatable troubleshooting sequence</h3>
+<ol>
+<li>Establish scope: clients, protocols, regions, zones, routes, timestamps, and recent changes. Preserve evidence before restarting components.</li>
+<li>Resolve DNS from the affected environment and compare the actual chosen address, address family, and cached state.</li>
+<li>Check transport establishment and TLS identity separately from HTTP. Locate retransmissions, resets, handshake errors, and listener failures.</li>
+<li>Inspect accepted routing configuration, eligible endpoints, policy, queues, connection pools, and timeout reasons on each hop.</li>
+<li>Compare LB-path requests with controlled direct-backend probes that preserve Host, SNI, authentication, and request shape. A successful local health request is not an equivalent test.</li>
+<li>Correlate failures with application traces and resource limits. Apply the smallest reversible mitigation and verify user outcomes.</li>
+</ol>
+<p>For uneven distribution, compare per-endpoint requests, bytes, active streams, CPU, weights, affinity keys, and locality. For intermittent errors, group by endpoint, zone, connection age, deployment generation, and IP family. For latency spikes, separate queueing, DNS, connect, TLS, upstream execution, and transfer. This identifies whether the next investigation belongs in the LB, network, resolver, or application.</p>
+</section><section class="chapter" aria-labelledby="11-expert-interview-scenarios"><h2 id="11-expert-interview-scenarios">11. Expert Interview Scenarios</h2><h3 id="1-explain-the-complete-l4-versus-l7-path">1. Explain the complete L4 versus L7 path</h3>
+<p>Start with DNS, destination address, route, and the frontend listener. In an L4 NAT design, the first packet selects a backend, translation and flow state preserve the choice, and replies traverse the required return path. TLS and HTTP remain between client and backend. In DSR, the reply path bypasses the balancer.</p>
+<p>In an L4 full proxy, the LB terminates one TCP connection and opens another, even if it forwards encrypted TLS bytes. In an L7 terminating proxy, it also handles client TLS, parses HTTP, matches a route, chooses an upstream, acquires a backend connection, and forwards the request. Backend TLS, if used, is a separate session. Trace response buffering, logging, timeout ownership, and source identity on the return path.</p>
+<h3 id="2-design-an-architecture-for-100k-rps">2. Design an architecture for 100K+ RPS</h3>
+<p>First ask about payload size, latency SLO, request cost, TLS and connection churn, streaming, geography, state, and required failure tolerance. RPS alone is insufficient: 100,000 responses/s at 10 KB each already implies roughly 1 GB/s, or 8 Gbps, of response payload before protocol overhead.</p>
+<p>Use redundant entry points and LB instances across failure domains, sufficient healthy backend capacity after a chosen failure, and independently scalable application tiers. Apply the concurrency and survivor-capacity calculation from section 6 to measured performance. Bound queues, retries, connections, and expensive routes. Include certificate and configuration rollout, SLO telemetry, and overload rejection.</p>
+<p>Validate steady state, zone loss, rolling deployment, control-plane interruption, and recovery with realistic traffic. Explain what existing connections lose during failover and how clients recover. Do not choose the instance count from a generic proxy benchmark.</p>
+<h3 id="3-healthy-backends-intermittent-502504">3. Healthy backends, intermittent 502/504</h3>
+<p>Health checks sample a narrow path. Group errors by upstream, zone, protocol, and connection age, then inspect whether failure happened during connect, TLS, request send, response headers, or body transfer. Compare the LB-generated status with any application-generated error.</p>
+<p>A backend closing idle sockets earlier than the proxy expects can cause resets on reused connections. Slow downstream queries or exhausted worker pools can cause response timeouts while health checks stay fast. Also inspect stale endpoints during rollout, SNAT pressure, packet loss, and mismatched protocol settings. Change the measured failing limit or lifecycle behavior, then verify the same failure cohort disappears; simply extending every timeout can increase concurrency and deepen the outage.</p>
+<h3 id="4-why-does-round-robin-produce-uneven-cpu">4. Why does Round Robin produce uneven CPU?</h3>
+<p>It equalizes selections at a particular layer. Requests can have different CPU cost, duration, cache behavior, or downstream work. Servers may have unequal capacity, and connection-level round robin can pin very different HTTP/2 workloads to each endpoint. Affinity, locality, and multiple independent schedulers further change the aggregate result.</p>
+<p>Compare useful work and saturation, then choose a scheduling signal that better tracks cost: outstanding requests, bounded resource feedback, separate expensive-work pools, or capacity weights. No simple counter perfectly predicts unknown request cost.</p>
+<h3 id="5-troubleshoot-ephemeral-port-exhaustion-behind-snat">5. Troubleshoot ephemeral port exhaustion behind SNAT</h3>
+<p>Confirm allocation errors and identify which host or NAT device owns the scarce mappings. Count active and TIME_WAIT connections by source and destination tuple; check connection churn, keepalive reuse, NAT metrics, port range, and conntrack counters. Distinguish an exhausted source-port pool from a full tracking table or descriptor limit.</p>
+<p>Reduce churn through safe connection reuse or multiplexing, distribute connections over additional supported source addresses or NAT capacity, and check per-destination limits. Adjust ranges or timeouts only when supported by the measured failure and platform semantics. Validate that retries decline and new connections succeed; a kernel tweak on a client does not expand a managed NAT device’s independent limits.</p>
+<h3 id="6-design-zero-downtime-lb-configuration-updates">6. Design zero-downtime LB configuration updates</h3>
+<p>Version and validate configuration, stage referenced secrets and dependencies, then apply it to a small serving subset. Confirm acceptance, effective routes, certificate identity, and synthetic and real traffic outcomes before expanding. Keep the last working configuration available for rollback.</p>
+<p>Use supported graceful reload or dynamic-update mechanisms. Account for overlapping worker memory, connections that retain old routes, and finite drain time for streams. An acknowledged control-plane update proves acceptance, not that every traffic path works. State the connection-lifetime assumptions behind the zero-downtime claim.</p>
+<h3 id="7-explain-retry-amplification-during-an-outage">7. Explain retry amplification during an outage</h3>
+<p>If a dependency can handle 10,000 attempts/s and original traffic is already 9,000/s, even one extra attempt on 20% of requests adds 1,800/s and exceeds capacity. Failures trigger retries, retries increase queueing, and longer waits trigger more failures.</p>
+<p>Assign one overall deadline, cap attempts across layers, enforce a retry budget, add jitter, and reject work beyond capacity. Retry only replay-safe operations and stop retrying errors that indicate persistent overload. Measure attempts per original request and recovery latency, not only the final success rate.</p>
+<h3 id="8-diagnose-imbalanced-grpc-over-http2">8. Diagnose imbalanced gRPC over HTTP/2</h3>
+<p>Determine whether the client resolves endpoints directly or connects through an L4 or L7 balancer. One long-lived HTTP/2 connection through an L4 balancer sends all its RPC streams to one backend. Adding backend replicas does not redistribute that existing connection.</p>
+<p>Use suitable client-side RPC balancing with endpoint discovery or an HTTP/2-aware L7 proxy that selects per RPC. Where appropriate, multiple channels or controlled connection rotation can spread new work, but verify client policy and avoid synchronized reconnect storms. Streaming RPCs remain attached for their lifetime; balancing individual messages requires application-level design.</p>
+<h3 id="9-design-multi-region-failover-using-dns-and-anycast">9. Design multi-region failover using DNS and Anycast</h3>
+<p>Define recovery-time and recovery-point objectives, active-active or standby behavior, write ownership, and standby capacity first. Use health signals that reflect user paths and required regional dependencies. DNS can shift new resolutions; Anycast can shift packet reachability after route changes. Neither moves application state or guarantees uninterrupted sessions.</p>
+<p>Combine these mechanisms only where their roles are clear—for example, DNS choosing among regional services while Anycast fronts resilient global entry points. Bound health-triggered shifts, test partitions and resolver caching, and prevent two regions from accepting conflicting writes when the application cannot reconcile them. Fail back gradually after verifying data and capacity.</p>
+<h3 id="10-explain-client-ip-loss-through-loadbalancer-and-ingress">10. Explain client IP loss through LoadBalancer and Ingress</h3>
+<p>Draw every source-changing hop: external LB, node Service forwarding, ingress proxy, and application. Determine whether the external LB forwards or proxies, whether node traversal introduces SNAT, and whether the ingress establishes a new backend connection.</p>
+<p><code>externalTrafficPolicy: Local</code> can preserve the source through eligible node-local Service forwarding, but cannot restore an address lost at an earlier proxy. At the HTTP boundary, configure trusted forwarding metadata; use PROXY protocol only where both ends and the controller support it. Verify the socket peer and trusted logical client address separately, including spoofed-header tests from an untrusted client.</p>
+<h3 id="11-design-session-affinity-for-a-stateful-application">11. Design session affinity for a stateful application</h3>
+<p>Identify the actual state: disposable cache, login session, transaction state, or durable user data. Prefer external or replicated session storage when appropriate so another instance can serve after failure. Affinity can improve cache locality but should not be the only protection for durable state.</p>
+<p>For local session state, use a controlled cookie or authenticated identity key, consistent placement, bounded session lifetime, and an explicit policy when a target fails. Source-IP affinity is weak for mobile users and shared NAT populations. Drain nodes during planned changes; expect membership changes to move some keys.</p>
+<p>If state cannot be recovered elsewhere, state the resulting limitation: failover may require reauthentication or lose in-progress session work. Test a hot user, lost cookie, endpoint removal, and failed state store. Affinity is routing convenience; it provides neither authorization nor replication.</p>
+<h3 id="12-diagnose-cascading-failure-during-a-10-spike">12. Diagnose cascading failure during a 10× spike</h3>
+<p>Look for the first saturated resource: LB CPS, TLS CPU, backend concurrency, database pool, queue, bandwidth, or a shared dependency. Preserve basic observability and identify original traffic versus retries. A CPU graph alone may miss sockets, ports, or queue limits.</p>
+<p>Shed excess work early using bounded admission, concurrency limits, rate limits, and priority for critical operations. Reduce retries and optional fan-out, cap queues, and serve cached or degraded responses where correct. Add capacity where it can become useful without overwhelming the next dependency.</p>
+<p>Avoid ejecting the entire fleet because overloaded instances fail probes together, and avoid flooding recovering instances before they warm up. Recover progressively, verify useful completion rate and tail latency, and then review headroom, autoscaling delay, retry policy, and failure-domain capacity against the observed spike.</p>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>

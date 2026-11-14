@@ -1,0 +1,866 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="MongoDB: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>MongoDB: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
+<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-document-model--schema-design"><span>02</span>1. Document Model &amp; Schema Design</a></li><li><a href="#2-indexes"><span>03</span>2. Indexes</a></li><li><a href="#3-query-planner-aggregation--explain"><span>04</span>3. Query Planner, Aggregation &amp; Explain</a></li><li><a href="#4-replica-sets-elections--concerns"><span>05</span>4. Replica Sets, Elections &amp; Concerns</a></li><li><a href="#5-sharding-shard-keys--distribution"><span>06</span>5. Sharding, Shard Keys &amp; Distribution</a></li><li><a href="#6-transactions-consistency--concurrency"><span>07</span>6. Transactions, Consistency &amp; Concurrency</a></li><li><a href="#7-change-streams--cdc-integration"><span>08</span>7. Change Streams &amp; CDC Integration</a></li><li><a href="#8-performance-tuning--operational-recovery"><span>09</span>8. Performance Tuning &amp; Operational Recovery</a></li></ol></nav></aside>
+<main id="main"><header class="hero"><h1 id="mongodb-data-engineer-interview-guide">MongoDB: Data Engineer Interview Guide</h1></header><p>Documentation reviewed: 2026-10-25. This guide focuses on MongoDB 8.x concepts for standard replica sets and sharded clusters using WiredTiger. Examples do not target Atlas Infinite, whose storage architecture differs. Check <code>db.version()</code>, feature compatibility version, driver compatibility, and the matching server documentation before applying version-sensitive advice.</p>
+<p>An application may store an order with nested line items, optional delivery details, and evolving event payloads. MongoDB's document model can suit that shape, but flexibility does not remove the need for deliberate access patterns and data contracts. For a data engineer, the challenge extends beyond querying documents: you need to extract changes without losing data or overwhelming the source, and explain which consistency guarantees a consumer receives.</p>
+<p><strong>A useful interview answer:</strong> “MongoDB stores typed BSON documents. I model documents around access patterns, index the queries that matter, and use replica sets for availability. Sharding distributes data and workload according to a shard key. Consistency depends on read concern, write concern, read preference, and sessions. For analytics ingestion, I combine a coordinated initial load with resumable Change Streams and idempotent downstream processing.” <a href="https://www.mongodb.com/docs/manual/data-modeling/">Data modeling</a>, <a href="https://www.mongodb.com/docs/manual/replication/">Replication</a></p>
+<p><strong>Study order:</strong> Document boundaries → indexes → query plans and pipelines → replication and consistency → sharding → transactions → CDC → production troubleshooting.</p>
+<p>Most examples use <code>mongosh</code> and the disposable <code>interview_mongodb</code> database. The transaction example uses PyMongo; the CDC checkpoint example is pseudocode. Replica sets or sharded clusters are required for transactions and Change Streams. Administrative commands require appropriate privileges. Examples are independent where stated and have not been executed against a MongoDB server.</p>
+<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<li><a href="#1-document-model--schema-design">Document Model &amp; Schema Design</a></li>
+<li><a href="#2-indexes">Indexes</a></li>
+<li><a href="#3-query-planner-aggregation--explain">Query Planner, Aggregation &amp; Explain</a></li>
+<li><a href="#4-replica-sets-elections--concerns">Replica Sets, Elections &amp; Concerns</a></li>
+<li><a href="#5-sharding-shard-keys--distribution">Sharding, Shard Keys &amp; Distribution</a></li>
+<li><a href="#6-transactions-consistency--concurrency">Transactions, Consistency &amp; Concurrency</a></li>
+<li><a href="#7-change-streams--cdc-integration">Change Streams &amp; CDC Integration</a></li>
+<li><a href="#8-performance-tuning--operational-recovery">Performance Tuning &amp; Operational Recovery</a></li>
+</ol>
+</section><section class="chapter" aria-labelledby="1-document-model--schema-design"><h2 id="1-document-model--schema-design">1. Document Model &amp; Schema Design</h2><h3 id="documents-collections-and-bson">Documents, collections, and BSON</h3>
+<p>Start with the information the application reads together. MongoDB stores <strong>documents</strong> in collections, and collections in a database. Each document contains named fields with scalar values, nested documents, or arrays. Collections have a flexible schema by default, so documents can differ in fields and types. That puts schema decisions into application and data-platform contracts; the decisions still have to be made.</p>
+<p>BSON is a binary, typed representation of documents, with types beyond JSON:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Typical purpose</th>
+<th>Data Engineering concern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ObjectId</code></td>
+<td>Common generated <code>_id</code> value</td>
+<td>Preserve its identity when exporting; it is not an ordinary string</td>
+</tr>
+<tr>
+<td>String</td>
+<td>Names, codes, external identifiers</td>
+<td>Distinguish <code>&quot;42&quot;</code> from numeric <code>42</code></td>
+</tr>
+<tr>
+<td>Int32 / Int64</td>
+<td>Counts and integer identifiers</td>
+<td>Avoid precision loss in systems that convert everything to floating point</td>
+</tr>
+<tr>
+<td>Double</td>
+<td>Approximate numeric measurements</td>
+<td>Binary floating point is unsuitable for exact decimal accounting</td>
+</tr>
+<tr>
+<td>Decimal128</td>
+<td>Exact decimal values within its precision</td>
+<td>Preserve decimal precision and scale through serialization</td>
+</tr>
+<tr>
+<td>Date</td>
+<td>Application timestamps</td>
+<td>UTC milliseconds since the Unix epoch; not a timezone name</td>
+</tr>
+<tr>
+<td>Timestamp</td>
+<td>Internal logical timestamps, including oplog positions</td>
+<td>Not interchangeable with application Date values</td>
+</tr>
+<tr>
+<td>Binary</td>
+<td>Bytes and UUID representations</td>
+<td>Agree on encoding and UUID representation across clients</td>
+</tr>
+<tr>
+<td>Document / Array</td>
+<td>Nested structures and repeated values</td>
+<td>Define how these map to downstream tables</td>
+</tr>
+</tbody>
+</table></div>
+<p>An <code>ObjectId</code> contains a timestamp component but is not a reliable global event-order or CDC checkpoint. Client generation and timestamp resolution matter. Use an explicit business/event timestamp and the CDC mechanism's own position. BSON-aware tools or Extended JSON preserve types that plain JSON cannot represent directly. <a href="https://www.mongodb.com/docs/manual/reference/bson-types/">BSON types</a></p>
+<h3 id="a-running-order-example">A running order example</h3>
+<p>Run this setup once in a disposable database. It creates the collection used in later query examples.</p>
+<pre><code class="language-javascript">db = db.getSiblingDB(&quot;interview_mongodb&quot;);
+
+db.createCollection(&quot;orders&quot;, {
+  validator: {
+    $jsonSchema: {
+      bsonType: &quot;object&quot;,
+      required: [&quot;tenantId&quot;, &quot;status&quot;, &quot;createdAt&quot;, &quot;items&quot;],
+      properties: {
+        tenantId: { bsonType: &quot;string&quot; },
+        status: { enum: [&quot;pending&quot;, &quot;paid&quot;, &quot;cancelled&quot;] },
+        createdAt: { bsonType: &quot;date&quot; },
+        items: { bsonType: &quot;array&quot;, minItems: 1 }
+      }
+    }
+  },
+  validationLevel: &quot;strict&quot;,
+  validationAction: &quot;error&quot;
+});
+
+db.orders.insertOne({
+  _id: &quot;order-1001&quot;,
+  tenantId: &quot;tenant-7&quot;,
+  customerId: &quot;customer-42&quot;,
+  status: &quot;paid&quot;,
+  createdAt: ISODate(&quot;2026-10-24T10:00:00Z&quot;),
+  shippingAddress: { city: &quot;Kyiv&quot;, country: &quot;UA&quot; },
+  items: [
+    { sku: &quot;sku-42&quot;, quantity: NumberInt(2), unitPrice: Decimal128(&quot;19.95&quot;) },
+    { sku: &quot;sku-99&quot;, quantity: NumberInt(1), unitPrice: Decimal128(&quot;5.00&quot;) }
+  ],
+  schemaVersion: NumberInt(1)
+});
+</code></pre>
+<p>This validator illustrates top-level shape checks; it does not validate every nested item or business invariant. A production contract should also validate item fields, numeric bounds, and relevant identifiers. Validation rules can be introduced gradually, but changing rules does not automatically clean up existing invalid data. <a href="https://www.mongodb.com/docs/manual/core/schema-validation/">Schema validation</a></p>
+<h3 id="embedded-versus-referenced-data">Embedded versus referenced data</h3>
+<p>Choose the document boundary by asking what is read together, updated together, and allowed to grow together.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Embed when</th>
+<th>Reference when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Read pattern</td>
+<td>Related values are usually fetched together</td>
+<td>Entities are often queried independently</td>
+</tr>
+<tr>
+<td>Relationship size</td>
+<td>Children are bounded and reasonably small</td>
+<td>Children can grow indefinitely</td>
+</tr>
+<tr>
+<td>Lifecycle</td>
+<td>Values belong to the parent's lifecycle</td>
+<td>Entities have independent lifecycles</td>
+</tr>
+<tr>
+<td>Updates</td>
+<td>One atomic document update fits the operation</td>
+<td>Shared data changes frequently across many parents</td>
+</tr>
+<tr>
+<td>Relationship</td>
+<td>Ownership or bounded one-to-few</td>
+<td>Large one-to-many or many-to-many</td>
+</tr>
+</tbody>
+</table></div>
+<p>Order line items and the shipping address captured at purchase often belong inside the order. Reading the order retrieves its purchase-time details, and a single-document update can change several embedded fields atomically. A later customer address change should not necessarily rewrite an old order's historical address. <a href="https://www.mongodb.com/docs/manual/data-modeling/embedding/">Embedding</a></p>
+<p>The customer itself can live in <code>customers</code>, with <code>customerId</code> on each order. References avoid copying a changing customer profile into every order. Resolve them in application queries or with <code>$lookup</code>; MongoDB does not automatically enforce foreign keys or cascading deletes. Define how dangling references and concurrent lifecycle changes are handled. <a href="https://www.mongodb.com/docs/manual/data-modeling/referencing/">Referencing</a></p>
+<h3 id="document-growth-and-schema-evolution">Document growth and schema evolution</h3>
+<p>MongoDB's maximum BSON document size is <strong>16 MiB</strong>. A collection can contain far more data; the limit applies to each individual document. Large binary objects can use GridFS when appropriate, or external object storage with references. <a href="https://www.mongodb.com/docs/manual/reference/limits/">Limits</a></p>
+<p>Avoid a customer document containing an ever-growing array of all orders, or a device document containing its entire telemetry history. Besides eventual size failure, large arrays increase update work and index entries. Store separate records, bounded buckets, or a bounded recent subset plus references to the full history. <a href="https://www.mongodb.com/docs/manual/data-modeling/design-antipatterns/unbounded-arrays/">Unbounded arrays</a></p>
+<p>For schema evolution, an application-level <code>schemaVersion</code> can identify document shapes. Deploy readers that understand old and new shapes, update writers, backfill in bounded batches, and tighten validation after verifying the migration. A downstream contract must distinguish a missing field, explicit <code>null</code>, and a value of the wrong type. This rollout sequence is a design pattern, not automatic database behavior.</p>
+<p><strong>Interview question: Why not normalize everything as in a relational database?</strong></p>
+<p>Normalization reduces duplication but can increase lookups and cross-document coordination. Start with read/write patterns, ownership, and bounded growth. Embed a small order aggregate; reference an independently changing customer. Explain the cost of keeping duplicated values correct and whether they represent current state or an intentional historical snapshot.</p>
+</section><section class="chapter" aria-labelledby="2-indexes"><h2 id="2-indexes">2. Indexes</h2><h3 id="how-indexes-help-and-what-they-cost">How indexes help and what they cost</h3>
+<p>If an application looks up one order, examining every document is unnecessary work when a suitable index exists. Most ordinary MongoDB indexes use a B-tree structure to store ordered keys and document references. The read benefit has a cost: indexes occupy disk and cache, and inserts, deletes, and indexed-field updates must maintain them. More indexes can therefore improve reads while slowing writes. A normal unsharded collection has a unique default <code>_id</code> index. <a href="https://www.mongodb.com/docs/manual/indexes/">Indexes</a></p>
+<p>Design indexes from actual filters, sorts, projections, and frequency. The fact that a field exists does not justify indexing it. An index on a low-selectivity field can still help a particular sort or partial workload, so “never index booleans” is also too simplistic.</p>
+<h3 id="compound-indexes-and-the-esr-guideline">Compound indexes and the ESR guideline</h3>
+<pre><code class="language-javascript">db.orders.createIndex(
+  { tenantId: 1, status: 1, createdAt: -1, _id: -1 },
+  { name: &quot;tenant_status_recent&quot; }
+);
+
+db.orders.find({
+  tenantId: &quot;tenant-7&quot;,
+  status: &quot;paid&quot;,
+  createdAt: { $gte: ISODate(&quot;2026-10-01T00:00:00Z&quot;) }
+}).sort({ createdAt: -1, _id: -1 }).limit(100);
+</code></pre>
+<p>The index orders by tenant, then status, then descending timestamp and identifier. With equality on tenant and status, it supports the requested ordering within that slice. Compound indexes support leading prefixes; skipping an intermediate field can make later bounds or sorting less effective. Matching all sort directions in reverse can also support a reverse scan. Arbitrarily reversing only one sort field generally cannot. <a href="https://www.mongodb.com/docs/manual/core/indexes/index-types/index-compound/">Compound indexes</a></p>
+<p><strong>ESR</strong> means Equality → Sort → Range. Equality fields normally lead; sort fields follow when avoiding a blocking sort is important. For a highly selective range, Equality → Range → Sort can examine fewer keys at the cost of sorting. Field ordering among equality predicates need not follow a universal “most selective first” rule. Compare representative plans and workloads. <a href="https://www.mongodb.com/docs/manual/tutorial/equality-sort-range-guideline/">ESR guideline</a></p>
+<h3 id="multikey-indexes-and-array-semantics">Multikey indexes and array semantics</h3>
+<p>An index on an array field automatically becomes multikey. For example:</p>
+<pre><code class="language-javascript">db.orders.createIndex({ tenantId: 1, &quot;items.sku&quot;: 1 });
+
+db.orders.find({ tenantId: &quot;tenant-7&quot;, &quot;items.sku&quot;: &quot;sku-42&quot; });
+</code></pre>
+<p>One document can produce multiple index entries, so array growth affects index size and write cost. A compound multikey index cannot index two independent array-valued fields in the same document; for example, separate <code>tags</code> and <code>categories</code> arrays. A unique multikey index constrains keys across documents, not repeated values inside one document. <a href="https://www.mongodb.com/docs/manual/core/indexes/index-types/index-multikey/">Multikey indexes</a></p>
+<p>When several conditions must match <strong>the same array element</strong>, use <code>$elemMatch</code>:</p>
+<pre><code class="language-javascript">db.orders.find({
+  tenantId: &quot;tenant-7&quot;,
+  items: { $elemMatch: { sku: &quot;sku-42&quot;, quantity: { $gte: 2 } } }
+});
+</code></pre>
+<p>Separate predicates on <code>&quot;items.sku&quot;</code> and <code>&quot;items.quantity&quot;</code> can match different items. <code>$elemMatch</code> expresses the relationship correctly and can allow tighter multikey bounds when the index and path structure support it. <a href="https://www.mongodb.com/docs/manual/reference/operator/query/elemmatch/">Array element matching</a></p>
+<h3 id="partial-indexes">Partial indexes</h3>
+<p>A partial index includes only documents satisfying <code>partialFilterExpression</code>:</p>
+<pre><code class="language-javascript">db.orders.createIndex(
+  { tenantId: 1, createdAt: -1 },
+  {
+    name: &quot;pending_orders_recent&quot;,
+    partialFilterExpression: { status: &quot;pending&quot; }
+  }
+);
+
+db.orders.find({ tenantId: &quot;tenant-7&quot;, status: &quot;pending&quot; })
+  .sort({ createdAt: -1 });
+</code></pre>
+<p>This is useful when a small active subset receives frequent queries. MongoDB can use it only when the query implies the partial filter, so using it does not omit valid results. A query for every order in a tenant cannot rely on this index alone. A unique partial index enforces uniqueness only among matching documents. Partial and sparse are different: sparse primarily concerns field presence; partial expresses an explicit predicate. <a href="https://www.mongodb.com/docs/manual/core/index-partial/">Partial indexes</a></p>
+<h3 id="ttl-indexes">TTL indexes</h3>
+<p>TTL indexes remove expired documents in the background. Use a separate example collection:</p>
+<pre><code class="language-javascript">db.sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
+db.sessions.insertOne({
+  _id: &quot;session-1&quot;,
+  expiresAt: ISODate(&quot;2026-10-26T00:00:00Z&quot;)
+});
+</code></pre>
+<p>For ordinary collections, TTL is a <strong>single-field index on a BSON Date field</strong>, or an array of dates. <code>expireAfterSeconds: 0</code> means the field contains the expiration time; a positive value expresses an age relative to the indexed date. Compound indexes do not provide TTL behavior, and <code>_id</code> cannot be the TTL field.</p>
+<p>Expiration is asynchronous. The background monitor runs periodically, and deletion can lag further under load. Missing or unsuitable date values do not expire as intended. Authorization must check whether a session has expired rather than waiting for physical deletion. Creating or shortening TTL over old data can trigger substantial delete traffic. <a href="https://www.mongodb.com/docs/manual/core/index-ttl/">TTL indexes</a></p>
+<h3 id="covered-queries-and-index-lifecycle">Covered queries and index lifecycle</h3>
+<p>A covered query obtains its filter and output fields from the index without fetching collection documents. Explicitly exclude <code>_id</code> if it is neither needed nor in the index. Coverage also depends on multikey rules and, in sharded execution, shard-key requirements. In <code>explain</code>, look for no document-fetch stage and <code>totalDocsExamined: 0</code> for a query that actually returns results. <a href="https://www.mongodb.com/docs/manual/core/query-optimization/">Query optimization and coverage</a></p>
+<p>Inspect <code>getIndexes()</code> and <code>$indexStats</code>, considering observation duration, restarts, all relevant nodes, and infrequent jobs. A hidden index can test query-planner behavior without dropping the index; it remains maintained and still costs writes. Hidden unique indexes still enforce uniqueness. Do not remove an index merely because one node reports no recent reads. <a href="https://www.mongodb.com/docs/manual/core/index-hidden/">Hidden indexes</a></p>
+<p><strong>Interview question: Why did writes slow down after adding indexes?</strong></p>
+<p>Every affected index adds maintenance, journal/storage work, and cache pressure. Check multikey expansion, document growth, and index-build activity. Keep indexes that support measured workloads or required constraints, and verify query regressions before removing overlapping indexes.</p>
+</section><section class="chapter" aria-labelledby="3-query-planner-aggregation--explain"><h2 id="3-query-planner-aggregation--explain">3. Query Planner, Aggregation &amp; Explain</h2><h3 id="query-planning-and-plan-caching">Query planning and plan caching</h3>
+<p>A query that was fast for one tenant may behave differently for another with far more documents. To understand the access path, inspect how MongoDB chooses from eligible plans. Classic multi-planning compares candidate work during a trial; newer versions also have cost-based ranking paths for eligible queries. Plan selection is version- and query-dependent, so avoid assuming one mechanism explains every deployment.</p>
+<p>Plans can be cached by query shape, which includes features such as filter, sort, and projection. Parameter skew matters: a shape that is efficient for a tiny tenant may behave differently for a huge tenant. Index changes can invalidate related cache entries. The plan cache stores plans, not result documents. <a href="https://www.mongodb.com/docs/manual/core/query-plans/">Query plans</a></p>
+<h3 id="reading-explain-output">Reading explain output</h3>
+<pre><code class="language-javascript">db.orders.find({ tenantId: &quot;tenant-7&quot;, status: &quot;paid&quot; })
+  .sort({ createdAt: -1, _id: -1 })
+  .limit(100)
+  .explain(&quot;executionStats&quot;);
+</code></pre>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field or stage</th>
+<th>Meaning</th>
+<th>What to investigate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>queryPlanner.winningPlan</code></td>
+<td>Selected plan</td>
+<td>Does it use an appropriate access path?</td>
+</tr>
+<tr>
+<td><code>IXSCAN</code></td>
+<td>Index scan</td>
+<td>Are bounds selective, or is most of the index scanned?</td>
+</tr>
+<tr>
+<td><code>COLLSCAN</code></td>
+<td>Collection scan</td>
+<td>Appropriate for a tiny/full scan, expensive for a selective large query</td>
+</tr>
+<tr>
+<td><code>FETCH</code></td>
+<td>Reads documents after index access</td>
+<td>Expected if output or residual filtering needs document fields</td>
+</tr>
+<tr>
+<td><code>SORT</code></td>
+<td>Explicit sorting work</td>
+<td>Can an index supply the order? Is sorting spilling?</td>
+</tr>
+<tr>
+<td><code>nReturned</code></td>
+<td>Result count</td>
+<td>Interpret together with limits and aggregation stages</td>
+</tr>
+<tr>
+<td><code>totalKeysExamined</code></td>
+<td>Index keys visited</td>
+<td>High values can reveal weak bounds or multikey expansion</td>
+</tr>
+<tr>
+<td><code>totalDocsExamined</code></td>
+<td>Documents inspected</td>
+<td>Compare with useful results and expected selectivity</td>
+</tr>
+<tr>
+<td><code>executionTimeMillis</code></td>
+<td>Measured server execution time</td>
+<td>Compare under similar load/cache conditions</td>
+</tr>
+</tbody>
+</table></div>
+<p>Read these metrics together; an index scan can still examine most of a collection's keys. <a href="https://www.mongodb.com/docs/manual/tutorial/analyze-query-plan/">Interpreting explain plans</a></p>
+<p>Stage names and nesting differ between classic execution, slot-based execution, and distributed plans. <code>queryPlanner</code> explains planning without the full execution statistics; <code>executionStats</code> executes the winning plan; <code>allPlansExecution</code> adds trial statistics for candidate plans, not complete execution of every candidate. Explain bypasses the plan cache and does not populate it. It therefore cannot alone prove which cached plan a live request used. <a href="https://www.mongodb.com/docs/manual/reference/explain-results/">Explain results</a></p>
+<p>As an interpretation exercise, returning 100 orders after examining 100 documents is usually preferable to examining one million documents for the same result. It is not a universal ratio target: an aggregation may correctly read millions of records to return one total. These figures are hypothetical, not benchmark results.</p>
+<h3 id="aggregation-pipeline-fundamentals">Aggregation pipeline fundamentals</h3>
+<p>A pipeline passes documents through ordered stages:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Purpose</th>
+<th>Common issue</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$match</code></td>
+<td>Filter documents</td>
+<td>Filtering after expansion does unnecessary work</td>
+</tr>
+<tr>
+<td><code>$project</code> / <code>$set</code></td>
+<td>Shape or derive fields</td>
+<td>Type conversion and missing-value semantics</td>
+</tr>
+<tr>
+<td><code>$unwind</code></td>
+<td>Emit an output per array element</td>
+<td>Changes the grain and multiplies rows</td>
+</tr>
+<tr>
+<td><code>$group</code></td>
+<td>Aggregate by a key</td>
+<td>Large intermediate state; output order is unspecified</td>
+</tr>
+<tr>
+<td><code>$sort</code> / <code>$limit</code></td>
+<td>Order and bound results</td>
+<td>Blocking sort without a suitable index</td>
+</tr>
+<tr>
+<td><code>$lookup</code></td>
+<td>Join another collection</td>
+<td>Large join fan-out and missing foreign indexes</td>
+</tr>
+<tr>
+<td><code>$setWindowFields</code></td>
+<td>Window calculations</td>
+<td>Partition/sort work and state size</td>
+</tr>
+<tr>
+<td><code>$merge</code> / <code>$out</code></td>
+<td>Write results</td>
+<td>Destination permissions, constraints, and rerun semantics</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each stage has its own semantics and restrictions. <a href="https://www.mongodb.com/docs/manual/reference/mql/aggregation-stages/">Aggregation stages</a></p>
+<p>For example, compute paid revenue by SKU for one tenant and month:</p>
+<pre><code class="language-javascript">db.orders.aggregate([
+  {
+    $match: {
+      tenantId: &quot;tenant-7&quot;,
+      status: &quot;paid&quot;,
+      createdAt: {
+        $gte: ISODate(&quot;2026-10-01T00:00:00Z&quot;),
+        $lt: ISODate(&quot;2026-11-01T00:00:00Z&quot;)
+      }
+    }
+  },
+  { $unwind: &quot;$items&quot; },
+  {
+    $group: {
+      _id: &quot;$items.sku&quot;,
+      units: { $sum: &quot;$items.quantity&quot; },
+      revenue: { $sum: { $multiply: [&quot;$items.quantity&quot;, &quot;$items.unitPrice&quot;] } }
+    }
+  },
+  { $sort: { revenue: -1, _id: 1 } },
+  { $limit: 10 }
+], { allowDiskUse: true });
+</code></pre>
+<p>The initial <code>$match</code> can use the compound index from section 2. <code>$unwind</code> changes the grain from order to line item. With only the sample order, <code>sku-42</code> has 2 units and revenue <code>39.90</code>; <code>sku-99</code> has 1 unit and revenue <code>5.00</code>. Summing an order-level total after unwinding would count it once per item and overstate revenue. <a href="https://www.mongodb.com/docs/manual/core/aggregation-pipeline/">Aggregation pipeline</a></p>
+<h3 id="optimization-joins-and-memory">Optimization, joins, and memory</h3>
+<p>Push selective filters before expensive stages when semantics allow. MongoDB can move independent <code>$match</code> predicates and coalesce stages, but it cannot move a predicate that depends on a computed value before the computation. Early <code>$project</code> solely to reduce field count is often unnecessary because the optimizer already tracks required fields. Index-backed sorting usually needs to occur before stages such as <code>$group</code> or <code>$unwind</code> change the input. <a href="https://www.mongodb.com/docs/manual/core/aggregation-pipeline-optimization/">Pipeline optimization</a></p>
+<p>An equality <code>$lookup</code> benefits from an index on its foreign join field. Validate join cardinality, missing matches, and whether tenant scoping is required on both sides. A join using only a customer identifier that is unique within a tenant can mix tenants unless the query also includes tenant identity. Sharding does not make a large join free. <a href="https://www.mongodb.com/docs/manual/reference/operator/aggregation/lookup/">Lookup</a></p>
+<p>Blocking stages such as <code>$sort</code> and <code>$group</code> may require substantial memory. In MongoDB 8.x, spillable stages that exceed the documented 100 MB threshold may write temporary files according to <code>allowDiskUseByDefault</code> and the operation option. <code>allowDiskUse</code> does not make every stage spillable or remove every memory limit. Result documents must still respect the 16 MiB BSON limit. <a href="https://www.mongodb.com/docs/manual/core/aggregation-pipeline-limits/">Pipeline limits</a></p>
+<p>Inspect the actual aggregation plan:</p>
+<pre><code class="language-javascript">db.orders.explain(&quot;executionStats&quot;).aggregate([
+  { $match: { tenantId: &quot;tenant-7&quot;, status: &quot;paid&quot; } },
+  { $group: { _id: &quot;$customerId&quot;, orders: { $sum: 1 } } }
+]);
+</code></pre>
+<p><strong>Interview question: A query uses an index but is still slow. Why?</strong></p>
+<p>It may scan too many keys, fetch large documents, perform an unsupported sort, join many rows, scatter across shards, or wait for I/O. Compare examined work, spills, and per-shard behavior. “Uses an index” describes an access path, not sufficient evidence of efficiency.</p>
+</section><section class="chapter" aria-labelledby="4-replica-sets-elections--concerns"><h2 id="4-replica-sets-elections--concerns">4. Replica Sets, Elections &amp; Concerns</h2><h3 id="replica-set-architecture">Replica set architecture</h3>
+<p>To follow a write through a standard replica set, begin at the <strong>primary</strong>, where clients send writes. Secondary members copy and asynchronously apply oplog entries, maintaining copies of the dataset; they can also serve reads when read preference allows it. A common topology has three data-bearing voting members across suitable failure domains. The read and write concerns determine what the application can conclude about those copies. <a href="https://www.mongodb.com/docs/manual/core/replica-set-members/">Replica set architecture</a></p>
+<figure class="lesson-diagram vector-figure" aria-labelledby="figure-1-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-1-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" width="800" height="560" role="img" aria-labelledby="figure-1-title figure-1-desc"><title id="figure-1-title">Replica set architecture</title><desc id="figure-1-desc">Application → Primary (writes and default reads); Primary → Secondary (oplog replication); Primary → Secondary (oplog replication); Application → Secondary (optional secondary reads); Application → Secondary (optional secondary reads)</desc><defs><marker id="figure-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M400.0,128.0 L400.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><text x="400.0" y="165.0" class="v-small" text-anchor="middle">writes and default</text><text x="400.0" y="183.0" class="v-small" text-anchor="middle">reads</text><path d="M400.0,318.0 L400.0,365.0 L180.0,365.0 L180.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><text x="290.0" y="355.0" class="v-small" text-anchor="middle">oplog replication</text><path d="M400.0,318.0 L400.0,365.0 L620.0,365.0 L620.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><text x="510.0" y="355.0" class="v-small" text-anchor="middle">oplog replication</text><path d="M260.0,80.0 L20,80.0 L20,460.0 L40.0,460.0" class="v-wire" marker-end="url(#figure-1-arrow)" stroke-dasharray="6 5"/><text x="110" y="260.0" class="v-small" text-anchor="middle">optional secondary</text><text x="110" y="278.0" class="v-small" text-anchor="middle">reads</text><path d="M540.0,80.0 L780,80.0 L780,460.0 L760.0,460.0" class="v-wire" marker-end="url(#figure-1-arrow)" stroke-dasharray="6 5"/><text x="690" y="260.0" class="v-small" text-anchor="middle">optional secondary</text><text x="690" y="278.0" class="v-small" text-anchor="middle">reads</text><rect x="260.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="85.0" class="v-small" text-anchor="middle">Application</text><rect x="260.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="275.0" class="v-small" text-anchor="middle">Primary</text><rect x="40.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="465.0" class="v-small" text-anchor="middle">Secondary</text><rect x="480.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="465.0" class="v-small" text-anchor="middle">Secondary</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Application → Primary (writes and default reads); Primary → Secondary (oplog replication); Primary → Secondary (oplog replication); Application → Secondary (optional secondary reads); Application → Secondary (optional secondary reads)</p><figcaption id="figure-1-caption">Replica set architecture</figcaption></figure>
+<p>An arbiter votes but holds no dataset and cannot acknowledge a replicated data write. A primary-secondary-arbiter topology is not equivalent to three data-bearing nodes: losing the secondary prevents majority write acknowledgment in that topology, even if the primary and arbiter can maintain election quorum. Prefer data-bearing redundancy when it meets the availability requirement. <a href="https://www.mongodb.com/docs/manual/core/replica-set-arbiter/">Arbiters</a></p>
+<h3 id="elections-and-failover">Elections and failover</h3>
+<p>Members use heartbeats to detect failures. An eligible secondary must receive a majority of configured votes to become primary. Election eligibility also depends on member configuration and replication state; the highest-priority member is not guaranteed to win immediately.</p>
+<p>In a three-voter set, two reachable voters can elect a primary; one cannot. A primary isolated from a voting majority steps down. During failover, writes pause, and clients can receive topology or network errors. Drivers discover the new topology, but requests still need timeouts and suitable retry behavior. Election detection and recovery time are configuration- and environment-dependent, not zero. <a href="https://www.mongodb.com/docs/manual/core/replica-set-elections/">Elections</a></p>
+<h3 id="oplog-replication-lag-and-rollback">Oplog, replication lag, and rollback</h3>
+<p>The oplog is a rolling operations log in <code>local.oplog.rs</code>. It supports secondary replication and underlies Change Streams. It is not a permanent event archive. The journal serves local crash durability; the oplog serves replication history. They solve different problems.</p>
+<p>The <strong>oplog window</strong> is the time between its oldest and newest retained entries. The same configured capacity gives a shorter history during heavy writes. The oplog can exceed its configured size to protect the majority commit point, and minimum retention settings can also affect space use. A secondary that falls behind all available replication history needs resynchronization rather than ordinary catch-up. <a href="https://www.mongodb.com/docs/manual/core/replica-set-oplog/">Replica set oplog</a></p>
+<p>An old primary can contain writes that the new primary never received. Those divergent writes may roll back when it rejoins. <code>w: 1</code> acknowledgment alone does not protect a write from that scenario. Rollback handling should include preserving relevant evidence and reconciling external effects; clients must not assume that an observed but insufficiently replicated write is permanent. <a href="https://www.mongodb.com/docs/manual/core/replica-set-rollbacks/">Rollback</a></p>
+<h3 id="write-concern-what-must-acknowledge-the-write">Write concern: what must acknowledge the write?</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Requested acknowledgment</th>
+<th>Trade-off</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>{ w: 0 }</code></td>
+<td>No server write acknowledgment</td>
+<td>Cannot use the response to establish success</td>
+</tr>
+<tr>
+<td><code>{ w: 1 }</code></td>
+<td>Primary acknowledgment</td>
+<td>Lower replication wait; write may roll back after failover</td>
+</tr>
+<tr>
+<td><code>{ w: &quot;majority&quot; }</code></td>
+<td>Calculated voting data-bearing majority</td>
+<td>Stronger failover durability; depends on replica availability</td>
+</tr>
+<tr>
+<td><code>{ j: true }</code></td>
+<td>Journal persistence on acknowledging members</td>
+<td>Crash durability requirement; alone does not guarantee replication</td>
+</tr>
+<tr>
+<td><code>wtimeout</code></td>
+<td>Bound the write-concern wait</td>
+<td>Timeout leaves an uncertain outcome; does not undo the write</td>
+</tr>
+</tbody>
+</table></div>
+<p>For the usual three-data-bearing-voter topology, majority is two. Starting in MongoDB 8.0, majority acknowledgment waits for the required members to durably write the oplog entry; applying changes to secondary collections can follow asynchronously. An immediate secondary read can therefore lag a successful majority write. Journaling guarantees depend on configuration, including <code>writeConcernMajorityJournalDefault</code>. <a href="https://www.mongodb.com/docs/manual/reference/write-concern/">Write concern</a></p>
+<p>Specify the required concern explicitly for critical writes. The implicit default is majority in most deployments, but some arbiter topologies default to <code>w: 1</code>; configured cluster or client defaults also matter. <a href="https://www.mongodb.com/docs/manual/reference/mongodb-defaults/">Default concerns</a></p>
+<h3 id="read-preference-versus-read-concern">Read preference versus read concern</h3>
+<p><strong>Read preference chooses where to read.</strong> <code>primary</code> is the default; <code>primaryPreferred</code>, <code>secondary</code>, <code>secondaryPreferred</code>, and <code>nearest</code> allow different routing choices. <code>nearest</code> selects among eligible members within a latency window, not the freshest member. Secondary reads can be stale; <code>maxStalenessSeconds</code> is a routing filter, not a promise of zero lag. Transactions that read must use primary read preference. <a href="https://www.mongodb.com/docs/manual/core/read-preference/">Read preference</a></p>
+<p><strong>Read concern chooses the visibility guarantee.</strong></p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Read concern</th>
+<th>Main guarantee</th>
+<th>Important limit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>local</code></td>
+<td>Returns locally available data</td>
+<td>May include data that later rolls back</td>
+</tr>
+<tr>
+<td><code>available</code></td>
+<td>Prioritizes availability of locally available reads</td>
+<td>Can return orphaned documents in sharded collections</td>
+</tr>
+<tr>
+<td><code>majority</code></td>
+<td>Reads majority-committed data</td>
+<td>Does not guarantee the newest value or a cross-shard snapshot</td>
+</tr>
+<tr>
+<td><code>snapshot</code></td>
+<td>Reads a consistent point-in-time view</td>
+<td>Availability and history constraints apply</td>
+</tr>
+<tr>
+<td><code>linearizable</code></td>
+<td>Single-document reads reflect prior successful majority writes in real-time order</td>
+<td>Requires primary, a uniquely identifying filter, and stronger coordination</td>
+</tr>
+</tbody>
+</table></div>
+<p>Do not equate primary routing with linearizability, or majority reads with reading from several nodes and voting on a result. A member can serve majority-committed data from its own committed view. Use a bounded <code>maxTimeMS</code> for linearizable reads because availability depends on majority communication. <a href="https://www.mongodb.com/docs/manual/reference/read-concern/">Read concern</a></p>
+<h3 id="causal-sessions-and-read-your-writes">Causal sessions and read-your-writes</h3>
+<p>For durable causal guarantees, combine a causally consistent session with majority write concern and majority read concern. The session carries ordering information so a later read waits until it can observe the required preceding operation, including when routed to a secondary. The full guarantees include read-your-writes, monotonic reads, monotonic writes, and writes following reads. These guarantees are scoped to ordered session operations; they do not establish a universal serial order across unrelated clients. <a href="https://www.mongodb.com/docs/manual/core/causal-consistency-read-write-concerns/">Causal consistency</a></p>
+<p><strong>Interview scenario: The API saved an order, but the next request cannot find it.</strong></p>
+<p>Check write acknowledgment, read routing, session propagation, and whether the operation actually succeeded. A secondary may not have applied the write. A write-concern timeout may leave an uncertain outcome. Choose a durable causal session when the workflow needs read-your-writes; investigate failover and rollback if the original write used weak acknowledgment.</p>
+</section><section class="chapter" aria-labelledby="5-sharding-shard-keys--distribution"><h2 id="5-sharding-shard-keys--distribution">5. Sharding, Shard Keys &amp; Distribution</h2><h3 id="sharded-cluster-components">Sharded cluster components</h3>
+<p>Replication keeps copies, but copies alone do not divide an oversized dataset. <strong>Sharding</strong> partitions a collection across machines to expand storage and throughput capacity. Each shard holds a subset, and a normal production shard is itself a replica set. The remaining components locate those subsets and route requests to them.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Shards</td>
+<td>Store subsets of collection data and execute local operations</td>
+</tr>
+<tr>
+<td><code>mongos</code> routers</td>
+<td>Route requests using cluster metadata and combine distributed results</td>
+</tr>
+<tr>
+<td>Config server replica set</td>
+<td>Stores cluster metadata, including range placement</td>
+</tr>
+<tr>
+<td>Balancer</td>
+<td>Moves ranges to improve data distribution within configured constraints</td>
+</tr>
+</tbody>
+</table></div>
+<p>Applications normally connect through <code>mongos</code>, allowing it to perform routing and sharding-related checks. Modern configurations can use a config shard that also holds application data; the conceptual distinction between metadata and data responsibilities still matters. Sharding adds routing, coordination, and operational cost. <a href="https://www.mongodb.com/docs/manual/sharding/">Sharding</a></p>
+<h3 id="choosing-a-shard-key">Choosing a shard key</h3>
+<p>A shard key maps documents into ranges of key values, or ranges of hashed values. The key must have a supporting index. Evaluate:</p>
+<ol>
+<li><strong>Cardinality:</strong> enough distinct full key values to partition usefully.</li>
+<li><strong>Frequency:</strong> avoid one key value holding a disproportionate amount of data.</li>
+<li><strong>Monotonicity:</strong> an increasing range key can concentrate new writes at one end.</li>
+<li><strong>Query targeting:</strong> common filters should restrict the shards that must participate.</li>
+<li><strong>Write distribution:</strong> representative traffic should spread, not merely historical bytes.</li>
+</ol>
+<p><code>status</code> is usually a poor standalone key because it has few values. A range-sharded <code>createdAt</code> can concentrate new inserts on the newest range. <code>tenantId</code> targets tenant queries, but one enormous or busy tenant can dominate a shard. High cardinality alone does not solve frequency or traffic skew. <code>analyzeShardKey</code>, available from MongoDB 7.0, can use sampled queries and key metrics to support the decision. <a href="https://www.mongodb.com/docs/manual/core/sharding-choose-a-shard-key/">Choosing a shard key</a></p>
+<h3 id="range-versus-hashed-sharding">Range versus hashed sharding</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Strategy</th>
+<th>Benefit</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Range sharding</td>
+<td>Keeps nearby key values together; supports range targeting</td>
+<td>Monotonic keys and skew can create hotspots</td>
+</tr>
+<tr>
+<td>Hashed sharding</td>
+<td>Spreads distinct values, including monotonically generated identifiers</td>
+<td>Range queries on the original value lose useful locality</td>
+</tr>
+<tr>
+<td>Compound key</td>
+<td>Combines query locality with another distribution dimension</td>
+<td>Leading fields and traffic skew still determine behavior</td>
+</tr>
+</tbody>
+</table></div>
+<p>Hashing distributes <strong>distinct values</strong>, not repeated instances of one value. Hashing <code>tenantId</code> does not split a single huge tenant because every copy of the same tenant identifier hashes identically. A compound key can add a partitioning dimension, but tenant-wide queries may then touch multiple shards. <a href="https://www.mongodb.com/docs/manual/core/hashed-sharding/">Hashed sharding</a></p>
+<p>For illustration, shard an independent, empty telemetry collection from a <code>mongos</code> connection:</p>
+<pre><code class="language-javascript">db = db.getSiblingDB(&quot;interview_mongodb&quot;);
+db.telemetry.createIndex({ deviceId: &quot;hashed&quot; });
+sh.shardCollection(&quot;interview_mongodb.telemetry&quot;, { deviceId: &quot;hashed&quot; });
+</code></pre>
+<p>Equality on <code>deviceId</code> can target the relevant hashed range. A time-only search across all devices usually reaches many shards. This key suits some device-centric workloads; it is not a universal telemetry design.</p>
+<h3 id="chunk-distribution-balancing-and-hotspots">Chunk distribution, balancing, and hotspots</h3>
+<p>A chunk is a contiguous range of shard-key space, not a fixed number of documents or a separate physical file. The balancer monitors data distribution and migrates ranges while respecting constraints such as zones. Balancing is asynchronous and consumes network, disk, and replication resources.</p>
+<p>Equal chunk counts do not imply equal bytes or equal workload. A shard can be hot because its documents are accessed more frequently, even if bytes are balanced. Oversized ranges with repeated identical full shard-key values cannot be usefully subdivided by that key. Zones can constrain placement for locality or policy, but do not automatically provide complete compliance. <a href="https://www.mongodb.com/docs/manual/core/sharding-balancer-administration/">Balancer</a></p>
+<p>Avoid the outdated explanation that MongoDB always splits a chunk immediately when it reaches a fixed size. Automatic chunk splitting was removed starting in 6.0.3 as balancing policy changed; splitting, migration, and merging behavior depends on the deployed release. <a href="https://www.mongodb.com/docs/manual/reference/sharding/">Sharding reference</a></p>
+<h3 id="routing-uniqueness-and-changing-the-key">Routing, uniqueness, and changing the key</h3>
+<p>Filters containing useful shard-key values can target fewer shards. Other queries often scatter to multiple shards, and <code>mongos</code> merges their results. A local index can speed each shard's work without eliminating cluster-wide fan-out. Distributed sorting, grouping, and joins add merge and network costs. <a href="https://www.mongodb.com/docs/manual/core/sharded-cluster-query-router/">Query routing</a></p>
+<p>A sharded collection's ordinary unique compound index generally needs the shard key as a prefix. If <code>_id</code> is not the shard key, the default <code>_id</code> index enforces uniqueness only within each shard; the application must ensure global identifier uniqueness. Hashed indexes cannot themselves be unique. Do not promise arbitrary globally unique business fields without checking the sharding constraints. <a href="https://www.mongodb.com/docs/manual/core/sharding-shard-key/">Shard keys and indexes</a></p>
+<p>Refining a shard key adds suffix fields; resharding changes the key and redistributes data. These are operational changes that need capacity planning, compatibility checks, and observation under load. Refinement does not automatically redistribute existing data into an ideal layout. <a href="https://www.mongodb.com/docs/manual/core/sharding-refine-a-shard-key/">Refining a shard key</a>, <a href="https://www.mongodb.com/docs/manual/core/sharding-reshard-a-collection/">Resharding</a></p>
+<p><strong>Interview scenario: We doubled the shards, but throughput barely changed.</strong></p>
+<p>Check whether the workload still targets one key/range, whether migrations have redistributed data, whether queries broadcast to every shard, and whether a router, shared resource, or downstream service is the bottleneck. Capacity cannot overcome a key that funnels the important work to one place.</p>
+</section><section class="chapter" aria-labelledby="6-transactions-consistency--concurrency"><h2 id="6-transactions-consistency--concurrency">6. Transactions, Consistency &amp; Concurrency</h2><h3 id="single-document-atomicity-first">Single-document atomicity first</h3>
+<p>Suppose an inventory document holds both available stock and reservation state. MongoDB can update those fields atomically because a write to one document is atomic, including its embedded values. That boundary does not automatically extend to a bulk write or <code>updateMany</code>: other operations can interleave between the individual document changes.</p>
+<p>Use a conditional update to reserve stock without an application read-then-write race. This example uses a separate inventory collection; seed it once:</p>
+<pre><code class="language-javascript">db.inventory.insertOne({ _id: &quot;sku-42&quot;, available: NumberInt(5) });
+
+const result = db.inventory.updateOne(
+  { _id: &quot;sku-42&quot;, available: { $gte: 2 } },
+  { $inc: { available: -2 } }
+);
+
+if (result.matchedCount !== 1) {
+  throw new Error(&quot;Missing product or insufficient stock&quot;);
+}
+</code></pre>
+<p>The predicate is checked as part of the write. Competing successful reservations cannot each consume stock based on the same stale application read. For general optimistic concurrency, filter on <code>_id</code> plus an expected version, then increment that version atomically. Check the match count and handle conflicts. <a href="https://www.mongodb.com/docs/manual/core/write-operations-atomicity/">Atomicity</a></p>
+<h3 id="when-multi-document-transactions-are-needed">When multi-document transactions are needed</h3>
+<p>Use a transaction when several documents must change together, such as inventory and a reservation record. MongoDB supports transactions across collections and databases on replica sets, and across shards on sharded clusters. Standalone servers do not support multi-document transactions. Every operation must use the same session, and transaction options belong at transaction scope. <a href="https://www.mongodb.com/docs/manual/core/transactions/">Transactions</a></p>
+<p>The following PyMongo example requires the inventory record above, an installed compatible driver, and <code>MONGODB_URI</code> configured for a test replica set or sharded cluster. <code>reservation-1001</code> must be a new business operation identifier.</p>
+<pre><code class="language-python">import os
+
+from pymongo import MongoClient, ReadPreference
+from pymongo.read_concern import ReadConcern
+from pymongo.write_concern import WriteConcern
+
+
+def reserve(session):
+    database = session.client[&quot;interview_mongodb&quot;]
+    result = database.inventory.update_one(
+        {&quot;_id&quot;: &quot;sku-42&quot;, &quot;available&quot;: {&quot;$gte&quot;: 2}},
+        {&quot;$inc&quot;: {&quot;available&quot;: -2}},
+        session=session,
+    )
+    if result.matched_count != 1:
+        raise ValueError(&quot;Missing product or insufficient stock&quot;)
+    database.reservations.insert_one(
+        {&quot;_id&quot;: &quot;reservation-1001&quot;, &quot;sku&quot;: &quot;sku-42&quot;, &quot;quantity&quot;: 2},
+        session=session,
+    )
+
+
+with MongoClient(os.environ[&quot;MONGODB_URI&quot;]) as client:
+    with client.start_session() as session:
+        session.with_transaction(
+            reserve,
+            read_concern=ReadConcern(&quot;snapshot&quot;),
+            write_concern=WriteConcern(&quot;majority&quot;),
+            read_preference=ReadPreference.PRIMARY,
+        )
+</code></pre>
+<p>If inserting the reservation fails, the stock decrement is aborted with the transaction. The identifier helps detect a repeated business request, but this example does not implement a complete request-idempotency API: a repeated identifier raises a duplicate-key error rather than returning the original result. <a href="https://www.mongodb.com/docs/languages/python/pymongo-driver/current/crud/transactions/">PyMongo transactions</a></p>
+<h3 id="retry-semantics-and-external-effects">Retry semantics and external effects</h3>
+<p>The driver callback API includes retry handling for labeled transaction errors:</p>
+<ul>
+<li><code>TransientTransactionError</code>: retry the entire transaction when the error is retryable.</li>
+<li><code>UnknownTransactionCommitResult</code>: retry the commit because the outcome may already be committed.</li>
+</ul>
+<p>The callback can run more than once. Keep email, HTTP side effects, and message publication out of it. For reliable publication, write an outbox record in the same transaction and publish it separately with deduplication. A MongoDB transaction cannot atomically commit an unrelated Kafka or warehouse transaction. Some errors are not retryable, and driver/server retry behavior is version-dependent. <a href="https://www.mongodb.com/docs/manual/core/transactions-in-applications/">Transactions in applications</a></p>
+<h3 id="isolation-and-concurrent-updates">Isolation and concurrent updates</h3>
+<p>WiredTiger combines multiversion concurrency control with optimistic document-level concurrency; MongoDB also uses locks at higher levels. Concurrent readers do not imply that every operation is lock-free. Contention on the same document can produce write conflicts and retries, so one global counter can become a bottleneck. <a href="https://www.mongodb.com/docs/manual/faq/concurrency/">Concurrency</a></p>
+<p>Snapshot read concern provides a consistent point-in-time view, including across shards. For transactions, its majority-committed guarantees require committing with majority write concern. Snapshot isolation is not serializable isolation: two transactions can read the same condition and update different documents, producing write skew unless the invariant is enforced through appropriate constraints or shared contention. <a href="https://www.mongodb.com/docs/manual/reference/read-concern-snapshot/">Snapshot read concern</a></p>
+<p>For example, two on-call workers can each observe that another worker remains available and independently mark themselves unavailable. If they update different documents, no same-document write conflict necessarily prevents both commits. Model the invariant so competing changes conflict on a shared record, or use a suitable unique/conditional constraint rather than assuming a transaction alone enforces it.</p>
+<h3 id="transaction-cost-and-operational-limits">Transaction cost and operational limits</h3>
+<p>Keep transactions short and bounded. Long-lived transactions retain snapshot history, increase cache pressure, and can conflict with writes, DDL, or chunk migrations. The default transaction lifetime limit in standard deployments is under one minute, governed by <code>transactionLifetimeLimitSeconds</code>; deployment policy can differ. Large transactions can fail from cache/resource limits. There is no blanket 16 MiB total transaction limit, though individual BSON documents and oplog entries remain subject to their limits. <a href="https://www.mongodb.com/docs/manual/core/transactions-production-consideration/">Transaction production considerations</a></p>
+<p><strong>Interview question: Does MongoDB provide strong consistency?</strong></p>
+<p>State the required guarantee first. Atomic updates, durable majority writes, causal sessions, snapshot transactions, and single-document linearizable reads solve different requirements. Routing a read to a secondary without causal ordering does not provide the same freshness as an ordered read-your-writes workflow.</p>
+</section><section class="chapter" aria-labelledby="7-change-streams--cdc-integration"><h2 id="7-change-streams--cdc-integration">7. Change Streams &amp; CDC Integration</h2><h3 id="what-change-streams-expose">What Change Streams expose</h3>
+<p>After copying existing documents, a pipeline needs a way to observe later changes and resume after interruption. <strong>Change Streams</strong> expose changes on replica sets and sharded clusters, with collection, database, or deployment scope subject to permissions and namespace restrictions. They are unavailable on standalone servers. Events become visible after the changes are majority committed, so the stream does not report every uncommitted attempt. <a href="https://www.mongodb.com/docs/manual/changestreams/">Change Streams</a></p>
+<p>Typical event fields include:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>_id</code></td>
+<td>Opaque resume token identifying the stream position</td>
+</tr>
+<tr>
+<td><code>operationType</code></td>
+<td>Such as <code>insert</code>, <code>update</code>, <code>replace</code>, or <code>delete</code></td>
+</tr>
+<tr>
+<td><code>ns</code></td>
+<td>Database and collection namespace</td>
+</tr>
+<tr>
+<td><code>documentKey</code></td>
+<td>Document identifier and relevant shard-key fields</td>
+</tr>
+<tr>
+<td><code>clusterTime</code></td>
+<td>Logical operation time; not a unique event identifier by itself</td>
+</tr>
+<tr>
+<td><code>fullDocument</code></td>
+<td>Document content when available under the selected mode</td>
+</tr>
+<tr>
+<td><code>updateDescription</code></td>
+<td>Updated/removed fields and array-change information for updates</td>
+</tr>
+</tbody>
+</table></div>
+<p>A resume token is different from the changed document's <code>_id</code>. Preserve its BSON representation; do not parse it as an application sequence number. Preserve stream order where needed, and remember that repartitioning events into Kafka topics or processing them concurrently can change downstream ordering. Transactions can generate several events; identical logical times do not imply duplicate events. <a href="https://www.mongodb.com/docs/manual/reference/change-events/">Change event fields</a></p>
+<h3 id="update-deltas-versus-document-images">Update deltas versus document images</h3>
+<p>An update event normally describes changes rather than carrying a complete document image. <code>fullDocument: &quot;updateLookup&quot;</code> requests a lookup of the current majority-committed document. Subsequent updates can occur before that lookup, so it can return a later state, and deletion can leave no document to return. It is not an exact event-time post-image. <a href="https://www.mongodb.com/docs/manual/reference/method/db.collection.watch/">Full-document lookup</a></p>
+<p>When event-time state is required, enable collection pre/post images and request the appropriate image mode. <code>&quot;whenAvailable&quot;</code> tolerates unavailable images; <code>&quot;required&quot;</code> fails if the requested image cannot be provided. Images add processing and storage, cannot recover changes from before enablement, and depend on retention. Removing the corresponding oplog history also removes associated images, regardless of a longer image-retention setting. <a href="https://www.mongodb.com/docs/manual/reference/change-events/update/">Update events and images</a></p>
+<p>Illustrative <code>mongosh</code> inspection, in a replica set or sharded cluster:</p>
+<pre><code class="language-javascript">const changes = db.orders.watch([], { fullDocument: &quot;updateLookup&quot; });
+const event = changes.tryNext();
+if (event !== null) {
+  printjson(event);
+}
+changes.close();
+</code></pre>
+<p>This opens from the current position, does not load existing orders, and performs one poll. It is not a production CDC loop.</p>
+<h3 id="resume-tokens-checkpoints-and-delivery-guarantees">Resume tokens, checkpoints, and delivery guarantees</h3>
+<p>Resume a stream using its opaque token and the same pipeline/options that produced it. <code>resumeAfter</code> continues after a processed position; <code>startAfter</code> can start after an invalidating event such as a collection drop. A rename or recreation still needs explicit semantic handling: resuming an API cursor does not preserve a dropped collection's data contract.</p>
+<p>The required oplog history must still exist. Tokens are not permanent recovery points. The server can also provide a post-batch token reflecting progress through a batch, including an empty batch. Advance that checkpoint only after all preceding emitted events have been durably handled. <a href="https://github.com/mongodb/specifications/blob/master/source/change-streams/change-streams.md">Change Stream specification</a></p>
+<p>For a simple consumer, the safe sequence is:</p>
+<pre><code class="language-text">for each event in stream:
+    apply event idempotently to the sink
+    wait for durable sink success
+    persist the event's resume token
+</code></pre>
+<p>This sequence is an architectural rule, not executable code. A crash after sink success but before checkpoint persistence replays an event; the sink must tolerate that replay. Saving the token before the sink commits can lose a change. Atomic sink-and-checkpoint commits can close this gap only when the chosen system supports the required atomicity.</p>
+<p>Do not claim end-to-end exactly-once behavior merely because a source is resumable or Kafka has idempotent producers. Specify the failure boundary, offset storage, sink commit behavior, and deduplication strategy. An upsert keyed by namespace plus document identity can converge to current state when ordered correctly; append-only event history needs an event identity and replay handling.</p>
+<h3 id="initial-snapshot-plus-streaming-changes">Initial snapshot plus streaming changes</h3>
+<p>A change stream does not emit every pre-existing document when opened. A reliable initial load needs a coordinated boundary between the snapshot and the stream:</p>
+<ol>
+<li>Establish a resumable change boundary and retain or buffer changes from that point.</li>
+<li>Read existing documents using the connector's supported snapshot protocol.</li>
+<li>Reconcile changes that overlap the scan using that protocol's ordering/watermarks.</li>
+<li>Switch to streaming and persist durable progress.</li>
+<li>Ensure available history covers scanning, outage, and catch-up time.</li>
+</ol>
+<p>“Export everything, then open a stream” loses writes made during the export. “Open a stream, scan, then blindly replay” can also corrupt results if a scan sees a newer value and an older overlapping change is applied afterward. Snapshot coordination, deletes, and order preservation are part of correctness. Prefer an established connector protocol over inventing a snapshot algorithm.</p>
+<p>The MongoDB Kafka source connector reads Change Streams and emits to Kafka Connect. Its startup/snapshot options, offsets, and output format require configuration. Debezium is another integration option with its own snapshot and event semantics; the two connectors' configuration properties are not interchangeable. <a href="https://www.mongodb.com/docs/kafka-connector/current/source-connector/">MongoDB Kafka source connector</a>, <a href="https://debezium.io/documentation/reference/stable/connectors/mongodb.html">Debezium MongoDB connector</a></p>
+<h3 id="mapping-cdc-into-analytical-storage">Mapping CDC into analytical storage</h3>
+<figure class="lesson-diagram vector-figure" aria-labelledby="figure-2-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-2-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 940" width="800" height="940" role="img" aria-labelledby="figure-2-title figure-2-desc"><title id="figure-2-title">Mapping CDC into analytical storage</title><desc id="figure-2-desc">MongoDB replica set or sharded cluster → CDC connector; CDC connector → Kafka or durable event log; Kafka or durable event log → Raw change history; Kafka or durable event log → Ordered state application; Ordered state application → Current-state tables; Raw change history → Reconciliation and rebuild</desc><defs><marker id="figure-2-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M400.0,128.0 L400.0,222.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M400.0,318.0 L400.0,412.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M400.0,508.0 L400.0,555.0 L180.0,555.0 L180.0,602.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M400.0,508.0 L400.0,555.0 L620.0,555.0 L620.0,602.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M620.0,698.0 L620.0,792.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M180.0,698.0 L180.0,792.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><rect x="260.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="75.0" class="v-small" text-anchor="middle">MongoDB replica set or sharded</text><text x="400.0" y="95.0" class="v-small" text-anchor="middle">cluster</text><rect x="260.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="275.0" class="v-small" text-anchor="middle">CDC connector</text><rect x="260.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="465.0" class="v-small" text-anchor="middle">Kafka or durable event log</text><rect x="40.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="655.0" class="v-small" text-anchor="middle">Raw change history</text><rect x="480.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="655.0" class="v-small" text-anchor="middle">Ordered state application</text><rect x="480.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="845.0" class="v-small" text-anchor="middle">Current-state tables</text><rect x="40.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="845.0" class="v-small" text-anchor="middle">Reconciliation and rebuild</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">MongoDB replica set or sharded cluster → CDC connector; CDC connector → Kafka or durable event log; Kafka or durable event log → Raw change history; Kafka or durable event log → Ordered state application; Ordered state application → Current-state tables; Raw change history → Reconciliation and rebuild</p><figcaption id="figure-2-caption">Mapping CDC into analytical storage</figcaption></figure>
+<p>This is an example architecture. Define the sink behavior explicitly:</p>
+<ul>
+<li><strong>Identity:</strong> include namespace and tenant/shard identity where necessary; document <code>_id</code> alone may be insufficient across collections or shards.</li>
+<li><strong>Deletes:</strong> remove current-state rows or apply tombstones; ordinary delete events do not contain the full previous document.</li>
+<li><strong>Nested changes:</strong> account for removed fields, arrays, replacements, and the sink's representation of missing versus null.</li>
+<li><strong>Types:</strong> preserve Decimal128, Int64, Date, and binary values through the serialization contract.</li>
+<li><strong>Ordering:</strong> keep per-document changes in order; timestamps alone are insufficient as unique version identifiers.</li>
+<li><strong>History:</strong> keep raw events if audit or rebuild requirements exceed MongoDB's retained history.</li>
+<li><strong>Reconciliation:</strong> compare counts and partition-level checks or samples at compatible boundaries; arrival time alone does not establish consistency.</li>
+</ul>
+<p><strong>Interview scenario: The connector was down longer than the oplog window.</strong></p>
+<p>Confirm whether the required history exists on every relevant shard and whether the token can resume. If history is lost, do not restart at “now” and call the sink complete. Run a supported resnapshot/reconciliation procedure, rebuild affected state, and correct retention, alerting, or recovery capacity. Preserving the old sink until verification avoids turning a recoverable gap into destructive replacement.</p>
+</section><section class="chapter" aria-labelledby="8-performance-tuning--operational-recovery"><h2 id="8-performance-tuning--operational-recovery">8. Performance Tuning &amp; Operational Recovery</h2><h3 id="diagnose-from-a-representative-workload">Diagnose from a representative workload</h3>
+<p>When an application slows down, first separate time spent waiting for a connection from database execution and network time. Then identify the affected query shape, data volume, tenant skew, throughput, and latency percentiles. Comparing the slow period with a stable baseline is more useful than a warm-cache toy query, which cannot establish production capacity.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Investigate first</th>
+<th>Possible response after evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Many examined documents for a selective lookup</td>
+<td>Bounds, predicate types, index choice</td>
+<td>Change the query or create an appropriate index</td>
+</tr>
+<tr>
+<td>High disk reads and cache eviction</td>
+<td>Active working set and index footprint</td>
+<td>Reduce unnecessary indexes/data access or add suitable memory/storage</td>
+</tr>
+<tr>
+<td>High CPU during aggregation</td>
+<td>Fan-out, expressions, joins, grouping</td>
+<td>Reduce input, precompute selected results, or move heavy analytics</td>
+</tr>
+<tr>
+<td>Slow writes</td>
+<td>Index maintenance, hot documents, durability waits</td>
+<td>Reduce avoidable write work or remove contention</td>
+</tr>
+<tr>
+<td>Secondary lag</td>
+<td>Apply throughput, I/O, network, heavy reads</td>
+<td>Remove the bottleneck and preserve enough oplog history</td>
+</tr>
+<tr>
+<td>One shard hot</td>
+<td>Key/range workload and targeting</td>
+<td>Revisit distribution or the shard key</td>
+</tr>
+<tr>
+<td>Slow app with short server execution</td>
+<td>Pool saturation, network, result size</td>
+<td>Reuse bounded pools and reduce round trips/payloads</td>
+</tr>
+<tr>
+<td>Large sort/group spills</td>
+<td>Stage order and intermediate size</td>
+<td>Improve filtering/indexing or allocate justified resources</td>
+</tr>
+</tbody>
+</table></div>
+<p>Change one cause at a time, then remeasure latency and throughput under representative concurrency. Sharding, larger pools, and extra indexes are interventions with costs, not default fixes. <a href="https://www.mongodb.com/docs/manual/administration/analyzing-mongodb-performance/">Performance analysis</a></p>
+<h3 id="working-set-wiredtiger-and-ingestion">Working set, WiredTiger, and ingestion</h3>
+<p>WiredTiger uses an internal cache plus the operating system's filesystem cache. Its internal cache does not equal total process memory: queries, connections, and other structures also need RAM. Cached collection data has a different, uncompressed representation from compressed disk blocks. Keep headroom and account for container limits instead of assigning nearly all RAM to the storage cache. Checkpoints and the journal support local recovery; they do not replace an independent backup. <a href="https://www.mongodb.com/docs/manual/core/wiredtiger/">WiredTiger</a></p>
+<p>For bulk ingestion, use bounded batches and a reused client. Ordered bulk operations stop at the first error; unordered operations can continue and report partial success. Neither mode makes the batch atomic. Size batches by payload and latency as well as count, handle per-operation failures, and use stable identifiers when retries can repeat writes. <a href="https://www.mongodb.com/docs/manual/core/bulk-write-operations/">Bulk writes</a></p>
+<p>Read-heavy reporting on secondaries still consumes CPU, disk, cache, and apply capacity. It can increase lag and reduce failover readiness. Large analytical scans often belong in an analytical system fed through CDC when they compete with operational traffic; this is a workload-design choice, not a requirement that every MongoDB aggregation be externalized.</p>
+<h3 id="pagination-and-bounded-reads">Pagination and bounded reads</h3>
+<p>Large <code>skip()</code> offsets require walking past skipped results. Prefer keyset pagination for deep traversal. Use a stable total sort with a unique tie-breaker within the query's scope:</p>
+<pre><code class="language-javascript">db.orders.createIndex({ tenantId: 1, createdAt: -1, _id: -1 });
+
+const lastCreatedAt = ISODate(&quot;2026-10-24T10:00:00Z&quot;);
+const lastId = &quot;order-1001&quot;;
+
+db.orders.find({
+  tenantId: &quot;tenant-7&quot;,
+  $or: [
+    { createdAt: { $lt: lastCreatedAt } },
+    { createdAt: lastCreatedAt, _id: { $lt: lastId } }
+  ]
+}).sort({ createdAt: -1, _id: -1 }).limit(100);
+</code></pre>
+<p>The cursor contains the last record's timestamp and identifier; do not hard-code the sample values in an application. Keyset pagination avoids deep offsets but is not a frozen snapshot: concurrent inserts or changes to sort fields can affect traversal. Use an appropriate snapshot protocol for a consistent export. Return only needed fields and bound result sizes. <a href="https://www.mongodb.com/docs/manual/reference/method/cursor.skip/">Skip and range pagination</a></p>
+<h3 id="observability-and-safe-diagnostics">Observability and safe diagnostics</h3>
+<p>Useful read-only inspection commands include:</p>
+<pre><code class="language-javascript">db.orders.getIndexes();
+db.orders.aggregate([{ $indexStats: {} }]);
+db.getProfilingStatus();
+rs.status();
+rs.printReplicationInfo();
+sh.status();
+</code></pre>
+<p>These commands have different topology and privilege requirements: <code>rs.*</code> methods apply to replica sets and <code>sh.status()</code> to sharded clusters. Atlas exposes many metrics through its monitoring interfaces. Observe replication lag, oplog window, connection/pool pressure, CPU, disk latency/free space, cache eviction, transaction aborts, and shard skew together.</p>
+<p>Profiling is useful but has overhead and can record sensitive query values. Prefer existing slow-query logs or managed query diagnostics first; if profiling is needed, bound its duration, sampling, access, and retention. The profiler writes to <code>system.profile</code> on <code>mongod</code>; <code>mongos</code> has different diagnostic capabilities. <a href="https://www.mongodb.com/docs/manual/tutorial/manage-the-database-profiler/">Database profiler</a></p>
+<h3 id="backups-restore-rpo-and-rto">Backups, restore, RPO, and RTO</h3>
+<p>Replication protects availability, but an accidental delete or bad application update replicates too. A backup strategy needs independently retained restore points and tested recovery.</p>
+<ul>
+<li><strong>RPO:</strong> the maximum acceptable data loss measured in time.</li>
+<li><strong>RTO:</strong> the maximum acceptable time to restore the required service.</li>
+<li><strong>Point-in-time recovery:</strong> an appropriate base backup plus continuous retained recovery history to reach a supported target time.</li>
+</ul>
+<p>Use managed continuous backup or a supported coordinated snapshot strategy according to the deployment. A sharded restore needs consistent shard data and config metadata; independent snapshots at unrelated times do not establish cluster consistency. Encrypt backups, restrict restore access, and test the procedure against the actual version and topology. <a href="https://www.mongodb.com/docs/manual/core/backups/">Backup methods</a></p>
+<p><code>mongodump</code> creates logical BSON backups with metadata and index definitions. Under concurrent writes, an ordinary dump does not represent one consistent instant. For a supported <strong>full dump of an unsharded replica set</strong>, <code>mongodump --oplog</code> captures writes during the dump; restore with <code>mongorestore --oplogReplay</code>. It cannot be combined with database/collection-limited dumping and is not a coordinated sharded-cluster backup. Concurrent DDL and administrative operations have additional restrictions. <code>mongoexport</code> is an interchange tool, not a substitute for a full-fidelity database backup. <a href="https://www.mongodb.com/docs/database-tools/mongodump/">Mongodump</a></p>
+<h3 id="operational-recovery-scenarios">Operational recovery scenarios</h3>
+<p><strong>A primary fails.</strong> Check quorum, eligible secondaries, topology discovery, and write/read concerns. Allow normal election and recovery where possible. Reconcile requests with ambiguous outcomes using stable business identifiers; do not blindly replay non-idempotent operations.</p>
+<p><strong>A secondary is too stale to catch up.</strong> Verify available replication history and the remaining healthy replicas. Resynchronize or replace the stale member using the supported process, preserving enough healthy redundancy and capacity during initial sync. Avoid rebuilding several members at once. <a href="https://www.mongodb.com/docs/manual/core/replica-set-sync/">Replica synchronization</a></p>
+<p><strong>A collection was accidentally deleted.</strong> Stop the offending writer and preserve evidence. Restore to an isolated deployment at a point before the error, validate the recovered collection, then plan reconciliation with later legitimate writes. Do not overwrite the live database simply to recover one collection.</p>
+<p><strong>Disk space is almost exhausted.</strong> Identify growth in collections, indexes, oplog, snapshots, and temporary files. Restore headroom through supported capacity or retention actions. Never delete live WiredTiger, journal, or oplog files manually. Resyncs, index builds, and migrations can require extra working space, so starting more background work can worsen the incident.</p>
+<p><strong>Someone suggests <code>mongod --repair</code>.</strong> Treat repair as a last resort for specified corruption cases, not routine failover or a general recovery strategy. It can discard corrupt data. Prefer restoring or resynchronizing from an intact source, and follow the exact version's documented procedure after preserving a copy of the damaged files. <a href="https://www.mongodb.com/docs/manual/tutorial/recover-data-following-unexpected-shutdown/">Recovering from unexpected shutdown</a></p>
+<p>For a restore drill, validate collections and required indexes, sample business invariants, exercise reads and writes, verify permissions, and measure end-to-end recovery time. Re-establish CDC from a compatible boundary and reconcile downstream state; a token from before restore is not automatically valid for a reconstructed deployment. These are recovery design checks rather than guarantees supplied by a successful restore command.</p>
+<h3 id="interview-practice-connect-mechanisms-to-outcomes">Interview practice: connect mechanisms to outcomes</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>What a strong answer should demonstrate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Embed order items or reference them?</td>
+<td>Bounded growth, shared lifecycle, atomicity, and query patterns</td>
+</tr>
+<tr>
+<td>Which index serves tenant-specific recent paid orders?</td>
+<td>Compound prefixes, equality predicates, and sort order</td>
+</tr>
+<tr>
+<td>How do two predicates on an item array differ from <code>$elemMatch</code>?</td>
+<td>Different-element matches versus one-element semantics</td>
+</tr>
+<tr>
+<td>Why can a majority write be absent on a secondary?</td>
+<td>Durability, asynchronous apply, and causal ordering are separate</td>
+</tr>
+<tr>
+<td>Why does an arbiter not replace a data-bearing replica?</td>
+<td>Election votes do not store or acknowledge replicated data</td>
+</tr>
+<tr>
+<td>Will hashing a tenant key fix one huge tenant?</td>
+<td>Repeated key values remain colocated</td>
+</tr>
+<tr>
+<td>Does a transaction prevent every business race?</td>
+<td>Snapshot isolation, write skew, constraints, and conflict design</td>
+</tr>
+<tr>
+<td>Does <code>updateLookup</code> reconstruct the exact update-time state?</td>
+<td>Lookup timing versus retained event images</td>
+</tr>
+<tr>
+<td>When is a CDC checkpoint safe to advance?</td>
+<td>Durable sink success and replay-safe recovery</td>
+</tr>
+<tr>
+<td>How do you recover an accidental delete?</td>
+<td>Independent backups, isolated restore, reconciliation, and CDC restart</td>
+</tr>
+</tbody>
+</table></div>
+<p>Practice answering each question with the mechanism, its guarantee, a concrete failure case, and the operational trade-off. Explain what evidence you would inspect before changing indexes, concerns, shard keys, or retention.</p>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>

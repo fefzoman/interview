@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Cost Engineering (FinOps): Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Cost Engineering (FinOps): Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
+<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-compute-storage-and-network-cost-models"><span>02</span>1. Compute, Storage, and Network Cost Models</a></li><li><a href="#2-serverless-vs-provisioned-infrastructure"><span>03</span>2. Serverless vs. Provisioned Infrastructure</a></li><li><a href="#3-resource-sizing-utilization-and-autoscaling"><span>04</span>3. Resource Sizing, Utilization, and Autoscaling</a></li><li><a href="#4-query-cost-shuffle-and-data-scanned-optimization"><span>05</span>4. Query Cost, Shuffle, and Data Scanned Optimization</a></li><li><a href="#5-storage-lifecycle-compression-and-retention"><span>06</span>5. Storage Lifecycle, Compression, and Retention</a></li><li><a href="#6-spotpreemptible-vs-on-demand-compute"><span>07</span>6. Spot/Preemptible vs. On-Demand Compute</a></li><li><a href="#7-cost-attribution-budgets-and-monitoring"><span>08</span>7. Cost Attribution, Budgets, and Monitoring</a></li><li><a href="#8-performance-vs-cost-vs-reliability-trade-offs"><span>09</span>8. Performance vs. Cost vs. Reliability Trade-offs</a></li><li><a href="#9-interview-scenarios-and-answer-framework"><span>10</span>9. Interview Scenarios and Answer Framework</a></li></ol></nav></aside>
+<main id="main"><header class="hero"><h1 id="cost-engineering-finops-data-engineer-interview-guide">Cost Engineering (FinOps): Data Engineer Interview Guide</h1></header><p>A query can finish twice as fast and cost exactly the same. A cheaper worker can make a daily pipeline more expensive if it creates retries and missed deadlines. <strong>Cost engineering</strong> connects resource use to the price of delivering useful, reliable data. To reason about savings, first identify what is billed, then change the workload and verify both the billable effect and the result's correctness.</p>
+<p><strong>FinOps</strong> brings engineering, finance, and business teams together to manage technology spending and business value. A lower bill is useful only if the system still delivers the required results. This framing follows the <a href="https://www.finops.org/framework/">FinOps Foundation framework</a>.</p>
+<p><strong>Scope:</strong> Platform-neutral concepts with selected cloud examples. All numerical prices below are hypothetical teaching inputs, not current provider quotes. Actual billing depends on service, region, contract, metering rules, and deployment. References were checked on October 25, 2026.</p>
+<p><strong>Running example:</strong> An e-commerce platform ingests order events, keeps raw data in object storage, transforms it into analytical tables, and serves dashboards. Daily processing must finish within two hours, dashboards must be fresh within 15 minutes, and retained raw data must support recovery and audit requirements.</p>
+<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<li><a href="#1-compute-storage-and-network-cost-models">Compute, Storage, and Network Cost Models</a></li>
+<li><a href="#2-serverless-vs-provisioned-infrastructure">Serverless vs. Provisioned Infrastructure</a></li>
+<li><a href="#3-resource-sizing-utilization-and-autoscaling">Resource Sizing, Utilization, and Autoscaling</a></li>
+<li><a href="#4-query-cost-shuffle-and-data-scanned-optimization">Query Cost, Shuffle, and Data Scanned Optimization</a></li>
+<li><a href="#5-storage-lifecycle-compression-and-retention">Storage Lifecycle, Compression, and Retention</a></li>
+<li><a href="#6-spotpreemptible-vs-on-demand-compute">Spot/Preemptible vs. On-Demand Compute</a></li>
+<li><a href="#7-cost-attribution-budgets-and-monitoring">Cost Attribution, Budgets, and Monitoring</a></li>
+<li><a href="#8-performance-vs-cost-vs-reliability-trade-offs">Performance vs. Cost vs. Reliability Trade-offs</a></li>
+<li><a href="#9-interview-scenarios-and-answer-framework">Interview Scenarios and Answer Framework</a></li>
+</ol>
+</section><section class="chapter" aria-labelledby="1-compute-storage-and-network-cost-models"><h2 id="1-compute-storage-and-network-cost-models">1. Compute, Storage, and Network Cost Models</h2><h3 id="start-with-the-billing-unit">Start with the billing unit</h3>
+<p>Start with a simple question: what event makes the bill increase? An idle provisioned worker may still be charged, while a faster query may cost the same under scan-based billing. A smaller stored file may not reduce billable query bytes either. Resource consumption and financial cost are connected through a specific meter, so identify that meter before proposing an optimization.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Category</th>
+<th>Common billing units</th>
+<th>Easily missed costs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Compute</td>
+<td>Instance-seconds/hours, vCPU-hours, memory GB-seconds, slot-hours, warehouse credits</td>
+<td>Idle time, startup, minimum billing periods, retries, licenses, managed-service fees</td>
+</tr>
+<tr>
+<td>Query processing</td>
+<td>Billable TB/TiB processed or compute capacity over time</td>
+<td>Repeated dashboard queries, failed work subject to service billing rules, maintenance jobs</td>
+</tr>
+<tr>
+<td>Object storage</td>
+<td>GB-month plus requests and retrieval</td>
+<td>Object versions, replicas, snapshots, transition requests, minimum durations</td>
+</tr>
+<tr>
+<td>Block/file storage</td>
+<td>Provisioned GB-month, sometimes IOPS and throughput</td>
+<td>Detached volumes, snapshots, unused provisioned performance</td>
+</tr>
+<tr>
+<td>Network</td>
+<td>GB transferred by route and direction; sometimes gateway-hours and processing GB</td>
+<td>Cross-zone/region traffic, NAT processing, replication, exports</td>
+</tr>
+<tr>
+<td>Supporting services</td>
+<td>Requests, ingestion volume, retained logs, catalog operations</td>
+<td>Orchestration, observability, encryption-key requests, connectors</td>
+</tr>
+</tbody>
+</table></div>
+<p>Use a complete boundary for the estimate:</p>
+<pre><code class="language-text">Cloud cost = compute + storage + requests/retrieval + network + supporting services
+Total cost of ownership = cloud cost + engineering/operations + migration costs
+</code></pre>
+<p>For capacity billed over time:</p>
+<pre><code class="language-text">Compute cost = sum(resource count × billed duration × unit rate)
+</code></pre>
+<p><strong>Example:</strong> Eight workers run for 1.5 hours at $0.50 per worker-hour. Worker compute costs <code>8 × 1.5 × $0.50 = $6</code>. A billed coordinator, retries, storage, and transfer belong in the job's total as well.</p>
+<p>For storage, use time-weighted average billable capacity rather than only the end-of-month size. If 10,000 billable GB remain for a whole month at $0.02/GB-month, capacity costs $200 before requests, retrieval, and other charges. Check whether the service meters physical compressed bytes, logical bytes, or provisioned space. Keep GB/TB and GiB/TiB consistent.</p>
+<h3 id="network-follows-the-route">Network follows the route</h3>
+<p>Draw the data path: source → processing → storage → consumers. Check each hop's region, zone, service, and gateway. “Same cloud” does not establish that transfer is free. Provider rules also differ by direction and service pair; <a href="https://aws.amazon.com/ec2/pricing/on-demand/">EC2 pricing</a> separates transfer from instance charges.</p>
+<p><strong>Example:</strong> Moving 5,000 billable GB over a route priced at $0.02/GB adds $100. Repeating that transfer daily for 30 days adds $3,000 before gateway charges. Filtering or aggregating near the source can reduce traffic, if it preserves required detail and access controls.</p>
+<p><strong>Interview check:</strong> A stopped cluster still generates charges. Investigate retained volumes, snapshots, reservations/commitments, storage, network appliances, and other independent resources rather than assuming the compute meter explains the entire bill.</p>
+</section><section class="chapter" aria-labelledby="2-serverless-vs-provisioned-infrastructure"><h2 id="2-serverless-vs-provisioned-infrastructure">2. Serverless vs. Provisioned Infrastructure</h2><p><strong>Serverless</strong> means the provider manages infrastructure provisioning and operation. It does not imply one billing model or that every component scales to zero. <strong>Provisioned infrastructure</strong> means capacity is explicitly allocated; it can still be scheduled, resized, or autoscaled.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Dimension</th>
+<th>Serverless</th>
+<th>Provisioned capacity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Good starting workload</td>
+<td>Bursty or intermittent processing with uncertain demand</td>
+<td>Sustained, predictable work that keeps capacity useful</td>
+</tr>
+<tr>
+<td>Cost exposure</td>
+<td>Usage growth, expensive individual operations, scaling ceilings</td>
+<td>Idle capacity, oversized resources, unused commitments</td>
+</tr>
+<tr>
+<td>Operations</td>
+<td>Less host and cluster management</td>
+<td>More control over configuration and placement</td>
+</tr>
+<tr>
+<td>Performance</td>
+<td>Startup and scaling behavior depend on the service</td>
+<td>Warm capacity can make latency more predictable</td>
+</tr>
+<tr>
+<td>Responsibility</td>
+<td>Query design, data layout, quotas, retries, and ownership remain with the team</td>
+<td>Those responsibilities plus more infrastructure operation</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Important distinction:</strong> Architecture and pricing are separate decisions. BigQuery offers both on-demand query billing and capacity-based billing while remaining a managed serverless service. Capacity pricing uses slots over time. See <a href="https://cloud.google.com/bigquery/pricing">BigQuery pricing</a>.</p>
+<h3 id="compare-cost-at-the-same-service-level">Compare cost at the same service level</h3>
+<p>Imagine choosing between a serverless job at a hypothetical $0.08 per successful run and an always-on provisioned pool at $240 per month. Before comparing their prices, establish that both meet the same service requirements. Under that assumption, the simplified compute break-even is:</p>
+<pre><code class="language-text">Monthly runs at break-even = $240 / $0.08 = 3,000
+</code></pre>
+<p>Below that volume, serverless has lower compute cost under these assumptions. Above it, the pool might be cheaper only if its throughput and concurrency are sufficient. Include scheduling, idle periods, operations, storage, and failure recovery before deciding. Scheduling the provisioned pool off when idle changes the comparison.</p>
+<p>Measure the same input, output, freshness, concurrency, and failure policy. Comparing a delayed batch with an interactive service hides a product trade-off inside the price comparison.</p>
+<p><strong>Interview trap:</strong> “Serverless is always cheaper because you only pay for use.” High sustained use, repeated scans, minimum charges, and premium managed pricing can change the result.</p>
+</section><section class="chapter" aria-labelledby="3-resource-sizing-utilization-and-autoscaling"><h2 id="3-resource-sizing-utilization-and-autoscaling">3. Resource Sizing, Utilization, and Autoscaling</h2><h3 id="size-for-the-actual-bottleneck">Size for the actual bottleneck</h3>
+<p>Low average CPU can tempt you to shrink a worker that is already struggling with memory or I/O. <strong>Right-sizing</strong> means selecting CPU, memory, storage performance, and parallelism that meet the workload's requirements at an acceptable cost. The relevant evidence is the actual bottleneck, which average CPU alone cannot identify.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Observation</th>
+<th>Possible explanation</th>
+<th>What to check before changing size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>High CPU, little spill</td>
+<td>CPU-bound execution</td>
+<td>CPU time, serialization, compression, runnable tasks</td>
+</tr>
+<tr>
+<td>Low CPU, high disk spill</td>
+<td>Insufficient memory or oversized/skewed partitions</td>
+<td>Peak memory, partition sizes, spill, garbage collection</td>
+</tr>
+<tr>
+<td>Low CPU, long read waits</td>
+<td>Storage/network bottleneck</td>
+<td>Throughput, request latency, throttling, file layout</td>
+</tr>
+<tr>
+<td>A few tasks finish much later</td>
+<td>Skew or an uneven source</td>
+<td>Task duration distribution, hot keys, largest partitions</td>
+</tr>
+<tr>
+<td>Long queue but idle workers</td>
+<td>Scheduling or parallelism constraint</td>
+<td>Runnable tasks, quotas, locks, source partitions</td>
+</tr>
+</tbody>
+</table></div>
+<p>Low utilization may mean waste, but it can also represent recovery headroom or spare capacity for latency targets. High utilization can increase queues and tail latency. Use representative peaks, concurrent jobs, and recovery behavior rather than choosing an arbitrary universal target.</p>
+<p><strong>Example:</strong> Ten workers at $1/hour finish in 60 minutes: $10. Twenty workers finish in 40 minutes: about $13.33. The larger cluster is faster but costs more. If it finished in 25 minutes, compute would fall to about $8.33. Benchmark the full job, including startup and shutdown.</p>
+<h3 id="scale-on-demand-and-useful-parallelism">Scale on demand and useful parallelism</h3>
+<p>Autoscaling needs a signal connected to work: queue depth, oldest-event age, consumer lag, runnable tasks, or query queue time. CPU can be useful, but an I/O-bound backlog can grow while CPU remains low.</p>
+<p>Configure minimum and maximum capacity, scale-up speed, and scale-down stabilization. Allow for startup time and drain in-flight work safely. Scaling cannot fix a single hot partition, a serial stage, or a saturated dependency; extra workers can amplify throttling.</p>
+<p>A simple streaming estimate, assuming uniform load and measured sustainable throughput:</p>
+<pre><code class="language-text">Incoming rate = 12,000 events/second
+Per-worker capacity = 2,000 events/second
+Chosen target utilization = 75%
+Workers = ceiling(12,000 / (2,000 × 0.75)) = 8
+</code></pre>
+<p>This is a starting estimate. Catching up after an outage requires capacity above the arrival rate. Validate source partition limits, skew, state size, downstream capacity, and checkpoint performance.</p>
+<p><strong>Interview check:</strong> Why might autoscaling make a job more expensive? Workers can arrive too late to help, repeat data loading, trigger rebalancing, or remain idle during serial stages. Compare successful output and deadline compliance per dollar before and after scaling.</p>
+</section><section class="chapter" aria-labelledby="4-query-cost-shuffle-and-data-scanned-optimization"><h2 id="4-query-cost-shuffle-and-data-scanned-optimization">4. Query Cost, Shuffle, and Data Scanned Optimization</h2><h3 id="identify-which-meter-the-optimization-affects">Identify which meter the optimization affects</h3>
+<p>An optimization saves money only if it changes a billed quantity or avoids future capacity. Under scan-based billing, that may mean fewer billable bytes. Under capacity billing, it may mean less resource-time or more throughput on existing resources. A faster job on an already committed pool can free capacity without immediately shrinking the invoice.</p>
+<p>Do not equate storage size, physical I/O, and billable scan bytes. For Athena's scan-based SQL pricing, compression and columnar projection can reduce charged scans; capacity billing is also available. See <a href="https://aws.amazon.com/athena/pricing/">Athena pricing</a>. Check the target engine's rules rather than carrying this assumption to every warehouse.</p>
+<h3 id="avoid-reading-unnecessary-data">Avoid reading unnecessary data</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Technique</th>
+<th>How it helps</th>
+<th>Limitation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Partition pruning</td>
+<td>Skips partitions outside the requested range</td>
+<td>Predicates must be compatible with the partition layout and engine</td>
+</tr>
+<tr>
+<td>Column projection</td>
+<td>Reads required columns instead of every column</td>
+<td>Greatest I/O benefit with columnar storage</td>
+</tr>
+<tr>
+<td>Clustering/sorting</td>
+<td>Groups related values so metadata can skip blocks</td>
+<td>Maintenance and writes also consume resources</td>
+</tr>
+<tr>
+<td>Predicate pushdown</td>
+<td>Applies supported filters near the scan</td>
+<td>A filter can reduce rows without reducing billable scanned bytes</td>
+</tr>
+<tr>
+<td>Incremental processing</td>
+<td>Processes changed data instead of full history</td>
+<td>Needs reliable change tracking, late-data handling, and replay</td>
+</tr>
+<tr>
+<td>Materialized aggregates</td>
+<td>Reuses repeated expensive computation</td>
+<td>Adds refresh/storage cost and a freshness contract</td>
+</tr>
+</tbody>
+</table></div>
+<p>For a table partitioned on <code>order_date</code>, a dashboard might use:</p>
+<pre><code class="language-sql">SELECT customer_id, SUM(amount) AS revenue
+FROM orders
+WHERE order_date &gt;= DATE '2026-10-01'
+  AND order_date &lt; DATE '2026-10-08'
+GROUP BY customer_id;
+</code></pre>
+<p>This expresses a bounded date range and requests only needed columns. Confirm pruning and bytes processed in the plan and job statistics; SQL text alone does not prove savings. Avoid transformations of partition columns unless the engine can still prune them.</p>
+<p><strong>Scan example:</strong> At a hypothetical $4 per billable TiB, scanning 20 TiB costs $80. Reducing billable input to 0.5 TiB costs $2, a 97.5% reduction in that query's scan charge. It does not imply a 97.5% reduction in the platform's total cost.</p>
+<p>In BigQuery, dry runs help estimate bytes and maximum-bytes-billed settings can guard individual queries. A <code>LIMIT</code> on a non-clustered table does not reduce scan charges. Its cost controls differ between on-demand and capacity pricing. See <a href="https://docs.cloud.google.com/bigquery/docs/best-practices-costs">BigQuery cost controls</a>.</p>
+<h3 id="reduce-shuffle-and-spill">Reduce shuffle and spill</h3>
+<p><strong>Shuffle</strong> redistributes data among workers for operations such as joins, grouping, sorting, and repartitioning. It consumes network, CPU, memory, and potentially temporary disk. Network transfer billing depends on placement; shuffle can increase compute cost even where no separate transfer fee applies.</p>
+<p>Inspect input size, shuffle volume, spill, and task duration distribution. Filter and project early when semantics allow. Pre-aggregate only when the aggregation remains correct. Broadcast a small join side only when it fits safely in worker memory; splitting skewed partitions and choosing appropriate partition counts can reduce stragglers. Spark's adaptive execution can adjust join strategies and shuffle partitions using runtime statistics. See <a href="https://spark.apache.org/docs/latest/sql-performance-tuning.html">Spark SQL performance tuning</a>.</p>
+<p>Avoid forcing all data into one output partition for convenience. Too few partitions reduce parallelism and may exhaust memory; too many increase scheduling and file overhead. A cache is worthwhile only when reuse saves more than its memory, materialization, and eviction costs.</p>
+<p><strong>Correctness trap:</strong> Replacing an exact distinct count with an approximation changes the answer contract. Likewise, incremental loads must handle updates, deletes, duplicates, and late events rather than silently dropping them to save work.</p>
+<p><strong>Interview check:</strong> A query scans the same bytes but runs twice as fast after join tuning. Scan-based query charges may stay the same; capacity use and interference with other queries may improve. Explain both outcomes.</p>
+</section><section class="chapter" aria-labelledby="5-storage-lifecycle-compression-and-retention"><h2 id="5-storage-lifecycle-compression-and-retention">5. Storage Lifecycle, Compression, and Retention</h2><h3 id="choose-tiers-using-access-and-recovery-requirements">Choose tiers using access and recovery requirements</h3>
+<p>Old data may be rarely queried yet essential to a recovery deadline. Before moving it to a cheaper tier, compare access frequency with retrieval cost and restore time. The cheapest storage rate is useful only when the data remains available in the way the workload requires.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Data class</th>
+<th>Possible policy</th>
+<th>Decision to verify</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Frequently queried recent data</td>
+<td>Keep in an online tier with suitable layout</td>
+<td>Query latency and request cost</td>
+</tr>
+<tr>
+<td>Older, occasionally queried data</td>
+<td>Use a lower-cost online tier when economical</td>
+<td>Retrieval charges, minimum duration, minimum billable size</td>
+</tr>
+<tr>
+<td>Rarely accessed recovery/audit history</td>
+<td>Consider archive storage</td>
+<td>Restore delay, restore cost, recovery deadline</td>
+</tr>
+<tr>
+<td>Recomputable intermediate output</td>
+<td>Expire after a defined recovery window</td>
+<td>Upstream replay availability and recomputation cost</td>
+</tr>
+</tbody>
+</table></div>
+<p>Lifecycle transitions have costs of their own. Amazon S3 documents minimum storage durations and transition-request charges; moving many small objects can cost more than it saves. See <a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-transition-general-considerations.html">S3 lifecycle considerations</a>.</p>
+<p>For a simple monthly comparison:</p>
+<pre><code class="language-text">Net saving = capacity saving
+             − retrieval/restore cost
+             − transition requests
+             − minimum-duration charges
+             − additional operational cost
+</code></pre>
+<p><strong>Example:</strong> Moving 10,000 billable GB from $0.02 to $0.005/GB-month saves $150/month in capacity. If retrieval, transition, and other incremental charges total $180 that month, the move increases cost by $30.</p>
+<h3 id="compression-and-file-layout">Compression and file layout</h3>
+<p>Compression trades CPU work for fewer stored and transferred bytes. Columnar formats such as Parquet and ORC also support selective analytical reads. Measure compression ratio, encode/decode time, and end-to-end query behavior; a better ratio alone does not establish lower total cost.</p>
+<p>Many tiny files increase request, listing, metadata, and scheduling overhead. Compaction can reduce those costs, but rewriting data has its own compute and I/O bill. Very large files can hinder parallelism or increase rewrite work. Choose sizes from workload measurements rather than a universal rule.</p>
+<h3 id="retention-includes-recovery-dependencies">Retention includes recovery dependencies</h3>
+<p>Define separate retention for raw events, curated tables, staging output, logs, snapshots, old object versions, and temporary query results. Include incomplete uploads and obsolete resources in cleanup policies where applicable.</p>
+<p>Before deleting anything, check audit obligations, legal holds, privacy requirements, downstream consumers, and replay dependencies. A derived table is only reproducible if the source, transformation code, schema, and required reference data still exist. Raw data is not automatically a complete database backup.</p>
+<p>For transactional lake tables, expire snapshots and clean orphan files through supported table-format maintenance. Deleting files directly from storage can break current tables or readers using older snapshots. Coordinate cleanup with concurrent jobs and the required recovery window.</p>
+<p><strong>Interview trap:</strong> “Keep raw data forever because storage is cheap.” Retention also creates request, replication, security, and governance costs. Conversely, deleting the only replay source to save capacity can make an otherwise recoverable failure permanent.</p>
+</section><section class="chapter" aria-labelledby="6-spotpreemptible-vs-on-demand-compute"><h2 id="6-spotpreemptible-vs-on-demand-compute">6. Spot/Preemptible vs. On-Demand Compute</h2><p><strong>Spot/preemptible compute</strong> offers spare capacity at a lower price in exchange for possible reclamation. Provider names, interruption behavior, and availability rules differ. <strong>On-Demand compute</strong> avoids that spare-capacity reclamation model, but hardware failures and capacity shortages remain possible.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Purchase approach</th>
+<th>Appropriate use</th>
+<th>Main risk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>On-Demand</td>
+<td>Variable work or critical stages needing flexible compute</td>
+<td>Higher rate; launch capacity is still not guaranteed</td>
+</tr>
+<tr>
+<td>Spot/preemptible</td>
+<td>Restartable batch tasks, flexible backfills, replaceable workers</td>
+<td>Lost work, unavailable capacity, correlated interruptions</td>
+</tr>
+<tr>
+<td>Usage commitments</td>
+<td>Stable baseline demand after right-sizing</td>
+<td>Paying for unused commitments or losing flexibility</td>
+</tr>
+</tbody>
+</table></div>
+<p>For EC2, Savings Plans discount eligible usage through a spending commitment; they do not reserve capacity. Capacity Reservations address availability separately. See <a href="https://docs.aws.amazon.com/decision-guides/latest/decision-guides/ec2-purchasing-options-aws-how-to-choose.html">AWS purchasing options</a>.</p>
+<h3 id="design-for-interruption-before-comparing-prices">Design for interruption before comparing prices</h3>
+<p>A discounted worker is useful only if losing it does not lose the only recoverable state or expose partial output. Keep recovery state in durable storage, choose a measured checkpoint interval, and make retries idempotent. Publish through atomic commits or a transactional protocol so interruption cannot leave partial results or duplicated records. Those recovery properties come before comparing compute prices.</p>
+<p>Diversify suitable capacity pools and provide an explicit fallback when a deadline requires it. Keeping critical coordinators on stable capacity while using Spot for replaceable workers can reduce risk, but lost shuffle/state may still cause recomputation. Treat interruption notices as helpful signals rather than the recovery mechanism. <a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-interruptions.html">EC2 interruption documentation</a>.</p>
+<h3 id="compare-successful-work-including-retries">Compare successful work, including retries</h3>
+<pre><code class="language-text">Effective Spot job cost = billed initial and retry compute
+                          + checkpoint/storage/network cost
+                          + fallback compute cost
+</code></pre>
+<p><strong>Example:</strong> A job needs 100 worker-hours on On-Demand at $1/hour: $100. Spot costs $0.35/hour and interruptions add 40 worker-hours, making compute <code>140 × $0.35 = $49</code>. If incremental checkpoint and recovery costs add $8, total cost is $57. That saves $43 only if the deadline and correctness requirements still hold.</p>
+<p>A 65% lower hourly rate therefore does not establish 65% job savings. Frequent checkpoints reduce lost work but increase writes and pauses. Long intervals lower checkpoint overhead but expose more recomputation. Measure interruption patterns, recovery duration, and successful completion times.</p>
+<p>For commitments, distinguish <strong>coverage</strong> (how much eligible usage receives the committed discount) from <strong>utilization</strong> (how much purchased commitment is actually consumed). High coverage can coexist with waste from overcommitting. Right-size first, then commit to a defensible baseline.</p>
+</section><section class="chapter" aria-labelledby="7-cost-attribution-budgets-and-monitoring"><h2 id="7-cost-attribution-budgets-and-monitoring">7. Cost Attribution, Budgets, and Monitoring</h2><h3 id="assign-cost-to-accountable-owners">Assign cost to accountable owners</h3>
+<p>A shared platform bill tells you the total, but it does not explain who generated the work or who can change it. Associate spending with accountable teams, products, environments, and pipelines using account or project boundaries, tags or labels, query metadata, and job IDs. Shared resources still need an explicit allocation rule: tags alone cannot divide a worker's bill. <a href="https://framework.finops.org/framework/capabilities/allocation/">FinOps allocation capability</a>.</p>
+<p><strong>Example:</strong> A shared platform costs $12,000/month. Team A accounts for 25% of measured slot-seconds, so a usage-proportional policy allocates $3,000 to A. State separately how idle capacity, shared storage, discounts, and support charges are handled. The allocation is an accounting rule, not proof that removing A would save $3,000.</p>
+<p><strong>Showback</strong> reports costs to owners. <strong>Chargeback</strong> transfers those costs to their budgets. Both need understandable rules, consistent metadata, and reconciliation to billing totals. Keep unallocated costs visible rather than silently excluding them.</p>
+<p>For job comparisons, decide whether costs are list-price, discounted, or amortized. Amortization spreads commitment payments over the covered period. Avoid mixing upfront cash payments in one month with amortized costs in another when assessing efficiency.</p>
+<h3 id="measure-cost-per-useful-outcome">Measure cost per useful outcome</h3>
+<p>Useful metrics include cost per successful pipeline run, per million valid events delivered, per processed TiB, or per customer served. Define the time window, included shared costs, and output quality. The <a href="https://www.finops.org/framework/capabilities/unit-economics/">FinOps unit economics guidance</a> distinguishes resource efficiency from business outcomes.</p>
+<p><strong>Example:</strong> Spend rises from $10,000 to $12,000 while valid delivered volume rises from 100 million to 150 million events. Cost per million events falls from $100 to $80, a 20% improvement. Spend alone would miss that gain. Track retries, correctness, and freshness so the denominator does not reward repeated or incomplete work.</p>
+<h3 id="budgets-need-operational-guardrails">Budgets need operational guardrails</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Purpose</th>
+<th>Limitation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Budget alerts</td>
+<td>Notify owners about actual or forecast spending</td>
+<td>Billing/notification delay allows overshoot</td>
+</tr>
+<tr>
+<td>Anomaly detection</td>
+<td>Find unexpected changes against a baseline</td>
+<td>Launches and backfills can create legitimate spikes</td>
+</tr>
+<tr>
+<td>Query byte limits, timeouts, concurrency limits</td>
+<td>Bound individual operations or simultaneous demand</td>
+<td>Can reject or delay legitimate work</td>
+</tr>
+<tr>
+<td>Worker/slot limits and quotas</td>
+<td>Restrict resource growth</td>
+<td>Can cause backlog and missed freshness targets</td>
+</tr>
+<tr>
+<td>Idle shutdown and expiration</td>
+<td>Remove avoidable resource lifetime</td>
+<td>Needs ownership and recovery-aware exclusions</td>
+</tr>
+</tbody>
+</table></div>
+<p>A budget notification is not an immediate spending cap. AWS documents billing and notification delays; budget actions are separate controls. See <a href="https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html">AWS Budgets behavior</a>.</p>
+<p>Combine delayed billing exports with faster operational signals: bytes scanned, worker runtime, retries, queue age, storage growth, and egress. Alert on absolute spend and unit cost. Give each alert an owner and response, such as reviewing an unbounded query or pausing an approved noncritical backfill.</p>
+<p><strong>Interview check:</strong> A daily cost doubles. First separate more legitimate demand from a higher cost per unit; then break down by service, owner, job, and meter. Check new deployments, repeated retries, full-refresh jobs, missing filters, retention changes, and transfer routes.</p>
+</section><section class="chapter" aria-labelledby="8-performance-vs-cost-vs-reliability-trade-offs"><h2 id="8-performance-vs-cost-vs-reliability-trade-offs">8. Performance vs. Cost vs. Reliability Trade-offs</h2><h3 id="optimize-within-explicit-service-requirements">Optimize within explicit service requirements</h3>
+<p>Before removing spare capacity or extending batch intervals, state the service the cheaper design must still deliver: freshness, throughput, latency percentiles, successful completion, and recovery objectives. <strong>RPO</strong> defines the acceptable data-loss window; <strong>RTO</strong> defines the target time to restore service. A lower-cost design that misses those requirements is not an equivalent alternative.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Choice</th>
+<th>Potential saving or benefit</th>
+<th>Cost or reliability trade-off</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Larger batch intervals</td>
+<td>Less scheduling and per-job overhead</td>
+<td>Older data and bigger recovery batches</td>
+</tr>
+<tr>
+<td>More workers</td>
+<td>Lower runtime when parallelism exists</td>
+<td>Higher spend if speedup is sublinear</td>
+</tr>
+<tr>
+<td>Spot workers</td>
+<td>Lower compute rate</td>
+<td>Retries, capacity gaps, variable completion time</td>
+</tr>
+<tr>
+<td>Archive old data</td>
+<td>Lower storage capacity charges</td>
+<td>Restore delay and retrieval costs</td>
+</tr>
+<tr>
+<td>More replicas/regions</td>
+<td>Better resilience to specified failures</td>
+<td>More storage, transfer, coordination, and operations</td>
+</tr>
+<tr>
+<td>Materialized results</td>
+<td>Faster repeated reads</td>
+<td>Refresh, storage, and stale-result handling</td>
+</tr>
+<tr>
+<td>Lower spare capacity</td>
+<td>Less idle spend</td>
+<td>Slower recovery and greater queueing during peaks</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Example:</strong> With a 15-minute freshness objective, changing ingestion to hourly batches violates the requirement even if it cuts cost. A five-minute microbatch might qualify, but only after accounting for ingestion delay, queueing, transformation, and publication time.</p>
+<h3 id="include-the-cost-of-failure">Include the cost of failure</h3>
+<pre><code class="language-text">Decision cost = infrastructure + operations
+                + expected recovery effort + expected business impact
+</code></pre>
+<p>Expected business impact can be estimated using scenario probabilities and impact, but rare correlated failures are difficult to model. Use scenario and sensitivity analysis; an average-cost estimate does not replace hard recovery requirements.</p>
+<p>To validate an optimization, compare representative workloads with the same input and output contract. Record total and unit cost, runtime, p95/p99 latency or completion time, freshness, retries, and recovery behavior. Verify row counts and business invariants such as order totals. Distinguish actual invoice savings from freed capacity and avoided future growth.</p>
+<p><strong>Interview trap:</strong> “Use one availability zone to avoid transfer fees.” Evaluate the resulting failure exposure against availability and recovery requirements before treating it as a viable saving.</p>
+</section><section class="chapter" aria-labelledby="9-interview-scenarios-and-answer-framework"><h2 id="9-interview-scenarios-and-answer-framework">9. Interview Scenarios and Answer Framework</h2><h3 id="scenario-a-dashboard-causes-a-scan-cost-spike">Scenario: A dashboard causes a scan-cost spike</h3>
+<p>A dashboard refreshes every minute, repeatedly scanning a year of order history, and query spending spikes. The tempting fix is to make each read smaller, but the useful comparison includes the cost of maintaining any replacement aggregate and preserving correct totals. What would you investigate and change first?</p>
+<p><strong>Answer outline:</strong> Verify billing mode and identify queries responsible for the spike. Measure refresh frequency, billable bytes, users, and required freshness. Check whether filters prune partitions and whether the query selects unnecessary columns. Consider a maintained daily aggregate or reusable result if its refresh cost is lower. Validate late updates, deletes, and dashboard totals. Compare the combined refresh-and-read cost rather than only the cheaper read query.</p>
+<h3 id="scenario-cheap-workers-miss-the-daily-deadline">Scenario: Cheap workers miss the daily deadline</h3>
+<p><strong>Question:</strong> Moving the nightly job to Spot halves its normal compute bill, but some runs miss the two-hour deadline.</p>
+<p><strong>Answer outline:</strong> Inspect interruption frequency, lost work, capacity wait, skew, and recovery time. Reduce restart scope and persist recoverable progress. Use stable capacity for critical state and a deadline-aware fallback for remaining work. If required reliability cannot be achieved economically, retain more On-Demand capacity. Report cost per successful on-time run, not the cheapest normal execution.</p>
+<h3 id="scenario-storage-grows-after-deleting-old-data">Scenario: Storage grows after deleting old data</h3>
+<p><strong>Question:</strong> Logical rows were deleted, but billed storage barely fell. Why?</p>
+<p><strong>Answer outline:</strong> Check the billing model and time delay, then inspect snapshots, time travel, object versions, replicas, and unexpired files. A logical deletion may not immediately reclaim physical storage. Use supported maintenance with an approved recovery window; verify downstream readers and retention requirements before reclaiming data.</p>
+<h3 id="scenario-commitments-look-attractive">Scenario: Commitments look attractive</h3>
+<p><strong>Question:</strong> Should a team commit to its current compute footprint for a discount?</p>
+<p><strong>Answer outline:</strong> Remove idle capacity and benchmark right-sizing first. Separate the stable baseline from seasonal bursts and planned migrations. Model coverage, utilization, and the cost of unused commitment under lower-demand scenarios. Preserve flexible capacity for uncertain demand, and evaluate capacity guarantees separately from rate discounts.</p>
+<h3 id="a-reusable-interview-answer">A reusable interview answer</h3>
+<ol>
+<li><strong>Define the contract:</strong> volume, growth, freshness, latency, correctness, RPO/RTO, and deadlines.</li>
+<li><strong>Identify the meter:</strong> scanned bytes, resource-time, storage, requests, or transfer; include supporting costs.</li>
+<li><strong>Establish a baseline:</strong> total cost, unit cost, utilization, retries, and representative peak behavior.</li>
+<li><strong>Change the main driver:</strong> avoid unnecessary work, tune execution and layout, then evaluate purchase discounts.</li>
+<li><strong>Verify the result:</strong> measure savings and service quality, test recovery where affected, and monitor regression.</li>
+</ol>
+<p>A strong answer names the billable unit, explains why the proposed change affects it, and states the evidence needed to keep the saving without losing required behavior.</p>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>

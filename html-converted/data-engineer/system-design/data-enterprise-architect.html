@@ -1,0 +1,890 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Data / Enterprise Architect: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Data / Enterprise Architect: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
+<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-enterprise-architecture-frameworks"><span>02</span>1. Enterprise Architecture Frameworks</a></li><li><a href="#2-enterprise-data-modeling"><span>03</span>2. Enterprise Data Modeling</a></li><li><a href="#3-domain-driven-data-architecture"><span>04</span>3. Domain-Driven Data Architecture</a></li><li><a href="#4-architecture-design-and-evaluation"><span>05</span>4. Architecture Design and Evaluation</a></li><li><a href="#5-enterprise-integration-architecture"><span>06</span>5. Enterprise Integration Architecture</a></li><li><a href="#6-architecture-modernization-and-evolution"><span>07</span>6. Architecture Modernization and Evolution</a></li><li><a href="#7-technology-strategy-and-standardization"><span>08</span>7. Technology Strategy and Standardization</a></li><li><a href="#8-enterprise-architecture-economics"><span>09</span>8. Enterprise Architecture Economics</a></li><li><a href="#9-enterprise-data-strategy"><span>10</span>9. Enterprise Data Strategy</a></li><li><a href="#10-enterprise-architecture-case-studies"><span>11</span>10. Enterprise Architecture Case Studies</a></li><li><a href="#11-interview-practice"><span>12</span>11. Interview Practice</a></li></ol></nav></aside>
+<main id="main"><header class="hero"><h1 id="data--enterprise-architect-data-engineer-interview-guide">Data / Enterprise Architect: Data Engineer Interview Guide</h1></header><p>Three acquired businesses each have a customer database, a warehouse, and a different definition of revenue. Leadership wants one view of the business without disrupting billing or exposing customer data across legal boundaries. Choosing a database is only one part of that problem. An architect must decide what the enterprise should share, what domains should control, how systems will coexist during change, and whether the benefits justify the cost.</p>
+<p>This guide prepares a data engineer for interviews that extend into data and enterprise architecture. It assumes familiarity with pipelines, warehouse modeling, and distributed systems. The examples are hypothetical; costs, targets, and matching thresholds illustrate reasoning rather than industry benchmarks. Selected primary sources were checked on October 27, 2026. The framework descriptions support practical interviews, rather than a particular certification syllabus.</p>
+<p><strong>Highest priority:</strong> Sections 1–4 and 7: frameworks, enterprise modeling and MDM, domain-driven architecture, design evaluation, and technology strategy. Sections 5–6 and 8–10 connect those decisions to integration, migration, economics, and business outcomes.</p>
+<p><strong>Related guides:</strong> <a href="data-platform-system-design.html">Data platform system design</a>, <a href="../storage-and-modeling/dwh.html">data warehousing</a>, <a href="../storage-and-modeling/semantic-layer.html">semantic layer and metrics</a>, <a href="../quality-and-governance/data-contracts.html">data contracts</a>, <a href="../quality-and-governance/governance.html">governance and security</a>, <a href="../ingestion/replication.html">replication and CDC</a>, and <a href="finops.html">cost engineering and FinOps</a>.</p>
+<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<li><a href="#1-enterprise-architecture-frameworks">Enterprise Architecture Frameworks</a></li>
+<li><a href="#2-enterprise-data-modeling">Enterprise Data Modeling</a></li>
+<li><a href="#3-domain-driven-data-architecture">Domain-Driven Data Architecture</a></li>
+<li><a href="#4-architecture-design-and-evaluation">Architecture Design and Evaluation</a></li>
+<li><a href="#5-enterprise-integration-architecture">Enterprise Integration Architecture</a></li>
+<li><a href="#6-architecture-modernization-and-evolution">Architecture Modernization and Evolution</a></li>
+<li><a href="#7-technology-strategy-and-standardization">Technology Strategy and Standardization</a></li>
+<li><a href="#8-enterprise-architecture-economics">Enterprise Architecture Economics</a></li>
+<li><a href="#9-enterprise-data-strategy">Enterprise Data Strategy</a></li>
+<li><a href="#10-enterprise-architecture-case-studies">Enterprise Architecture Case Studies</a></li>
+<li><a href="#11-interview-practice">Interview Practice</a></li>
+</ol>
+</section><section class="chapter" aria-labelledby="1-enterprise-architecture-frameworks"><h2 id="1-enterprise-architecture-frameworks">1. Enterprise Architecture Frameworks</h2><h3 id="connect-enterprise-decisions-to-delivery">Connect enterprise decisions to delivery</h3>
+<p>Enterprise architecture connects business strategy, capabilities, information, applications, and technology across an organization. Data architecture focuses on how information is defined, owned, integrated, stored, protected, and used within that wider system. Solution architecture applies those constraints to a particular initiative. Responsibilities overlap, but the decision scope differs.</p>
+<p>For the acquired businesses, an enterprise architect might decide that identity and financial reporting require common policies while regional operations remain autonomous. A data architect defines customer identity, authoritative attributes, integration contracts, and historical semantics. A solution architect designs the first customer reconciliation service. A data engineer implements its ingestion, matching inputs, quality checks, and publishing pipeline. In a small organization, one person may do all four jobs.</p>
+<p>A framework helps organize these decisions and expose omissions. It does not supply the business priorities or prove that a design works.</p>
+<h3 id="togaf-archimate-zachman-and-dama-dmbok">TOGAF, ArchiMate, Zachman, and DAMA-DMBOK</h3>
+<p>These approaches answer different questions and can be used together:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Approach</th>
+<th>Main purpose</th>
+<th>Practical use in the acquisition example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TOGAF</td>
+<td>Organize architecture development, governance, and change through the Architecture Development Method, or ADM</td>
+<td>Establish the business vision, compare baseline and target architectures, and sequence migration</td>
+</tr>
+<tr>
+<td>ArchiMate</td>
+<td>Model relationships across enterprise architecture using a defined language</td>
+<td>Show how a customer-management capability depends on application services and supporting technology</td>
+</tr>
+<tr>
+<td>Zachman Framework</td>
+<td>Classify enterprise descriptions by perspective and question</td>
+<td>Check whether the design addresses ownership, meaning, location, timing, and motivation as well as structure</td>
+</tr>
+<tr>
+<td>DAMA-DMBOK</td>
+<td>Organize data management disciplines and responsibilities</td>
+<td>Check that modeling, metadata, master data, quality, security, and operations have owners</td>
+</tr>
+</tbody>
+</table></div>
+<p>TOGAF is a method and supporting framework; ArchiMate is a modeling language. Zachman classifies descriptions rather than prescribing a delivery sequence. DAMA-DMBOK covers data management more broadly than an architecture method. These distinctions follow the <a href="https://www.opengroup.org/soa/source-book/togaf/p4.htm">Open Group's ADM overview</a>, <a href="https://archimate-community.pages.opengroup.org/workgroups/archimate-101/">ArchiMate introduction</a>, <a href="https://zachman-feac.com/zachman/about-the-zachman-framework">Zachman's explanation</a>, and <a href="https://www.damadmbok.org/copy-of-about-dama-dmbok">DAMA-DMBOK knowledge areas</a>.</p>
+<p>Zachman's matrix crosses six questions—<strong>what, how, where, who, when, and why</strong>—with six perspectives ranging from executive scope to the functioning enterprise. Its value is coverage: a data model answers part of “what,” but leaves questions about responsibility and motivation open. Filling every cell is not automatically necessary for a particular decision. The <a href="https://zachman-feac.com/zachman/about-the-zachman-framework">framework's own description</a> explains its classification structure.</p>
+<p>DAMA-DMBOK's eleven core knowledge areas are governance; architecture; modeling and design; storage and operations; security; integration and interoperability; document and content management; reference and master data; warehousing and business intelligence; metadata; and quality. Use that breadth to identify missing responsibilities, such as an MDM project with no stewardship process or metadata owner. The <a href="https://www.damadmbok.org/copy-of-about-dama-dmbok">DAMA-DMBOK framework overview</a> describes these disciplines.</p>
+<h3 id="enterprise-data-architecture-principles">Enterprise data architecture principles</h3>
+<p>A principle should guide an actual decision. Useful starting principles include accountable ownership, explicit authoritative definitions, reuse through governed interfaces, security and privacy by design, interoperable contracts, traceable provenance, and lifecycle-aware retention and recovery. Describe each principle's rationale, implications, scope, and exception authority.</p>
+<p>For example, “share data appropriately” implies discoverable products with approved access, rather than unrestricted copying. “Define authoritative sources” implies an owner for conflicting claims and documented rules for history. Principles can compete: minimizing copies may conflict with isolation and recovery. Resolve that conflict against the use case and record the decision.</p>
+<h3 id="explain-the-togaf-adm-through-its-outputs">Explain the TOGAF ADM through its outputs</h3>
+<p>The ADM includes a Preliminary phase, phases A–H, and continuous Requirements Management. A useful interview explanation connects each part to an output:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Question and useful output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Preliminary</td>
+<td>How will architecture work here? Establish principles, scope, responsibilities, and governance</td>
+</tr>
+<tr>
+<td>A: Architecture Vision</td>
+<td>Why change? Agree on outcomes, stakeholders, scope, and constraints</td>
+</tr>
+<tr>
+<td>B: Business Architecture</td>
+<td>Which capabilities and processes must change? Describe baseline, target, and gaps</td>
+</tr>
+<tr>
+<td>C: Information Systems Architectures</td>
+<td>What data and applications support them? Describe data and application architectures</td>
+</tr>
+<tr>
+<td>D: Technology Architecture</td>
+<td>Which infrastructure and platform capabilities support the target?</td>
+</tr>
+<tr>
+<td>E: Opportunities and Solutions</td>
+<td>Which work packages and transition architectures could close the gaps?</td>
+</tr>
+<tr>
+<td>F: Migration Planning</td>
+<td>In what order should investments and migrations happen? Produce a prioritized roadmap</td>
+</tr>
+<tr>
+<td>G: Implementation Governance</td>
+<td>Does delivery conform to agreed architecture? Review changes and exceptions</td>
+</tr>
+<tr>
+<td>H: Architecture Change Management</td>
+<td>What has changed enough to revise the architecture or begin another cycle?</td>
+</tr>
+</tbody>
+</table></div>
+<p>Requirements Management connects requirements and changes across the cycle. The method is iterative; adapt scope and depth to the decision. The Open Group describes the <a href="https://www.opengroup.org/soa/source-book/togaf/p4.htm">phases and their relationship to enterprise change</a>.</p>
+<p>In practice, use the method to ask whether regional customer identifiers, privacy constraints, and business ownership have been resolved before approving the migration. Producing every possible artifact before learning from a pilot would delay the evidence needed to improve the design.</p>
+<h3 id="business-capability-mapping-and-architecture-domains">Business capability mapping and architecture domains</h3>
+<p>A <strong>capability</strong> describes what the business can do, such as customer onboarding, credit assessment, or financial close. A process describes how work happens; an organization chart describes who currently performs it. Capabilities provide a useful investment view because processes, reporting lines, and products can change while the underlying business need remains.</p>
+<p>Map each important capability to business outcomes, owners, information, applications, technology, and current weaknesses:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Capability</th>
+<th>Business outcome</th>
+<th>Important data</th>
+<th>Current weakness</th>
+<th>Architecture response</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Customer onboarding</td>
+<td>Open valid accounts quickly</td>
+<td>Party identity, verification evidence</td>
+<td>Duplicate customer records</td>
+<td>Shared identity resolution with regional verification rules</td>
+</tr>
+<tr>
+<td>Financial close</td>
+<td>Publish reconciled group accounts</td>
+<td>Invoices, payments, exchange rates</td>
+<td>Incompatible revenue definitions</td>
+<td>Finance-owned definitions and reconciled reporting products</td>
+</tr>
+<tr>
+<td>Customer support</td>
+<td>Resolve issues across brands</td>
+<td>Accounts, contacts, service history</td>
+<td>Agents cannot connect identities</td>
+<td>Authorized cross-brand identity lookup</td>
+</tr>
+</tbody>
+</table></div>
+<p>TOGAF commonly distinguishes <strong>business, data, application, and technology</strong> architectures. Security, operations, and governance cut across those domains. Do not confuse these with ArchiMate's core <strong>Business, Application, and Technology</strong> layers; its language also covers motivation, strategy, implementation, and migration. The <a href="https://archimate-community.pages.opengroup.org/workgroups/archimate-101/">ArchiMate introduction</a> explains that organization.</p>
+<p>The useful output is traceability: a technology investment should support an application or data capability that addresses a business need. A capability map alone cannot reveal every integration dependency, so connect it to application and data-flow inventories.</p>
+<h3 id="current-state-target-state-and-transition-architectures">Current-state, target-state, and transition architectures</h3>
+<p>The <strong>current state</strong>, or baseline, describes the relevant reality: deployed systems, ownership, interfaces, data flows, constraints, and operational problems. Record evidence and unknowns. An application inventory that omits spreadsheet exports and overnight transfers can make a migration look much easier than it is.</p>
+<p>The <strong>target state</strong> describes the architecture needed for a defined planning horizon. Include operating responsibilities and measurable outcomes alongside systems. “Unified customer analytics with regional access controls and daily identity reconciliation” gives a clearer target than “move everything to a lakehouse.”</p>
+<p>A <strong>transition architecture</strong> is a deliberately designed intermediate state that can operate safely. For example, all regional sources remain authoritative while a customer identity registry supplies shared identifiers; later, a consolidated customer product serves analytics; operational master-data authoring moves only where justified. Each transition needs an owner, funding, entry and exit criteria, and explicit consistency and support arrangements.</p>
+<figure class="lesson-diagram vector-figure" aria-labelledby="figure-1-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-1-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 750" width="680" height="750" role="img" aria-labelledby="figure-1-title figure-1-desc"><title id="figure-1-title">Current-state, target-state, and transition architectures</title><desc id="figure-1-desc">Baseline: separate regional identities → Transition 1: shared identity registry; Transition 1: shared identity registry → Transition 2: reconciled customer products; Transition 2: reconciled customer products → Target: governed enterprise identity and domain services</desc><defs><marker id="figure-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M180.0,128.0 L180.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,318.0 L180.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,508.0 L180.0,602.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><rect x="40.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="75.0" class="v-small" text-anchor="middle">Baseline: separate regional</text><text x="180.0" y="95.0" class="v-small" text-anchor="middle">identities</text><rect x="40.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="265.0" class="v-small" text-anchor="middle">Transition 1: shared identity</text><text x="180.0" y="285.0" class="v-small" text-anchor="middle">registry</text><rect x="40.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="455.0" class="v-small" text-anchor="middle">Transition 2: reconciled</text><text x="180.0" y="475.0" class="v-small" text-anchor="middle">customer products</text><rect x="40.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="645.0" class="v-small" text-anchor="middle">Target: governed enterprise</text><text x="180.0" y="665.0" class="v-small" text-anchor="middle">identity and domain services</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Baseline: separate regional identities → Transition 1: shared identity registry; Transition 1: shared identity registry → Transition 2: reconciled customer products; Transition 2: reconciled customer products → Target: governed enterprise identity and domain services</p><figcaption id="figure-1-caption">Current-state, target-state, and transition architectures</figcaption></figure>
+<p>The diagram shows a migration sequence, not a requirement to centralize every customer attribute. Some regional systems may remain in the target architecture.</p>
+<h3 id="maturity-assessment-and-gap-analysis">Maturity assessment and gap analysis</h3>
+<p>Maturity measures how reliably an organization performs architecture and data management work. Capability gaps describe what is missing between baseline and target. They are related: buying an MDM tool may close a technology gap while leaving stewardship and change-management gaps unresolved.</p>
+<p>For an interview, propose a simple evidence-based scale: <strong>ad hoc → repeatable → defined → measured → continuously improved</strong>. State that this is an illustrative rubric, not an official scoring scheme. Assess dimensions separately: ownership, modeling, metadata, quality controls, security, delivery automation, and operational support. A single average can hide a critical weakness.</p>
+<p>A gap register should identify the current evidence, target outcome, business consequence, dependencies, accountable owner, action, and completion measure. For example: “No enterprise identity mapping; analysts use email joins; establish a versioned crosswalk owned by customer operations; validate matching errors and consumer adoption before retiring manual joins.” Prioritize by business impact, risk, dependency, and effort. Some gaps require policy or staffing changes; some require deletion of redundant systems.</p>
+<p><strong>Interview checkpoint:</strong> Explain why you chose a framework, what decision it improved, and which artifacts you would actually produce. Naming frameworks without showing their effect on delivery is a weak answer.</p>
+</section><section class="chapter" aria-labelledby="2-enterprise-data-modeling"><h2 id="2-enterprise-data-modeling">2. Enterprise Data Modeling</h2><h3 id="model-shared-meaning-before-storage">Model shared meaning before storage</h3>
+<p>An enterprise conceptual model captures major business concepts and relationships across domains. A logical model adds identifiers, attributes, cardinalities, constraints, and temporal meaning without committing to a particular database. A physical model implements those decisions in tables, documents, events, indexes, or files. Warehouse facts and dimensions are consumption-oriented physical or logical structures; they do not replace the enterprise view.</p>
+<p>For the acquisition, start by separating <strong>Party</strong>, <strong>Person</strong>, <strong>Organization</strong>, <strong>CustomerAccount</strong>, <strong>Agreement</strong>, and <strong>ContactPoint</strong>. A person can have several accounts; an organization can have several authorized contacts; one person can act in several roles. Treating all of these as one <code>customer</code> row creates accidental assumptions about uniqueness, ownership, and history.</p>
+<p>A model must explain its relationships. Is an address associated with a party, an account, a contract, or a delivery? Can several parties share it? When was that relationship valid? These answers affect matching and analytics more than the choice of a surrogate-key type.</p>
+<h3 id="enterprise-canonical-models-without-a-universal-schema">Enterprise canonical models without a universal schema</h3>
+<p>A <strong>canonical model</strong> provides an agreed representation at a sharing boundary. For example, a shared <code>PartyIdentity</code> contract can define identifier namespaces and identity assertions while billing retains its own account and invoice model. Map local concepts explicitly instead of forcing every domain to store identical tables.</p>
+<p>Keep the shared core small: identifiers, definitions, relationships, controlled vocabularies, and the attributes consumers actually need. A universal customer schema with hundreds of optional fields couples unrelated releases and becomes difficult to own. A canonical integration representation, an enterprise conceptual model, and a warehouse dimensional model serve different purposes even when they use similar names.</p>
+<p>Distinguish these identifiers in the model:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Identifier</th>
+<th>Example</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Source record key</td>
+<td><code>(crm_eu, customer, 42)</code></td>
+<td>Identifies a record in a named source and entity type</td>
+</tr>
+<tr>
+<td>Enterprise party ID</td>
+<td><code>party-9001</code></td>
+<td>Identifies a resolved enterprise entity under a governed identity policy</td>
+</tr>
+<tr>
+<td>Business identifier</td>
+<td>Tax identifier plus issuing jurisdiction</td>
+<td>Carries business meaning, but may be missing, corrected, or restricted</td>
+</tr>
+<tr>
+<td>Account ID</td>
+<td><code>(billing_uk, account, 42)</code></td>
+<td>Identifies an account, which need not have a one-to-one relationship with a person</td>
+</tr>
+</tbody>
+</table></div>
+<p>Maintain a <strong>crosswalk</strong> from source keys to enterprise identities with provenance, effective dates, and mapping history. A warehouse surrogate key may identify a historical dimension row; it should not silently become the enterprise identity contract.</p>
+<h3 id="mdm-and-the-golden-record">MDM and the golden record</h3>
+<p>Master Data Management coordinates the definitions, ownership, quality, identity, and distribution of core entities such as parties, products, suppliers, and locations. A <strong>golden record</strong> is the governed representation selected for a particular purpose. It may combine attributes from several sources and should retain their provenance. It does not mean every original record disappears or that one value is correct for every legal entity and time period.</p>
+<p>Choose the implementation style according to who may author data and how changes propagate:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Style</th>
+<th>Where authoring happens</th>
+<th>What is shared</th>
+<th>Main consequence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Registry</td>
+<td>Existing source systems</td>
+<td>Identity links and references; views can be assembled from sources</td>
+<td>Limited source disruption, but source availability and quality still matter</td>
+</tr>
+<tr>
+<td>Consolidation</td>
+<td>Existing source systems</td>
+<td>A consolidated representation for downstream use</td>
+<td>Useful for analytics; source systems may continue to disagree</td>
+</tr>
+<tr>
+<td>Coexistence</td>
+<td>Sources and a central hub</td>
+<td>Reconciled master data synchronized between them</td>
+<td>Requires conflict rules, loop prevention, and clear field authority</td>
+</tr>
+<tr>
+<td>Centralized</td>
+<td>Central master-data service for the governed scope</td>
+<td>Authoritative master records consumed downstream</td>
+<td>Stronger write control, but authoring workflows and applications must change</td>
+</tr>
+</tbody>
+</table></div>
+<p>These four styles are described in <a href="https://www.sap.com/canada/products/data-cloud/master-data-governance/what-is-mdm.html">SAP's MDM overview</a>. Product terminology varies; explain authoring authority, persistence, and propagation rather than relying on a style name alone.</p>
+<p>For the acquired businesses, consolidation may solve group reporting without changing operational billing. Centralized authoring might later suit a shared product catalog. Different entity types can justify different styles.</p>
+<h3 id="entity-resolution-and-identity-matching">Entity resolution and identity matching</h3>
+<p>Entity resolution determines which records refer to the same real-world entity. It is separate from choosing the surviving attributes after records have been linked. A safe design makes both decisions explainable and reversible.</p>
+<p>A practical matching flow is:</p>
+<ol>
+<li><strong>Validate and normalize:</strong> standardize permitted representations, preserve originals, and record source provenance. Normalization must respect locale and business meaning.</li>
+<li><strong>Generate candidates:</strong> use blocking or search keys to avoid comparing every record to every other record. Multiple blocking passes can reduce missed candidates.</li>
+<li><strong>Compare evidence:</strong> evaluate identifiers, names, dates, addresses, and other permitted signals. Exact rules can coexist with probabilistic or learned scores.</li>
+<li><strong>Decide:</strong> link high-confidence candidates, send ambiguous cases to stewardship, and keep low-confidence records separate.</li>
+<li><strong>Evaluate and monitor:</strong> measure errors on representative labeled examples, inspect review outcomes, and monitor changes in source quality.</li>
+</ol>
+<p>An illustrative score threshold might auto-link above 0.98 and send scores from 0.85 to 0.98 for review. Those numbers have no meaning without calibration, source-specific evidence, and the cost of errors. A similarity score is not automatically a probability. Blocking also affects recall: an excellent scorer cannot match a pair it never sees.</p>
+<p>A <strong>false positive</strong> merges different entities; a <strong>false negative</strong> leaves duplicates separate. False positives can expose one person's information to another and are often especially costly in identity-sensitive workflows. Shared household email addresses, recycled phone numbers, and reused local IDs make simplistic rules unsafe. Do not remove meaningful punctuation or leading zeros from identifiers without a documented rule.</p>
+<p>Evaluate pairwise precision and recall, but also inspect resulting entity clusters. If A resembles B and B resembles C, it does not follow that all three are the same person. Constraints, contradictory evidence, and cluster-level review may be needed. Preserve merge decisions, rule versions, and split history so a mistaken merge can be corrected and downstream products repaired.</p>
+<h3 id="survivorship-authority-and-history">Survivorship, authority, and history</h3>
+<p><strong>Survivorship</strong> selects the preferred attribute values after identity has been resolved. Use explicit rules for source authority, verification, recency, completeness, and permitted use. “Latest non-null value wins” can replace a verified legal name with an unverified marketing form submission.</p>
+<p>An authority matrix makes this concrete:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Attribute or relationship</th>
+<th>Accountable authority</th>
+<th>Conflict rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Verified legal name</td>
+<td>Verification process in the relevant jurisdiction</td>
+<td>Retain verified evidence; investigate contradictory verified claims</td>
+</tr>
+<tr>
+<td>Preferred contact channel</td>
+<td>Customer preference service</td>
+<td>Respect effective preference and permitted purpose</td>
+</tr>
+<tr>
+<td>Credit status</td>
+<td>Credit domain</td>
+<td>Publish the domain's assessment with its evaluation time</td>
+</tr>
+<tr>
+<td>Customer-to-account relationship</td>
+<td>Account-owning domain</td>
+<td>Preserve role and valid dates; allow multiple relationships</td>
+</tr>
+</tbody>
+</table></div>
+<p>Store the chosen value alongside origin, verification status, valid time, processing time where needed, and rule version. Business validity answers “when was this true?” Processing history answers “what did we know when we produced that report?” A corrected identity must not silently rewrite a previously issued financial or regulatory result. Define which consumers receive current corrections and which require historical reproducibility.</p>
+<p>MDM identity resolution is also separate from authentication and authorization. Knowing that two records describe one person does not grant every consumer access to both. Enforce access and purpose restrictions when linking, publishing, and querying identities.</p>
+<h3 id="reference-data-and-cross-domain-semantic-consistency">Reference data and cross-domain semantic consistency</h3>
+<p>Reference data consists of controlled classifications such as country codes, currency codes, product categories, and status vocabularies. Give each set an owner, version, effective dates, publication process, and compatibility policy. Local extensions may be necessary, but their mappings must be explicit. Reference data changes can alter historical interpretation even when no column type changes.</p>
+<p>An acquisition may have one system where <code>ACTIVE</code> means “open account” and another where it means “purchased in the last 90 days.” Renaming both to <code>active_customer</code> does not align them. Preserve distinct concepts or define an explicit transformation with an owner and effective date. Document units, currency, time zone, calendar, population, and grain as part of shared meaning.</p>
+<p>Cross-domain consistency usually requires a small shared vocabulary and governed mappings. It need not require identical internal models. The <a href="../storage-and-modeling/semantic-layer.html">semantic-layer guide</a> explains how those choices reach metrics and safe analytical joins.</p>
+<h3 id="ontologies-knowledge-graphs-and-semantic-interoperability">Ontologies, knowledge graphs, and semantic interoperability</h3>
+<p>An <strong>ontology</strong> formalizes concepts, relationships, and rules of meaning. A <strong>knowledge graph</strong> represents entities and relationships as connected data, often using an ontology or other schema. A taxonomy classifies concepts; it generally expresses less than an ontology with rich relationships and constraints.</p>
+<p>RDF represents statements as subject–predicate–object triples and uses identifiers to connect resources. SKOS supports concept schemes, labels, hierarchies, and mappings between vocabularies. These are foundations for some semantic integration approaches, rather than requirements for every graph implementation. See the <a href="https://www.w3.org/TR/rdf11-primer/">W3C RDF primer</a> and <a href="https://www.w3.org/TR/skos-primer/">SKOS primer</a>.</p>
+<p>In the example, a graph could connect parties, accounts, legal entities, contracts, and ownership relationships to answer “which organizations are exposed to this supplier?” That becomes useful when relationships span many domains and change often. A relational model with governed keys may be simpler for routine reporting. A graph does not resolve identity errors, establish access rights, or make two definitions equivalent by itself.</p>
+<p><strong>Interview checkpoint:</strong> Be able to separate identity matching, attribute survivorship, reference-data mapping, and historical modeling. Explain who can correct a golden record and how that correction reaches consumers safely.</p>
+</section><section class="chapter" aria-labelledby="3-domain-driven-data-architecture"><h2 id="3-domain-driven-data-architecture">3. Domain-Driven Data Architecture</h2><h3 id="ddd-and-bounded-contexts">DDD and bounded contexts</h3>
+<p>Domain-Driven Design builds models around business knowledge and a shared language between domain experts and engineers. A <strong>bounded context</strong> is the boundary within which a particular model and vocabulary are consistent. A <strong>context map</strong> describes relationships and translations between those boundaries. The same word can legitimately have different meanings in different contexts; this is central to <a href="https://martinfowler.com/bliki/BoundedContext.html">bounded-context modeling</a>.</p>
+<p>Sales may model a customer as a prospect or buyer. Billing models an account holder with payment obligations. Support models a requester and their entitlements. A shared party identifier can connect them without erasing those distinctions. A bounded context is not automatically a department, a database, or a microservice; choose the boundary around meaning, business rules, and the ability to change coherently.</p>
+<p>DDD also uses entities, value objects, and aggregates. An entity has continuity of identity; a value object is defined by its values; an aggregate groups related changes under business invariants. For a data architect, the key consequence is that an operational consistency boundary should be explicit. Publishing an event from one aggregate does not create an atomic transaction across every downstream data product.</p>
+<h3 id="domain-ownership-boundaries">Domain ownership boundaries</h3>
+<p>Give each published concept an accountable owner with the authority and capacity to maintain it. A domain should own the meaning, quality expectations, evolution, and support of its products. A platform team can operate the infrastructure while the domain remains responsible for whether the data correctly represents the business.</p>
+<p>Choose boundaries using semantic cohesion, change patterns, decision rights, and dependencies. If changing one business rule requires coordinated releases across six teams every week, inspect whether the boundary or contract is wrong. Equally, forcing all customer-related data into one team can create a permanent bottleneck.</p>
+<p>Shared identity, reference data, and enterprise metrics require named authorities. They can be managed as shared capabilities with domain participation. “Everyone owns customer” leaves consumers without a clear decision maker when definitions conflict.</p>
+<h3 id="data-mesh-and-federated-governance">Data Mesh and federated governance</h3>
+<p>Data Mesh combines four principles: <strong>domain-oriented ownership, data as a product, a self-service data platform, and federated computational governance</strong>. It addresses the organizational problem of serving trustworthy analytical data across many domains. These principles are set out in the <a href="https://martinfowler.com/articles/data-mesh-principles.html">original Data Mesh description</a>.</p>
+<p>Domain teams publish useful data products. A platform provides repeatable capabilities such as provisioning, access enforcement, metadata publication, delivery, and monitoring. Federated governance combines enterprise requirements with domain expertise and automates enforceable rules where possible. Decentralized ownership can run on shared physical infrastructure.</p>
+<p>Use this approach when domains can sustain product ownership and a shared platform can reduce their operating burden. A small organization may achieve the same business outcome with a central data team and clear domain stewardship. Naming every table a product does not solve support, quality, or funding.</p>
+<h3 id="data-product-architecture-and-interoperability">Data product architecture and interoperability</h3>
+<p>A data product is a maintained interface to data for a defined set of consumers and decisions. It includes the data, its meaning, its delivery interfaces, and the responsibilities needed to keep it usable. A table can be an interface to a product; a table without ownership and service expectations is an incomplete product definition.</p>
+<p>For a <code>CustomerIdentity</code> product, specify:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>Example decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Purpose and consumers</td>
+<td>Resolve approved cross-brand identities for support and group analytics</td>
+</tr>
+<tr>
+<td>Meaning and grain</td>
+<td>One mapping per source identity and validity interval; separate identity from account status</td>
+</tr>
+<tr>
+<td>Interfaces</td>
+<td>Versioned analytical table for joins and a lookup API for authorized support workflows</td>
+</tr>
+<tr>
+<td>Service objectives</td>
+<td>Daily reconciled analytical publication; separately defined API latency and availability</td>
+</tr>
+<tr>
+<td>Ownership</td>
+<td>Customer identity team owns semantics, matching policy, incident response, and change communication</td>
+</tr>
+<tr>
+<td>Controls</td>
+<td>Purpose-aware access, provenance, quality gates, lineage, and correction workflow</td>
+</tr>
+<tr>
+<td>Lifecycle</td>
+<td>Supported versions, consumer inventory, deprecation window, and retirement criteria</td>
+</tr>
+</tbody>
+</table></div>
+<p>Interoperability has several layers. Technical compatibility means systems can exchange data. Structural compatibility means schemas line up. Semantic compatibility means identifiers, units, grain, history, and definitions agree. Operational compatibility means consumers can rely on publication and support. Organizational compatibility means someone can decide and fund changes.</p>
+<p>Two products can both expose Parquet and still be impossible to join correctly. Specify whether a party-to-account mapping is one-to-many, which date makes the join valid, and which consumers may use it. Enterprise standards should concentrate on these shared boundaries while allowing domains to evolve their internals.</p>
+<h3 id="cross-domain-integration-and-shared-semantics">Cross-domain integration and shared semantics</h3>
+<p>Use a context map to identify upstream authorities and downstream translations. An upstream domain may publish a stable public model; a downstream domain may adapt it through an anti-corruption layer. A deliberately small shared kernel can work where teams accept joint ownership, but it introduces coordination costs and should not expand casually.</p>
+<p>For a <code>RevenueByCustomer</code> product, Finance owns recognition policy, Sales owns order facts, and Identity owns party mappings. The product owner must agree with each upstream team on timing, corrections, and meaning. Reusing products reduces duplicated extraction, but every dependency adds an availability and change dependency. Materialize stable inputs when consumers need isolation from upstream outages.</p>
+<p>MDM and Data Mesh can coexist: MDM establishes governed identity and selected shared attributes, while domains own their business-specific relationships and products. An identity service should not become the owner of every fact associated with a person.</p>
+<h3 id="data-contracts-at-enterprise-scale">Data contracts at enterprise scale</h3>
+<p>A contract describes the promises at a producer–consumer boundary: schema, identifiers, semantics, quality, freshness, access conditions, correction behavior, and supported evolution. A schema registry handles only part of that agreement. The <a href="../quality-and-governance/data-contracts.html">data-contracts guide</a> covers formats and compatibility mechanics.</p>
+<p>At enterprise scale, make contracts discoverable and connect them to producer versions, lineage, known consumers, and incident ownership. Validate structural compatibility in delivery pipelines, exercise important consumer expectations, and monitor production objectives. A field remaining a string does not make a change from account ID to party ID compatible.</p>
+<p>For a breaking change, publish a new interface, provide migration examples, observe consumer adoption, and retire the old version after agreed acceptance criteria. Critical consumers may require explicit confirmation. Emergency exceptions need an owner, compensating control, and expiry; otherwise a temporary bypass becomes the effective standard.</p>
+<p><strong>Interview checkpoint:</strong> Explain what the enterprise standardizes, what domains decide, what the platform automates, and who resolves a conflict. Include the staffing and funding required to make ownership real.</p>
+</section><section class="chapter" aria-labelledby="4-architecture-design-and-evaluation"><h2 id="4-architecture-design-and-evaluation">4. Architecture Design and Evaluation</h2><h3 id="adrs-and-rfcs">ADRs and RFCs</h3>
+<p>An <strong>RFC</strong>, or Request for Comments, proposes a change and gathers input before a decision. An <strong>ADR</strong>, or Architecture Decision Record, preserves a significant decision and its context, status, and consequences. An organization may use other names, but the distinction between exploring options and recording an accepted decision is useful. Michael Nygard's <a href="https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions">ADR description</a> explains why decision context should remain accessible over time.</p>
+<p>A useful RFC states the business problem, constraints, alternatives, expected effects, migration approach, unresolved questions, and responsible reviewers. Timebox review and identify who decides. Record significant dissent and the reason for the final choice.</p>
+<p>An ADR should be short enough for a future maintainer to read:</p>
+<pre><code class="language-text">Title: Use an identity registry before changing operational customer authoring
+Status: Accepted
+Context: Three CRMs must support group reporting; billing changes are out of scope.
+Decision: Publish versioned source-to-party mappings with governed matching.
+Alternatives: Centralized authoring now; independent report-specific matching.
+Consequences: Faster analytical adoption; source duplicates remain unresolved.
+Validation: Matching review, privacy review, and reconciliation for pilot consumers.
+Revisit when: Operational duplicate costs justify changes to authoring workflows.
+Owner: Customer identity architecture lead
+</code></pre>
+<p>The extra validation, revisit, and owner fields are practical additions, not a universal ADR format. When the decision changes, preserve its history and link a superseding record.</p>
+<h3 id="c4-archimate-and-architecture-viewpoints">C4, ArchiMate, and architecture viewpoints</h3>
+<p>The C4 model provides four levels: <strong>system context, container, component, and code</strong>. A container is a runnable application or data store, not necessarily a Docker container. Use only the levels that clarify the decision. The <a href="https://c4model.com/diagrams.html">C4 model documentation</a> also describes landscape, dynamic, and deployment diagrams.</p>
+<p>ArchiMate is useful for enterprise relationships among strategy, capabilities, business behavior, applications, and technology. C4 is useful for explaining software-system structure. Neither a static C4 diagram nor an enterprise capability model fully describes event timing, trust boundaries, or cutover behavior; add the relevant views.</p>
+<p>A <strong>viewpoint</strong> specifies the concerns, conventions, and audience for a kind of view. A <strong>view</strong> is the actual representation. Choose them from stakeholder questions:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Stakeholder concern</th>
+<th>Useful view</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Executive: what business outcome does this fund?</td>
+<td>Capability and investment roadmap</td>
+</tr>
+<tr>
+<td>Data owner: what does customer mean here?</td>
+<td>Conceptual model, ownership map, and authority matrix</td>
+</tr>
+<tr>
+<td>Engineer: what calls what?</td>
+<td>C4 context/container and dynamic interaction views</td>
+</tr>
+<tr>
+<td>Security: where can sensitive data cross boundaries?</td>
+<td>Data-flow and trust-boundary view</td>
+</tr>
+<tr>
+<td>Operations: how does recovery work?</td>
+<td>Deployment, dependencies, and recovery sequence</td>
+</tr>
+<tr>
+<td>Migration lead: which systems coexist at cutover?</td>
+<td>Transition architecture and reconciliation gates</td>
+</tr>
+</tbody>
+</table></div>
+<p>Label boundaries, ownership, direction, interface meaning, and important timing assumptions. A box named “governance” is insufficient unless the design explains how a particular policy is enforced.</p>
+<h3 id="atam-and-quality-attribute-scenarios">ATAM and quality-attribute scenarios</h3>
+<p>The Architecture Tradeoff Analysis Method evaluates architecture against competing quality goals with stakeholders. Its process connects business drivers, architectural approaches, a prioritized utility tree, and concrete scenarios. The outputs include risks, non-risks, sensitivity points, and trade-off points; it is not a universal architecture score. See the <a href="https://www.sei.cmu.edu/library/architecture-tradeoff-analysis-method-collection/">SEI ATAM collection</a>.</p>
+<p>Express a scenario with a <strong>source, stimulus, environment, affected artifact, response, and response measure</strong>. For example: “During normal operation, a domain publishes an incompatible customer schema. The publication pipeline detects the violation, rejects that version, preserves the last valid product, and notifies its owner within five minutes.”</p>
+<p>A sensitivity point is a decision or parameter that materially affects a quality attribute. A trade-off point affects multiple attributes in competing ways. Longer identity-cache retention may improve availability and latency while increasing the period before a correction takes effect. Evaluate the effect against prioritized scenarios, then assign owners to unresolved risks.</p>
+<p>In an interview, use an abbreviated scenario discussion and identify it as such. A full ATAM evaluation involves broader stakeholder participation and structured analysis.</p>
+<h3 id="architecture-fitness-functions">Architecture fitness functions</h3>
+<p>A fitness function checks whether an important architecture characteristic remains within an acceptable range as the system changes. It can be a static check, a runtime measure, or a periodically exercised procedure. The concept supports <a href="https://evolutionaryarchitecture.com/precis.html">guided incremental architecture evolution</a>.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Intended characteristic</th>
+<th>Example check</th>
+<th>Limitation to acknowledge</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Domain independence</td>
+<td>Detect direct access to another domain's private schema</td>
+<td>Approved public interfaces must be distinguishable</td>
+</tr>
+<tr>
+<td>Contract compatibility</td>
+<td>Compare producer changes and run consumer expectations</td>
+<td>Structural checks cannot prove unchanged meaning</td>
+</tr>
+<tr>
+<td>Sensitive-data protection</td>
+<td>Test access policies and inspect published classifications</td>
+<td>Scanners can miss sensitive data and misclassify fields</td>
+</tr>
+<tr>
+<td>Recoverability</td>
+<td>Restore an isolated environment and reconcile outputs against RPO/RTO targets</td>
+<td>Backup existence alone does not establish recovery</td>
+</tr>
+<tr>
+<td>Portability</td>
+<td>Export a representative product and run it on a second engine</td>
+<td>A small sample may hide scale and semantic differences</td>
+</tr>
+<tr>
+<td>Cost efficiency</td>
+<td>Track cost per agreed unit under representative load</td>
+<td>Changes in workload mix can distort comparisons</td>
+</tr>
+</tbody>
+</table></div>
+<p>Set thresholds, owners, evaluation frequency, and a response to failure. Measure runtime drift as well as proposed configuration. If a metric is easy to game, pair it with outcome checks; a rising count of registered products can conceal poor usability.</p>
+<h3 id="reference-architectures-standards-and-automated-compliance">Reference architectures, standards, and automated compliance</h3>
+<p>A <strong>reference architecture</strong> describes a reusable arrangement of responsibilities and interactions for a class of problems. A <strong>technical standard</strong> makes a particular requirement mandatory within a defined scope. A <strong>reference implementation</strong> demonstrates a working way to satisfy the architecture and standards.</p>
+<p>For example, a reference ingestion architecture might specify capture, durable storage, validation, and publication boundaries. A standard might require encrypted transport, an owner, an approved identity mechanism, and replayable ingestion for a defined risk class. A reference implementation shows those controls working together with deployment and recovery instructions.</p>
+<p>Turn enforceable requirements into checks during provisioning, build, deployment, and operation. Examples include preventing public exposure of restricted data, rejecting missing ownership metadata, and detecting an expired contract exception. Evaluate the actual effective permissions and deployed state; a configuration file alone is incomplete evidence.</p>
+<p>Automation cannot decide whether a revenue definition is appropriate or a cross-border use is permitted in a specific business situation. Assign those decisions to qualified owners and retain their evidence. Use review effort where judgment is needed, and provide fast automated paths for routine conforming changes.</p>
+<p><strong>Interview checkpoint:</strong> Start with one important quality scenario, show the trade-off it reveals, record the decision, and explain the ongoing check that protects it.</p>
+</section><section class="chapter" aria-labelledby="5-enterprise-integration-architecture"><h2 id="5-enterprise-integration-architecture">5. Enterprise Integration Architecture</h2><h3 id="canonical-integration-versus-point-to-point-integration">Canonical integration versus point-to-point integration</h3>
+<p>Point-to-point integration maps one system directly to another. It can be the simplest choice for a small, stable relationship. Across many systems, separate mappings can duplicate semantic decisions and create inconsistent interpretations. A fully connected directed network of <code>n</code> systems has up to <code>n × (n − 1)</code> directed connections, but real integration networks are rarely fully connected.</p>
+<p>A canonical integration model allows each participant to translate between its local model and an agreed shared representation. This can reduce repeated mappings when many systems exchange the same concepts. It introduces shared-model governance and adapter work, and an oversized canonical model can become a release bottleneck. The <a href="https://www.enterpriseintegrationpatterns.com/patterns/messaging/CanonicalDataModel.html">Canonical Data Model pattern</a> describes that translation approach.</p>
+<p>For the acquisition, standardize the meaning of an identity-link event across participating CRMs. Do not route unrelated inventory and billing internals through one enormous enterprise message. Canonical semantics do not require one central message broker or one deployment boundary.</p>
+<h3 id="anti-corruption-layers-and-legacy-integration">Anti-corruption layers and legacy integration</h3>
+<p>An anti-corruption layer translates an external or legacy model into the receiving domain's language. It prevents assumptions such as overloaded status codes or source-specific identifiers from spreading through the new domain. It can be an adapter in an existing service; it does not have to be another independently deployed platform.</p>
+<p>For a legacy billing database, translate <code>CUST_NO</code> into a namespaced account identifier and resolve party identity separately. Preserve unknown statuses as explicit unknowns or quarantine them; silently converting an unrecognized status to “active” changes business meaning. Keep provenance and reconciliation so translation defects can be found and corrected.</p>
+<h3 id="enterprise-event-taxonomies-and-schemas">Enterprise event taxonomies and schemas</h3>
+<p>An event taxonomy organizes business facts by domain, meaning, ownership, and lifecycle. Prefer names that describe what occurred, such as <code>billing.invoice-issued</code>, with a defined occurrence time and business entity. A command asks another component to act; an event records a fact. CDC records expose storage changes and require interpretation before consumers can treat them as domain events.</p>
+<p>Define envelope conventions for event ID, event type, schema version, source, occurrence time, subject identity, and correlation where needed. Define payload semantics separately: grain, units, sensitive fields, correction behavior, and compatibility. Reprocessing a historical event must not accidentally trigger a second payment or notification.</p>
+<p>Taxonomy and schema governance should identify who can add or change an event type and how consumers discover it. Avoid sensitive personal information in topic names, identifiers visible to broad audiences, or routing metadata. Retention, deletion, and replay permissions also belong in the architecture.</p>
+<h3 id="cross-domain-consistency-and-coordination">Cross-domain consistency and coordination</h3>
+<p>First state the invariant and its boundary. Updating an invoice and ledger atomically within one system is different from making all analytical products observe the update at once. Across domains, use explicit asynchronous states, reconciliation, and versioned publication when a global transaction is unavailable or inappropriate.</p>
+<p>A transactional outbox can commit a local business change with a record to publish; the relay may still publish duplicates, so consumers need idempotency. A saga coordinates local transactions and compensations for a business workflow. Compensation is a new business action and may not reverse every effect. Analytical products often need completeness markers and corrected publications rather than distributed transactional coordination. See <a href="../foundations/core.html">core engineering</a> for the underlying guarantees.</p>
+<p>For group revenue, publish a reconciled daily version after all required regional inputs reach their agreed cutoffs. Keep provisional operational dashboards separate in meaning. A low event-processing delay does not establish that financial data is complete.</p>
+<h3 id="data-virtualization-and-federation">Data virtualization and federation</h3>
+<p>Data virtualization presents a logical access layer over multiple underlying sources. Query federation executes a query across sources and combines results. Implementations can overlap, and either may use caching or materialization; inspect the actual behavior.</p>
+<p>Federation is useful for discovery, low-volume access, and some transition periods because it can avoid moving every dataset first. Its limits include source load, network transfer, uneven pushdown, inconsistent snapshots, partial outages, and differing access semantics. Joining live customer data to yesterday's invoices does not produce a single consistent business snapshot automatically.</p>
+<p>Materialize governed products when repeated joins, predictable latency, reproducible snapshots, or isolation from source failures justify the copy. Copying adds lifecycle and protection obligations; virtualization still needs authorization at every relevant boundary.</p>
+<h3 id="select-integration-patterns-by-the-requirement">Select integration patterns by the requirement</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Likely starting pattern</th>
+<th>Main trade-off</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Immediate business validation</td>
+<td>Synchronous API</td>
+<td>Clear response, but runtime availability and latency coupling</td>
+</tr>
+<tr>
+<td>Propagate business facts to independent consumers</td>
+<td>Events</td>
+<td>Temporal decoupling, but duplicates, ordering, and evolution need design</td>
+</tr>
+<tr>
+<td>Capture legacy database changes</td>
+<td>CDC plus interpretation</td>
+<td>Low application intrusion, but source schemas and transaction behavior leak into integration</td>
+</tr>
+<tr>
+<td>Reconciled bulk analytical delivery</td>
+<td>Batch file or table publication</td>
+<td>Efficient and repeatable, with explicit publication delay</td>
+</tr>
+<tr>
+<td>Temporary access across platforms</td>
+<td>Federation</td>
+<td>Less initial movement, with source and query coupling</td>
+</tr>
+<tr>
+<td>Multi-step business workflow</td>
+<td>Orchestrated or choreographed saga</td>
+<td>Local autonomy, with visible intermediate states and recovery complexity</td>
+</tr>
+</tbody>
+</table></div>
+<p>Select the simplest pattern that meets semantics, freshness, recovery, and ownership requirements. The same enterprise will usually need several patterns.</p>
+</section><section class="chapter" aria-labelledby="6-architecture-modernization-and-evolution"><h2 id="6-architecture-modernization-and-evolution">6. Architecture Modernization and Evolution</h2><h3 id="choose-a-strategy-for-each-part-of-the-estate">Choose a strategy for each part of the estate</h3>
+<p>Legacy systems often encode valid business rules and difficult operational knowledge. Begin with criticality, supportability, dependencies, data quality, and business value. Rehost when infrastructure movement is sufficient; replatform when a limited platform change addresses the constraint; refactor or rearchitect when the existing structure prevents necessary outcomes. Replace with a product when its workflows fit. Retain or retire systems where the evidence supports those choices.</p>
+<p>The <strong>Strangler Fig</strong> approach replaces capabilities incrementally behind boundaries that let old and new implementations coexist. Martin Fowler describes the <a href="https://martinfowler.com/bliki/StranglerFigApplication.html">pattern's gradual replacement approach</a>. In data architecture, move one product or consumer group at a time, validate equivalent behavior, redirect use, and then remove the old path when its dependencies are gone.</p>
+<p>Do not mistake copying tables for migrating a capability. Schedules, access, reference mappings, reports, operational procedures, and historical correction rules also have to move or be deliberately replaced.</p>
+<h3 id="transition-states-and-migration-sequencing">Transition states and migration sequencing</h3>
+<p>Build a dependency map from producers through transformations and shared dimensions to consumers. Sequence migrations so prerequisites are available first, but use a representative vertical slice early to test end-to-end assumptions. Starting only with the easiest isolated tables can postpone the risks that determine feasibility.</p>
+<p>A migration wave should specify its source of truth, backfill and change-capture approach, validation, read/write routing, fallback, and retirement gate. A useful sequence is <strong>inventory → contract → backfill → capture ongoing changes → reconcile → shadow consumers → cut over → retire</strong>. The <a href="../ingestion/replication.html">replication guide</a> explains snapshot and change-stream handoff.</p>
+<p>Rollback is straightforward only while the old path remains sufficiently current and compatible. After the new system accepts writes or changes business meaning, returning to the old system can require reverse replication and conflict resolution. Name the point after which recovery becomes a forward repair rather than a simple traffic switch.</p>
+<p>Validate more than row counts: compare keys, aggregates, business invariants, access behavior, historical corrections, and representative reports. Explain acceptable differences, such as intentionally corrected legacy defects, with business approval and retained evidence.</p>
+<h3 id="technology-lifecycle-and-enterprise-technical-debt">Technology lifecycle and enterprise technical debt</h3>
+<p>Track products, deployed versions, owners, support deadlines, dependencies, replacement options, and upgrade lead time. An end-of-support date is useful only if the organization knows which workloads depend on that version. Review dependency chains; upgrading a platform can be blocked by an old connector or client.</p>
+<p>Assess technical debt by its recurring burden, incident exposure, delivery delay, and cost to remove. Record concrete items such as “manual reconciliation after each schema change” or “unsupported connector blocks security updates.” Distinguish deliberate debt with a repayment condition from an unknown risk or ordinary planned work.</p>
+<p>Prioritize debt that blocks strategic changes or creates material operational risk. A large codebase is not automatically debt, and replacing a stable system can introduce more uncertainty than maintaining it.</p>
+<h3 id="consolidation-coexistence-and-compatibility">Consolidation, coexistence, and compatibility</h3>
+<p>Consolidation can reduce duplicated skills, contracts, controls, and infrastructure. It can also enlarge the failure domain, create migration work, and weaken support for specialized workloads. Coexistence may be justified by residency, workload differences, acquisitions, or contractual timing. Make its interfaces, responsibilities, cost, and review date explicit.</p>
+<p>Separate logical unification from physical consolidation. Common identity, metrics, catalog discovery, and access policy can create enterprise consistency while several engines remain. Conversely, putting all tables in one engine does not resolve conflicting definitions.</p>
+<p>Protect long-term compatibility through stable identifiers, versioned contracts, retained metadata, tested export/import, and explicit history semantics. Open file formats help, but catalogs, table features, authorization, SQL behavior, and operational procedures also affect migration feasibility.</p>
+</section><section class="chapter" aria-labelledby="7-technology-strategy-and-standardization"><h2 id="7-technology-strategy-and-standardization">7. Technology Strategy and Standardization</h2><h3 id="technology-radar-and-lifecycle-management">Technology radar and lifecycle management</h3>
+<p>A technology radar communicates where the organization stands on technologies and techniques. A useful structure is <strong>Assess</strong> for investigation, <strong>Trial</strong> for a bounded real-world evaluation, <strong>Adopt</strong> for proven use in an appropriate context, and <strong>Caution</strong> for careful evaluation before use. Older Thoughtworks material uses <strong>Hold</strong> for the outer ring; the <a href="https://radar.thoughtworks.com/">current radar tool documents its rename to Caution</a>.</p>
+<p>Define your organization's own entry and exit criteria. A trial needs a workload, owner, budget, success conditions, and decision date. Adoption needs operating evidence, support ownership, and known limitations. Add explicit internal states such as deprecated and retiring if needed; a radar position alone does not schedule removal or imply a security verdict.</p>
+<p>Review the radar alongside the deployed-version inventory and architecture roadmap. An attractive new query engine does not justify adoption if its main effect is a third operating model with no funded team.</p>
+<h3 id="build-buy-or-use-a-managed-service">Build, buy, or use a managed service</h3>
+<p>Begin with the capability and constraints. Building may suit a differentiating capability or a requirement existing products cannot meet. Buying can provide established functionality but introduces product fit, licensing, customization, and vendor-roadmap constraints. Managed services reduce some infrastructure responsibilities while leaving responsibility for data correctness, access configuration, integration, and business continuity with the customer.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Strong reason to choose it</th>
+<th>Costs and risks to investigate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Build</td>
+<td>The capability differentiates the business or has unusual hard requirements</td>
+<td>Product ownership, engineering, testing, on-call, upgrades, security, and staff continuity</td>
+</tr>
+<tr>
+<td>Buy and operate</td>
+<td>A product fits but infrastructure control or deployment location matters</td>
+<td>Licenses, operational team, upgrades, customization, integration, and support quality</td>
+</tr>
+<tr>
+<td>Managed service</td>
+<td>A supported capability meets requirements and operational capacity is constrained</td>
+<td>Usage pricing, quotas, outages, regional availability, service changes, data movement, and exit work</td>
+</tr>
+</tbody>
+</table></div>
+<p>Estimate the entire lifecycle, including the work displaced onto domain teams and consumers. A free license with several dedicated operators may cost more than a managed offering. A managed product may still be unsuitable if it cannot meet a hard control or recovery requirement.</p>
+<h3 id="evaluation-frameworks-and-decision-matrices">Evaluation frameworks and decision matrices</h3>
+<p>Evaluate <strong>hard gates before weighted preferences</strong>. Examples include required deployment regions, access controls, acceptable recovery behavior, contractual conditions, and supported workload semantics. A high performance score cannot compensate for failing a mandatory condition.</p>
+<p>For options that pass the gates, agree on criteria, weights, and evidence before the trial. The following hypothetical scores use 1–5, with higher being better:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Criterion</th>
+<th>Weight</th>
+<th>Managed warehouse</th>
+<th>Operated open stack</th>
+<th>Specialized service</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Workload fit</td>
+<td>30%</td>
+<td>4</td>
+<td>4</td>
+<td>5</td>
+</tr>
+<tr>
+<td>Operational fit</td>
+<td>25%</td>
+<td>4</td>
+<td>2</td>
+<td>3</td>
+</tr>
+<tr>
+<td>Five-year cost</td>
+<td>20%</td>
+<td>3</td>
+<td>4</td>
+<td>2</td>
+</tr>
+<tr>
+<td>Delivery speed</td>
+<td>15%</td>
+<td>4</td>
+<td>2</td>
+<td>3</td>
+</tr>
+<tr>
+<td>Exit feasibility</td>
+<td>10%</td>
+<td>3</td>
+<td>4</td>
+<td>2</td>
+</tr>
+<tr>
+<td>Weighted score</td>
+<td>100%</td>
+<td><strong>3.70</strong></td>
+<td><strong>3.20</strong></td>
+<td><strong>3.30</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>The matrix makes preferences visible; it does not establish objective truth. “Operational fit: 4” needs evidence such as available skills, recovery exercises, and support responsibilities. Show uncertainty and test whether reasonable changes in weights or scores change the ranking. A small score difference with weak evidence calls for a targeted experiment.</p>
+<p>Benchmark representative distributions, concurrency, security controls, updates, recovery, and cost. Include skew, historical corrections, and realistic data volume. Agree on acceptance criteria before seeing results, retain configurations, and distinguish measured behavior from vendor promises.</p>
+<h3 id="vendor-lock-in-and-exit-architecture">Vendor lock-in and exit architecture</h3>
+<p>Lock-in includes more than proprietary storage. It can arise from SQL dialects, catalogs, access models, orchestration APIs, governance metadata, identity integration, operational skills, and commercial commitments. Some dependence is a reasonable price for useful capabilities. Evaluate its concentration and exit cost explicitly.</p>
+<p>An <strong>exit architecture</strong> describes how the business could leave a platform within an agreed time and cost. Identify what must move: data, history, transformations, schemas, lineage, permissions, keys or encryption arrangements, schedules, and consumer interfaces. Confirm what contracts allow and what APIs actually export.</p>
+<p>Exercise a representative export and restore with another engine. Validate results, security behavior, runtime, transfer rate, and costs. A theoretical export button is weak evidence for moving petabytes while production continues. Include both a planned migration and a constrained exit, such as a contract dispute or a service retirement with limited notice.</p>
+<p>Protect the most expensive boundaries first. Stable domain contracts and independently retained critical data can offer useful options without wrapping every vendor API in a custom abstraction.</p>
+<h3 id="multi-cloud-portability-versus-platform-specialization">Multi-cloud portability versus platform specialization</h3>
+<p>Distinguish <strong>portability</strong> from simultaneous operation in multiple clouds. Portability means a credible ability to move; active multi-cloud adds synchronization, operations, security, network, and consistency responsibilities. Disaster recovery is another requirement with its own RPO and RTO; possessing an export does not make failover possible within minutes.</p>
+<p>Specialized managed capabilities can improve delivery and operating efficiency. A common subset across platforms may reduce migration effort but exclude valuable features and create extra implementation work. Choose where portability earns its cost: durable data, contracts, and transformation logic may deserve it more than every internal scheduling call.</p>
+<p>For the acquisition, one primary analytical platform plus tested exports and regional exceptions may satisfy the business. A genuine requirement to operate in several jurisdictions or recover from provider-wide failure could justify a different design. Name the requirement and measure the extra cost instead of treating cloud count as a quality metric.</p>
+<h3 id="enterprise-standards-and-reference-implementations">Enterprise standards and reference implementations</h3>
+<p>Standardize what enables safe collaboration: identity conventions, semantic definitions, contract evolution, access boundaries, observability, recovery, and supported delivery interfaces. Standardize a tool when shared operating skills, controls, or economics justify it. Allow approved variation where the standard cannot meet a legitimate need.</p>
+<p>A standard needs its scope, rationale, owner, validation mechanism, and exception process. A reference implementation should show a small working path that teams can adopt, including deployment, monitoring, and failure recovery. If compliance requires extensive custom work in every team, improve the shared implementation before adding more review meetings.</p>
+<p><strong>Interview checkpoint:</strong> Defend a technology choice with hard constraints, representative evidence, lifecycle cost, and a tested exit path. Explain the circumstances that would change your decision.</p>
+</section><section class="chapter" aria-labelledby="8-enterprise-architecture-economics"><h2 id="8-enterprise-architecture-economics">8. Enterprise Architecture Economics</h2><h3 id="architecture-level-tco-and-multi-year-modeling">Architecture-level TCO and multi-year modeling</h3>
+<p>Total Cost of Ownership includes acquisition, implementation, integration, operation, governance, change, and retirement. At architecture level, include shared services and costs distributed across teams: engineering time, support, security, training, data transfer, duplicate storage, commitments, and transition overlap. Compare options delivering the same business scope and service levels.</p>
+<p>Model demand rather than extrapolating one invoice. Separate retained data, ingestion, transformations, query concurrency, backfills, environments, and disaster recovery. Account for growth, retention expiry, tiered prices, committed capacity, staffing steps, and currency or price uncertainty. Label assumptions and show low, base, and high scenarios. The <a href="finops.html">FinOps guide</a> covers workload-level cost drivers.</p>
+<p>For costs occurring at the end of each year, a simple present-value model is:</p>
+<pre><code class="language-text">PV(cost) = initial_cost + sum(year_cost[t] / (1 + discount_rate)^t)
+NPV(investment) = PV(incremental benefits) - PV(incremental costs)
+</code></pre>
+<p>Use a consistent baseline, planning horizon, currency basis, and discount-rate convention. Agree on the rate with Finance. Show benefits and costs separately so an uncertain revenue claim cannot hide a known infrastructure increase. Lower nominal TCO and positive NPV are different statements.</p>
+<h3 id="technical-debt-and-migration-economics">Technical debt and migration economics</h3>
+<p>The economic burden of debt includes repeated manual work, slower delivery, incident exposure, and capabilities the business cannot safely deliver. Estimate the effort to remove it and the recurring burden avoided. These are uncertain forecasts; do not turn every old component into an invented financial liability.</p>
+<p>Compare migration with a realistic “maintain and improve” baseline. Staying may still require upgrades, staffing, compliance changes, and capacity growth. Migration adds discovery, remediation, conversion, validation, parallel operation, consumer changes, and retirement. License savings begin only when the old commitment or workload can actually be removed.</p>
+<p>Avoid double-counting benefits. Hours saved may create delivery capacity without reducing payroll. Incident-cost reduction may already include the support effort counted elsewhere. Keep cash savings, released capacity, risk reduction, and business upside distinct.</p>
+<h3 id="optionality-reversibility-and-risk">Optionality, reversibility, and risk</h3>
+<p>Architectural optionality is the value of keeping useful future choices available. Stable public contracts, staged migration, and independently recoverable data can reduce the cost of changing direction. They also cost money today, so compare that cost with plausible future decisions and their consequences.</p>
+<p>Some choices are easy to reverse, such as a replaceable transformation tool behind stable outputs. Others are difficult: changing enterprise identifiers, distributing sensitive data, or moving all authoring into a proprietary workflow. Run cheaper experiments before committing to the difficult choices.</p>
+<p>Use sensitivity analysis for growth, migration duration, contract renewal, staffing, and exit costs. Expected incident loss can help compare scenarios, but rare severe events and mandatory controls cannot be reduced to a misleading average. Present the cost–risk–flexibility trade-off and who accepts residual risk. Section 10 includes a worked five-year comparison.</p>
+</section><section class="chapter" aria-labelledby="9-enterprise-data-strategy"><h2 id="9-enterprise-data-strategy">9. Enterprise Data Strategy</h2><h3 id="assess-capabilities-against-business-outcomes">Assess capabilities against business outcomes</h3>
+<p>Start with decisions the business needs to improve, such as reducing onboarding delays, closing accounts faster, or measuring cross-brand sales. Assess the required capabilities and their current evidence. An inventory of tools does not show whether the organization can produce a trusted customer view.</p>
+<p>Connect each capability to people, process, data, technology, and measures. For identity resolution, assess source coverage, matching error, stewardship capacity, correction turnaround, downstream propagation, and permitted use. Record the baseline and the owner who can change it.</p>
+<h3 id="target-operating-architecture">Target operating architecture</h3>
+<p>The target operating architecture connects technical responsibilities to the way people fund, build, run, and govern data services. Specify decision rights: who defines semantics, funds shared capabilities, approves risk, changes contracts, operates infrastructure, handles incidents, and retires products.</p>
+<p>One possible arrangement gives domains responsibility for product meaning and service objectives, a platform team responsibility for common infrastructure and automation, and a federated governance group responsibility for enterprise policies and cross-domain disputes. Adapt the arrangement to organizational capacity. Ownership without budget, staffing, or authority is a label rather than an operating model.</p>
+<h3 id="data-product-portfolio-architecture">Data product portfolio architecture</h3>
+<p>View products as a portfolio of reusable capabilities and dependencies. Source-aligned products expose reliable domain facts; shared products provide capabilities such as identity or reference mappings; consumer-oriented products combine inputs for defined decisions. These categories are useful design choices, not mandatory Data Mesh layers.</p>
+<p>Record consumers, value, dependency criticality, support cost, and overlap. A rarely queried reference product can still be critical if many pipelines depend on it. Consolidate products with truly equivalent purpose and semantics; keep distinct products where legal boundaries or business meaning require separation. Avoid mandatory chains of products that add latency without useful responsibility or reuse.</p>
+<h3 id="data-asset-lifecycle-and-strategic-classification">Data asset lifecycle and strategic classification</h3>
+<p>Classify assets along several dimensions: business criticality, sensitivity, permitted purpose, reproducibility, retention, residency, and recovery needs. Do not collapse these into one “gold/silver/bronze” label. A temporary extract may contain highly sensitive information; a public reference dataset may be operationally critical.</p>
+<p>Design the lifecycle from creation and onboarding through active use, change, archival, and deletion. Identify how policies reach copies, derived products, caches, and backups, including documented exceptions and retention constraints. Legal holds and deletion obligations require decisions from the appropriate owners; architecture must make those decisions enforceable and auditable.</p>
+<h3 id="roadmaps-and-measures-of-technical-value">Roadmaps and measures of technical value</h3>
+<p>Build roadmaps around capability outcomes and dependency gates. “Enable reconciled group customer reporting” can include identity mapping, regional policy agreement, contract publication, and consumer migration. Each work package needs a measurable outcome, owner, funding, dependencies, and criteria for stopping or revising it.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Intended outcome</th>
+<th>Useful measure</th>
+<th>Guard against</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Faster safe delivery</td>
+<td>Time from approved data request to usable product</td>
+<td>Counting delivery before quality or access acceptance</td>
+</tr>
+<tr>
+<td>Better identity quality</td>
+<td>Reviewed false-merge and missed-match rates</td>
+<td>Reporting only duplicate reduction</td>
+</tr>
+<tr>
+<td>Reliable interoperability</td>
+<td>Consumer incidents and migration effort per interface change</td>
+<td>Counting schemas without measuring correct use</td>
+</tr>
+<tr>
+<td>Lower operating burden</td>
+<td>Comparable unit cost and manual support hours</td>
+<td>Ignoring workload growth or transition overlap</td>
+</tr>
+<tr>
+<td>Real modernization</td>
+<td>Workloads retired, commitments removed, and recovery demonstrated</td>
+<td>Counting copied tables as completed migration</td>
+</tr>
+<tr>
+<td>Business value</td>
+<td>Financial-close duration or onboarding outcome</td>
+<td>Claiming architecture caused every business improvement</td>
+</tr>
+</tbody>
+</table></div>
+<p>Use baseline trends, consumer feedback, and attributed examples together. Architecture effectiveness appears in safer change, lower friction, and better outcomes; the number of diagrams or standards produced is only activity.</p>
+</section><section class="chapter" aria-labelledby="10-enterprise-architecture-case-studies"><h2 id="10-enterprise-architecture-case-studies">10. Enterprise Architecture Case Studies</h2><p>These hypothetical cases build on the acquired-business example. In an interview, state assumptions, propose a decision, explore its failure modes, and identify the evidence required before wider adoption.</p>
+<h3 id="case-1-consolidate-multiple-warehouses-and-data-platforms">Case 1: Consolidate multiple warehouses and data platforms</h3>
+<p><strong>Situation:</strong> Three businesses operate separate warehouses. Leadership wants consistent group reporting and lower support costs. Regional data restrictions remain, and one platform has a contract commitment for another year.</p>
+<p><strong>Design:</strong> Inventory consumers, models, pipelines, access policies, commitments, and operating costs. Agree on shared identity and finance definitions before choosing a target physical arrangement. Use one primary analytical platform where permitted, with regional products and governed interfaces where consolidation is unsuitable. A unified catalog and semantic layer provide discovery and agreed meaning across the remaining boundaries.</p>
+<p><strong>Sequence:</strong> Migrate one representative reporting slice, including identity joins and corrections. Run old and new reports in parallel, explain differences, move consumers, and observe adoption. Retire each old workload only after lineage checks, business acceptance, recovery evidence, and contract timing permit removal. Keep transition costs and deadlines visible.</p>
+<p><strong>Failure to explore:</strong> Data movement succeeds, but a country has a different recognition rule and totals diverge. Preserve local finance meaning, define the group transformation explicitly, and reconcile both views. Success means accepted reports and lower operating burden, with real retirement of redundant workloads.</p>
+<h3 id="case-2-design-enterprise-mdm-across-heterogeneous-systems">Case 2: Design enterprise MDM across heterogeneous systems</h3>
+<p><strong>Situation:</strong> Regional CRMs, billing, and support all hold customer-like records. Local keys collide; some contacts share email addresses; several sources cannot accept master-data writes.</p>
+<p><strong>Design:</strong> Separate parties from accounts and roles. Start with a registry or analytical consolidation, use namespaced source keys, and publish a crosswalk with history. Assign authority per attribute and jurisdiction. Calibrate matching against reviewed examples, route ambiguous cases to stewards, and preserve enough evidence to undo false merges.</p>
+<p><strong>Sequence:</strong> Pilot one region and consumer, measure matching errors, validate access boundaries, and then add sources. Publish corrections with a versioned propagation process. Introduce coexistence or centralized authoring only for entities whose operating workflows and benefits justify it.</p>
+<p><strong>Failure to explore:</strong> A false merge exposes support records across people. Identity linkage must not bypass authorization; suspend the incorrect link, split the entity, identify affected consumers, and repair derived outputs under the incident process. Success measures include false merges, unresolved cases, correction latency, and consumer reconciliation.</p>
+<h3 id="case-3-establish-cross-domain-data-product-interoperability">Case 3: Establish cross-domain data product interoperability</h3>
+<p><strong>Situation:</strong> Sales, Billing, and Support publish products independently. They all have a string <code>customer_id</code>, but it refers to a prospect, billing account, and support contact respectively.</p>
+<p><strong>Design:</strong> Preserve domain models and publish explicit identifier types and mappings. Define product grain, valid-time joins, correction policy, quality expectations, and permitted use. Finance owns a combined revenue product and its recognition semantics. The platform supplies catalog registration, contract validation, access controls, and lineage.</p>
+<p><strong>Sequence:</strong> Implement one consumer journey across the three products, including an identity correction and an incompatible-change test. Agree on who supports a failure at each boundary and how enterprise exceptions are decided.</p>
+<p><strong>Failure to explore:</strong> A party has several accounts and a naive join duplicates revenue. Aggregate at the declared grain or use the correct dated relationship before combining facts. Success is a correct reusable integration with predictable support and evolution, rather than three matching column names.</p>
+<h3 id="case-4-migrate-through-multiple-transition-architectures">Case 4: Migrate through multiple transition architectures</h3>
+<p><strong>Situation:</strong> A legacy warehouse runs monthly financial reporting and cannot be replaced in one release. Historical corrections are common, and the new platform initially serves read-only analytics.</p>
+<p><strong>Design:</strong> Transition 1 captures legacy outputs with provenance while the old warehouse remains authoritative. Transition 2 computes one reporting product independently and reconciles it against the old result. Transition 3 redirects accepted consumers while keeping a tested fallback. The target retires legacy processing after required history, late corrections, and operational responsibilities have moved.</p>
+<p><strong>Sequence:</strong> Establish reproducible inputs, then migrate by report dependencies. Gate each step on reconciled business invariants, approved differences, access checks, recovery, and ownership. After any new write authority is introduced, revisit fallback feasibility and reverse synchronization.</p>
+<p><strong>Failure to explore:</strong> A late invoice correction arrives after the initial comparison window. Test corrections spanning several periods before cutover and preserve the ability to republish affected versions. Success includes closing the legacy path, not permanent parallel processing.</p>
+<h3 id="case-5-define-enterprise-wide-architecture-standards">Case 5: Define enterprise-wide architecture standards</h3>
+<p><strong>Situation:</strong> Domains use different tools and release procedures. Consumers cannot identify product owners, access reviews are manual, and incompatible changes repeatedly break shared reporting.</p>
+<p><strong>Design:</strong> Establish a small mandatory baseline for ownership, identity, access, contract evolution, observability, and recovery, scoped by product criticality. Deliver a working reference implementation and automated checks through the shared platform. Let domains choose implementation details within those boundaries.</p>
+<p><strong>Sequence:</strong> Test the baseline with two domains, measure adoption effort, improve the implementation, and then extend it. Give exceptions a named decision maker, reason, compensating control, and expiry. Review runtime evidence as well as delivery-time checks.</p>
+<p><strong>Failure to explore:</strong> Teams bypass a standard because the approved path cannot support their workload. Investigate the constraint and either improve the shared path or approve a bounded alternative. Measure reduced incidents and delivery friction; adoption counts alone do not show effectiveness.</p>
+<h3 id="case-6-evaluate-a-five-year-data-platform-strategy">Case 6: Evaluate a five-year data platform strategy</h3>
+<p><strong>Situation:</strong> Compare maintaining the current estate with staged consolidation onto a managed platform. Both options must satisfy the same control and recovery requirements. All figures below are hypothetical USD millions. Costs occur at year-end except the initial investment; use an illustrative 8% annual discount rate.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Cost period</th>
+<th>Maintain and improve</th>
+<th>Staged consolidation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Initial investment, year 0</td>
+<td>0.0</td>
+<td>2.4</td>
+</tr>
+<tr>
+<td>Year 1</td>
+<td>2.0</td>
+<td>2.4</td>
+</tr>
+<tr>
+<td>Year 2</td>
+<td>2.2</td>
+<td>1.4</td>
+</tr>
+<tr>
+<td>Year 3</td>
+<td>2.4</td>
+<td>1.3</td>
+</tr>
+<tr>
+<td>Year 4</td>
+<td>2.6</td>
+<td>1.4</td>
+</tr>
+<tr>
+<td>Year 5</td>
+<td>2.8</td>
+<td>1.5</td>
+</tr>
+<tr>
+<td>Undiscounted total</td>
+<td><strong>12.0</strong></td>
+<td><strong>10.4</strong></td>
+</tr>
+<tr>
+<td>Present value at 8%</td>
+<td><strong>9.46</strong></td>
+<td><strong>8.90</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>Assume both forecasts include growth, operating staff, upgrades, support, governance, and recovery. The consolidation forecast also includes discovery, conversion, validation, training, parallel operation, and retirement. A zero initial cost for the baseline means its improvements are included in annual costs; it does not mean doing nothing is free.</p>
+<p>Discounting the annual costs and adding the initial investment gives a present-value cost advantage of approximately <strong>0.56 million</strong> for consolidation. A 50% increase in its initial investment adds 1.2 million at year 0, raising its present-value cost to <strong>10.10 million</strong>. Maintaining the estate then costs approximately <strong>0.64 million less</strong> in present-value terms. If a year of overlap remains, include its full incremental cost and delayed savings too.</p>
+<p>The base case favors consolidation on modeled cost, but its advantage is sensitive to execution. Treat unquantified improvements in delivery and risk as separate evidence to investigate; do not add arbitrary benefits to make the preferred option win.</p>
+<p><strong>Decision:</strong> Advance only after hard requirements pass and a representative pilot validates workload behavior, migration effort, and operating responsibilities. Use staged funding with acceptance gates. If savings depend on deleting workloads that cannot be retired, revise the forecast before committing. Technical feasibility, economic attractiveness, and organizational ability to migrate are separate conditions.</p>
+</section><section class="chapter" aria-labelledby="11-interview-practice"><h2 id="11-interview-practice">11. Interview Practice</h2><h3 id="a-structure-for-architecture-answers">A structure for architecture answers</h3>
+<p>Start with the business outcome and relevant scope. State constraints, current evidence, and unknowns. Define ownership and semantic boundaries before drawing products and platforms. Compare a few viable alternatives, identify the decisive trade-offs, and describe transition states. Finish with economics, failure handling, validation, and the measure that would tell you the architecture is working.</p>
+<p>For a hypothetical 45-minute discussion, spend roughly five minutes on outcomes and constraints, ten on baseline and boundaries, ten on the target and alternatives, ten on migration and failure scenarios, and ten on evaluation and economics. Adjust to the interviewer's questions; the sequence matters more than the clock.</p>
+<h3 id="questions-and-the-reasoning-a-strong-answer-should-include">Questions and the reasoning a strong answer should include</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>What to explain</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>How do TOGAF, ArchiMate, Zachman, and DMBOK differ?</td>
+<td>Method, modeling language, classification, and data management knowledge; an example of their combined use</td>
+</tr>
+<tr>
+<td>How would you assess architecture maturity?</td>
+<td>Evidence by capability, a declared rubric, critical gaps, accountable actions, and measurable improvement</td>
+</tr>
+<tr>
+<td>Does the enterprise need one canonical customer model?</td>
+<td>Shared identity and semantics at boundaries, local bounded contexts, and the cost of a universal schema</td>
+</tr>
+<tr>
+<td>How would you choose an MDM style?</td>
+<td>Authoring authority, operational disruption, consistency, stewardship, and propagation requirements</td>
+</tr>
+<tr>
+<td>How do you handle a false entity merge?</td>
+<td>Detection, access protection, reversible linkage, history, affected-consumer discovery, and correction</td>
+</tr>
+<tr>
+<td>Can MDM coexist with Data Mesh?</td>
+<td>Shared identity authority alongside domain ownership, with platform automation and federated policy</td>
+</tr>
+<tr>
+<td>How do you evaluate an architecture?</td>
+<td>Prioritized quality scenarios, competing approaches, risks, measurements, and decision records</td>
+</tr>
+<tr>
+<td>How do you keep standards useful?</td>
+<td>Narrow scope, working implementations, automated checks, ownership, and evidence-based exceptions</td>
+</tr>
+<tr>
+<td>When is federation preferable to migration?</td>
+<td>Temporary or suitable access needs, source limitations, consistency, repeated cost, and later materialization</td>
+</tr>
+<tr>
+<td>How do you choose between managed and operated platforms?</td>
+<td>Hard gates, workload evidence, team capacity, lifecycle cost, risk, and exit feasibility</td>
+</tr>
+<tr>
+<td>How do you justify consolidation?</td>
+<td>Business capabilities, full costs, transition overlap, actual retirement, and specialized exceptions</td>
+</tr>
+<tr>
+<td>How do you know the strategy worked?</td>
+<td>Baseline outcomes, consumer adoption, quality, delivery friction, unit cost, and reduced operational risk</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="claims-to-challenge">Claims to challenge</h3>
+<ul>
+<li><strong>“One platform creates one source of truth.”</strong> Shared storage still needs authorities, definitions, history, and reconciliation.</li>
+<li><strong>“The golden record is always correct.”</strong> Matching and survivorship can be wrong; preserve evidence and correction paths.</li>
+<li><strong>“Data Mesh means each team chooses everything.”</strong> Interoperability and enterprise controls require shared decisions and enforcement.</li>
+<li><strong>“Schema compatibility proves semantic compatibility.”</strong> An unchanged string field can acquire an incompatible meaning.</li>
+<li><strong>“Open formats eliminate lock-in.”</strong> Catalogs, features, permissions, SQL, operations, and contracts also affect exit cost.</li>
+<li><strong>“Parallel runs make rollback safe.”</strong> The old path must remain current and compatible, especially after write authority moves.</li>
+<li><strong>“The highest matrix score wins.”</strong> Hard constraints, evidence quality, uncertainty, and sensitivity still determine the decision.</li>
+<li><strong>“Architecture success is compliance with the diagram.”</strong> The useful test is whether the implemented system delivers the required outcomes safely and economically.</li>
+</ul>
+<p>Rehearse one project story around a difficult boundary, one around a migration, and one around a technology decision. For each, explain the alternatives, evidence, consequences, and what you would change with what you know now.</p>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
