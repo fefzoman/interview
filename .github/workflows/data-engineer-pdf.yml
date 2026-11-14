@@ -35,18 +35,24 @@ jobs:
           import subprocess
 
           root = Path('data-engineer')
-          readme = root / 'README.md'
-          links = re.findall(r'\[[^\]]+\]\(([^)]+\.md)\)', readme.read_text(encoding='utf-8'))
+          def article(path):
+              html = path.read_text(encoding='utf-8')
+              body = re.search(r'<main id="main">(.*?)<footer class="footer">', html, re.S)
+              assert body, f'{path}: missing article body'
+              return re.sub(r'<div class="vector-scroll".*?</div>|<p class="vector-hint">.*?</p>', '', body[1], flags=re.S)
+
+          readme = root / 'README.html'
+          links = re.findall(r'href="([^"#?]+\.html)"', article(readme))
           files = list(dict.fromkeys([readme, *(root / link for link in links)]))
-          assert set(files) == set(root.rglob('*.md')), 'README must link every Markdown guide, with no missing or outside files'
+          assert set(files) == set(root.rglob('*.html')), 'README must link every HTML guide, with no missing or outside files'
           subprocess.run([
-              'pandoc', *map(str, files), '--from=gfm', '--toc', '--toc-depth=2',
+              'pandoc', '--from=html', '--toc', '--toc-depth=2',
               '--pdf-engine=xelatex', '--no-highlight',
               '-V', 'mainfont=DejaVu Sans', '-V', 'monofont=DejaVu Sans Mono',
               '-V', 'geometry:margin=20mm', '-V', 'fontsize=10pt',
               '--include-in-header=.github/pdf-header.tex',
               '--output=data-engineer/data-engineer.pdf',
-          ], check=True)
+          ], input='\n'.join(article(path) for path in files), text=True, check=True)
           PY
 
       - name: Save PDF to the branch
