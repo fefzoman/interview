@@ -1,1 +1,4 @@
 main { overflow-wrap: anywhere; }
+.architecture-diagram { width:1700px; min-width:1700px; max-width:none; }
+.architecture-node { stroke:var(--muted); stroke-width:1.5; }
+@media print { .architecture-diagram { width:100%; min-width:0; } .vector-scroll { overflow:visible; } }
