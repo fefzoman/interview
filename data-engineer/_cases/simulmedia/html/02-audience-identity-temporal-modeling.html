@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Case 2 — Audience identity resolution and point-in-time modeling"><meta name="theme-color" content="#f7f5ef"><title>Case 2 — Audience identity resolution and point-in-time modeling</title><script src="assets/theme.js"></script><link rel="stylesheet" href="assets/design-system.css"><link rel="stylesheet" href="assets/collection.css"><script src="assets/design-system.js" defer></script></head><body><a class="skip" href="#main">Skip to article</a><header class="site-header"><a class="brand" href="README.html">simulmedia<span> / </span>cases</a><span class="edition">Data engineering · Interview practice</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Article sections"><ol><li><a href="#1-problem-and-requirements"><span>01</span>1. Problem and requirements</a></li><li><a href="#2-architecture-and-trust-boundary"><span>02</span>2. Architecture and trust boundary</a></li><li><a href="#3-core-schemas-and-grains"><span>03</span>3. Core schemas and grains</a></li><li><a href="#4-scd-type-2--temporal-join-deep-dive"><span>04</span>4. SCD Type 2 / temporal join deep dive</a></li><li><a href="#5-identity-resolution-correctness-and-privacy"><span>05</span>5. Identity resolution: correctness and privacy</a></li><li><a href="#6-spark-performance-plan-at-billions-of-rows"><span>06</span>6. Spark performance plan at billions of rows</a></li><li><a href="#7-unique-reach-and-statistical-pitfalls"><span>07</span>7. Unique reach and statistical pitfalls</a></li><li><a href="#8-orchestration-and-data-contract-slas"><span>08</span>8. Orchestration and data-contract SLAs</a></li><li><a href="#9-technology-deployment-in-this-case"><span>09</span>9. Technology deployment in this case</a></li><li><a href="#10-failure-scenarios-interview-drills-and-acceptance-criteria"><span>10</span>10. Failure scenarios, interview drills and acceptance criteria</a></li><li><a href="#sources--further-reading"><span>11</span>Sources / further reading</a></li></ol></nav></aside><main id="main"><header class="hero"><div class="eyebrow">Simulmedia / Interview practice</div><h1>Case 2 — Audience identity resolution and point-in-time modeling</h1></header>
+<blockquote>
+<p><strong>Interview prompt:</strong> Join billions of TV-viewership observations to changing household attributes and audience segments, combine permitted identities across linear TV and CTV, and produce historically correct audience and unique-reach metrics—even when providers send late corrections.</p>
+<p><strong>Status:</strong> Hypothetical design exercise. Vendors&#39; identifiers, identity graph accuracy, consent restrictions, and contracts are unspecified; the architecture deliberately treats them as constraints, not solved facts.</p>
+</blockquote>
+<p><strong>Navigation:</strong> <a href="README.html">All cases</a> · <a href="01-end-to-end-viewership-platform.html">Case 1: End-to-end platform</a> · <a href="04-campaign-measurement-attribution.html">Case 4: Campaign measurement</a></p>
+<p><span><strong>Audience history architecture</strong> — image unavailable in source bundle: <code>assets/03_audience_temporal_modeling.png</code>. See the native architecture figure below.</span></p>
+<p><span title="assets/03_audience_temporal_modeling.drawio">Editable Lucidchart-compatible diagram <small>(source file unavailable: assets/03_audience_temporal_modeling.drawio)</small></span></p>
+<section class="chapter" aria-labelledby="1-problem-and-requirements"><h2 id="1-problem-and-requirements">1. Problem and requirements</h2>
+<p>A common analytical mistake is enriching historical observations with the <em>current</em> household record. Consider:</p>
+<ul>
+<li>1 January: an audience partner classifies household <code>H-7</code> as <code>Sports</code>.</li>
+<li>1 March: partner changes <code>H-7</code> to <code>Travel</code>.</li>
+<li>15 March: an analyst recalculates a January report.</li>
+</ul>
+<p>January viewership must be interpreted using the membership <strong>effective on the January event date</strong>, unless the business explicitly asks for today&#39;s classification retroactively. A correction discovered in April introduces a further question: do we want <em>current best knowledge of January</em>, or <em>exactly what the January report showed at publication time</em>?</p>
+<h3 id="confirm-these-business-semantics">Confirm these business semantics</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>Interview clarification</th>
+<th>Example requirement</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Identity entity</td>
+<td>Household, individual, device, account?</td>
+<td>Privacy-approved canonical household, no individual-level claim</td>
+</tr>
+<tr>
+<td>Linking</td>
+<td>Deterministic link, probabilistic model, third-party safe haven?</td>
+<td>Approved vendor-scoped pseudonyms; link confidence and validity tracked</td>
+</tr>
+<tr>
+<td>Segment membership</td>
+<td>Single exclusive label or multiple overlapping memberships?</td>
+<td>Multiple segments may overlap; never collapse without business rule</td>
+</tr>
+<tr>
+<td>Validity</td>
+<td>Event-time effective history, ingestion-time history, or both?</td>
+<td>Business-effective-time and system-known-time available</td>
+</tr>
+<tr>
+<td>Corrections</td>
+<td>What if vendor restates past snapshots?</td>
+<td>Maintain version history and selectively recompute affected aggregates</td>
+</tr>
+<tr>
+<td>Grain</td>
+<td>Per viewership event, per household/program, daily segment?</td>
+<td>Canonical event, identity bridge, membership history, Gold at chosen grain</td>
+</tr>
+<tr>
+<td>Privacy</td>
+<td>Purpose limitations and join restrictions?</td>
+<td>Approved linking only; short retention for raw linkage keys; audit use</td>
+</tr>
+<tr>
+<td>Scale</td>
+<td>Distinct household count, bridge size, skew?</td>
+<td>2B viewing rows/day; dimension size measured before choosing broadcast</td>
+</tr>
+</tbody></table></div>
+<p><strong>Functional output:</strong> event-to-household mapping with traceable quality, correct as-of audience segment membership, and metrics that do not double count reach across permitted channels.</p>
+</section><section class="chapter" aria-labelledby="2-architecture-and-trust-boundary"><h2 id="2-architecture-and-trust-boundary">2. Architecture and trust boundary</h2>
+<figure class="lesson-diagram" aria-labelledby="diagram-1"><strong class="diagram-title">2. Architecture and trust boundary</strong><div class="table-scroll" role="region" aria-label="Boundary / system, Components" tabindex="0"><table><thead><tr><th scope="col">Boundary / system</th><th scope="col">Components</th></tr></thead><tbody><tr><td>Unity Catalog restricted identity domain</td><td>Resolve identity under policy; Silver identity bridge SCD2</td></tr></tbody></table></div><div class="table-scroll" role="region" aria-label="From, To →, Connection / condition, Line style" tabindex="0"><table><thead><tr><th scope="col">From</th><th scope="col">To →</th><th scope="col">Connection / condition</th><th scope="col">Line style</th></tr></thead><tbody><tr><td>Vendor viewing logs</td><td>Bronze viewing</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Audience provider snapshots / CDC</td><td>Bronze attributes</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Approved identity partner / safe haven</td><td>Restricted identity edges</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Restricted identity edges</td><td>Resolve identity under policy</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Resolve identity under policy</td><td>Silver identity bridge SCD2</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Bronze attributes</td><td>Normalize + build effective history</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Normalize + build effective history</td><td>Silver segment membership SCD2</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Bronze viewing</td><td>Silver canonical views</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Silver canonical views</td><td>Point-in-time household + segment join</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Silver identity bridge SCD2</td><td>Point-in-time household + segment join</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Silver segment membership SCD2</td><td>Point-in-time household + segment join</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Point-in-time household + segment join</td><td>Silver enriched events</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Silver enriched events</td><td>Gold unique reach base</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Silver enriched events</td><td>Gold audience features</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Gold unique reach base</td><td>Databricks SQL / reporting</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Gold audience features</td><td>Forecasting / authorized Python APIs</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Gold unique reach base</td><td>Forecasting / authorized Python APIs</td><td>only aggregated or approved exports</td><td>Dashed</td></tr></tbody></table></div><figcaption id="diagram-1">2. Architecture and trust boundary · Native HTML representation of flowchart LR. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><p><strong>Privacy rule:</strong> a resolved <code>household_key</code> is a controlled analytical surrogate, <strong>not proof of person-level identity</strong>. If a provider cannot legally or reliably be linked to the canonical household, keep its reach estimates separate or use formally approved aggregate modeling. Never assume IP addresses are unique household identifiers.</p>
+</section><section class="chapter" aria-labelledby="3-core-schemas-and-grains"><h2 id="3-core-schemas-and-grains">3. Core schemas and grains</h2>
+<figure class="lesson-diagram" aria-labelledby="diagram-2"><strong class="diagram-title">3. Core schemas and grains</strong><div class="table-scroll" role="region" aria-label="Entity, Fields (type, name, key)" tabindex="0"><table><thead><tr><th scope="col">Entity</th><th scope="col">Fields (type, name, key)</th></tr></thead><tbody><tr><td>VIEWING_EVENT</td><td>string event_key PK; string vendor_id; string source_household_token; timestamp event_at; string channel_id; int duration_seconds</td></tr><tr><td>IDENTITY_BRIDGE</td><td>string vendor_id PK; string source_household_token PK; string household_key; timestamp valid_from PK; timestamp valid_to; string resolution_method; double confidence</td></tr><tr><td>SEGMENT_MEMBERSHIP</td><td>string household_key PK; string segment_id PK; timestamp valid_from PK; timestamp valid_to; timestamp system_from; timestamp system_to</td></tr><tr><td>ENRICHED_VIEWING</td><td>string event_key PK; string household_key; string segment_id; timestamp event_at; string identity_version; string membership_version</td></tr></tbody></table></div><div class="table-scroll" role="region" aria-label="Parent, Cardinality, Child, Relationship" tabindex="0"><table><thead><tr><th scope="col">Parent</th><th scope="col">Cardinality</th><th scope="col">Child</th><th scope="col">Relationship</th></tr></thead><tbody><tr><td>VIEWING_EVENT</td><td>Exactly one → zero or more</td><td>ENRICHED_VIEWING</td><td>may_expand_to_segments</td></tr><tr><td>IDENTITY_BRIDGE</td><td>Exactly one → zero or more</td><td>ENRICHED_VIEWING</td><td>resolves</td></tr><tr><td>SEGMENT_MEMBERSHIP</td><td>Exactly one → zero or more</td><td>ENRICHED_VIEWING</td><td>enriches</td></tr></tbody></table></div><figcaption id="diagram-2">3. Core schemas and grains · Native HTML representation of erDiagram. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><h3 id="explicit-grain-decisions">Explicit grain decisions</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Table</th>
+<th>Grain</th>
+<th>Important uniqueness / quality constraint</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>silver.viewing_event</code></td>
+<td>One latest accepted row per <code>(vendor, source_event_id)</code></td>
+<td>Stable version precedence; tombstones supported</td>
+</tr>
+<tr>
+<td><code>restricted.identity_bridge</code></td>
+<td><code>(vendor, source_household_token, valid_from, identity_graph_version)</code></td>
+<td>At most one <em>accepted</em> canonical mapping at a point in time under the chosen resolution rule</td>
+</tr>
+<tr>
+<td><code>silver.segment_membership</code></td>
+<td><code>(household_key, segment_id, valid_from, system_from)</code></td>
+<td>Membership intervals do not overlap for the same segment within a version</td>
+</tr>
+<tr>
+<td><code>silver.enriched_viewing</code></td>
+<td><code>(event_key, segment_id, enrichment_version)</code></td>
+<td><strong>One event can match several segments by design</strong></td>
+</tr>
+<tr>
+<td><code>gold.campaign_household_reach</code></td>
+<td><code>(campaign_id, canonical_household_key, reporting_window, version)</code></td>
+<td>Dedup exposures within the chosen window, not across unrelated windows</td>
+</tr>
+</tbody></table></div>
+<h3 id="delta-ddl-example">Delta DDL (example)</h3>
+<pre><code class="language-sql">CREATE TABLE IF NOT EXISTS restricted.identity_bridge (
+  vendor_id             STRING NOT NULL,
+  source_household_token STRING NOT NULL,
+  household_key         STRING NOT NULL,
+  valid_from            TIMESTAMP NOT NULL,
+  valid_to              TIMESTAMP,
+  identity_graph_version STRING NOT NULL,
+  resolution_method     STRING NOT NULL,
+  resolution_confidence DOUBLE,
+  source_delivery_id    STRING NOT NULL,
+  recorded_at           TIMESTAMP NOT NULL
+) USING DELTA;
+
+CREATE TABLE IF NOT EXISTS silver.segment_membership_history (
+  household_key     STRING NOT NULL,
+  segment_id        STRING NOT NULL,
+  valid_from        TIMESTAMP NOT NULL,
+  valid_to          TIMESTAMP,
+  system_from       TIMESTAMP NOT NULL,
+  system_to         TIMESTAMP,
+  source_version    STRING NOT NULL,
+  is_deleted        BOOLEAN NOT NULL
+) USING DELTA;
+
+CREATE TABLE IF NOT EXISTS gold.campaign_household_reach (
+  campaign_id       STRING NOT NULL,
+  household_key     STRING NOT NULL,
+  window_start      TIMESTAMP NOT NULL,
+  window_end        TIMESTAMP NOT NULL,
+  first_exposure_at TIMESTAMP,
+  last_exposure_at  TIMESTAMP,
+  exposures         BIGINT,
+  publish_version   STRING NOT NULL
+) USING DELTA;
+</code></pre>
+<p><code>NOT NULL</code> does not mean a primary key is automatically enforced; enforce uniqueness, interval exclusivity, and required-link coverage through tests. A household assignment may legitimately be unavailable, producing a null canonical key in viewing or exposure fact tables.</p>
+</section><section class="chapter" aria-labelledby="4-scd-type-2--temporal-join-deep-dive"><h2 id="4-scd-type-2--temporal-join-deep-dive">4. SCD Type 2 / temporal join deep dive</h2>
+<figure class="lesson-diagram" aria-labelledby="diagram-3"><strong class="diagram-title">4. SCD Type 2 / temporal join deep dive</strong><p><strong>Event time versus knowledge time</strong></p><ol><li class="diagram-card"><strong>Jan 01</strong> — Household H7 classified as Sports (effective)</li><li class="diagram-card"><strong>Jan 15</strong> — Historical event observed</li><li class="diagram-card"><strong>Mar 01</strong> — Membership changed to Travel (effective)</li><li class="diagram-card"><strong>Apr 05</strong> — Vendor corrects January membership to News</li><li class="diagram-card"><strong>Apr 06</strong> — Recompute current-best January report</li></ol><figcaption id="diagram-3">4. SCD Type 2 / temporal join deep dive · Native HTML representation of timeline. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><p>Two different questions have different correct answers:</p>
+<ol>
+<li><strong>What segment applies to the January 15 event using latest accepted business history?</strong> <code>News</code> after the April correction.</li>
+<li><strong>What did the report published January 31 actually show?</strong> <code>Sports</code>, if that was the knowledge used then.</li>
+</ol>
+<p>SCD Type 2 keyed only by valid time can answer the first; a <strong>bitemporal</strong> model (valid time and system/recorded time) or retained versioned snapshots is required for the second.</p>
+<h3 id="correct-point-in-time-sql">Correct point-in-time SQL</h3>
+<pre><code class="language-sql">-- Use a selected &#39;knowledge_as_of&#39; publication timestamp to reproduce history.
+-- Uses half-open [valid_from, valid_to) and [system_from, system_to) intervals.
+WITH joined AS (
+  SELECT
+    e.event_key,
+    e.event_at,
+    b.household_key,
+    s.segment_id,
+    b.identity_graph_version,
+    s.source_version
+  FROM silver.viewing_event e
+  LEFT JOIN restricted.identity_bridge b
+    ON e.vendor_id = b.vendor_id
+   AND e.source_household_token = b.source_household_token
+   AND e.event_at &gt;= b.valid_from
+   AND (e.event_at &lt; b.valid_to OR b.valid_to IS NULL)
+  LEFT JOIN silver.segment_membership_history s
+    ON b.household_key = s.household_key
+   AND e.event_at &gt;= s.valid_from
+   AND (e.event_at &lt; s.valid_to OR s.valid_to IS NULL)
+   AND s.system_from &lt;= :knowledge_as_of
+   AND (s.system_to &gt; :knowledge_as_of OR s.system_to IS NULL)
+   AND s.is_deleted = false
+  WHERE e.event_at &gt;= :window_start
+    AND e.event_at &lt;  :window_end
+)
+SELECT * FROM joined;
+</code></pre>
+<p>For full identity snapshot reproducibility, <strong>the identity bridge itself also needs system-time/version filtering</strong>; the simplified query only applies valid time to the bridge. A rigorous implementation chooses one identity graph version that is stable for the report and checks unique matches. SQL parameter syntax is illustrative for Databricks parameterized SQL execution.</p>
+<h3 id="scd2-update-algorithm">SCD2 update algorithm</h3>
+<p>For each <code>(household_key, segment_id)</code>:</p>
+<ol>
+<li>Standardize source change events and choose deterministic source ordering (<code>effective_at</code>, explicit source revision, source event ID).</li>
+<li>Validate that a snapshot is complete or that CDC includes deletes and retractions.</li>
+<li>Generate or adjust half-open intervals; support <strong>retroactive insertion</strong> that splits an existing interval.</li>
+<li>Record <code>system_from</code>/<code>system_to</code> and the source version if report reproducibility matters.</li>
+<li>Validate zero overlapping intervals per key/version and reconstruct the current view.</li>
+<li>Compute exactly which viewership dates and campaign aggregations are affected.</li>
+</ol>
+<p>Databricks Lakeflow <code>AUTO CDC</code> can be useful for ordered change feeds and SCD2. Snapshot-based sources may use <code>AUTO CDC FROM SNAPSHOT</code> where supported. But <strong>retroactive effective-time corrections and bitemporal reporting need a deliberately specified history model</strong>, not an assumption that every SCD2 mechanism automatically implements them.</p>
+</section><section class="chapter" aria-labelledby="5-identity-resolution-correctness-and-privacy"><h2 id="5-identity-resolution-correctness-and-privacy">5. Identity resolution: correctness and privacy</h2>
+<figure class="lesson-diagram" aria-labelledby="diagram-4"><strong class="diagram-title">5. Identity resolution: correctness and privacy</strong><div class="table-scroll" role="region" aria-label="From, To →, Connection / condition, Line style" tabindex="0"><table><thead><tr><th scope="col">From</th><th scope="col">To →</th><th scope="col">Connection / condition</th><th scope="col">Line style</th></tr></thead><tbody><tr><td>Vendor-scoped household tokens</td><td>Legal / contractual link permitted?</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Legal / contractual link permitted?</td><td>Keep source-specific attribution / aggregates</td><td>No</td><td>Solid</td></tr><tr><td>Legal / contractual link permitted?</td><td>Approved mapping / safe haven</td><td>Yes</td><td>Solid</td></tr><tr><td>Approved mapping / safe haven</td><td>Deterministic and unique link?</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Deterministic and unique link?</td><td>Canonical household_key + effective interval</td><td>Yes</td><td>Solid</td></tr><tr><td>Deterministic and unique link?</td><td>Ambiguous mapping / low confidence</td><td>No</td><td>Solid</td></tr><tr><td>Ambiguous mapping / low confidence</td><td>Exclude from household-level exact reach or apply approved modeled estimate</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Canonical household_key + effective interval</td><td>Controlled identity graph version</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Controlled identity graph version</td><td>Point-in-time enrichment</td><td>Directed connection</td><td>Solid</td></tr></tbody></table></div><figcaption id="diagram-4">5. Identity resolution: correctness and privacy · Native HTML representation of flowchart TD. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><p><strong>Main failure modes:</strong></p>
+<ul>
+<li>Many source devices ↔ one household is normal; multiple households ↔ one identifier may be ambiguous.</li>
+<li>Household moves, reused tokens, consent changes and partner restatements require effective-dated bridge edges.</li>
+<li>If an identity graph merges two previously distinct household keys, historical unique reach changes; lineage must capture graph version.</li>
+<li><code>COUNT(DISTINCT source_household_token)</code> is <strong>not</strong> cross-vendor household reach; the same household may have multiple provider tokens.</li>
+<li>Do not leak source tokens or the bridge through broadly accessible Gold views; publish aggregation and anonymized keys with approved join restrictions.</li>
+</ul>
+</section><section class="chapter" aria-labelledby="6-spark-performance-plan-at-billions-of-rows"><h2 id="6-spark-performance-plan-at-billions-of-rows">6. Spark performance plan at billions of rows</h2>
+<p><strong>Likely bottleneck:</strong> large fact-to-history joins with non-equality time predicates, highly skewed keys, and legitimate expansion to multiple audience segments.</p>
+<h3 id="optimization-sequence">Optimization sequence</h3>
+<ol>
+<li><strong>Prune fact time window</strong> before joins; select only required columns, verify physical scan reduction.</li>
+<li>Restrict identity and segment history to intervals <strong>overlapping the fact time range</strong> (not only rows whose <code>valid_from</code> is in range).</li>
+<li>Inspect dimensions after filtering: tiny mapping tables can be broadcast; large history needs hash/sort-merge joins on equijoin keys plus interval filters.</li>
+<li><code>EXPLAIN FORMATTED</code> + Spark UI: note <code>Exchange</code>, sort stages, join selection, task skew, spill, and result cardinality.</li>
+<li>AQE may coalesce partitions and split skewed joins; verify it is actually applied in the executed plan.</li>
+<li>Use time-bucket predicates or pre-sliced dimension histories if selectivity gains outweigh dimension duplication; <strong>validate boundary correctness</strong>.</li>
+<li>Watch result explosion: if one viewing event matches 8 legal segments, total enriched rows may be 8×. Define whether to materialize one row per segment or a compact array/bridge.</li>
+<li>Treat huge single-key history and null household IDs separately; never join all null IDs together.</li>
+<li>Tune table layouts for common filters (<code>event_at</code>, <code>household_key</code>, <code>segment_id</code>) with Delta clustering and statistics, rather than unbounded tiny partitions.</li>
+<li>Measure end-to-end cost and latency; <code>repartition</code> is not automatically beneficial—it adds a shuffle.</li>
+</ol>
+<h3 id="spark-diagnostic-checklist">Spark diagnostic checklist</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Meaning</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Median task 15s; p99 task 20m</td>
+<td>Data skew / uneven work</td>
+<td>Inspect top keys and skewed <code>Exchange</code> partitions</td>
+</tr>
+<tr>
+<td>High shuffle spill</td>
+<td>Execution memory pressure</td>
+<td>Reduce columns, repartition appropriately, optimize join</td>
+</tr>
+<tr>
+<td>Driver OOM</td>
+<td>Accidental collection or oversized broadcast planning</td>
+<td>Remove <code>.collect()</code> on large sets and oversized driver results</td>
+</tr>
+<tr>
+<td>Executor OOM</td>
+<td>Hot partition, Python/native overhead, bad broadcast</td>
+<td>Reduce working set, review memory overhead, retry with bounded tuning</td>
+</tr>
+<tr>
+<td>Gold has 10M tiny files</td>
+<td>Excessive partitioning or micro-batches</td>
+<td>Compact/optimize; improve write design and clustering</td>
+</tr>
+<tr>
+<td>Runtime rises after new audience feed</td>
+<td>Changed SCD history cardinality</td>
+<td>Measure interval overlap and post-join row multiplier</td>
+</tr>
+</tbody></table></div>
+<h3 id="delta-considerations">Delta considerations</h3>
+<ul>
+<li><code>MERGE</code> on source changes must use a <strong>single winning source row per target business key</strong> for each operation; duplicate matches can fail.</li>
+<li>Understand <code>_delta_log</code>, snapshot reads, <code>DESCRIBE HISTORY</code>, time travel retention, transaction conflict behavior, deletion vectors (if used), and <code>OPTIMIZE</code>/liquid clustering.</li>
+<li>Schema evolution in identity tables deserves extra caution: changes to join-key meaning should create a new graph version, not just a new column.</li>
+<li>Separate write transaction boundaries from business publication boundaries. Readers might otherwise see a new segment table and an old reach table together.</li>
+</ul>
+</section><section class="chapter" aria-labelledby="7-unique-reach-and-statistical-pitfalls"><h2 id="7-unique-reach-and-statistical-pitfalls">7. Unique reach and statistical pitfalls</h2>
+<p>Let exposures be <code>(campaign_id, household_key, channel_id, exposure_at)</code> for an approved identity graph version.</p>
+<p>For campaign C during <code>[T0, T1)</code>:</p>
+<p>[
+R_C = \left|{h \mid \exists\ e: e.campaign=C,\ e.household=h,\ T_0 \le e.time &lt; T_1}\right|
+]</p>
+<p>[
+F_C = \frac{#\text{exposures in window}}{R_C}
+]</p>
+<p><strong>Do not sum</strong> daily distinct reach to get weekly unique reach, and do not sum linear-TV and CTV reach without reconciliation. For large approximate reach, consider HLL sketches with a known error contract, merge behavior, identity-version semantics, and a documented exact-validation sample. Billing or contractual metrics may require exact distinct counts or another defined official methodology.</p>
+<pre><code class="language-sql">-- Exact campaign reach by approved household ID for one defined window.
+SELECT campaign_id,
+       COUNT(DISTINCT household_key) AS unique_households,
+       COUNT(*) AS exposure_rows
+FROM silver.campaign_exposure
+WHERE exposure_at &gt;= :window_start
+  AND exposure_at &lt;  :window_end
+  AND household_key IS NOT NULL
+  AND identity_graph_version = :published_identity_version
+GROUP BY campaign_id;
+</code></pre>
+<p>A real production result should also publish <code>unmatched_exposures</code>, <code>identity_match_rate</code>, coverage bias, source channel definitions and the exact/estimated methodology used.</p>
+</section><section class="chapter" aria-labelledby="8-orchestration-and-data-contract-slas"><h2 id="8-orchestration-and-data-contract-slas">8. Orchestration and data-contract SLAs</h2>
+<figure class="lesson-diagram" aria-labelledby="diagram-5"><strong class="diagram-title">8. Orchestration and data-contract SLAs</strong><div class="table-scroll" role="region" aria-label="From, To →, Connection / condition, Line style" tabindex="0"><table><thead><tr><th scope="col">From</th><th scope="col">To →</th><th scope="col">Connection / condition</th><th scope="col">Line style</th></tr></thead><tbody><tr><td>Airflow: segment delivery check</td><td>Validate source snapshot / CDC</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Validate source snapshot / CDC</td><td>Build versioned membership history</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Build versioned membership history</td><td>Validate nonoverlap and coverage</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Validate nonoverlap and coverage</td><td>Recompute impacted as-of enrichments</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Recompute impacted as-of enrichments</td><td>Refresh affected reach / features</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Refresh affected reach / features</td><td>Reconcile and publish version</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Reconcile and publish version</td><td>Invalidate API / cached metrics by version</td><td>Directed connection</td><td>Solid</td></tr></tbody></table></div><figcaption id="diagram-5">8. Orchestration and data-contract SLAs · Native HTML representation of flowchart LR. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><ul>
+<li>Airflow retries are idempotent only if SCD writes choose deterministic keys and reprocess an explicitly bounded set of changes.</li>
+<li>Backfill by <em>effective window + affected keys</em>, not merely current ingest date. Maintain correction ledger with impacted time ranges.</li>
+<li>Use a <code>publish_version</code> spanning membership, identity graph and Gold marts. Consumers must read one consistent business release.</li>
+<li>Test historical snapshots against known-answer fixtures, including exact interval boundaries and out-of-order corrections.</li>
+<li>Send alert signals to Grafana; application parsing failures to Sentry; structured pipeline/event diagnostics to VictoriaLogs.</li>
+</ul>
+</section><section class="chapter" aria-labelledby="9-technology-deployment-in-this-case"><h2 id="9-technology-deployment-in-this-case">9. Technology deployment in this case</h2>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Technology</th>
+<th>Specific use or design boundary</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>AWS S3</td>
+<td>Immutable viewing logs, partner segments, historical identity exports, replay</td>
+</tr>
+<tr>
+<td>Spark / PySpark</td>
+<td>As-of joins, graph-edge normalization, affected-window recomputation</td>
+</tr>
+<tr>
+<td>EMR</td>
+<td>Legacy Spark data preparation during migration; avoid unnecessary duplicate processing</td>
+</tr>
+<tr>
+<td>Databricks / Delta Lake</td>
+<td>Versioned SCD and identity tables, ACID upserts, optimized history scans</td>
+</tr>
+<tr>
+<td>Redshift</td>
+<td>Existing audience marts and parity comparator during migration</td>
+</tr>
+<tr>
+<td>PostgreSQL / RDS</td>
+<td>Approved mapping metadata, delivery/version ledger, optional serving cache</td>
+</tr>
+<tr>
+<td>Airflow</td>
+<td>Effective-window DAGs, correction propagation, retries and publication</td>
+</tr>
+<tr>
+<td>Python / REST</td>
+<td>Authorized identity enrichment integrations and downstream contract APIs</td>
+</tr>
+<tr>
+<td>Docker / ECS</td>
+<td>Identity partner collectors and version-aware API services</td>
+</tr>
+<tr>
+<td>GitHub Actions / Jenkins</td>
+<td>Deploy versioned Spark code, fixtures, contract checks and policies</td>
+</tr>
+<tr>
+<td>Grafana / Sentry / VictoriaLogs</td>
+<td>Temporal mismatch SLIs, software errors, lineage logs</td>
+</tr>
+</tbody></table></div>
+</section><section class="chapter" aria-labelledby="10-failure-scenarios-interview-drills-and-acceptance-criteria"><h2 id="10-failure-scenarios-interview-drills-and-acceptance-criteria">10. Failure scenarios, interview drills and acceptance criteria</h2>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Interviewer injects</th>
+<th>Expected senior response</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Segment feed arrives 5 days late</td>
+<td>Block/mark provisional per SLA; rebuild only affected event windows; publish revised version</td>
+</tr>
+<tr>
+<td>Segment memberships overlap incorrectly</td>
+<td>Detect conflicting intervals per key/segment/system version; quarantine source revision, prevent duplicate join matches</td>
+</tr>
+<tr>
+<td>Household identity graph merges H1 + H2</td>
+<td>Version graph; recalculate reach with approved new mapping; preserve old published numbers</td>
+</tr>
+<tr>
+<td>One household has 2M events</td>
+<td>Detect hot key and skew; isolate strategy; compare correctness and Spark plan after optimization</td>
+</tr>
+<tr>
+<td>20% of events cannot be mapped</td>
+<td>Expose coverage and bias; do not report exact cross-channel reach as if mapping were complete</td>
+</tr>
+<tr>
+<td>Business requests last month&#39;s exact old report</td>
+<td>Reproduce identity, segment, conversion, logic, and publication versions, not just Delta table latest state</td>
+</tr>
+<tr>
+<td><code>MERGE</code> conflicts with nightly rebuild</td>
+<td>Serialize hot mutations or introduce retry/snapshot policy; never assume no concurrent writers</td>
+</tr>
+</tbody></table></div>
+<p><strong>Acceptance tests:</strong> interval nonoverlap; correct inclusive/exclusive boundaries; stable event→identity count under replay; no accidental many-to-many identity fan-out; expected segment fan-out; identity coverage threshold; unchanged outputs on repeated runs; correction updates only impacted windows; exact report replay by publication version.</p>
+<p><strong>Whiteboard close:</strong> “The hardest problem is not storage—it is preserving the time and trust semantics of changing identity and audience data while scaling joins across billions of facts.”</p>
+</section><section class="chapter" aria-labelledby="sources--further-reading"><h2 id="sources--further-reading">Sources / further reading</h2>
+<ul>
+<li><a href="https://docs.databricks.com/aws/en/delta/merge">Databricks Delta MERGE</a></li>
+<li><a href="https://docs.databricks.com/aws/en/optimizations/isolation/isolation-levels">Databricks Delta isolation levels</a></li>
+<li><a href="https://docs.databricks.com/aws/en/ldp/cdc">Databricks Lakeflow AUTO CDC</a></li>
+<li><a href="https://spark.apache.org/docs/latest/sql-performance-tuning.html">Spark AQE and skew join tuning</a></li>
+<li><a href="https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/backfill.html">Airflow backfill semantics</a></li>
+</ul>
+</section><footer class="footer"><a href="README.html">All cases</a><a href="01-end-to-end-viewership-platform.html">← Previous</a><a href="03-redshift-to-databricks-migration.html">Next →</a><a href="#main">Back to top ↑</a></footer></main></div></body></html>

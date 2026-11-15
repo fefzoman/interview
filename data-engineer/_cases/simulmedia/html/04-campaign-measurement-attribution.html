@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Case 4 — TV campaign reach, attribution and incrementality measurement"><meta name="theme-color" content="#f7f5ef"><title>Case 4 — TV campaign reach, attribution and incrementality measurement</title><script src="assets/theme.js"></script><link rel="stylesheet" href="assets/design-system.css"><link rel="stylesheet" href="assets/collection.css"><script src="assets/design-system.js" defer></script></head><body><a class="skip" href="#main">Skip to article</a><header class="site-header"><a class="brand" href="README.html">simulmedia<span> / </span>cases</a><span class="edition">Data engineering · Interview practice</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Article sections"><ol><li><a href="#1-define-the-business-metrics-before-the-architecture"><span>01</span>1. Define the business metrics before the architecture</a></li><li><a href="#2-measurement-architecture"><span>02</span>2. Measurement architecture</a></li><li><a href="#3-dimensional-model-and-explicit-fact-grain"><span>03</span>3. Dimensional model and explicit fact grain</a></li><li><a href="#4-reach-and-frequency-deduplication-and-join-correctness"><span>04</span>4. Reach and frequency: deduplication and join correctness</a></li><li><a href="#5-attribution-pipeline-from-events-to-outcomes"><span>05</span>5. Attribution pipeline: from events to outcomes</a></li><li><a href="#6-incrementality-is-a-separate-causal-problem"><span>06</span>6. Incrementality is a separate causal problem</a></li><li><a href="#7-spark-internals-delta-lake-and-query-optimization"><span>07</span>7. Spark internals, Delta Lake and query optimization</a></li><li><a href="#8-reliability-quality-and-metric-contracts"><span>08</span>8. Reliability, quality and metric contracts</a></li><li><a href="#9-operational-workflow-and-full-stack"><span>09</span>9. Operational workflow and full stack</a></li><li><a href="#10-senior-interview-stress-tests"><span>10</span>10. Senior interview stress tests</a></li><li><a href="#sources--further-reading"><span>11</span>Sources / further reading</a></li></ol></nav></aside><main id="main"><header class="hero"><div class="eyebrow">Simulmedia / Interview practice</div><h1>Case 4 — TV campaign reach, attribution and incrementality measurement</h1></header>
+<blockquote>
+<p><strong>Interview prompt:</strong> Design the data platform that measures advertiser outcomes across linear TV and CTV, de-duplicates household reach, supports conversion attribution, corrects late data and produces reproducible campaign metrics at scale.</p>
+<p><strong>Status:</strong> Interview exercise—not an assertion that a particular advertiser or Simulmedia implementation uses these exact models. Linear TV exposure may be <strong>estimated</strong> from viewership/airing data; CTV impression logs may be directly observed. These are distinct evidence classes.</p>
+</blockquote>
+<p><strong>Navigation:</strong> <a href="README.html">All cases</a> · <a href="02-audience-identity-temporal-modeling.html">Case 2: Temporal identity</a> · <a href="01-end-to-end-viewership-platform.html">Case 1: Platform</a></p>
+<p><span><strong>Campaign measurement architecture</strong> — image unavailable in source bundle: <code>assets/04_campaign_measurement.png</code>. See the native architecture figure below.</span></p>
+<p><span title="assets/04_campaign_measurement.drawio">Editable Lucidchart-compatible diagram <small>(source file unavailable: assets/04_campaign_measurement.drawio)</small></span></p>
+<section class="chapter" aria-labelledby="1-define-the-business-metrics-before-the-architecture"><h2 id="1-define-the-business-metrics-before-the-architecture">1. Define the business metrics before the architecture</h2>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Definition</th>
+<th>Important trap</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Delivered impressions</td>
+<td>Count of valid ad-delivery events or modeled equivalent under stated measurement methodology</td>
+<td>CTV event vs modeled linear-TV impressions are not the same certainty</td>
+</tr>
+<tr>
+<td>Unique reach</td>
+<td>Unique eligible identity units (e.g., households) exposed at least once in window</td>
+<td>Cannot add daily or channel-level distincts to get cross-channel reach</td>
+</tr>
+<tr>
+<td>Frequency</td>
+<td>Total exposures / distinct reached households, over same window and methodology</td>
+<td>Different identity coverage across channels biases frequency</td>
+</tr>
+<tr>
+<td>CPM</td>
+<td>Spend / impressions × 1000</td>
+<td>Spend and exposure measurement period must match</td>
+</tr>
+<tr>
+<td>Conversion rate</td>
+<td>Conversions / agreed denominator</td>
+<td>Define impression-level vs reached-household denominator</td>
+</tr>
+<tr>
+<td>CPA</td>
+<td>Spend / attributed conversions</td>
+<td>Attribution methodology changes denominator</td>
+</tr>
+<tr>
+<td>ROAS</td>
+<td>Attributed revenue / spend</td>
+<td>Not necessarily causal revenue; account for refunds/currency</td>
+</tr>
+<tr>
+<td>Incremental lift</td>
+<td>Difference in outcome relative to credible counterfactual</td>
+<td>Attribution-after-exposure does <strong>not</strong> prove causality</td>
+</tr>
+</tbody></table></div>
+<h3 id="interview-requirements-to-clarify">Interview requirements to clarify</h3>
+<ul>
+<li>Which channels count: scheduled linear-TV airings, CTV/programmatic logs, in-game ads? Are exposures estimated or observed?</li>
+<li>What is the identity level: household, individual, device? Do laws/vendor contracts permit matching across sources?</li>
+<li>What attribution model: first-touch, last-touch, multi-touch, exposure window, conversion lookback?</li>
+<li>What outcome: site visit, app install, purchase, store visit? How quickly are conversion logs delivered?</li>
+<li>Are financial/billing metrics required to be <strong>exact</strong>, or are estimated/model-based results acceptable?</li>
+<li>What is the event volume (ad logs and viewership may scale differently), freshness SLA, campaign count and query cardinality?</li>
+<li>Are advertisers authorized to see only aggregates? What are minimum privacy thresholds?</li>
+<li>How is incremental lift estimated: randomized holdout, geographic split, matched control, synthetic controls?</li>
+</ul>
+<p>Exercise SLOs: daily finalized metrics within 2 hours of <strong>complete required input delivery</strong>; provisional intraday dashboards may refresh hourly; conversions can arrive 7 days late; weekly reach requires cross-day dedup at a pinned identity version.</p>
+</section><section class="chapter" aria-labelledby="2-measurement-architecture"><h2 id="2-measurement-architecture">2. Measurement architecture</h2>
+<figure class="lesson-diagram" aria-labelledby="diagram-1"><strong class="diagram-title">2. Measurement architecture</strong><div class="table-scroll" role="region" aria-label="From, To →, Connection / condition, Line style" tabindex="0"><table><thead><tr><th scope="col">From</th><th scope="col">To →</th><th scope="col">Connection / condition</th><th scope="col">Line style</th></tr></thead><tbody><tr><td>Linear TV airing schedule + viewership</td><td>Estimate eligible linear exposures</td><td>Directed connection</td><td>Solid</td></tr><tr><td>CTV impression / completion logs</td><td>Validate actual CTV impression events</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Web/app/purchase conversion events</td><td>Dedup + validate conversions</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Restricted SCD2 identity bridge</td><td>Privacy-approved exposure unification</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Estimate eligible linear exposures</td><td>Privacy-approved exposure unification</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Validate actual CTV impression events</td><td>Privacy-approved exposure unification</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Privacy-approved exposure unification</td><td>Silver campaign exposure base</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Dedup + validate conversions</td><td>Silver normalized conversions</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Silver campaign exposure base</td><td>Unique reach / frequency</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Silver campaign exposure base</td><td>Attribution window join</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Silver normalized conversions</td><td>Attribution window join</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Attribution window join</td><td>Attributed outcomes</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Silver campaign exposure base</td><td>Experiment / control design</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Silver normalized conversions</td><td>Experiment / control design</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Attributed outcomes</td><td>Gold campaign metrics + versions</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Unique reach / frequency</td><td>Gold campaign metrics + versions</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Experiment / control design</td><td>Gold campaign metrics + versions</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Gold campaign metrics + versions</td><td>Databricks SQL / BI</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Gold campaign metrics + versions</td><td>Authorized Python REST / ECS / RDS cache</td><td>Directed connection</td><td>Solid</td></tr></tbody></table></div><figcaption id="diagram-1">2. Measurement architecture · Native HTML representation of flowchart LR. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><p><strong>Do not silently merge modeled exposures and observed CTV impression events into one supposedly equivalent count.</strong> Each record should retain <code>channel_type</code>, <code>measurement_method</code>, <code>source_vendor</code>, <code>confidence</code> (where applicable), and <code>methodology_version</code>.</p>
+</section><section class="chapter" aria-labelledby="3-dimensional-model-and-explicit-fact-grain"><h2 id="3-dimensional-model-and-explicit-fact-grain">3. Dimensional model and explicit fact grain</h2>
+<figure class="lesson-diagram" aria-labelledby="diagram-2"><strong class="diagram-title">3. Dimensional model and explicit fact grain</strong><div class="table-scroll" role="region" aria-label="Entity, Fields (type, name, key)" tabindex="0"><table><thead><tr><th scope="col">Entity</th><th scope="col">Fields (type, name, key)</th></tr></thead><tbody><tr><td>DIM_CAMPAIGN</td><td>string campaign_id PK; string advertiser_id; string objective; date start_date; date end_date</td></tr><tr><td>DIM_CREATIVE</td><td>string creative_id PK; string campaign_id; string format</td></tr><tr><td>DIM_CHANNEL</td><td>string channel_id PK; string channel_type; string inventory_partner</td></tr><tr><td>FACT_AIRING</td><td>string airing_id PK; string campaign_id; timestamp aired_at; string channel_id; decimal spend</td></tr><tr><td>FACT_CTV_IMPRESSION</td><td>string impression_id PK; string campaign_id; string source_token; timestamp exposure_at</td></tr><tr><td>FACT_EXPOSURE</td><td>string exposure_key PK; string campaign_id; string household_key; timestamp exposure_at; string measurement_method</td></tr><tr><td>FACT_CONVERSION</td><td>string conversion_id PK; string source_token; timestamp converted_at; decimal order_value</td></tr><tr><td>FACT_ATTRIBUTION</td><td>string conversion_id PK; string campaign_id; string exposure_key; string model_version</td></tr></tbody></table></div><div class="table-scroll" role="region" aria-label="Parent, Cardinality, Child, Relationship" tabindex="0"><table><thead><tr><th scope="col">Parent</th><th scope="col">Cardinality</th><th scope="col">Child</th><th scope="col">Relationship</th></tr></thead><tbody><tr><td>DIM_CAMPAIGN</td><td>Exactly one → zero or more</td><td>FACT_AIRING</td><td>airs</td></tr><tr><td>DIM_CAMPAIGN</td><td>Exactly one → zero or more</td><td>FACT_CTV_IMPRESSION</td><td>delivers</td></tr><tr><td>DIM_CAMPAIGN</td><td>Exactly one → zero or more</td><td>FACT_EXPOSURE</td><td>measures</td></tr><tr><td>DIM_CAMPAIGN</td><td>Exactly one → zero or more</td><td>FACT_ATTRIBUTION</td><td>attributes</td></tr><tr><td>DIM_CREATIVE</td><td>Exactly one → zero or more</td><td>FACT_EXPOSURE</td><td>creative</td></tr><tr><td>DIM_CHANNEL</td><td>Exactly one → zero or more</td><td>FACT_EXPOSURE</td><td>channel</td></tr><tr><td>FACT_EXPOSURE</td><td>Exactly one → zero or more</td><td>FACT_ATTRIBUTION</td><td>candidate_touch</td></tr><tr><td>FACT_CONVERSION</td><td>Exactly one → zero or more</td><td>FACT_ATTRIBUTION</td><td>attributed_by</td></tr></tbody></table></div><figcaption id="diagram-2">3. Dimensional model and explicit fact grain · Native HTML representation of erDiagram. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><p><strong>Grain statements:</strong></p>
+<ul>
+<li><code>fact_airing</code>: one scheduled/confirmed TV ad airing by <code>airing_id</code>; does <strong>not</strong> automatically imply one row per household exposed.</li>
+<li><code>fact_ctv_impression</code>: one validated advertising delivery event by vendor-scoped impression key.</li>
+<li><code>fact_exposure</code>: one exposure event or modeled household exposure <strong>at declared measurement method and model version</strong>. For probabilistic exposure, store estimated weight and uncertainty rather than presenting a fabricated exact observation.</li>
+<li><code>fact_conversion</code>: one accepted advertiser conversion event (not one household).</li>
+<li><code>fact_attribution</code>: one <code>(conversion_id, campaign_id, model_version, touch allocation)</code> association; allocation may be fractional and multiple-touch.</li>
+<li><code>gold.campaign_day_metrics</code>: one <code>(campaign_id, date, channel, audience_segment, publication_version)</code> row; distincts are <strong>non-additive</strong> across dates/channels/segments.</li>
+</ul>
+<h3 id="example-delta-schemas">Example Delta schemas</h3>
+<pre><code class="language-sql">CREATE TABLE IF NOT EXISTS silver.campaign_exposure (
+  exposure_key         STRING NOT NULL,
+  campaign_id          STRING NOT NULL,
+  creative_id          STRING,
+  channel_type         STRING NOT NULL,  -- LINEAR_TV / CTV / IN_GAME
+  household_key        STRING,           -- nullable when unmatched
+  source_token         STRING,
+  exposure_at          TIMESTAMP NOT NULL,
+  measurement_method   STRING NOT NULL,  -- OBSERVED / MODELED
+  exposure_weight      DOUBLE NOT NULL,  -- e.g., 1.0 observed, modeled weight
+  methodology_version  STRING NOT NULL,
+  identity_graph_version STRING,
+  source_delivery_id   STRING NOT NULL
+) USING DELTA;
+
+CREATE TABLE IF NOT EXISTS silver.conversion_event (
+  conversion_id        STRING NOT NULL,
+  advertiser_id        STRING NOT NULL,
+  household_key        STRING,
+  converted_at         TIMESTAMP NOT NULL,
+  conversion_type      STRING NOT NULL,
+  revenue              DECIMAL(20, 4),
+  event_version        BIGINT NOT NULL,
+  source_delivery_id   STRING NOT NULL
+) USING DELTA;
+
+CREATE TABLE IF NOT EXISTS gold.campaign_day_metrics (
+  campaign_id          STRING NOT NULL,
+  activity_date        DATE NOT NULL,
+  channel_type         STRING NOT NULL,
+  segment_id           STRING,
+  methodology_version  STRING NOT NULL,
+  unique_households    BIGINT,
+  delivered_impressions BIGINT,
+  modeled_exposures    DOUBLE,
+  attributed_conversions DOUBLE,
+  spend                DECIMAL(20, 4),
+  publication_version  STRING NOT NULL
+) USING DELTA;
+</code></pre>
+<p><strong>Production note:</strong> schemas separate <code>delivered_impressions</code> (valid counted events) and <code>modeled_exposures</code> (weighted estimate). Do not add them without a documented unified methodology and an explicit confidence explanation.</p>
+</section><section class="chapter" aria-labelledby="4-reach-and-frequency-deduplication-and-join-correctness"><h2 id="4-reach-and-frequency-deduplication-and-join-correctness">4. Reach and frequency: deduplication and join correctness</h2>
+<figure class="lesson-diagram" aria-labelledby="diagram-3"><strong class="diagram-title">4. Reach and frequency: deduplication and join correctness</strong><div class="table-scroll" role="region" aria-label="From, To →, Connection / condition, Line style" tabindex="0"><table><thead><tr><th scope="col">From</th><th scope="col">To →</th><th scope="col">Connection / condition</th><th scope="col">Line style</th></tr></thead><tbody><tr><td>Linear estimated exposures</td><td>Identity resolution with valid-time mapping</td><td>Directed connection</td><td>Solid</td></tr><tr><td>CTV impression events</td><td>Identity resolution with valid-time mapping</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Identity resolution with valid-time mapping</td><td>Same household across channels and days</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Same household across channels and days</td><td>Filter exact campaign/window/methodology version</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Filter exact campaign/window/methodology version</td><td>Dedup by household_key for reach</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Filter exact campaign/window/methodology version</td><td>Count qualifying exposure events for frequency</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Dedup by household_key for reach</td><td>Cross-channel unique reach</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Count qualifying exposure events for frequency</td><td>Average frequency = events / reach</td><td>Directed connection</td><td>Solid</td></tr></tbody></table></div><figcaption id="diagram-3">4. Reach and frequency: deduplication and join correctness · Native HTML representation of flowchart TB. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><p>Example, campaign C:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Identity</th>
+<th align="right">Linear TV</th>
+<th align="right">CTV</th>
+<th align="right">Total delivered / modeled exposure units</th>
+<th align="right">Unique reach</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>H1</td>
+<td align="right">2</td>
+<td align="right">3</td>
+<td align="right">5</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td>H2</td>
+<td align="right">1</td>
+<td align="right">0</td>
+<td align="right">1</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td>H3</td>
+<td align="right">0</td>
+<td align="right">4</td>
+<td align="right">4</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td align="right"><strong>3</strong></td>
+<td align="right"><strong>7</strong></td>
+<td align="right"><strong>10</strong></td>
+<td align="right"><strong>3</strong></td>
+</tr>
+</tbody></table></div>
+<p>The arithmetic is valid for the simplified example only, where all exposure units are comparable, fully linked and unweighted. In production, separate modeled linear estimates and observed CTV counts unless the methodology explicitly allows combination.</p>
+<h3 id="exact-sql-for-a-subset-of-observed-linked-impressions">Exact SQL for a subset of observed, linked impressions</h3>
+<pre><code class="language-sql">SELECT campaign_id,
+       COUNT(*) AS observed_impressions,
+       COUNT(DISTINCT household_key) AS unique_households,
+       COUNT(*) / NULLIF(COUNT(DISTINCT household_key), 0) AS avg_frequency
+FROM silver.campaign_exposure
+WHERE exposure_at &gt;= :window_start
+  AND exposure_at &lt;  :window_end
+  AND measurement_method = &#39;OBSERVED&#39;
+  AND household_key IS NOT NULL
+  AND identity_graph_version = :identity_graph_version
+GROUP BY campaign_id;
+</code></pre>
+<p>Report a separately labeled unmatched count and match rate, because dropping unlinked impressions changes denominator/coverage. <strong><code>COUNT(DISTINCT)</code> can be expensive</strong> at billions of events; first deduplicate to household-campaign-window in a stable base table, then aggregate. Approximate distinct (e.g., sketch-based) is appropriate only with an error budget and a documented reporting contract.</p>
+</section><section class="chapter" aria-labelledby="5-attribution-pipeline-from-events-to-outcomes"><h2 id="5-attribution-pipeline-from-events-to-outcomes">5. Attribution pipeline: from events to outcomes</h2>
+<p>An attribution rule needs three definitions: candidate exposure window, tie-breaking/credit allocation, and identity-matching policy. An example <strong>last eligible touch</strong> model:</p>
+<ul>
+<li>Household conversion at time <code>Tc</code>.</li>
+<li>Candidate touch satisfies <code>Tc - 7 days &lt;= Te &lt; Tc</code>.</li>
+<li>Same approved household identity and advertiser/campaign ownership rules.</li>
+<li>Choose latest eligible <code>Te</code>; break exact ties using stable <code>exposure_key</code>.</li>
+<li>Count one conversion per <code>conversion_id</code> per attribution model, or fractionally allocate credit under an explicit rule.</li>
+</ul>
+<pre><code class="language-sql">WITH eligible_touches AS (
+  SELECT
+    c.conversion_id,
+    e.campaign_id,
+    e.exposure_key,
+    c.converted_at,
+    e.exposure_at,
+    ROW_NUMBER() OVER (
+      PARTITION BY c.conversion_id
+      ORDER BY e.exposure_at DESC, e.exposure_key DESC
+    ) AS touch_rank
+  FROM silver.conversion_event c
+  JOIN silver.campaign_exposure e
+    ON c.household_key = e.household_key
+   AND e.exposure_at &lt; c.converted_at
+   AND e.exposure_at &gt;= c.converted_at - INTERVAL 7 DAYS
+   AND e.measurement_method = &#39;OBSERVED&#39;
+  WHERE c.converted_at &gt;= :start_at
+    AND c.converted_at &lt; :end_at
+)
+SELECT conversion_id, campaign_id, exposure_key, converted_at, exposure_at
+FROM eligible_touches
+WHERE touch_rank = 1;
+</code></pre>
+<p>This query is <strong>illustrative only</strong>. A production job additionally filters campaign/ad eligibility, consent/identity-version compatibility, model version, qualifying conversion types, cross-device rules, and unconverted/organic populations. It risks huge many-to-many expansion when households have many exposures and conversions: prune by campaign, pre-index relevant exposure intervals, use bucketing/date limits and inspect Spark physical joins.</p>
+<h3 id="late-data-and-corrections">Late data and corrections</h3>
+<figure class="lesson-diagram" aria-labelledby="diagram-4"><strong class="diagram-title">5. Attribution pipeline: from events to outcomes</strong><div class="table-scroll" role="region" aria-label="Step, Sender, Receiver →, Message, Kind" tabindex="0"><table><thead><tr><th scope="col">Step</th><th scope="col">Sender</th><th scope="col">Receiver →</th><th scope="col">Message</th><th scope="col">Kind</th></tr></thead><tbody><tr><td>1</td><td>Ad delivery provider</td><td>Silver Delta</td><td>Deliver/improve exposure records for day D</td><td>Message</td></tr><tr><td>2</td><td>Conversion provider</td><td>Silver Delta</td><td>Conversion events for D+1</td><td>Message</td></tr><tr><td>3</td><td>Airflow</td><td>Silver Delta</td><td>Identify affected conversion windows</td><td>Message</td></tr><tr><td>4</td><td>Airflow</td><td>Versioned Gold</td><td>Recompute campaign and date slices</td><td>Message</td></tr><tr><td>5</td><td>Versioned Gold</td><td>Airflow</td><td>New publication version</td><td>Dashed reply</td></tr><tr><td>6</td><td>Conversion provider</td><td>Silver Delta</td><td>Late purchase correction for D+5</td><td>Message</td></tr><tr><td>7</td><td>Airflow</td><td>Versioned Gold</td><td>Selective re-attribution and republish</td><td>Message</td></tr></tbody></table></div><figcaption id="diagram-4">5. Attribution pipeline: from events to outcomes · Native HTML representation of sequenceDiagram. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><p>Do not define late-arrival handling only by the conversion event&#39;s date. A correction to an exposure may impact conversions occurring <strong>up to the lookback-window length after that exposure</strong>. Track lineage from exposure changes to dependent attribution windows.</p>
+</section><section class="chapter" aria-labelledby="6-incrementality-is-a-separate-causal-problem"><h2 id="6-incrementality-is-a-separate-causal-problem">6. Incrementality is a separate causal problem</h2>
+<p><strong>Attribution</strong> answers “which eligible exposures preceded a conversion under a rule?”</p>
+<p><strong>Incrementality</strong> attempts to answer “how many additional conversions occurred because of the campaign versus a plausible no-ad counterfactual?”</p>
+<p>Prefer randomized treatment/holdout where feasible. Observational matching or synthetic controls require explicit assumptions and diagnostics for confounding, selection bias, interference/spillover, and parallel trends where applicable.</p>
+<figure class="lesson-diagram" aria-labelledby="diagram-5"><strong class="diagram-title">6. Incrementality is a separate causal problem</strong><div class="table-scroll" role="region" aria-label="From, To →, Connection / condition, Line style" tabindex="0"><table><thead><tr><th scope="col">From</th><th scope="col">To →</th><th scope="col">Connection / condition</th><th scope="col">Line style</th></tr></thead><tbody><tr><td>Eligible population</td><td>Experiment assignment / controlled matching</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Experiment assignment / controlled matching</td><td>Treatment: eligible to receive ad</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Experiment assignment / controlled matching</td><td>Control: withheld or comparison exposure</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Treatment: eligible to receive ad</td><td>Observed outcome rate Y_t</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Control: withheld or comparison exposure</td><td>Observed outcome rate Y_c</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Observed outcome rate Y_t</td><td>Estimate lift + confidence interval</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Observed outcome rate Y_c</td><td>Estimate lift + confidence interval</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Estimate lift + confidence interval</td><td>Diagnostics: balance / contamination / variance</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Diagnostics: balance / contamination / variance</td><td>Versioned incrementality report</td><td>Directed connection</td><td>Solid</td></tr></tbody></table></div><figcaption id="diagram-5">6. Incrementality is a separate causal problem · Native HTML representation of flowchart TD. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><p>Simple randomized example: 10,000 treatment and 10,000 control households, 300 and 250 conversions respectively:</p>
+<ul>
+<li>Treatment conversion rate = 3.0%.</li>
+<li>Control conversion rate = 2.5%.</li>
+<li>Absolute lift = 0.5 percentage points.</li>
+<li>Relative lift = 20% (<code>0.5 / 2.5</code>).</li>
+<li>Extra conversions in a treatment group of 10,000 = 50 <strong>as a point estimate</strong> under valid randomization and stable measurement, not guaranteed causal precision.</li>
+</ul>
+<p>Senior discussion: confidence intervals, cluster-randomized/geographic assignment, power calculations, differential tracking, ad contamination, crossover, and why a non-random control group can produce biased uplift.</p>
+</section><section class="chapter" aria-labelledby="7-spark-internals-delta-lake-and-query-optimization"><h2 id="7-spark-internals-delta-lake-and-query-optimization">7. Spark internals, Delta Lake and query optimization</h2>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Workload</th>
+<th>Primary bottleneck</th>
+<th>Expert mitigation</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Deduplicating CTV impressions</td>
+<td>Large shuffle by vendor event key</td>
+<td>Stable keys, within-batch dedup, incremental <code>MERGE</code>, right-size partitions</td>
+</tr>
+<tr>
+<td>Linear exposure estimation</td>
+<td>Heavy join of airing intervals to historical viewing</td>
+<td>Time-range pruning, required overlap, schedule/day bucketing, avoid Cartesian products</td>
+</tr>
+<tr>
+<td>Identity unification</td>
+<td>Large mapping join / hot household tokens</td>
+<td>SCD2 as-of key join, skew diagnostics, limited mapping domain, privacy gating</td>
+</tr>
+<tr>
+<td>Reach aggregation</td>
+<td>Huge <code>COUNT(DISTINCT)</code> and shuffle</td>
+<td>Pre-deduplicate household/campaign/window; exact vs HLL per SLA</td>
+</tr>
+<tr>
+<td>Attribution</td>
+<td>Many-to-many time-range join</td>
+<td>Time-bounded candidate selection, distinct dedup, targeted aggregation</td>
+</tr>
+<tr>
+<td>Gold updates</td>
+<td>Delta write amplification / conflicts</td>
+<td>Restrict affected windows, optimize data layout, control writer overlap</td>
+</tr>
+<tr>
+<td>Reporting</td>
+<td>Massive scans, over-granular dimensions</td>
+<td>Campaign-level marts, clustering/data skipping, SQL warehouse sizing</td>
+</tr>
+<tr>
+<td>OOM and spills</td>
+<td>Hash aggregates, skew, overly large broadcasts</td>
+<td>Spark UI + AQE plan, reduce working set, control partition cardinality</td>
+</tr>
+</tbody></table></div>
+<h3 id="delta-write-semantics">Delta write semantics</h3>
+<ul>
+<li>Bronze append with checkpointed Auto Loader is appropriate for immutable delivered events.</li>
+<li>Silver <code>MERGE</code> applies corrections based on stable source IDs and explicit source version ordering; pre-dedup incoming rows before <code>MERGE</code>.</li>
+<li>Gold should be <strong>versioned</strong>; table-level atomic commits do not provide atomicity across impressions, spend and conversions in separate tables.</li>
+<li>Be able to explain Delta transaction log, concurrent-write conflicts, <code>OPTIMIZE</code>, liquid clustering, schema evolution, deletion vectors (where enabled), and <code>VACUUM</code> retention trade-offs.</li>
+<li><code>AQE</code> handles runtime partition/strategy improvements but does not repair an accidentally enormous cross join or double-counted campaign logic.</li>
+</ul>
+</section><section class="chapter" aria-labelledby="8-reliability-quality-and-metric-contracts"><h2 id="8-reliability-quality-and-metric-contracts">8. Reliability, quality and metric contracts</h2>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Quality gate / indicator</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Source reconciliation</td>
+<td>Expected vs delivered files/rows by vendor and day</td>
+</tr>
+<tr>
+<td>Delivery dedup</td>
+<td><code>impression_id</code> uniqueness within vendor and accepted source version</td>
+</tr>
+<tr>
+<td>Corrections</td>
+<td>Tombstones + updated exposure/conversion lineage and impacted windows</td>
+</tr>
+<tr>
+<td>Identity match</td>
+<td>Linked/unlinked ratio per channel, graph version, and segment</td>
+</tr>
+<tr>
+<td>Audience history</td>
+<td>As-of validity; segment overlap explicitly permitted or prohibited</td>
+</tr>
+<tr>
+<td>Reach accuracy</td>
+<td>Exact rollup validation; sketch error bounds, no addition of distincts</td>
+</tr>
+<tr>
+<td>Attribution</td>
+<td>Window boundary fixtures, tie-breaking, credit sums, no future exposure</td>
+</tr>
+<tr>
+<td>Spend</td>
+<td>Finance-approved spend reconciliation, currency and timezone standards</td>
+</tr>
+<tr>
+<td>Incrementality</td>
+<td>Sample balance, randomization integrity, contamination diagnostics</td>
+</tr>
+<tr>
+<td>Freshness</td>
+<td>Source arrival, pipeline completion and published version ages tracked separately</td>
+</tr>
+<tr>
+<td>Migration parity</td>
+<td>Validate current Redshift and new Databricks campaign metrics during dual-run</td>
+</tr>
+<tr>
+<td>Data serving</td>
+<td>Privacy-safe authorized aggregates, p95 query latency, fallback published version</td>
+</tr>
+</tbody></table></div>
+<p><strong>Privacy and governance:</strong> Unity Catalog restricted household facts; purpose and retention constraints; S3 IAM/KMS; document deterministic vs probabilistic matching; report suppression thresholds for small segments; never export unrestricted household-level data to advertisers.</p>
+</section><section class="chapter" aria-labelledby="9-operational-workflow-and-full-stack"><h2 id="9-operational-workflow-and-full-stack">9. Operational workflow and full stack</h2>
+<figure class="lesson-diagram" aria-labelledby="diagram-6"><strong class="diagram-title">9. Operational workflow and full stack</strong><div class="table-scroll" role="region" aria-label="From, To →, Connection / condition, Line style" tabindex="0"><table><thead><tr><th scope="col">From</th><th scope="col">To →</th><th scope="col">Connection / condition</th><th scope="col">Line style</th></tr></thead><tbody><tr><td>Airflow: check required manifests</td><td>Databricks ingest / validate</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Databricks ingest / validate</td><td>Create versioned exposure and conversion Silver</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Create versioned exposure and conversion Silver</td><td>Refresh impacted reach + attribution windows</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Refresh impacted reach + attribution windows</td><td>Experiment / lift outputs</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Experiment / lift outputs</td><td>QA and metric reconciliation</td><td>Directed connection</td><td>Solid</td></tr><tr><td>QA and metric reconciliation</td><td>Publish Gold release version</td><td>pass</td><td>Solid</td></tr><tr><td>QA and metric reconciliation</td><td>Hold publication + alert</td><td>fail</td><td>Solid</td></tr><tr><td>Publish Gold release version</td><td>ECS Python REST + optional RDS cache</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Publish Gold release version</td><td>Databricks SQL</td><td>Directed connection</td><td>Solid</td></tr></tbody></table></div><figcaption id="diagram-6">9. Operational workflow and full stack · Native HTML representation of flowchart LR. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Technology</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>AWS S3</td>
+<td>Raw ad delivery, spend, viewing and conversion files</td>
+</tr>
+<tr>
+<td>Spark / PySpark</td>
+<td>Time-range joins, cross-channel dedup, reach aggregates</td>
+</tr>
+<tr>
+<td>EMR</td>
+<td>Existing conversion or audience batch jobs being migrated</td>
+</tr>
+<tr>
+<td>Databricks + Delta</td>
+<td>Silver facts, attribution jobs, versioned Gold metrics and SQL</td>
+</tr>
+<tr>
+<td>Redshift</td>
+<td>Existing reporting baseline and migration parity checks</td>
+</tr>
+<tr>
+<td>PostgreSQL / RDS</td>
+<td>Campaign metadata, publication manifests, optional API-serving summaries</td>
+</tr>
+<tr>
+<td>Airflow</td>
+<td>Source readiness, dependencies, backfill, publication and retry</td>
+</tr>
+<tr>
+<td>Python / REST</td>
+<td>Campaign metrics APIs and authorized partner integration</td>
+</tr>
+<tr>
+<td>Docker / ECS</td>
+<td>Lightweight measurement microservices and collectors</td>
+</tr>
+<tr>
+<td>GitHub Actions / Jenkins</td>
+<td>Metric regression tests, CI/CD for jobs and APIs</td>
+</tr>
+<tr>
+<td>Grafana / Sentry / VictoriaLogs</td>
+<td>Business SLIs, service exceptions, structured pipeline logs</td>
+</tr>
+</tbody></table></div>
+</section><section class="chapter" aria-labelledby="10-senior-interview-stress-tests"><h2 id="10-senior-interview-stress-tests">10. Senior interview stress tests</h2>
+<ol>
+<li><strong>CTV impression provider repeats an entire day.</strong> Reject duplicate file deliveries and business duplicates; stable event ID, source revision and idempotent <code>MERGE</code>.</li>
+<li><strong>Reach across CTV + linear exceeds total addressable households.</strong> Inspect identity granularity, channel methodology, linkage coverage, estimated vs observed units, and date window logic.</li>
+<li><strong>A campaign&#39;s conversions double after a new vendor feed.</strong> Check business key dedup, attribution multiplicity, source scope and model version; block publication until resolved.</li>
+<li><strong>Vendor corrects a spot airing seven days late.</strong> Recompute exposure estimation for affected airing and eligible conversion lookback windows; bump publication version.</li>
+<li><strong>Spark join blows up from 100M to 8B candidate rows.</strong> Inspect household event density, skew and range predicates; prefilter interval overlap, key uniqueness and candidate-window bounds.</li>
+<li><strong>Advertiser wants &#39;incremental ROAS&#39; from last-touch conversions.</strong> Explain the causal inference gap; propose holdout or a credible counterfactual design.</li>
+<li><strong>Gold metrics are 1% different after Redshift migration.</strong> Examine exact/approx distinct, identity version, fiscal calendars, timezone boundaries, decimal arithmetic and attribution logic.</li>
+<li><strong>A REST endpoint needs p95 100 ms.</strong> Precompute authorized summaries into an RDS/cache read model, define freshness and cache invalidation; don&#39;t run giant analytical scans per request.</li>
+</ol>
+<h3 id="required-whiteboard-summary">Required whiteboard summary</h3>
+<p>First state metric definitions → data evidence/identity constraints → exposure/conversion fact grains → temporal joins → reach/attribution/incrementality pipelines → quality gates → versioned publication → cost/performance/failure trade-offs.</p>
+</section><section class="chapter" aria-labelledby="sources--further-reading"><h2 id="sources--further-reading">Sources / further reading</h2>
+<ul>
+<li><a href="https://spark.apache.org/docs/latest/sql-performance-tuning.html">Spark SQL and AQE</a></li>
+<li><a href="https://docs.databricks.com/aws/en/delta/merge">Databricks Delta MERGE</a></li>
+<li><a href="https://docs.databricks.com/aws/en/optimizations/isolation">Delta concurrency and isolation</a></li>
+<li><a href="https://docs.databricks.com/aws/en/delta/clustering">Databricks liquid clustering</a></li>
+<li><a href="https://airflow.apache.org/docs/apache-airflow/stable/best-practices.html">Airflow best practices (idempotency)</a></li>
+</ul>
+</section><footer class="footer"><a href="README.html">All cases</a><a href="03-redshift-to-databricks-migration.html">← Previous</a><a href="05-multi-provider-ingestion-framework.html">Next →</a><a href="#main">Back to top ↑</a></footer></main></div></body></html>

@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Case 3 — Migrate a 100 TB Amazon Redshift warehouse to Databricks"><meta name="theme-color" content="#f7f5ef"><title>Case 3 — Migrate a 100 TB Amazon Redshift warehouse to Databricks</title><script src="assets/theme.js"></script><link rel="stylesheet" href="assets/design-system.css"><link rel="stylesheet" href="assets/collection.css"><script src="assets/design-system.js" defer></script></head><body><a class="skip" href="#main">Skip to article</a><header class="site-header"><a class="brand" href="README.html">simulmedia<span> / </span>cases</a><span class="edition">Data engineering · Interview practice</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Article sections"><ol><li><a href="#1-migration-objectives-and-discovery"><span>01</span>1. Migration objectives and discovery</a></li><li><a href="#2-source-discovery-and-target-layout"><span>02</span>2. Source discovery and target layout</a></li><li><a href="#3-redshift-deep-dive-physical-design-and-diagnostics"><span>03</span>3. Redshift deep dive: physical design and diagnostics</a></li><li><a href="#4-historical-extract-consistency-and-throughput"><span>04</span>4. Historical extract: consistency and throughput</a></li><li><a href="#5-incremental-synchronization-and-cutover"><span>05</span>5. Incremental synchronization and cutover</a></li><li><a href="#6-data-parity-more-than-row-counts"><span>06</span>6. Data parity: more than row counts</a></li><li><a href="#7-databricks-sql--spark-optimization-deep-dive"><span>07</span>7. Databricks SQL / Spark optimization deep dive</a></li><li><a href="#8-orchestration-deployment-and-observability"><span>08</span>8. Orchestration, deployment and observability</a></li><li><a href="#9-technology-map"><span>09</span>9. Technology map</a></li><li><a href="#10-senior-interview-stress-tests"><span>10</span>10. Senior interview stress tests</a></li><li><a href="#sources--further-reading"><span>11</span>Sources / further reading</a></li></ol></nav></aside><main id="main"><header class="hero"><div class="eyebrow">Simulmedia / Interview practice</div><h1>Case 3 — Migrate a 100 TB Amazon Redshift warehouse to Databricks</h1></header>
+<blockquote>
+<p><strong>Interview prompt:</strong> Migrate ~100 TB of advertising analytics data from Amazon Redshift to Databricks + Delta Lake with low downtime, strict metric parity, parallel validation, and a credible rollback plan. Continue serving daily BI, forecasting, and campaign reporting throughout the migration.</p>
+<p><strong>Status:</strong> Hypothetical interview migration. The 100 TB size, schemas, concurrency, SLAs and methods are assumptions. Redshift is an <em>existing</em> platform, not a mandatory new component in the target.</p>
+</blockquote>
+<p><strong>Navigation:</strong> <a href="README.html">All cases</a> · <a href="01-end-to-end-viewership-platform.html">Case 1: Platform</a> · <a href="05-multi-provider-ingestion-framework.html">Case 5: Vendor ingestion</a></p>
+<p><span><strong>Migration architecture</strong> — image unavailable in source bundle: <code>assets/05_redshift_migration.png</code>. See the native architecture figure below.</span></p>
+<p><span title="assets/05_redshift_migration.drawio">Editable Lucidchart-compatible diagram <small>(source file unavailable: assets/05_redshift_migration.drawio)</small></span></p>
+<section class="chapter" aria-labelledby="1-migration-objectives-and-discovery"><h2 id="1-migration-objectives-and-discovery">1. Migration objectives and discovery</h2>
+<p>Define success as <strong>business and operational equivalence</strong>, not only copying tables:</p>
+<ul>
+<li>Gold business metrics and critical reporting results are identical within <strong>explicit, approved tolerances</strong>.</li>
+<li>Late-arrival behavior, audience history, and identity-version semantics are retained or intentionally changed under a migration decision record.</li>
+<li>Scheduled pipelines meet freshness and availability SLAs.</li>
+<li>Analysts and APIs can switch to the new platform without a prolonged outage.</li>
+<li>The migration allows rollback <strong>while divergence is still tractable</strong>.</li>
+<li>Performance and dollar cost are measured per representative query and ETL workload.</li>
+</ul>
+<h3 id="requirements-to-ask">Requirements to ask</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Why it matters</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Redshift provisioned or Serverless? RA3? Distribution/sort configuration?</td>
+<td>Determines source performance and extract throughput</td>
+</tr>
+<tr>
+<td>100 TB compressed on disk or logical uncompressed data?</td>
+<td>Changes export duration and S3/Delta capacity</td>
+</tr>
+<tr>
+<td>How much data changes per hour/day?</td>
+<td>Determines catch-up bandwidth and dual-run duration</td>
+</tr>
+<tr>
+<td>Tables or materialized views? Dependencies, UDFs, SUPER, stored procs?</td>
+<td>Migration complexity is semantic, not just table count</td>
+</tr>
+<tr>
+<td>Is source of truth Redshift or upstream S3?</td>
+<td>May allow backfill from primary raw data rather than warehouse exports</td>
+</tr>
+<tr>
+<td>What downtime is acceptable? Strong consistency across tables required?</td>
+<td>Defines snapshot/cutover protocol</td>
+</tr>
+<tr>
+<td>Who are the consumers? BI, Python APIs, feature engineering?</td>
+<td>Ensures query parity and serving contracts</td>
+</tr>
+<tr>
+<td>Are there regulatory/contractual constraints on source access or historical versions?</td>
+<td>Controls retention and export location</td>
+</tr>
+</tbody></table></div>
+<p>Suggested practice numbers: 100 TB historical warehouse; 1 TB/day change; 200 critical reports; p95 interactive dashboards &lt;10 s on curated marts; daily critical data published within 2 h after complete upstream delivery. Treat these as targets to negotiate.</p>
+</section><section class="chapter" aria-labelledby="2-source-discovery-and-target-layout"><h2 id="2-source-discovery-and-target-layout">2. Source discovery and target layout</h2>
+<figure class="lesson-diagram" aria-labelledby="diagram-1"><strong class="diagram-title">2. Source discovery and target layout</strong><div class="table-scroll" role="region" aria-label="Boundary / system, Components" tabindex="0"><table><thead><tr><th scope="col">Boundary / system</th><th scope="col">Components</th></tr></thead><tbody><tr><td>Current AWS warehouse</td><td>S3 raw / EMR Spark; Amazon Redshift; BI queries / scheduled reports; Python / SQL transformations</td></tr><tr><td>Migration control plane</td><td>Inventory: schema + lineage + consumers; Versioned UNLOAD to S3; Incremental change pipeline; Reconciliation and parity ledger</td></tr><tr><td>Target Databricks lakehouse</td><td>Bronze Delta; Silver Delta; Gold Delta; Databricks SQL; Python REST / ECS / RDS read models</td></tr></tbody></table></div><div class="table-scroll" role="region" aria-label="From, To →, Connection / condition, Line style" tabindex="0"><table><thead><tr><th scope="col">From</th><th scope="col">To →</th><th scope="col">Connection / condition</th><th scope="col">Line style</th></tr></thead><tbody><tr><td>S3 raw / EMR Spark</td><td>Amazon Redshift</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Amazon Redshift</td><td>BI queries / scheduled reports</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Amazon Redshift</td><td>Python / SQL transformations</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Bronze Delta</td><td>Silver Delta</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Silver Delta</td><td>Gold Delta</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Gold Delta</td><td>Databricks SQL</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Gold Delta</td><td>Python REST / ECS / RDS read models</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Amazon Redshift</td><td>Inventory: schema + lineage + consumers</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Amazon Redshift</td><td>Versioned UNLOAD to S3</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Versioned UNLOAD to S3</td><td>Bronze Delta</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Amazon Redshift</td><td>Incremental change pipeline</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Incremental change pipeline</td><td>Silver Delta</td><td>Directed connection</td><td>Solid</td></tr><tr><td>BI queries / scheduled reports</td><td>Reconciliation and parity ledger</td><td>mirror queries</td><td>Dashed</td></tr><tr><td>Databricks SQL</td><td>Reconciliation and parity ledger</td><td>mirror queries</td><td>Dashed</td></tr><tr><td>Reconciliation and parity ledger</td><td>Release gate and cutover</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Release gate and cutover</td><td>BI queries / scheduled reports</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Amazon Redshift</td><td>Release gate and cutover</td><td>retained rollback window</td><td>Dashed</td></tr><tr><td>Airflow</td><td>Versioned UNLOAD to S3</td><td>orchestrates</td><td>Dashed</td></tr><tr><td>Airflow</td><td>Incremental change pipeline</td><td>orchestrates</td><td>Dashed</td></tr><tr><td>Airflow</td><td>Reconciliation and parity ledger</td><td>orchestrates</td><td>Dashed</td></tr></tbody></table></div><figcaption id="diagram-1">2. Source discovery and target layout · Native HTML representation of flowchart LR. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><h3 id="inventory-table-example">Inventory table example</h3>
+<pre><code class="language-sql">CREATE TABLE ops.migration_inventory (
+  object_name          STRING NOT NULL,
+  object_type          STRING NOT NULL,
+  estimated_rows       BIGINT,
+  size_bytes           BIGINT,
+  source_watermark_col STRING,
+  target_table         STRING NOT NULL,
+  dependency_group     STRING,
+  criticality          STRING,
+  migration_wave       INT,
+  owner                STRING,
+  extraction_strategy  STRING,
+  parity_strategy      STRING
+) USING DELTA;
+</code></pre>
+<p>Categorize objects:</p>
+<ol>
+<li><strong>Raw / immutable facts:</strong> prefer authoritative upstream S3 where history is complete; otherwise unload from Redshift.</li>
+<li><strong>Mutable facts:</strong> require latest-version rules and incremental reconciliation.</li>
+<li><strong>Dimensions and SCD2:</strong> preserve business-effective history; avoid turning SCD2 into current snapshots.</li>
+<li><strong>Aggregations/materialized views:</strong> often better rebuilt from normalized Silver rather than imported mechanically.</li>
+<li><strong>Consumer SQL and stored procedures:</strong> port intentionally, testing timezones, precision, null semantics, UDFs, window behavior and execution ordering.</li>
+</ol>
+</section><section class="chapter" aria-labelledby="3-redshift-deep-dive-physical-design-and-diagnostics"><h2 id="3-redshift-deep-dive-physical-design-and-diagnostics">3. Redshift deep dive: physical design and diagnostics</h2>
+<p>Amazon Redshift is a distributed MPP columnar warehouse. A senior candidate should understand why its <strong>distribution styles, sort keys, statistics and WLM</strong> influence migration and parity performance.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Redshift feature</th>
+<th>Meaning</th>
+<th>Migration / tuning implication</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>DISTSTYLE AUTO</code></td>
+<td>Redshift can choose effective physical distribution</td>
+<td>Inventory <strong>actual</strong> distribution, not merely the declared keyword</td>
+</tr>
+<tr>
+<td><code>DISTSTYLE KEY</code></td>
+<td>Co-locates rows sharing a distribution key</td>
+<td>Good for major fact-to-fact joins when skew is controlled</td>
+</tr>
+<tr>
+<td><code>DISTSTYLE ALL</code></td>
+<td>Replicates small table across nodes</td>
+<td>Good for small dimensions; costly for large frequently updated tables</td>
+</tr>
+<tr>
+<td><code>DISTSTYLE EVEN</code></td>
+<td>Evenly distributes rows</td>
+<td>Avoids extreme skew but may redistribute for joins</td>
+</tr>
+<tr>
+<td><code>SORTKEY</code> / <code>SORTKEY AUTO</code></td>
+<td>Defines/on auto-maintains useful physical sort order</td>
+<td>Filter pruning and merge join performance; no 1:1 translation to Delta</td>
+</tr>
+<tr>
+<td><code>ANALYZE</code></td>
+<td>Updates statistics for optimizer</td>
+<td>Stale stats can produce poor join plans</td>
+</tr>
+<tr>
+<td><code>VACUUM</code> / automatic table maintenance</td>
+<td>Reclaims/re-sorts where applicable</td>
+<td>Inspect table health during long extracts</td>
+</tr>
+<tr>
+<td><code>EXPLAIN</code></td>
+<td>Displays estimated plan; no query execution</td>
+<td>Watch redistribution (<code>DS_DIST_BOTH</code>), broadcasts, expensive scans</td>
+</tr>
+<tr>
+<td>Auto WLM</td>
+<td>Manages concurrency and memory allocation</td>
+<td>Protect production analytics during extraction via priority/concurrency</td>
+</tr>
+<tr>
+<td>QMR / system views</td>
+<td>Query runtime, disk spill and queueing</td>
+<td>Determine whether unloads are saturating source resources</td>
+</tr>
+</tbody></table></div>
+<pre><code class="language-sql">-- Sample legacy Redshift physical design, not the Databricks target DDL.
+CREATE TABLE analytics.fact_tv_viewing (
+    event_key       VARCHAR(128),
+    household_key   VARCHAR(128),
+    event_at        TIMESTAMP,
+    channel_id      VARCHAR(64),
+    duration_sec    INTEGER
+)
+DISTSTYLE KEY
+DISTKEY (household_key)
+SORTKEY (event_at, household_key);
+
+EXPLAIN
+SELECT channel_id, COUNT(*)
+FROM analytics.fact_tv_viewing
+WHERE event_at &gt;= &#39;2026-11-01&#39;
+  AND event_at &lt;  &#39;2026-11-02&#39;
+GROUP BY channel_id;
+</code></pre>
+<p><strong>Important:</strong> source <code>DISTKEY</code>/<code>SORTKEY</code> choices are not physical settings to copy to Databricks. Delta files live in object storage, and read performance is shaped by file pruning, data skipping, clustering, Photon and query plans. Do not claim liquid clustering is identical to a Redshift sort key.</p>
+<h3 id="example-source-inspection-redshift">Example source inspection (Redshift)</h3>
+<pre><code class="language-sql">SELECT &quot;schema&quot;, &quot;table&quot;, diststyle, sortkey1, tbl_rows, size,
+       unsorted, stats_off
+FROM svv_table_info
+ORDER BY size DESC;
+
+-- Use EXPLAIN on representative business queries.
+-- Check query-history/system views available on the actual Redshift deployment.
+</code></pre>
+</section><section class="chapter" aria-labelledby="4-historical-extract-consistency-and-throughput"><h2 id="4-historical-extract-consistency-and-throughput">4. Historical extract: consistency and throughput</h2>
+<figure class="lesson-diagram" aria-labelledby="diagram-2"><strong class="diagram-title">4. Historical extract: consistency and throughput</strong><div class="table-scroll" role="region" aria-label="Step, Sender, Receiver →, Message, Kind" tabindex="0"><table><thead><tr><th scope="col">Step</th><th scope="col">Sender</th><th scope="col">Receiver →</th><th scope="col">Message</th><th scope="col">Kind</th></tr></thead><tbody><tr><td>1</td><td>Airflow</td><td>Redshift</td><td>Establish consistent extract strategy and watermark</td><td>Message</td></tr><tr><td>2</td><td>Airflow</td><td>Redshift</td><td>UNLOAD table wave / window</td><td>Message</td></tr><tr><td>3</td><td>Redshift</td><td>S3 export prefix</td><td>Write Parquet files (manifest / checksums)</td><td>Message</td></tr><tr><td>4</td><td>Airflow</td><td>Databricks</td><td>COPY / Spark read into Bronze Delta</td><td>Message</td></tr><tr><td>5</td><td>Databricks</td><td>Databricks</td><td>Normalize / MERGE into Silver Delta</td><td>Message</td></tr><tr><td>6</td><td>Airflow</td><td>Parity service</td><td>Compare counts, hashes, business aggregates</td><td>Message</td></tr><tr><td>7</td><td>Parity service</td><td>Airflow</td><td>Pass / Fail + checkpointed high watermark</td><td>Dashed reply</td></tr></tbody></table></div><figcaption id="diagram-2">4. Historical extract: consistency and throughput · Native HTML representation of sequenceDiagram. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><h3 id="redshift-unload-example">Redshift UNLOAD example</h3>
+<pre><code class="language-sql">UNLOAD (&#39;
+ SELECT event_key, household_key, event_at, channel_id, duration_sec
+ FROM analytics.fact_tv_viewing
+ WHERE event_at &gt;= &#39;&#39;2026-01-01&#39;&#39;
+   AND event_at &lt;  &#39;&#39;2026-02-01&#39;&#39;
+&#39;)
+TO &#39;s3://ads-migration-exports/fact_tv_viewing/2026-01/part-&#39;
+IAM_ROLE &#39;arn:aws:iam::123456789012:role/redshift-export-role&#39;
+FORMAT AS PARQUET
+MANIFEST
+ALLOWOVERWRITE;
+</code></pre>
+<p>The ARN and S3 path are <strong>illustrative placeholders</strong>. In production, write to a unique, immutable export-version prefix instead of relying on <code>ALLOWOVERWRITE</code>. Verify source permissions, encryption, export files, manifest and row counts. If source tables are continuously changing, separate statements can observe <strong>different</strong> snapshots; do not assume all table UNLOADs form one global transaction.</p>
+<h3 id="snapshot-consistency-options">Snapshot consistency options</h3>
+<ul>
+<li><strong>Best if available:</strong> replay from upstream immutable S3 at a pinned data version, so transformations can be reconstructed consistently.</li>
+<li><strong>For warehouse-owned data:</strong> extract from a restored/isolated Redshift snapshot or enforce a controlled write quiescence/window around a consistent cutover point.</li>
+<li><strong>If neither available:</strong> establish explicit per-table watermarks and dependency-aware catch-up; track <em>which versions coexisted</em> and reconcile derived marts after all source tables converge.</li>
+</ul>
+<p>A Redshift UNLOAD&#39;s consistency per statement does not automatically guarantee a multi-table business snapshot. <strong>Call this out in the interview.</strong></p>
+<h3 id="throughput-sizing">Throughput sizing</h3>
+<p>For 100 TB, if usable transfer+export throughput is <strong>1 GB/s</strong>, pure bytes imply ~27.8 h minimum; at <strong>2 GB/s</strong>, ~13.9 h minimum, excluding source scans, compression, query concurrency, network, retries and Delta writes. These are arithmetic estimates, not performance claims. Benchmark 1 TB per representative table family and inspect real source impact.</p>
+</section><section class="chapter" aria-labelledby="5-incremental-synchronization-and-cutover"><h2 id="5-incremental-synchronization-and-cutover">5. Incremental synchronization and cutover</h2>
+<p>Choose a strategy by source semantics:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Source behavior</th>
+<th>Recommended approach</th>
+<th>Risk</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Append-only immutable fact</td>
+<td>High watermark by stable event date/version plus overlap window</td>
+<td>Late/backdated rows can be missed without periodic reconciliation</td>
+</tr>
+<tr>
+<td>Mutable table with reliable <code>updated_at</code></td>
+<td>Watermark + overlap + deterministic <code>MERGE</code></td>
+<td>Clock skew, equal timestamp ties, deletes</td>
+</tr>
+<tr>
+<td>Source CDC available</td>
+<td>Ordered change log with operation/version and tombstones</td>
+<td>Recovery from gaps and schema changes</td>
+</tr>
+<tr>
+<td>Snapshot-only dimension</td>
+<td>Diff complete snapshots, track removals, build SCD2</td>
+<td>Omitted rows versus failed extract indistinguishable without completeness</td>
+</tr>
+<tr>
+<td>Large derived aggregate</td>
+<td>Recompute from reconciled target Silver</td>
+<td>Metric parity affected by transform differences</td>
+</tr>
+</tbody></table></div>
+<figure class="lesson-diagram" aria-labelledby="diagram-3"><strong class="diagram-title">5. Incremental synchronization and cutover</strong><div class="table-scroll" role="region" aria-label="From state, To state →, Condition" tabindex="0"><table><thead><tr><th scope="col">From state</th><th scope="col">To state →</th><th scope="col">Condition</th></tr></thead><tbody><tr><td>Initial state</td><td>Inventory</td><td>Unconditional</td></tr><tr><td>Inventory</td><td>HistoricalBackfill</td><td>Unconditional</td></tr><tr><td>HistoricalBackfill</td><td>IncrementalCatchup</td><td>Unconditional</td></tr><tr><td>IncrementalCatchup</td><td>ShadowRun</td><td>Unconditional</td></tr><tr><td>ShadowRun</td><td>ParityGate</td><td>Unconditional</td></tr><tr><td>ParityGate</td><td>Remediate</td><td>mismatch or SLA failure</td></tr><tr><td>Remediate</td><td>ShadowRun</td><td>Unconditional</td></tr><tr><td>ParityGate</td><td>ControlledCutover</td><td>parity and performance pass</td></tr><tr><td>ControlledCutover</td><td>TargetPrimary</td><td>Unconditional</td></tr><tr><td>TargetPrimary</td><td>Rollback</td><td>within supported rollback window</td></tr><tr><td>TargetPrimary</td><td>RetireSource</td><td>post-soak approval</td></tr><tr><td>Rollback</td><td>ShadowRun</td><td>Unconditional</td></tr></tbody></table></div><figcaption id="diagram-3">5. Incremental synchronization and cutover · Native HTML representation of stateDiagram-v2. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><p><strong>Rollback requirement:</strong> determine <em>who becomes authoritative after cutover</em>. If new writes originate solely in Databricks, reverting reads to Redshift without reverse synchronization can lose new information. A valid rollback design either keeps source up to date during a bounded rollback window or explicitly specifies compensating replay.</p>
+</section><section class="chapter" aria-labelledby="6-data-parity-more-than-row-counts"><h2 id="6-data-parity-more-than-row-counts">6. Data parity: more than row counts</h2>
+<h3 id="reconciliation-ledger-delta">Reconciliation ledger (Delta)</h3>
+<pre><code class="language-sql">CREATE TABLE ops.migration_reconciliation (
+  migration_wave        INT NOT NULL,
+  source_object         STRING NOT NULL,
+  target_object         STRING NOT NULL,
+  business_date         DATE NOT NULL,
+  source_snapshot_id    STRING,
+  target_version        BIGINT,
+  source_rows           BIGINT,
+  target_rows           BIGINT,
+  source_distinct_keys  BIGINT,
+  target_distinct_keys  BIGINT,
+  source_metric_total   DECIMAL(38, 6),
+  target_metric_total   DECIMAL(38, 6),
+  tolerance             DECIMAL(38, 6),
+  result                STRING NOT NULL,
+  checked_at            TIMESTAMP NOT NULL
+) USING DELTA;
+</code></pre>
+<h3 id="reconciliation-levels">Reconciliation levels</h3>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Checks</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Structural</td>
+<td>Column names, types, nullability, timezone, precision</td>
+<td>Prevent conversion surprises</td>
+</tr>
+<tr>
+<td>Completeness</td>
+<td>Rows per day/vendor/segment, min/max timestamps, unique business keys</td>
+<td>Detect missing or duplicated windows</td>
+</tr>
+<tr>
+<td>Content</td>
+<td>Keyed hashes or deterministic row samples, sums by subgroup</td>
+<td>Detect wrong values even if row count matches</td>
+</tr>
+<tr>
+<td>Business metrics</td>
+<td>Unique reach, impressions, frequency, CPM, conversions, attribution windows</td>
+<td>Detect changed semantic logic</td>
+</tr>
+<tr>
+<td>Statistical</td>
+<td>Distributions, quantiles, cardinalities, unmatched identity rate</td>
+<td>Detect shifts hidden by aggregate totals</td>
+</tr>
+<tr>
+<td>Operational</td>
+<td>Completion latency, retries, consumer query p95, warehouse costs</td>
+<td>Detect regressions after cutover</td>
+</tr>
+</tbody></table></div>
+<p><strong>Examples of parity traps:</strong></p>
+<ul>
+<li><code>TIMESTAMP</code> interpreted under a different session timezone.</li>
+<li><code>DECIMAL</code> rounding, numeric overflows, mixed DOUBLE/DECIMAL arithmetic.</li>
+<li>NULL joins or empty-string normalization differences.</li>
+<li>Dedup using <code>ROW_NUMBER()</code> without a deterministic tie-breaker.</li>
+<li><code>COUNT(DISTINCT ...)</code> vs approximate distinct or changed identity graph version.</li>
+<li>SCD2 history collapsed into current records.</li>
+<li>Source filter uses <code>&lt; end_date</code> while target uses <code>&lt;= end_date</code>.</li>
+<li>Mutable source update omitted due to watermark logic.</li>
+</ul>
+<pre><code class="language-sql">-- Illustrative Databricks target-side parity by business date.
+SELECT CAST(event_at AS DATE) AS d,
+       COUNT(*) AS rows,
+       COUNT(DISTINCT event_key) AS unique_keys,
+       SUM(duration_sec) AS total_viewing_seconds,
+       MIN(event_at) AS first_event,
+       MAX(event_at) AS last_event
+FROM silver.fact_tv_viewing
+WHERE event_at &gt;= :start_at AND event_at &lt; :end_at
+GROUP BY CAST(event_at AS DATE);
+</code></pre>
+<p>Run the equivalent against the <strong>pinned Redshift source snapshot</strong> and compare by day, vendor, network, and other major dimensions—not only by entire table total. Tolerances are metric-specific; exact ledger/financial counts usually have zero tolerance.</p>
+</section><section class="chapter" aria-labelledby="7-databricks-sql--spark-optimization-deep-dive"><h2 id="7-databricks-sql--spark-optimization-deep-dive">7. Databricks SQL / Spark optimization deep dive</h2>
+<p><strong>Migration architecture should be tuned for the target engine</strong>, not assumed to perform identically to Redshift.</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Spark / Delta response</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Giant source scan</td>
+<td>Load partition/bounded time ranges; avoid unnecessary columns; use data skipping and clustering</td>
+</tr>
+<tr>
+<td>Fact-to-fact join</td>
+<td>Inspect physical plan and actual input cardinalities; AQE, skew, repartition only when measured</td>
+</tr>
+<tr>
+<td>Source small dimension</td>
+<td>Consider broadcast hash join after filtering, verify broadcast size</td>
+</tr>
+<tr>
+<td>Source out-of-order corrections</td>
+<td>Pre-deduplicate and <code>MERGE</code> by business key + ordered version</td>
+</tr>
+<tr>
+<td>Target <code>MERGE</code> scans too many files</td>
+<td>Target pruning, selective predicate, clustering, smaller affected key ranges, inspect deletion vector behavior</td>
+</tr>
+<tr>
+<td><code>MERGE</code> conflicts</td>
+<td>Delta optimistic concurrency handling, controlled writer scheduling, bounded retries</td>
+</tr>
+<tr>
+<td>Numerous tiny Delta files</td>
+<td>Auto-compaction/predictive optimization/<code>OPTIMIZE</code> per table policy</td>
+</tr>
+<tr>
+<td>Schema changes</td>
+<td>Explicit contract migration and compatibility testing, rather than blanket <code>mergeSchema</code></td>
+</tr>
+<tr>
+<td>OOM / shuffle spill</td>
+<td>Compare Spark UI task metrics: data skew, executor memory, broadcast, shuffle bytes, GC</td>
+</tr>
+</tbody></table></div>
+<h3 id="delta-internal-model">Delta internal model</h3>
+<figure class="lesson-diagram" aria-labelledby="diagram-4"><strong class="diagram-title">7. Databricks SQL / Spark optimization deep dive</strong><div class="table-scroll" role="region" aria-label="From, To →, Connection / condition, Line style" tabindex="0"><table><thead><tr><th scope="col">From</th><th scope="col">To →</th><th scope="col">Connection / condition</th><th scope="col">Line style</th></tr></thead><tbody><tr><td>S3 Parquet data files</td><td>Delta transaction log: ordered commits</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Delta transaction log: ordered commits</td><td>Snapshot version N</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Snapshot version N</td><td>Readers: consistent version</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Writer A: MERGE</td><td>Optimistic commit check</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Writer B: append / OPTIMIZE</td><td>Optimistic commit check</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Optimistic commit check</td><td>New snapshot N+1</td><td>Compatible</td><td>Solid</td></tr><tr><td>Optimistic commit check</td><td>Retry with refreshed snapshot / serialize</td><td>Conflict</td><td>Solid</td></tr><tr><td>New snapshot N+1</td><td>Readers: consistent version</td><td>Directed connection</td><td>Solid</td></tr></tbody></table></div><figcaption id="diagram-4">7. Databricks SQL / Spark optimization deep dive · Native HTML representation of flowchart LR. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><p>Delta commits are table-scoped. A migration cutover with 20 Gold tables needs an additional <strong>release version/manifest</strong> so a dashboard does not mix incompatible generations. <code>VACUUM</code> may remove physical files needed for time travel or streaming and must honor retention, compliance and rollback requirements.</p>
+</section><section class="chapter" aria-labelledby="8-orchestration-deployment-and-observability"><h2 id="8-orchestration-deployment-and-observability">8. Orchestration, deployment and observability</h2>
+<h3 id="airflow-dependency-plan">Airflow dependency plan</h3>
+<figure class="lesson-diagram" aria-labelledby="diagram-5"><strong class="diagram-title">8. Orchestration, deployment and observability</strong><div class="table-scroll" role="region" aria-label="From, To →, Connection / condition, Line style" tabindex="0"><table><thead><tr><th scope="col">From</th><th scope="col">To →</th><th scope="col">Connection / condition</th><th scope="col">Line style</th></tr></thead><tbody><tr><td>Inventory wave</td><td>Export Redshift windows</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Export Redshift windows</td><td>Load Delta</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Load Delta</td><td>Incremental catch-up</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Incremental catch-up</td><td>Run parity suite</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Run parity suite</td><td>Gate pass?</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Gate pass?</td><td>Diagnose / repair / replay</td><td>No</td><td>Solid</td></tr><tr><td>Diagnose / repair / replay</td><td>Run parity suite</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Gate pass?</td><td>Shadow workload + perf test</td><td>Yes</td><td>Solid</td></tr><tr><td>Shadow workload + perf test</td><td>Approved consumer cutover</td><td>Directed connection</td><td>Solid</td></tr></tbody></table></div><figcaption id="diagram-5">8. Orchestration, deployment and observability · Native HTML representation of flowchart LR. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><ul>
+<li>Use window-scoped DAG parameters, <code>max_active_runs</code>, pools, retries with exponential backoff, and per-table checkpoints.</li>
+<li>Protect source Redshift using appropriate Auto WLM priorities, extraction window scheduling, and query monitoring.</li>
+<li>CI/CD via GitHub Actions and/or Jenkins: SQL compatibility tests, Spark unit tests, integration fixtures, resource definitions, and release gates.</li>
+<li>Docker/ECS hosts legacy Python services and collection APIs; use new Databricks SQL or a materialized RDS read model if API query latency requires it.</li>
+<li>Observability: Grafana for volume/freshness/parity SLOs, Sentry for API or migration-tool exceptions, VictoriaLogs for detailed structured job logs; inspect native Redshift and Databricks query plans too.</li>
+</ul>
+</section><section class="chapter" aria-labelledby="9-technology-map"><h2 id="9-technology-map">9. Technology map</h2>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>AWS, S3</td>
+<td>Historical exports, snapshots, replay and Delta object backing</td>
+</tr>
+<tr>
+<td>Spark, PySpark, EMR</td>
+<td>Legacy source transformations and scalable backfill comparison</td>
+</tr>
+<tr>
+<td>Databricks, Delta Lake</td>
+<td>Target Bronze/Silver/Gold store, compute, SQL queries and transactions</td>
+</tr>
+<tr>
+<td>Redshift</td>
+<td>Old warehouse, query-plan benchmark, historical extract source</td>
+</tr>
+<tr>
+<td>PostgreSQL, RDS</td>
+<td>Migration ledger / service configuration / low-latency projection if needed</td>
+</tr>
+<tr>
+<td>Airflow</td>
+<td>Migration waves, dependencies, backfill, parity and controlled publication</td>
+</tr>
+<tr>
+<td>Python, REST</td>
+<td>Parity runners, ingestion connectors, downstream service contracts</td>
+</tr>
+<tr>
+<td>Docker, ECS</td>
+<td>Containerized legacy and migration-adjacent services</td>
+</tr>
+<tr>
+<td>GitHub Actions, Jenkins</td>
+<td>Tests, infrastructure and workflow deployment</td>
+</tr>
+<tr>
+<td>Grafana, Sentry, VictoriaLogs</td>
+<td>Operational alerting, exceptions, migration audit logs</td>
+</tr>
+</tbody></table></div>
+</section><section class="chapter" aria-labelledby="10-senior-interview-stress-tests"><h2 id="10-senior-interview-stress-tests">10. Senior interview stress tests</h2>
+<ol>
+<li><strong>Redshift can&#39;t sustain UNLOAD without affecting production.</strong> Rate-limit extraction, use isolated snapshot/restore where practical, schedule waves, apply WLM priorities and monitor query queues.</li>
+<li><strong>All row counts match, but campaign reach differs by 8%.</strong> Compare identity graph version, time windows, cross-channel dedup, approximate distinct usage, and SCD effective-time joins.</li>
+<li><strong>20 tables loaded from different moments in time.</strong> Explain consistency strategy and lack of automatic global snapshot across exports; reconcile dependent marts after catch-up.</li>
+<li><strong>The target pipeline is 4× slower than Redshift.</strong> Analyze Spark physical plan, shuffle, joins, data layout and SQL warehouse profile; compare matched workloads, not engine slogans.</li>
+<li><strong>Late deletes arrive after watermark.</strong> Implement tombstones/CDC, overlap replay and source reconciliation rather than relying solely on <code>updated_at &gt; last_value</code>.</li>
+<li><strong>Cutover succeeded but a Python API breaks.</strong> Maintain contract/rollback layer, route back if source is still synchronized, otherwise use a target hotfix or forward repair.</li>
+<li><strong>Databricks <code>MERGE</code> conflicts with OPTIMIZE.</strong> Check table/runtime features, investigate conflicting operations, tune scheduling/isolating writers and retry only safe commits.</li>
+<li><strong>A historic dashboard needs exact reproduction.</strong> Pin source snapshot/target version, transformation revision, audience graph version, and publication ID.</li>
+</ol>
+<h3 id="acceptance-gate--scorecard">Acceptance gate / scorecard</h3>
+<ul>
+<li>100% critical tables present at chosen snapshot boundary; independent count &amp; content parity checks.</li>
+<li>Business metric tolerances approved by owners and tracked by report/version.</li>
+<li>Replay and retry produce identical target outcomes.</li>
+<li>No untracked source-to-target CDC gap; target lag within agreed SLA.</li>
+<li>Query p95 and cost per workload class meet approved targets.</li>
+<li>Source decommissioning requires documented rollback sunset, monitoring soak, ownership handoff and data-retention sign-off.</li>
+</ul>
+<p><strong>Whiteboard close:</strong> “I would migrate by dependency-based waves and dual-running business outputs—not by big-bang copying 100 TB and immediately switching dashboards.”</p>
+</section><section class="chapter" aria-labelledby="sources--further-reading"><h2 id="sources--further-reading">Sources / further reading</h2>
+<ul>
+<li><a href="https://docs.aws.amazon.com/redshift/latest/dg/c_choosing_dist_sort.html">Redshift distribution styles</a></li>
+<li><a href="https://docs.aws.amazon.com/redshift/latest/dg/cm-c-implementing-workload-management.html">Redshift WLM</a></li>
+<li><a href="https://docs.aws.amazon.com/redshift/latest/dg/r_EXPLAIN.html">Redshift EXPLAIN</a></li>
+<li><a href="https://docs.databricks.com/aws/en/delta/merge">Databricks Delta MERGE</a></li>
+<li><a href="https://docs.databricks.com/aws/en/optimizations/isolation">Databricks Delta isolation and conflicts</a></li>
+<li><a href="https://docs.databricks.com/aws/en/delta/clustering">Databricks liquid clustering</a></li>
+<li><a href="https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/backfill.html">Airflow backfill</a></li>
+</ul>
+</section><footer class="footer"><a href="README.html">All cases</a><a href="02-audience-identity-temporal-modeling.html">← Previous</a><a href="04-campaign-measurement-attribution.html">Next →</a><a href="#main">Back to top ↑</a></footer></main></div></body></html>

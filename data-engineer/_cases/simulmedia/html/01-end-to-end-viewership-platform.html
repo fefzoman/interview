@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Case 1 — End-to-end TV viewership analytics platform (AWS + Databricks)"><meta name="theme-color" content="#f7f5ef"><title>Case 1 — End-to-end TV viewership analytics platform (AWS + Databricks)</title><script src="assets/theme.js"></script><link rel="stylesheet" href="assets/design-system.css"><link rel="stylesheet" href="assets/collection.css"><script src="assets/design-system.js" defer></script></head><body><a class="skip" href="#main">Skip to article</a><header class="site-header"><a class="brand" href="README.html">simulmedia<span> / </span>cases</a><span class="edition">Data engineering · Interview practice</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Article sections"><ol><li><a href="#1-clarification-questions-and-requirements"><span>01</span>1. Clarification questions and requirements</a></li><li><a href="#2-complete-architecture-and-control-plane"><span>02</span>2. Complete architecture and control plane</a></li><li><a href="#3-data-contract-and-physical-schemas"><span>03</span>3. Data contract and physical schemas</a></li><li><a href="#4-processing-internals-spark-databricks-delta-lake"><span>04</span>4. Processing internals: Spark, Databricks, Delta Lake</a></li><li><a href="#5-dependency-management-and-publication"><span>05</span>5. Dependency management and publication</a></li><li><a href="#6-data-quality-privacy-and-slis"><span>06</span>6. Data quality, privacy, and SLIs</a></li><li><a href="#7-stack-placement-and-design-boundaries"><span>07</span>7. Stack placement and design boundaries</a></li><li><a href="#8-failure-and-recovery-drills"><span>08</span>8. Failure and recovery drills</a></li><li><a href="#9-interviewer-follow-up-questions--defensible-answers"><span>09</span>9. Interviewer follow-up questions / defensible answers</a></li><li><a href="#10-what-to-draw-on-the-whiteboard-3-minutes"><span>10</span>10. What to draw on the whiteboard (3 minutes)</a></li><li><a href="#sources--further-reading"><span>11</span>Sources / further reading</a></li></ol></nav></aside><main id="main"><header class="hero"><div class="eyebrow">Simulmedia / Interview practice</div><h1>Case 1 — End-to-end TV viewership analytics platform (AWS + Databricks)</h1></header>
+<blockquote>
+<p><strong>Interview prompt:</strong> Design a batch-first data platform that ingests <strong>2 billion TV-viewership events per day</strong> from multiple providers and delivers reproducible audience and campaign data products for forecasting, analytics, and reporting. Explain performance, costs, failure recovery, and correctness. <strong>This is NOT merely an ingestion exercise.</strong></p>
+<p><strong>Status:</strong> Hypothetical interview architecture inspired by publicly described advertising workloads and technology choices; <strong>not</strong> a claimed internal Simulmedia architecture. All volumes, SLAs, schemas, and budgets below are practice assumptions.</p>
+</blockquote>
+<p><strong>Navigation:</strong> <a href="README.html">All cases</a> · <a href="02-audience-identity-temporal-modeling.html">Case 2: Audience history</a> · <a href="04-campaign-measurement-attribution.html">Case 4: Measurement</a></p>
+<p><span><strong>Full platform architecture</strong> — image unavailable in source bundle: <code>assets/01_platform_overview.png</code>. See the native architecture figure below.</span></p>
+<p><span title="assets/01_platform_overview.drawio">Editable Lucidchart-compatible diagram <small>(source file unavailable: assets/01_platform_overview.drawio)</small></span></p>
+<section class="chapter" aria-labelledby="1-clarification-questions-and-requirements"><h2 id="1-clarification-questions-and-requirements">1. Clarification questions and requirements</h2>
+<p>Ask the interviewer before choosing components:</p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Domain</th>
+<th>Clarifying questions</th>
+<th>Initial decision for this exercise</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Input</td>
+<td>Files, CDC, or events? Arrival burst and source format?</td>
+<td>20 vendors; hourly/daily S3 objects, CSV/JSON/Parquet</td>
+</tr>
+<tr>
+<td>Volume</td>
+<td>Event byte size, number and size of files, peak arrival?</td>
+<td>2B events/day; ~1 KB uncompressed average; 5× peak bursts</td>
+</tr>
+<tr>
+<td>Latency</td>
+<td>SLA measured from source event, file delivery, or manifest completion?</td>
+<td>Curated dataset published within 2 hours after <strong>complete vendor delivery</strong></td>
+</tr>
+<tr>
+<td>Semantics</td>
+<td>What counts as a duplicate/correction? Stable event IDs?</td>
+<td>File re-delivery and event corrections are both possible</td>
+</tr>
+<tr>
+<td>Serving</td>
+<td>Lookups, BI scans, ML training, REST APIs?</td>
+<td>Databricks SQL, feature exports, API-facing precomputed aggregates</td>
+</tr>
+<tr>
+<td>Historical</td>
+<td>Retention, backfill, point-in-time reproducibility?</td>
+<td>1 year raw hot storage, ≥90-day replay, historical revisions supported</td>
+</tr>
+<tr>
+<td>Security</td>
+<td>Is identity data directly identifying? Cross-vendor matching allowed?</td>
+<td>Privacy-safe pseudonyms, restricted bridge, governed exports</td>
+</tr>
+<tr>
+<td>Reliability</td>
+<td>Recovery time, availability, source completeness?</td>
+<td>99.9% scheduled publication SLO; explicit source arrival SLO</td>
+</tr>
+</tbody></table></div>
+<h3 id="scale-calculations">Scale calculations</h3>
+<ul>
+<li><code>2,000,000,000 / 86,400 = 23,148 events/s</code> as an <strong>average</strong>, not required ingestion peak.</li>
+<li><code>2B × 1 KB ≈ 2 TB/day</code> uncompressed; <code>≈730 TB/year</code> before replicas, compression, metadata, and all layers.</li>
+<li>One average hour: ~83.3M records and ~83 GB raw. A 2-hour vendor dump containing a full day requires ~278 MB/s raw input throughput <strong>before transformations and output writes</strong>.</li>
+<li>At 128 MiB <em>compressed</em> average object size, 2 TB/day implies ~14,900 objects/day if file size represents the same bytes; derive actual file counts from measured source compression, not this back-of-envelope estimate.</li>
+<li>Separate <code>ingest_bytes</code>, <code>decoded_bytes</code>, <code>shuffle_read_bytes</code>, <code>shuffle_write_bytes</code>, and <code>written_bytes</code>. They are not interchangeable.</li>
+</ul>
+<p><strong>Capacity approach:</strong> benchmark one representative vendor/day on a fixed cluster, measure throughput and peak shuffle, extrapolate with a safety factor, then validate under 5× burst and concurrent backfills. Avoid guessing worker count solely from events/second.</p>
+</section><section class="chapter" aria-labelledby="2-complete-architecture-and-control-plane"><h2 id="2-complete-architecture-and-control-plane">2. Complete architecture and control plane</h2>
+<figure class="lesson-diagram" aria-labelledby="diagram-1"><strong class="diagram-title">2. Complete architecture and control plane</strong><div class="table-scroll" role="region" aria-label="Boundary / system, Components" tabindex="0"><table><thead><tr><th scope="col">Boundary / system</th><th scope="col">Components</th></tr></thead><tbody><tr><td>External providers</td><td>TV viewing files; Audience snapshots; Ad inventory and delivery; Conversion files</td></tr><tr><td>AWS account</td><td>S3 immutable landing; S3 retained raw; RDS PostgreSQL: delivery ledger; Python Docker collectors on ECS; EMR Spark / PySpark legacy or specialty jobs</td></tr><tr><td>Databricks on AWS</td><td>Auto Loader / Spark ingestion; Bronze Delta; Normalization, dedupe, SCD2 joins; Silver Delta; Gold Delta: marts and features; Databricks SQL</td></tr></tbody></table></div><div class="table-scroll" role="region" aria-label="From, To →, Connection / condition, Line style" tabindex="0"><table><thead><tr><th scope="col">From</th><th scope="col">To →</th><th scope="col">Connection / condition</th><th scope="col">Line style</th></tr></thead><tbody><tr><td>TV viewing files</td><td>S3 immutable landing</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Audience snapshots</td><td>S3 immutable landing</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Ad inventory and delivery</td><td>S3 immutable landing</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Conversion files</td><td>S3 immutable landing</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Python Docker collectors on ECS</td><td>S3 immutable landing</td><td>Directed connection</td><td>Solid</td></tr><tr><td>S3 immutable landing</td><td>S3 retained raw</td><td>Directed connection</td><td>Solid</td></tr><tr><td>S3 retained raw</td><td>Auto Loader / Spark ingestion</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Auto Loader / Spark ingestion</td><td>Bronze Delta</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Bronze Delta</td><td>Normalization, dedupe, SCD2 joins</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Normalization, dedupe, SCD2 joins</td><td>Silver Delta</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Silver Delta</td><td>Gold Delta: marts and features</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Gold Delta: marts and features</td><td>Databricks SQL</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Databricks SQL</td><td>BI, forecasting, attribution, advertisers</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Gold Delta: marts and features</td><td>Python REST API on ECS / RDS serving cache</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Python REST API on ECS / RDS serving cache</td><td>BI, forecasting, attribution, advertisers</td><td>Directed connection</td><td>Solid</td></tr><tr><td>EMR Spark / PySpark legacy or specialty jobs</td><td>S3 immutable landing</td><td>controlled migration / special batch</td><td>Dashed</td></tr><tr><td>RDS PostgreSQL: delivery ledger</td><td>Airflow DAGs</td><td>manifests / completeness</td><td>Dashed</td></tr><tr><td>Airflow DAGs</td><td>Auto Loader / Spark ingestion</td><td>schedule / retries / dependencies</td><td>Dashed</td></tr><tr><td>Airflow DAGs</td><td>Normalization, dedupe, SCD2 joins</td><td>trigger</td><td>Dashed</td></tr><tr><td>Airflow DAGs</td><td>Gold Delta: marts and features</td><td>publish</td><td>Dashed</td></tr><tr><td>Auto Loader / Spark ingestion</td><td>Grafana + Sentry + VictoriaLogs</td><td>telemetry</td><td>Dashed</td></tr><tr><td>Normalization, dedupe, SCD2 joins</td><td>Grafana + Sentry + VictoriaLogs</td><td>telemetry</td><td>Dashed</td></tr><tr><td>Airflow DAGs</td><td>Grafana + Sentry + VictoriaLogs</td><td>telemetry</td><td>Dashed</td></tr><tr><td>Python REST API on ECS / RDS serving cache</td><td>Grafana + Sentry + VictoriaLogs</td><td>telemetry</td><td>Dashed</td></tr></tbody></table></div><figcaption id="diagram-1">2. Complete architecture and control plane · Native HTML representation of flowchart LR. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><p><strong>Separation of concerns:</strong></p>
+<ol>
+<li><strong>AWS S3 landing:</strong> source of evidence; immutable, server-side encrypted, versioned if appropriate. Use finalization markers/manifests so incomplete multipart uploads are not interpreted as a complete delivery.</li>
+<li><strong>Bronze Delta:</strong> minimally changed source payload plus ingestion timestamp, vendor/delivery identifiers, source URI, checksum, parser/schema version, and rescued columns. No business deduplication assumptions yet.</li>
+<li><strong>Silver Delta:</strong> canonical event model, deterministic record-level deduplication, corrections, validation, resolved identity only when permitted, temporal audience enrichment.</li>
+<li><strong>Gold Delta:</strong> business-grain tables for viewership, unique reach, campaign analytics, and ML features. Recompute only impacted time partitions/business keys.</li>
+<li><strong>Serving:</strong> Databricks SQL for analytical access; Python REST APIs in Docker/ECS may require precomputed serving tables or an RDS-backed low-latency cache rather than direct large Spark queries.</li>
+<li><strong>Control plane:</strong> Airflow launches Databricks Jobs, reads a PostgreSQL delivery ledger, coordinates manifests/publication, and manages retries/backfills. Do not transport billions of records via XCom.</li>
+<li><strong>Existing infrastructure:</strong> EMR may remain for legacy PySpark while jobs migrate; Redshift remains a source or dual-run analytics consumer until migrated.</li>
+</ol>
+<h3 id="data-lineage">Data lineage</h3>
+<figure class="lesson-diagram" aria-labelledby="diagram-2"><strong class="diagram-title">2. Complete architecture and control plane</strong><div class="table-scroll" role="region" aria-label="From, To →, Connection / condition, Line style" tabindex="0"><table><thead><tr><th scope="col">From</th><th scope="col">To →</th><th scope="col">Connection / condition</th><th scope="col">Line style</th></tr></thead><tbody><tr><td>Vendor file + delivery manifest</td><td>bronze.viewing_events_raw</td><td>Directed connection</td><td>Solid</td></tr><tr><td>bronze.viewing_events_raw</td><td>silver.viewing_events_canonical</td><td>Directed connection</td><td>Solid</td></tr><tr><td>silver.household_identity_bridge</td><td>silver.viewing_events_enriched</td><td>Directed connection</td><td>Solid</td></tr><tr><td>silver.dim_audience_segment_scd2</td><td>silver.viewing_events_enriched</td><td>Directed connection</td><td>Solid</td></tr><tr><td>silver.viewing_events_canonical</td><td>silver.viewing_events_enriched</td><td>Directed connection</td><td>Solid</td></tr><tr><td>silver.viewing_events_enriched</td><td>gold.daily_network_audience</td><td>Directed connection</td><td>Solid</td></tr><tr><td>silver.viewing_events_enriched</td><td>gold.household_reach_base</td><td>Directed connection</td><td>Solid</td></tr><tr><td>gold.household_reach_base</td><td>gold.campaign_reach</td><td>Directed connection</td><td>Solid</td></tr><tr><td>gold.daily_network_audience</td><td>Forecasting / planning</td><td>Directed connection</td><td>Solid</td></tr><tr><td>gold.campaign_reach</td><td>Measurement dashboards</td><td>Directed connection</td><td>Solid</td></tr><tr><td>silver.conversion_events</td><td>Measurement dashboards</td><td>Directed connection</td><td>Solid</td></tr></tbody></table></div><figcaption id="diagram-2">2. Complete architecture and control plane · Native HTML representation of flowchart TD. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure></section><section class="chapter" aria-labelledby="3-data-contract-and-physical-schemas"><h2 id="3-data-contract-and-physical-schemas">3. Data contract and physical schemas</h2>
+<h3 id="s3-layout--object-contract">S3 layout / object contract</h3>
+<pre><code class="language-text">s3://ads-prod-landing/vendor=acme/feed=viewership/delivery_date=2026-11-14/batch=001/part-00001.json.gz
+s3://ads-prod-landing/vendor=acme/feed=viewership/delivery_date=2026-11-14/batch=001/_MANIFEST.json
+s3://ads-prod-replay/vendor=acme/feed=viewership/2026/11/14/...        # optional retained archive
+</code></pre>
+<p>Manifest fields: <code>vendor_id</code>, <code>feed</code>, <code>delivery_id</code>, <code>schema_version</code>, <code>expected_file_count</code>, <code>expected_records</code> (if available), <code>checksum_list</code>, <code>min_event_at</code>, <code>max_event_at</code>, <code>published_at</code>, <code>supersedes_delivery_id</code> (optional), and control totals. <strong>Never derive source completeness simply from an S3 notification.</strong></p>
+<h3 id="delta-tables-illustrative-databricks-sql">Delta tables (illustrative Databricks SQL)</h3>
+<pre><code class="language-sql">CREATE TABLE IF NOT EXISTS bronze.viewing_events_raw (
+  vendor_id         STRING NOT NULL,
+  delivery_id       STRING NOT NULL,
+  source_file       STRING NOT NULL,
+  ingested_at       TIMESTAMP NOT NULL,
+  source_event_id   STRING,
+  raw_payload       STRING,
+  schema_version    STRING,
+  _rescued_data     STRING
+) USING DELTA;
+
+CREATE TABLE IF NOT EXISTS silver.viewing_events (
+  event_key         STRING NOT NULL,  -- deterministic: vendor + source id
+  vendor_id         STRING NOT NULL,
+  household_token   STRING,           -- vendor-scoped, not a real identifier
+  channel_id        STRING,
+  program_id        STRING,
+  event_at          TIMESTAMP NOT NULL,
+  duration_seconds  INT,
+  event_version     BIGINT NOT NULL,
+  is_deleted        BOOLEAN NOT NULL,
+  source_delivery_id STRING NOT NULL,
+  updated_at        TIMESTAMP NOT NULL
+) USING DELTA;
+
+CREATE TABLE IF NOT EXISTS gold.daily_network_viewership (
+  activity_date       DATE NOT NULL,
+  channel_id          STRING NOT NULL,
+  segment_id          STRING NOT NULL,
+  viewing_seconds     BIGINT,
+  distinct_households BIGINT,
+  published_version   STRING NOT NULL
+) USING DELTA;
+</code></pre>
+<p><strong>Fact grain:</strong> one canonical viewership event per <code>(vendor_id, source_event_id)</code> at its latest accepted version. If provider IDs are not stable, specify how you derive a composite natural key and explain collision/correction risk. <code>gold.daily_network_viewership</code> grain is <code>(activity_date, channel_id, segment_id, published_version)</code>; totals across overlapping segments <strong>cannot</strong> blindly sum distinct households.</p>
+<h3 id="deduplication-and-corrections">Deduplication and corrections</h3>
+<pre><code class="language-sql">-- One latest row per business key within an incoming delivery window.
+CREATE OR REPLACE TEMP VIEW incoming_dedup AS
+SELECT * EXCEPT (rn) FROM (
+  SELECT *, ROW_NUMBER() OVER (
+    PARTITION BY event_key
+    ORDER BY event_version DESC, source_delivery_id DESC
+  ) AS rn
+  FROM staging.incoming_viewing_events
+) WHERE rn = 1;
+
+MERGE INTO silver.viewing_events AS t
+USING incoming_dedup AS s
+ON t.event_key = s.event_key
+WHEN MATCHED AND s.event_version &gt; t.event_version THEN UPDATE SET *
+WHEN NOT MATCHED THEN INSERT *;
+</code></pre>
+<p><strong>Production caveats:</strong> <code>UPDATE SET *</code> requires compatible, intentionally controlled schemas. Prefer explicit column mappings in a governed pipeline; reject equal-version conflicting payloads. Deduplicate the incoming <code>MERGE</code> source <strong>before</strong> matching target rows. Never use ingestion timestamp as business precedence unless the vendor contract defines it.</p>
+</section><section class="chapter" aria-labelledby="4-processing-internals-spark-databricks-delta-lake"><h2 id="4-processing-internals-spark-databricks-delta-lake">4. Processing internals: Spark, Databricks, Delta Lake</h2>
+<h3 id="physical-join-plan-and-tuning">Physical join plan and tuning</h3>
+<figure class="lesson-diagram" aria-labelledby="diagram-3"><strong class="diagram-title">4. Processing internals: Spark, Databricks, Delta Lake</strong><div class="table-scroll" role="region" aria-label="Boundary / system, Components" tabindex="0"><table><thead><tr><th scope="col">Boundary / system</th><th scope="col">Components</th></tr></thead><tbody><tr><td>Inspection points</td><td>Input scan + pruning; Shuffle bytes + skew; Task spill + GC + OOM; Output file sizes</td></tr></tbody></table></div><div class="table-scroll" role="region" aria-label="From, To →, Connection / condition, Line style" tabindex="0"><table><thead><tr><th scope="col">From</th><th scope="col">To →</th><th scope="col">Connection / condition</th><th scope="col">Line style</th></tr></thead><tbody><tr><td>Filter/project viewership by event_date</td><td>Exchange hash(household)</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Filter active segment history</td><td>Exchange hash(household)</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Exchange hash(household)</td><td>SortMergeJoin + interval condition</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Exchange hash(household)</td><td>SortMergeJoin + interval condition</td><td>Directed connection</td><td>Solid</td></tr><tr><td>SortMergeJoin + interval condition</td><td>Aggregate by date / channel / segment</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Aggregate by date / channel / segment</td><td>Write Gold Delta files</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Filter/project viewership by event_date</td><td>Input scan + pruning</td><td>Directed connection</td><td>Dashed</td></tr><tr><td>Exchange hash(household)</td><td>Shuffle bytes + skew</td><td>Directed connection</td><td>Dashed</td></tr><tr><td>SortMergeJoin + interval condition</td><td>Task spill + GC + OOM</td><td>Directed connection</td><td>Dashed</td></tr><tr><td>Write Gold Delta files</td><td>Output file sizes</td><td>Directed connection</td><td>Dashed</td></tr></tbody></table></div><figcaption id="diagram-3">4. Processing internals: Spark, Databricks, Delta Lake · Native HTML representation of flowchart LR. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><ul>
+<li><strong>Join selection:</strong> broadcast only if the filtered/build-side table safely fits executor memory; otherwise sort-merge or shuffle hash join. A range/as-of predicate often remains a residual join condition after equijoin on a household key.</li>
+<li><strong>AQE:</strong> can coalesce post-shuffle partitions, switch join strategies, and mitigate skew at runtime, but cannot fix an incorrect grain or severe many-to-many cardinality explosion.</li>
+<li><strong>Skew:</strong> inspect max versus median task input and runtime; use high-cardinality partition keys, identify hot values, split/salt if appropriate, or preaggregate. Salting a temporal join requires replicated dimension handling and careful correctness checks.</li>
+<li><strong>Shuffle:</strong> inspect <code>Exchange</code> nodes, shuffle read/write, spill bytes, remote reads, and wide dependencies in Spark UI. Push selectivity down and remove unnecessary columns before a shuffle.</li>
+<li><strong>OOM / spills:</strong> distinguish executor heap, execution/storage memory, Python/native overhead, executor loss, skewed partitions, and driver collection. Do not blindly enlarge executors; shrink per-task working sets and measure.</li>
+<li><strong>Partitioning:</strong> avoid thousands of low-cardinality partitions, excessive <code>repartition</code>, and day+vendor+network combinations that create tiny files. A low-cardinality <code>event_date</code> partition may help in some layouts; for Unity Catalog managed tables, evaluate <strong>liquid clustering</strong> and automatic optimization instead of maintaining elaborate static partition schemes.</li>
+<li><strong>Delta internals:</strong> writes produce data files and atomic commits in <code>_delta_log</code>; readers access consistent table snapshots; <code>MERGE</code> identifies matching rows and can rewrite affected files or use deletion vectors depending on table/runtime features. <code>OPTIMIZE</code> compacts and clusters but does not change data semantics.</li>
+<li><strong>Concurrency:</strong> understand optimistic concurrency conflict detection and <code>WriteSerializable</code> vs <code>Serializable</code>; isolate concurrent writers by work assignment where appropriate, use bounded retries for conflicts, and avoid simultaneous rewrites of the same hot region.</li>
+<li><strong>Schema evolution:</strong> additive fields may be rescued and promoted via reviewed contracts; changing a numeric field to a string or altering semantics requires migration/versioned parsing, not silent auto-merge.</li>
+</ul>
+<h3 id="python--pyspark-example-checkpointed-landing-to-bronze">Python / PySpark example: checkpointed landing to Bronze</h3>
+<pre><code class="language-python">from pyspark.sql import functions as F
+
+source = (
+    spark.readStream.format(&quot;cloudFiles&quot;)
+    .option(&quot;cloudFiles.format&quot;, &quot;json&quot;)
+    .option(&quot;cloudFiles.schemaLocation&quot;, &quot;s3://ads-prod-checkpoints/schema/viewing&quot;)
+    .option(&quot;cloudFiles.useManagedFileEvents&quot;, &quot;true&quot;)  # requires configured UC external location
+    .option(&quot;rescuedDataColumn&quot;, &quot;_rescued_data&quot;)
+    .load(&quot;s3://ads-prod-landing/vendor=acme/feed=viewership/&quot;)
+)
+
+bronze = (source
+    .withColumn(&quot;vendor_id&quot;, F.lit(&quot;acme&quot;))
+    .withColumn(&quot;source_file&quot;, F.input_file_name())
+    .withColumn(&quot;ingested_at&quot;, F.current_timestamp()))
+
+query = (bronze.writeStream
+    .option(&quot;checkpointLocation&quot;, &quot;s3://ads-prod-checkpoints/streams/viewing_acme_v1&quot;)
+    .trigger(availableNow=True)
+    .toTable(&quot;bronze.viewing_events_raw&quot;))
+query.awaitTermination()
+</code></pre>
+<p>The snippet illustrates discovery and checkpointing, <strong>not</strong> the full contract: the production implementation must map raw input to the declared Bronze schema, attach a validated <code>delivery_id</code>, control parser versions, and quarantine corrupt records. Keep checkpoint paths stable per source/query; use separate checkpoint locations for new or replay pipelines.</p>
+</section><section class="chapter" aria-labelledby="5-dependency-management-and-publication"><h2 id="5-dependency-management-and-publication">5. Dependency management and publication</h2>
+<figure class="lesson-diagram" aria-labelledby="diagram-4"><strong class="diagram-title">5. Dependency management and publication</strong><div class="table-scroll" role="region" aria-label="From, To →, Connection / condition, Line style" tabindex="0"><table><thead><tr><th scope="col">From</th><th scope="col">To →</th><th scope="col">Connection / condition</th><th scope="col">Line style</th></tr></thead><tbody><tr><td>Airflow scheduled run with logical data interval</td><td>Wait for manifest or delivery cutoff</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Wait for manifest or delivery cutoff</td><td>Complete and valid?</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Complete and valid?</td><td>Quarantine / SLA alert / retry policy</td><td>No</td><td>Solid</td></tr><tr><td>Complete and valid?</td><td>Run Databricks Bronze ingestion</td><td>Yes</td><td>Solid</td></tr><tr><td>Run Databricks Bronze ingestion</td><td>Run canonicalize / dedupe / enrich</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Run canonicalize / dedupe / enrich</td><td>Quality and source reconciliation</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Quality and source reconciliation</td><td>Meets quality gates?</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Meets quality gates?</td><td>Quarantine / SLA alert / retry policy</td><td>No</td><td>Solid</td></tr><tr><td>Meets quality gates?</td><td>Build versioned Gold outputs</td><td>Yes</td><td>Solid</td></tr><tr><td>Build versioned Gold outputs</td><td>Publish version marker / update serving contract</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Publish version marker / update serving contract</td><td>Emit success SLO metrics</td><td>Directed connection</td><td>Solid</td></tr></tbody></table></div><figcaption id="diagram-4">5. Dependency management and publication · Native HTML representation of flowchart TD. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><ul>
+<li>Airflow logical date and <code>data_interval_start/end</code> identify the data being processed; avoid <code>datetime.now()</code> for partition selection.</li>
+<li>Set <code>max_active_runs</code>, task concurrency, pools, and Databricks job concurrency to keep backfills from starving daily SLAs.</li>
+<li>A task retry must be idempotent: use deterministic destination keys and <code>MERGE</code>/partition replace with transactional writes.</li>
+<li>For multi-table publication, Delta ACID protects <strong>individual tables</strong>; use an application-visible <code>publication_version</code>/manifest to avoid consumers mixing different Gold versions.</li>
+<li>Separate vendor ingestion from downstream business publication when sources have different delivery SLAs; define explicit required/optional data feeds.</li>
+<li>Schedule recovery by affected partition and dependency graph, not by blindly rerunning all history.</li>
+</ul>
+</section><section class="chapter" aria-labelledby="6-data-quality-privacy-and-slis"><h2 id="6-data-quality-privacy-and-slis">6. Data quality, privacy, and SLIs</h2>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Implementation</th>
+<th>Failure action</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Source completeness</td>
+<td>Compare manifest, files, checksums, source record counts</td>
+<td>Hold publish; alert vendor-specific SLA</td>
+</tr>
+<tr>
+<td>Event duplicates</td>
+<td><code>event_key</code>, <code>event_version</code>, latest accepted record</td>
+<td>Dedup or quarantine ambiguous versions</td>
+</tr>
+<tr>
+<td>Freshness</td>
+<td><code>now - max(event_at)</code>, <code>now - last_successful_delivery</code></td>
+<td>Alert separately for source delay and pipeline delay</td>
+</tr>
+<tr>
+<td>Identity mapping</td>
+<td>Privacy-approved deterministic bridge with validity interval</td>
+<td>Quarantine unmappable IDs; expose coverage rate</td>
+</tr>
+<tr>
+<td>Temporal correctness</td>
+<td>Reject overlapping effective intervals, enforce as-of joins</td>
+<td>Block affected segments or mark provisional</td>
+</tr>
+<tr>
+<td>Reach</td>
+<td>Cross-channel dedup on approved stable identity</td>
+<td>Validate exact-vs-approx strategy and coverage bias</td>
+</tr>
+<tr>
+<td>Late data</td>
+<td>Revision ledger and impacted-date propagation</td>
+<td>Rebuild impacted Gold slices, publish new version</td>
+</tr>
+<tr>
+<td>Query performance</td>
+<td>Scan bytes, shuffle spill, duration, cost/GB</td>
+<td>Tune file layout/joins, control concurrency</td>
+</tr>
+<tr>
+<td>Migration parity</td>
+<td>Row counts plus key-level checks and business aggregates</td>
+<td>Fail cutover, preserve Redshift path</td>
+</tr>
+<tr>
+<td>Serving</td>
+<td>Data-versioned exports; availability and p95 latency</td>
+<td>Keep prior published snapshot</td>
+</tr>
+</tbody></table></div>
+<p>Sensitive household data stays behind least-privilege Unity Catalog grants, scoped AWS IAM roles, encrypted S3, purpose-limited retention, and authorized identity linking. Do not assume a cross-vendor universal ID exists.</p>
+<p><strong>Observability stack:</strong> Grafana (dashboards and alerting), VictoriaLogs (central logs), and Sentry (application/collector failures); publish custom data SLIs rather than only infrastructure metrics. Databricks/Spark job metrics and AWS CloudWatch can feed the observability platform.</p>
+</section><section class="chapter" aria-labelledby="7-stack-placement-and-design-boundaries"><h2 id="7-stack-placement-and-design-boundaries">7. Stack placement and design boundaries</h2>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Technology</th>
+<th>Role in this architecture</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>AWS / S3</td>
+<td>Cloud platform, landing, retained raw, archives, checkpoints</td>
+</tr>
+<tr>
+<td>Spark / PySpark</td>
+<td>Canonicalization, dedup, large joins, batch analytics</td>
+</tr>
+<tr>
+<td>EMR</td>
+<td>Existing Spark workloads or alternative isolated execution (not a required second compute engine)</td>
+</tr>
+<tr>
+<td>Databricks / Delta Lake</td>
+<td>Managed execution, ACID lakehouse tables, SQL serving, quality and lineage tooling</td>
+</tr>
+<tr>
+<td>Amazon Redshift</td>
+<td>Existing warehouse, source of historical data, dual-run comparison during migration</td>
+</tr>
+<tr>
+<td>PostgreSQL / Amazon RDS</td>
+<td>Manifest/control-plane metadata and possibly low-latency API read models</td>
+</tr>
+<tr>
+<td>Apache Airflow</td>
+<td>Cross-system coordination, dependencies, backfills, retries, publication</td>
+</tr>
+<tr>
+<td>Python / REST APIs</td>
+<td>Vendor connectors, forecasting/measurement integration, serving</td>
+</tr>
+<tr>
+<td>Docker / ECS</td>
+<td>Containerized Python collectors and lightweight services, <strong>not</strong> the primary 2B-row transformation engine</td>
+</tr>
+<tr>
+<td>GitHub Actions / Jenkins</td>
+<td>CI lint, tests, packaging, deployment to Databricks/Airflow/ECS</td>
+</tr>
+<tr>
+<td>Grafana / Sentry / VictoriaLogs</td>
+<td>Metrics/alerts, errors, searchable application logs</td>
+</tr>
+</tbody></table></div>
+</section><section class="chapter" aria-labelledby="8-failure-and-recovery-drills"><h2 id="8-failure-and-recovery-drills">8. Failure and recovery drills</h2>
+<ol>
+<li><strong>A vendor delivers only 6 of 8 expected files:</strong> do not mark the batch complete. If there is an arrival cutoff, label outputs provisional or fail publication depending on contract.</li>
+<li><strong>An Auto Loader job fails after a subset of micro-batches:</strong> restart from the existing checkpoint. Ensure all downstream writes are idempotent and source <code>delivery_id</code> is attached.</li>
+<li><strong>The same source event appears three times with conflicting payload:</strong> use vendor-defined versions and tombstones; quarantine ties rather than arbitrarily choosing latest ingest time.</li>
+<li><strong>One segment key causes a 40× Spark skew:</strong> inspect Spark UI stages/tasks, confirm key distribution, reduce join domain/preaggregate, handle heavy hitters, compare plan before/after AQE.</li>
+<li><strong>A 10-day-old vendor correction changes 20M events:</strong> determine impacted dates, rebuild affected Silver/Gold outputs, record revised publication version and lineage.</li>
+<li><strong>Two jobs run <code>MERGE</code> concurrently:</strong> anticipate Delta optimistic concurrency exceptions; retry only when safe, serialize hot updates, prove stable output after retry.</li>
+<li><strong>A Gold query becomes slow after a month:</strong> inspect files, scan selectivity, clustering, SQL warehouse query profile, concurrent queries, missing preaggregation and cardinality.</li>
+<li><strong>Consumers require p95 &lt;100ms:</strong> precompute into an API-serving read model (RDS/cache) rather than promising subsecond uncached multi-terabyte analytical scans.</li>
+</ol>
+</section><section class="chapter" aria-labelledby="9-interviewer-follow-up-questions--defensible-answers"><h2 id="9-interviewer-follow-up-questions--defensible-answers">9. Interviewer follow-up questions / defensible answers</h2>
+<ul>
+<li><strong>Why not Kinesis/Kafka?</strong> Batch vendor files and a two-hour post-delivery SLA do not justify a mandatory streaming backbone. Add streaming only for real event producers and proven latency needs.</li>
+<li><strong>Why both Bronze and raw S3?</strong> Raw S3 preserves legal/source evidence and replay; Bronze represents structured, queryable input and ingestion metadata. You can simplify if storage/retention constraints favor one durable raw representation.</li>
+<li><strong>What is the single most dangerous correctness issue?</strong> Joining historical events to today&#39;s audience identity, incorrectly changing historical targeting metrics.</li>
+<li><strong>Why does Delta <code>MERGE</code> not automatically guarantee end-to-end exactly-once?</strong> A transaction protects one table commit; source semantics, duplicates, business version ordering, and multi-table publication remain application responsibilities.</li>
+<li><strong>How to scale 10×?</strong> Revisit vendor source transfer, file count, checkpoint discovery, Spark parallelism, skew, Delta write amplification, query aggregation design, and dollar cost per TB; benchmark before scaling.</li>
+<li><strong>What about <code>COUNT(DISTINCT household)</code>?</strong> Unique reach cannot be summed across arbitrary time intervals or segments. Retain an identity-level base, compute at required grain, and explicitly decide when approximations are allowed.</li>
+<li><strong>What changes for EMR vs Databricks?</strong> Spark transformations largely transfer; execution/job control, governance, table management, runtime tuning and Delta feature availability differ.</li>
+</ul>
+</section><section class="chapter" aria-labelledby="10-what-to-draw-on-the-whiteboard-3-minutes"><h2 id="10-what-to-draw-on-the-whiteboard-3-minutes">10. What to draw on the whiteboard (3 minutes)</h2>
+<ol>
+<li>Four source groups → S3 landing with manifests → Bronze → Silver (dedup, identity, temporal) → Gold → analytics/API.</li>
+<li>Add Airflow as control plane, not in the data path.</li>
+<li>Add RDS manifest state, quality gates, versioned publishing, privacy boundary and observability.</li>
+<li>Label where 2B/day volume occurs and where data is reduced by aggregation.</li>
+<li>Explain one failure drill, one scaling limit, and one trade-off per layer.</li>
+</ol>
+</section><section class="chapter" aria-labelledby="sources--further-reading"><h2 id="sources--further-reading">Sources / further reading</h2>
+<ul>
+<li><a href="https://spark.apache.org/docs/latest/sql-performance-tuning.html">Spark SQL performance and AQE</a></li>
+<li><a href="https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/auto-loader/file-events-explained">Databricks Auto Loader and file events</a></li>
+<li><a href="https://docs.databricks.com/aws/en/delta/merge">Databricks Delta MERGE</a></li>
+<li><a href="https://docs.databricks.com/aws/en/optimizations/isolation">Delta isolation and write conflicts</a></li>
+<li><a href="https://docs.databricks.com/aws/en/delta/clustering">Databricks liquid clustering</a></li>
+<li><a href="https://airflow.apache.org/docs/apache-airflow/stable/dag-run.html">Airflow DAG run, catchup and backfill</a></li>
+</ul>
+</section><footer class="footer"><a href="README.html">All cases</a><a href="README.html">← Previous</a><a href="02-audience-identity-temporal-modeling.html">Next →</a><a href="#main">Back to top ↑</a></footer></main></div></body></html>

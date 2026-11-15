@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Case 5 — Reliable, extensible multi-provider ingestion framework"><meta name="theme-color" content="#f7f5ef"><title>Case 5 — Reliable, extensible multi-provider ingestion framework</title><script src="assets/theme.js"></script><link rel="stylesheet" href="assets/design-system.css"><link rel="stylesheet" href="assets/collection.css"><script src="assets/design-system.js" defer></script></head><body><a class="skip" href="#main">Skip to article</a><header class="site-header"><a class="brand" href="README.html">simulmedia<span> / </span>cases</a><span class="edition">Data engineering · Interview practice</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Article sections"><ol><li><a href="#1-clarifying-questions-and-business-data-contracts"><span>01</span>1. Clarifying questions and business data contracts</a></li><li><a href="#2-provider-adapters-canonical-pipeline-and-control-plane"><span>02</span>2. Provider adapters, canonical pipeline and control plane</a></li><li><a href="#3-the-delivery-state-machine"><span>03</span>3. The delivery state machine</a></li><li><a href="#4-vendor-data-contract-and-schema-evolution"><span>04</span>4. Vendor data contract and schema evolution</a></li><li><a href="#5-auto-loader-and-checkpoint-semantics"><span>05</span>5. Auto Loader and checkpoint semantics</a></li><li><a href="#6-exactly-once-claims-divide-the-guarantees"><span>06</span>6. Exactly-once claims: divide the guarantees</a></li><li><a href="#7-data-quality-and-vendor-reconciliation"><span>07</span>7. Data quality and vendor reconciliation</a></li><li><a href="#8-orchestration-and-api-collector-recovery"><span>08</span>8. Orchestration and API collector recovery</a></li><li><a href="#9-spark--delta--redshift-performance-and-scale"><span>09</span>9. Spark / Delta / Redshift performance and scale</a></li><li><a href="#10-stack-placement-and-operational-governance"><span>10</span>10. Stack placement and operational governance</a></li><li><a href="#11-failure-scenarios-and-senior-level-expected-answers"><span>11</span>11. Failure scenarios and senior-level expected answers</a></li><li><a href="#sources--further-reading"><span>12</span>Sources / further reading</a></li></ol></nav></aside><main id="main"><header class="hero"><div class="eyebrow">Simulmedia / Interview practice</div><h1>Case 5 — Reliable, extensible multi-provider ingestion framework</h1></header>
+<blockquote>
+<p><strong>Interview prompt:</strong> Build a reusable ingestion platform for 20+ third-party TV, advertising, identity and conversion vendors. Vendors deliver hourly/daily files, REST API pages or database exports; schemas change, files are resent, events arrive late and entire deliveries may be replaced. Guarantee trustworthy completeness and idempotent downstream processing at multi-billion-row scale.</p>
+<p><strong>Status:</strong> Hypothetical system design. This case concentrates on <strong>ingestion correctness</strong>, then shows how it connects to the broader end-to-end data platform.</p>
+</blockquote>
+<p><strong>Navigation:</strong> <a href="README.html">All cases</a> · <a href="01-end-to-end-viewership-platform.html">Case 1: Full platform</a> · <a href="03-redshift-to-databricks-migration.html">Case 3: Migration</a></p>
+<p><span><strong>Ingestion and orchestration architecture</strong> — image unavailable in source bundle: <code>assets/02_ingestion_orchestration.png</code>. See the native architecture figure below.</span></p>
+<p><span title="assets/02_ingestion_orchestration.drawio">Editable Lucidchart-compatible diagram <small>(source file unavailable: assets/02_ingestion_orchestration.drawio)</small></span></p>
+<section class="chapter" aria-labelledby="1-clarifying-questions-and-business-data-contracts"><h2 id="1-clarifying-questions-and-business-data-contracts">1. Clarifying questions and business data contracts</h2>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Questions</th>
+<th>Exercise baseline</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Source transport</td>
+<td>S3 push, HTTP APIs, SFTP, database snapshot?</td>
+<td>S3 file landing primary; Python API pullers on ECS for some vendors</td>
+</tr>
+<tr>
+<td>Source cadence</td>
+<td>Hourly, daily, unpredictable?</td>
+<td>Hourly + daily feeds and partner-specific cutoffs</td>
+</tr>
+<tr>
+<td>Completeness</td>
+<td>Does vendor supply file count, checksum, sequence, delete markers?</td>
+<td>Manifest if available; internal expected-delivery rules otherwise</td>
+</tr>
+<tr>
+<td>IDs / mutations</td>
+<td>Stable record ID? New event versions? Replace full delivery?</td>
+<td>Vendor-scoped event keys; insert/update/delete semantics per feed</td>
+</tr>
+<tr>
+<td>Schema</td>
+<td>Schema versions communicated? New nested fields?</td>
+<td>JSON/Parquet/CSV; additive and incompatible changes possible</td>
+</tr>
+<tr>
+<td>Scale</td>
+<td>How many objects/records per burst?</td>
+<td>Up to 2B events/day platform-wide, 5× burst</td>
+</tr>
+<tr>
+<td>Contractual SLA</td>
+<td>When does freshness measurement begin?</td>
+<td>Delivery completeness and processing delay measured separately</td>
+</tr>
+<tr>
+<td>Replay</td>
+<td>Do sources retain old versions?</td>
+<td>Raw S3 immutable; 90-day online replay minimum</td>
+</tr>
+<tr>
+<td>Quarantine</td>
+<td>Drop bad rows, block batch or salvage valid rows?</td>
+<td>Policy by criticality and error rate; never silently lose records</td>
+</tr>
+<tr>
+<td>Privacy</td>
+<td>Are identifiers restricted, are vendor cross-links allowed?</td>
+<td>Pseudonymous data and purpose-limited access</td>
+</tr>
+</tbody></table></div>
+<p><strong>Key distinction:</strong> exactly-once <strong>file discovery</strong> is not the same as exactly-once <strong>business processing</strong>. You need a contract for file versions, event versions, database writes, side effects, and output publication.</p>
+</section><section class="chapter" aria-labelledby="2-provider-adapters-canonical-pipeline-and-control-plane"><h2 id="2-provider-adapters-canonical-pipeline-and-control-plane">2. Provider adapters, canonical pipeline and control plane</h2>
+<figure class="lesson-diagram" aria-labelledby="diagram-1"><strong class="diagram-title">2. Provider adapters, canonical pipeline and control plane</strong><div class="table-scroll" role="region" aria-label="Boundary / system, Components" tabindex="0"><table><thead><tr><th scope="col">Boundary / system</th><th scope="col">Components</th></tr></thead><tbody><tr><td>Providers</td><td>Partner pushes S3 files; REST API pagination / rate limits; Legacy DB snapshot / Redshift extract</td></tr><tr><td>Ingestion boundary on AWS</td><td>Docker Python collectors on ECS; S3 staging: incomplete; S3 immutable finalized deliveries; RDS PostgreSQL: manifest ledger</td></tr><tr><td>Databricks and Spark</td><td>Auto Loader file events; Bronze Delta: source evidence; Validate schema / quarantine; Silver Delta: canonical records; Gold Delta: ready business datasets</td></tr></tbody></table></div><div class="table-scroll" role="region" aria-label="From, To →, Connection / condition, Line style" tabindex="0"><table><thead><tr><th scope="col">From</th><th scope="col">To →</th><th scope="col">Connection / condition</th><th scope="col">Line style</th></tr></thead><tbody><tr><td>Partner pushes S3 files</td><td>S3 staging: incomplete</td><td>Directed connection</td><td>Solid</td></tr><tr><td>REST API pagination / rate limits</td><td>Docker Python collectors on ECS</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Docker Python collectors on ECS</td><td>S3 staging: incomplete</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Legacy DB snapshot / Redshift extract</td><td>Docker Python collectors on ECS</td><td>Directed connection</td><td>Solid</td></tr><tr><td>S3 staging: incomplete</td><td>Checksum / finalization / manifest</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Checksum / finalization / manifest</td><td>S3 immutable finalized deliveries</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Checksum / finalization / manifest</td><td>RDS PostgreSQL: manifest ledger</td><td>Directed connection</td><td>Solid</td></tr><tr><td>S3 immutable finalized deliveries</td><td>Auto Loader file events</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Auto Loader file events</td><td>Bronze Delta: source evidence</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Bronze Delta: source evidence</td><td>Validate schema / quarantine</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Validate schema / quarantine</td><td>Silver Delta: canonical records</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Silver Delta: canonical records</td><td>Gold Delta: ready business datasets</td><td>Directed connection</td><td>Solid</td></tr><tr><td>RDS PostgreSQL: manifest ledger</td><td>Airflow</td><td>required deliveries and version</td><td>Dashed</td></tr><tr><td>Airflow</td><td>Auto Loader file events</td><td>trigger and retry</td><td>Dashed</td></tr><tr><td>Airflow</td><td>Validate schema / quarantine</td><td>quality + publish gate</td><td>Dashed</td></tr><tr><td>Validate schema / quarantine</td><td>S3 / Delta quarantine</td><td>Directed connection</td><td>Solid</td></tr></tbody></table></div><figcaption id="diagram-1">2. Provider adapters, canonical pipeline and control plane · Native HTML representation of flowchart LR. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><p><strong>Why not Kafka first?</strong> Vendor data arrives mainly as bulk files. A durable immutable S3 landing zone + Auto Loader is simpler and meets batch SLAs. Add Kinesis/MSK only for genuinely continuous record producers or latency requirements that justify streaming transport.</p>
+<p><strong>Why ECS vs Databricks?</strong> API paging, OAuth, rate limits, retry budgets and HTTP error handling are Python I/O-oriented collectors; process billions of rows and large joins with distributed Spark. EMR remains an option for legacy specialty Spark jobs but is not required just to ingest every file.</p>
+</section><section class="chapter" aria-labelledby="3-the-delivery-state-machine"><h2 id="3-the-delivery-state-machine">3. The delivery state machine</h2>
+<figure class="lesson-diagram" aria-labelledby="diagram-2"><strong class="diagram-title">3. The delivery state machine</strong><div class="table-scroll" role="region" aria-label="From state, To state →, Condition" tabindex="0"><table><thead><tr><th scope="col">From state</th><th scope="col">To state →</th><th scope="col">Condition</th></tr></thead><tbody><tr><td>Initial state</td><td>EXPECTED</td><td>Unconditional</td></tr><tr><td>EXPECTED</td><td>RECEIVING</td><td>First file / API batch</td></tr><tr><td>RECEIVING</td><td>FINALIZED</td><td>Manifest + all expected objects</td></tr><tr><td>RECEIVING</td><td>STALE</td><td>Delivery cutoff missed</td></tr><tr><td>STALE</td><td>RECEIVING</td><td>Late files arrive</td></tr><tr><td>FINALIZED</td><td>VERIFIED</td><td>Checksums + schema envelope + counts pass</td></tr><tr><td>FINALIZED</td><td>QUARANTINED</td><td>Missing / inconsistent content</td></tr><tr><td>VERIFIED</td><td>BRONZE_LOADED</td><td>Auto Loader ingestion confirmed</td></tr><tr><td>BRONZE_LOADED</td><td>SILVER_ACCEPTED</td><td>Record checks and corrections applied</td></tr><tr><td>SILVER_ACCEPTED</td><td>PUBLISHED</td><td>Downstream dependency gates pass</td></tr><tr><td>VERIFIED</td><td>SUPERSEDED</td><td>Vendor sends newer full replacement</td></tr><tr><td>SUPERSEDED</td><td>VERIFIED</td><td>Replacement validated as distinct version</td></tr><tr><td>QUARANTINED</td><td>VERIFIED</td><td>Revalidated approved correction</td></tr></tbody></table></div><figcaption id="diagram-2">3. The delivery state machine · Native HTML representation of stateDiagram-v2. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><p>A <strong>delivery</strong> is an immutable version. Rather than mutating <code>PUBLISHED</code> to <code>SUPERSEDED</code> and losing history, maintain per-delivery status and a pointer to the currently accepted version. State transitions must be atomic/concurrency-safe in the ledger. A replacement must be fully accepted before it takes precedence.</p>
+<h3 id="rds-postgresql-delivery-ledger-schema">RDS PostgreSQL delivery ledger schema</h3>
+<pre><code class="language-sql">CREATE TABLE ingestion_delivery (
+  vendor_id            TEXT NOT NULL,
+  feed_id              TEXT NOT NULL,
+  delivery_id          TEXT NOT NULL,
+  version_number       BIGINT NOT NULL,
+  delivery_date        DATE NOT NULL,
+  source_schema_version TEXT,
+  expected_file_count  BIGINT,
+  observed_file_count  BIGINT NOT NULL DEFAULT 0,
+  expected_records     BIGINT,
+  ingested_records     BIGINT,
+  checksum_status      TEXT NOT NULL DEFAULT &#39;PENDING&#39;,
+  status               TEXT NOT NULL,
+  supersedes_delivery_id TEXT,
+  finalized_at         TIMESTAMPTZ,
+  bronze_loaded_at     TIMESTAMPTZ,
+  published_at         TIMESTAMPTZ,
+  PRIMARY KEY (vendor_id, feed_id, delivery_id),
+  UNIQUE (vendor_id, feed_id, delivery_date, version_number)
+);
+
+CREATE TABLE ingestion_file (
+  vendor_id       TEXT NOT NULL,
+  feed_id         TEXT NOT NULL,
+  delivery_id     TEXT NOT NULL,
+  object_uri      TEXT NOT NULL,
+  object_size     BIGINT NOT NULL,
+  object_checksum TEXT NOT NULL,
+  record_count    BIGINT,
+  validated_at    TIMESTAMPTZ,
+  PRIMARY KEY (vendor_id, feed_id, delivery_id, object_uri),
+  FOREIGN KEY (vendor_id, feed_id, delivery_id)
+    REFERENCES ingestion_delivery (vendor_id, feed_id, delivery_id)
+);
+</code></pre>
+<p><strong>Atomicity is across the ledger, not across S3 and PostgreSQL together.</strong> Use a reconciler/outbox-style state machine to recover from crashes between S3 finalization and RDS updates. S3 upload first under immutable unique object keys; publish/finalize a manifest only after verifying all objects. A consumer must not treat an uncommitted staging prefix as final.</p>
+</section><section class="chapter" aria-labelledby="4-vendor-data-contract-and-schema-evolution"><h2 id="4-vendor-data-contract-and-schema-evolution">4. Vendor data contract and schema evolution</h2>
+<p>Example source manifest:</p>
+<pre><code class="language-json">{
+  &quot;vendor_id&quot;: &quot;vendor_a&quot;,
+  &quot;feed_id&quot;: &quot;viewership&quot;,
+  &quot;delivery_id&quot;: &quot;vendor_a-2026-11-14-001&quot;,
+  &quot;delivery_date&quot;: &quot;2026-11-14&quot;,
+  &quot;schema_version&quot;: &quot;2.3&quot;,
+  &quot;version_number&quot;: 1,
+  &quot;expected_file_count&quot;: 3,
+  &quot;expected_records&quot;: 18340000,
+  &quot;files&quot;: [
+    {&quot;key&quot;: &quot;part-0001.parquet&quot;, &quot;bytes&quot;: 147000000, &quot;sha256&quot;: &quot;&lt;digest&gt;&quot;},
+    {&quot;key&quot;: &quot;part-0002.parquet&quot;, &quot;bytes&quot;: 149000000, &quot;sha256&quot;: &quot;&lt;digest&gt;&quot;},
+    {&quot;key&quot;: &quot;part-0003.parquet&quot;, &quot;bytes&quot;: 144000000, &quot;sha256&quot;: &quot;&lt;digest&gt;&quot;}
+  ],
+  &quot;replace_delivery_id&quot;: null
+}
+</code></pre>
+<p><code>&lt;digest&gt;</code> values are placeholders. The example has three files but intentionally does <strong>not</strong> provide actual digests; production signatures/checksums must be verified. The stated record count is a fabricated exercise quantity and should be reconciled to the decoded input before publish.</p>
+<h3 id="canonical-event-schema">Canonical event schema</h3>
+<pre><code class="language-sql">CREATE TABLE IF NOT EXISTS bronze.vendor_viewing (
+  vendor_id              STRING NOT NULL,
+  feed_id                STRING NOT NULL,
+  delivery_id            STRING NOT NULL,
+  source_file            STRING NOT NULL,
+  source_schema_version  STRING,
+  ingested_at            TIMESTAMP NOT NULL,
+  source_event_id        STRING,
+  raw_household_token    STRING,
+  raw_event_at           STRING,
+  raw_duration           STRING,
+  _rescued_data          STRING
+) USING DELTA;
+
+CREATE TABLE IF NOT EXISTS silver.viewing_event (
+  event_key              STRING NOT NULL, -- vendor-scoped source ID
+  vendor_id              STRING NOT NULL,
+  household_token        STRING,
+  event_at               TIMESTAMP NOT NULL,
+  duration_seconds       INT,
+  channel_id             STRING,
+  event_version          BIGINT NOT NULL,
+  is_deleted             BOOLEAN NOT NULL,
+  accepted_delivery_id   STRING NOT NULL,
+  canonical_schema_version STRING NOT NULL
+) USING DELTA;
+</code></pre>
+<p><strong>Schema compatibility policy:</strong></p>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Change</th>
+<th>Example</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Add optional field</td>
+<td>New <code>program_genre</code></td>
+<td>Preserve in Bronze; accept via reviewed canonical schema PR</td>
+</tr>
+<tr>
+<td>Rename column</td>
+<td><code>device_id</code> → <code>tv_token</code></td>
+<td>Version parser adapter; test old/new fixtures</td>
+</tr>
+<tr>
+<td>Change type</td>
+<td><code>duration</code> integer → string</td>
+<td>Parse explicitly with quarantine for invalid values</td>
+</tr>
+<tr>
+<td>Change meaning</td>
+<td>Timestamp UTC → local time without offset</td>
+<td><strong>Breaking semantic change</strong>; separate schema version, pause until contract clarified</td>
+</tr>
+<tr>
+<td>Remove required field</td>
+<td>Missing event ID</td>
+<td>Reject or use explicitly approved composite key with collision tests</td>
+</tr>
+<tr>
+<td>Add nested struct</td>
+<td><code>device</code> object</td>
+<td>Rescue/store raw and promote only after compatibility tests</td>
+</tr>
+<tr>
+<td>Replace snapshot</td>
+<td>Complete day correction</td>
+<td>Diff old and new accepted versions; tombstone missing events if contract says complete replacement</td>
+</tr>
+</tbody></table></div>
+<p>Auto Loader&#39;s rescued data and schema inference are helpful, but do not replace a <strong>canonical data contract</strong>, source parser versions, and deliberate breaking-change management.</p>
+</section><section class="chapter" aria-labelledby="5-auto-loader-and-checkpoint-semantics"><h2 id="5-auto-loader-and-checkpoint-semantics">5. Auto Loader and checkpoint semantics</h2>
+<pre><code class="language-python">from pyspark.sql import functions as F
+
+# Illustrative Auto Loader source. Complete schema mapping and ledger checks
+# must be added to make this production-ready.
+source = (
+    spark.readStream.format(&quot;cloudFiles&quot;)
+    .option(&quot;cloudFiles.format&quot;, &quot;parquet&quot;)
+    .option(&quot;cloudFiles.schemaLocation&quot;, &quot;s3://ads-checkpoints/schema/vendor_a&quot;)
+    .option(&quot;cloudFiles.useManagedFileEvents&quot;, &quot;true&quot;)
+    .option(&quot;rescuedDataColumn&quot;, &quot;_rescued_data&quot;)
+    .load(&quot;s3://ads-landing/vendor=vendor_a/feed=viewership/&quot;)
+)
+
+bronze = (source
+    .withColumn(&quot;vendor_id&quot;, F.lit(&quot;vendor_a&quot;))
+    .withColumn(&quot;source_file&quot;, F.input_file_name())
+    .withColumn(&quot;ingested_at&quot;, F.current_timestamp()))
+
+query = (bronze.writeStream
+    .option(&quot;checkpointLocation&quot;, &quot;s3://ads-checkpoints/streams/vendor_a_viewing&quot;)
+    .trigger(availableNow=True)
+    .toTable(&quot;bronze.vendor_viewing&quot;))
+query.awaitTermination()
+</code></pre>
+<p><strong>Important limitations / guardrails:</strong></p>
+<ul>
+<li>The code is a <strong>skeleton</strong>, not runnable against the declared Bronze table until all required fields (<code>delivery_id</code>, <code>feed_id</code>, parser outputs, etc.) are populated and schema-aligned.</li>
+<li>A managed file-events source requires a properly configured Unity Catalog external location and a compatible runtime.</li>
+<li>Auto Loader remembers file discovery/processing through checkpoint state; <strong>changing the checkpoint path changes processing state</strong>. Protect checkpoint retention and access.</li>
+<li>File discovery order is not guaranteed; never infer event order or vendor sequence from notification arrival.</li>
+<li>For managed file events, Databricks currently recommends invoking a stream at least once every seven days to avoid a full rediscovery scan after cache expiry.</li>
+<li>If upstream overwrites files in place, file version behavior is more complex. Prefer immutable versioned paths; treat corrections as new delivery versions.</li>
+<li><code>availableNow=True</code> is a bounded incremental processing pattern, not a traditional fixed SQL batch read; design Airflow scheduling around the chosen execution mode.</li>
+</ul>
+</section><section class="chapter" aria-labelledby="6-exactly-once-claims-divide-the-guarantees"><h2 id="6-exactly-once-claims-divide-the-guarantees">6. Exactly-once claims: divide the guarantees</h2>
+<figure class="lesson-diagram" aria-labelledby="diagram-3"><strong class="diagram-title">6. Exactly-once claims: divide the guarantees</strong><div class="table-scroll" role="region" aria-label="From, To →, Connection / condition, Line style" tabindex="0"><table><thead><tr><th scope="col">From</th><th scope="col">To →</th><th scope="col">Connection / condition</th><th scope="col">Line style</th></tr></thead><tbody><tr><td>S3 notifications / API pages may be delivered twice</td><td>File identity and checkpoint</td><td>Directed connection</td><td>Solid</td></tr><tr><td>File identity and checkpoint</td><td>Bronze append under stream checkpoint</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Bronze append under stream checkpoint</td><td>Business-key dedup + source revision</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Business-key dedup + source revision</td><td>Silver Delta MERGE</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Silver Delta MERGE</td><td>Versioned Gold publication</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Silver Delta MERGE</td><td>Silver Delta MERGE</td><td>failed publish retry</td><td>Dashed</td></tr><tr><td>Versioned Gold publication</td><td>Consumers pinned to publication_version</td><td>Directed connection</td><td>Solid</td></tr></tbody></table></div><figcaption id="diagram-3">6. Exactly-once claims: divide the guarantees · Native HTML representation of flowchart TB. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Guarantee to articulate</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>S3 arrival</td>
+<td>Durable immutable objects; notifications can be delayed or repeated</td>
+</tr>
+<tr>
+<td>Manifest</td>
+<td>Delivery identity, completeness and checksum-based validation</td>
+</tr>
+<tr>
+<td>Auto Loader</td>
+<td>File-level tracked discovery/processing with stable checkpoint</td>
+</tr>
+<tr>
+<td>Bronze</td>
+<td>Atomic Delta writes for query output; stream checkpoint tracks progress</td>
+</tr>
+<tr>
+<td>Silver</td>
+<td>Idempotent <strong>business state</strong> after duplicate and correction resolution</td>
+</tr>
+<tr>
+<td>Gold</td>
+<td>Table-level atomic writes and an explicit multi-table publication contract</td>
+</tr>
+<tr>
+<td>APIs</td>
+<td>Exactly-once external side effects require idempotency tokens/outbox or downstream support</td>
+</tr>
+</tbody></table></div>
+<p>Do <strong>not</strong> claim that Delta ACID alone guarantees end-to-end exactly-once delivery across S3, Airflow, databases, external vendors and consumers.</p>
+<h3 id="business-dedup-logic">Business dedup logic</h3>
+<ol>
+<li>Generate <code>event_key = hash(vendor_id, source_event_id)</code> only when IDs are stable per documented contract; store original ID for forensic traceability.</li>
+<li>Within each incoming change batch, select one <strong>highest source revision</strong> per key with deterministic tie-breaking.</li>
+<li>Reject conflicting equal versions; do not choose by random Spark row order.</li>
+<li>Merge accepted changes into Silver; represent deletes/retractions as tombstones.</li>
+<li>If an entire daily snapshot is replaced, compare full accepted sets (including deletions) <strong>before</strong> publishing the replacement.</li>
+<li>Record source delivery and transformation code version in lineage.</li>
+</ol>
+<pre><code class="language-sql">WITH ranked AS (
+  SELECT *, ROW_NUMBER() OVER (
+    PARTITION BY event_key
+    ORDER BY event_version DESC, accepted_delivery_id DESC
+  ) AS rn
+  FROM staging.vendor_a_updates
+), dedup AS (
+  SELECT * EXCEPT (rn) FROM ranked WHERE rn = 1
+)
+MERGE INTO silver.viewing_event t
+USING dedup s ON t.event_key = s.event_key
+WHEN MATCHED AND s.event_version &gt; t.event_version
+  THEN UPDATE SET
+    t.event_at = s.event_at,
+    t.duration_seconds = s.duration_seconds,
+    t.is_deleted = s.is_deleted,
+    t.event_version = s.event_version,
+    t.accepted_delivery_id = s.accepted_delivery_id
+WHEN NOT MATCHED THEN INSERT *;
+</code></pre>
+<p>Here <code>INSERT *</code> is concise but only valid if source and target projections are column-compatible. Production should use an <strong>explicit insert column/value list</strong>. Equal-version conflicts and partial snapshot deletes must be separately validated before this operation.</p>
+</section><section class="chapter" aria-labelledby="7-data-quality-and-vendor-reconciliation"><h2 id="7-data-quality-and-vendor-reconciliation">7. Data quality and vendor reconciliation</h2>
+<figure class="lesson-diagram" aria-labelledby="diagram-4"><strong class="diagram-title">7. Data quality and vendor reconciliation</strong><div class="table-scroll" role="region" aria-label="From, To →, Connection / condition, Line style" tabindex="0"><table><thead><tr><th scope="col">From</th><th scope="col">To →</th><th scope="col">Connection / condition</th><th scope="col">Line style</th></tr></thead><tbody><tr><td>Delivered files</td><td>Bronze row count</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Manifest expected counts / hashes</td><td>Reconcile</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Bronze row count</td><td>Reconcile</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Reconcile</td><td>Quality gate</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Quality gate</td><td>Dedup + Silver</td><td>Pass</td><td>Solid</td></tr><tr><td>Quality gate</td><td>Quarantine + alert</td><td>Fail</td><td>Solid</td></tr><tr><td>Dedup + Silver</td><td>Uniqueness / validity / temporal quality</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Uniqueness / validity / temporal quality</td><td>Publish allowed?</td><td>Directed connection</td><td>Solid</td></tr><tr><td>Publish allowed?</td><td>Gold / downstream</td><td>Yes</td><td>Solid</td></tr><tr><td>Publish allowed?</td><td>Quarantine + alert</td><td>No</td><td>Solid</td></tr></tbody></table></div><figcaption id="diagram-4">7. Data quality and vendor reconciliation · Native HTML representation of flowchart LR. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Quality dimension</th>
+<th>Example metric / test</th>
+<th>Severity action</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Availability</td>
+<td>Vendor X delivery complete by 06:00 UTC</td>
+<td>Critical feed: block / alert; optional: provisional mark</td>
+</tr>
+<tr>
+<td>Completeness</td>
+<td><code>received_files == expected_files</code>, SHA256 matches</td>
+<td>Quarantine entire incomplete delivery</td>
+</tr>
+<tr>
+<td>Row parity</td>
+<td><code>decoded_rows == manifest.expected_records</code> when provided</td>
+<td>Block or obtain vendor reconciliation evidence</td>
+</tr>
+<tr>
+<td>Parse validity</td>
+<td><code>invalid_timestamp / total_rows</code></td>
+<td>Quarantine invalid rows and enforce threshold</td>
+</tr>
+<tr>
+<td>Event uniqueness</td>
+<td>Duplicate same-version keys / total rows</td>
+<td>Deduplicate identical; quarantine conflicting</td>
+</tr>
+<tr>
+<td>Event ordering</td>
+<td>Newest source version &gt;= accepted version</td>
+<td>Ignore superseded updates; alert unexpected regression</td>
+</tr>
+<tr>
+<td>Freshness</td>
+<td><code>max(event_at)</code>, <code>received_at</code>, <code>published_at</code> lag</td>
+<td>Separate upstream and processing lag</td>
+</tr>
+<tr>
+<td>Semantic ranges</td>
+<td><code>duration_seconds &gt;= 0</code>, valid channel ID</td>
+<td>Reject/mask according to contract</td>
+</tr>
+<tr>
+<td>Temporal correctness</td>
+<td>Segment mappings have valid effective windows</td>
+<td>Block affected enrichment</td>
+</tr>
+<tr>
+<td>Reach input quality</td>
+<td>Identity match rate per vendor/channel</td>
+<td>Block misleading cross-channel reach, expose coverage</td>
+</tr>
+<tr>
+<td>Migration parity</td>
+<td>Same source-version rows and business totals in Redshift vs Databricks</td>
+<td>Hold cutover</td>
+</tr>
+<tr>
+<td>Serving</td>
+<td>Published version complete for all required feeds</td>
+<td>Keep prior version and alert</td>
+</tr>
+</tbody></table></div>
+<p>Define error budgets <strong>by field and feed</strong>. A 0.1% optional metadata parse error and a 0.1% event-ID error have different business impact.</p>
+<h3 id="vendor-sla-decomposition">Vendor SLA decomposition</h3>
+<p><code>end_to_end_lag = vendor_arrival_lag + pipeline_processing_lag + publication_lag</code></p>
+<p>These terms need a common reference (scheduled period close or contract cutoff) and distinguish <em>when a source event occurred</em> from <em>when the vendor promised delivery</em>. A stale provider must not incorrectly count as healthy just because the pipeline processed the last available file quickly.</p>
+</section><section class="chapter" aria-labelledby="8-orchestration-and-api-collector-recovery"><h2 id="8-orchestration-and-api-collector-recovery">8. Orchestration and API collector recovery</h2>
+<figure class="lesson-diagram" aria-labelledby="diagram-5"><strong class="diagram-title">8. Orchestration and API collector recovery</strong><div class="table-scroll" role="region" aria-label="Step, Sender, Receiver →, Message, Kind" tabindex="0"><table><thead><tr><th scope="col">Step</th><th scope="col">Sender</th><th scope="col">Receiver →</th><th scope="col">Message</th><th scope="col">Kind</th></tr></thead><tbody><tr><td>1</td><td>Airflow</td><td>RDS ledger</td><td>Reserve delivery attempt / idempotency token</td><td>Message</td></tr><tr><td>2</td><td>Airflow</td><td>ECS Python collector</td><td>Start collector (source cursor, delivery ID)</td><td>Message</td></tr><tr><td>3</td><td>ECS Python collector</td><td>ECS Python collector</td><td>Page API + exponential backoff and rate limits</td><td>Message</td></tr><tr><td>4</td><td>ECS Python collector</td><td>S3</td><td>Upload immutable page objects</td><td>Message</td></tr><tr><td>5</td><td>ECS Python collector</td><td>RDS ledger</td><td>Register checksums and page cursors</td><td>Message</td></tr><tr><td>6</td><td>ECS Python collector</td><td>S3</td><td>Write final manifest after full validation</td><td>Message</td></tr><tr><td>7</td><td>ECS Python collector</td><td>RDS ledger</td><td>Mark delivery FINALIZED</td><td>Message</td></tr><tr><td>8</td><td>Airflow</td><td>Databricks</td><td>Auto Loader ingest + schema/record validation</td><td>Message</td></tr><tr><td>9</td><td>Databricks</td><td>RDS ledger</td><td>Mark Bronze/Silver checkpoints and counts</td><td>Message</td></tr><tr><td>10</td><td>Airflow</td><td>RDS ledger</td><td>Check all required source dependencies</td><td>Message</td></tr><tr><td>11</td><td>Airflow</td><td>Databricks</td><td>Refresh affected Gold and publish version</td><td>Message</td></tr></tbody></table></div><figcaption id="diagram-5">8. Orchestration and API collector recovery · Native HTML representation of sequenceDiagram. Arrows indicate direction; row order implies timing only in sequence and timeline figures.</figcaption></figure><h3 id="airflow-design-points">Airflow design points</h3>
+<ul>
+<li>Schedule by explicit data interval; use stable <code>delivery_id</code>, <code>vendor_id</code>, and code version in tasks.</li>
+<li>Bound parallelism with Airflow pools for vendor API quotas, RDS writes, Spark jobs, and backfills.</li>
+<li>API collectors must persist page cursor/checkpoint after durable page object write; use an idempotency key so restart does not lose or double count pages.</li>
+<li>Rate limits: handle <code>429</code>, <code>Retry-After</code>, jittered exponential backoff, total retry budget, token refresh and vendor-specific failure categories.</li>
+<li>Use source readiness sensors with timeouts and deferral where supported; separate SLA deadline from retry policy.</li>
+<li>If one of 20 vendors fails, publish only what the contract allows; distinguish required from optional sources and partial from final releases.</li>
+<li>In Airflow, retrying a task is not a replacement for a two-phase delivery protocol or business deduplication.</li>
+</ul>
+</section><section class="chapter" aria-labelledby="9-spark--delta--redshift-performance-and-scale"><h2 id="9-spark--delta--redshift-performance-and-scale">9. Spark / Delta / Redshift performance and scale</h2>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Bottleneck</th>
+<th>Detection</th>
+<th>Mitigation</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Millions of tiny S3 files</td>
+<td>High object counts, slow discovery, many scan tasks</td>
+<td>Prefer appropriately sized upstream objects; compact Delta output</td>
+</tr>
+<tr>
+<td>Huge file burst</td>
+<td>Late complete deliveries, low effective MB/s</td>
+<td>Scale bounded <code>availableNow</code> ingestion, benchmark decode/output bandwidth</td>
+</tr>
+<tr>
+<td>Expensive CSV/JSON parsing</td>
+<td>CPU-bound stages; malformed records</td>
+<td>Contract Parquet when possible; explicit schemas; partition parse from normalization</td>
+</tr>
+<tr>
+<td>Full Silver <code>MERGE</code> scan</td>
+<td>Target files scanned much larger than changes</td>
+<td>Prune by date/keys, cluster table, adjust incremental design</td>
+</tr>
+<tr>
+<td>Spark skew</td>
+<td>p99 task much longer than median</td>
+<td>Investigate hot keys, AQE skew splitting, per-key special handling</td>
+</tr>
+<tr>
+<td>Memory spills/OOM</td>
+<td>Shuffle spill, executor lost, GC</td>
+<td>Reduce per-task data, avoid oversized broadcast, tune executor/overhead</td>
+</tr>
+<tr>
+<td>Duplicate updates</td>
+<td>MERGE ambiguous multi-match</td>
+<td>Deduplicate source to one latest revision per business key</td>
+</tr>
+<tr>
+<td>Concurrent writers</td>
+<td>Delta conflict exceptions</td>
+<td>Partition workload ownership, bounded retry or serialize hot writes</td>
+</tr>
+<tr>
+<td>Schema drift</td>
+<td>Rescued rows spike after vendor delivery</td>
+<td>Quarantine, review schema evolution, version parser</td>
+</tr>
+<tr>
+<td>Redshift extract overload</td>
+<td>WLM queue delay, disk spilling, source p95 regression</td>
+<td>Schedule and throttle exports, use AUTO WLM and tuned query plans</td>
+</tr>
+</tbody></table></div>
+<p><strong>Delta mechanics required in interview:</strong> <code>_delta_log</code>, snapshot reads, atomic <code>MERGE</code>, optimistic concurrency, isolation, schema evolution, <code>OPTIMIZE</code>, liquid clustering, retention and how <code>VACUUM</code> can affect replay/time travel. Spark mechanics: AQE, physical shuffle/exchange, broadcast/sort-merge join, partition sizing, executor overhead and spill debugging.</p>
+</section><section class="chapter" aria-labelledby="10-stack-placement-and-operational-governance"><h2 id="10-stack-placement-and-operational-governance">10. Stack placement and operational governance</h2>
+<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Placement</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>AWS S3</td>
+<td>Vendor landing, quarantine, raw replay and checkpoints</td>
+</tr>
+<tr>
+<td>Spark, PySpark</td>
+<td>Distributed parse, normalize, dedup, correction replay</td>
+</tr>
+<tr>
+<td>EMR</td>
+<td>Legacy batch Spark workloads / specialist jobs where already present</td>
+</tr>
+<tr>
+<td>Databricks, Delta Lake</td>
+<td>Auto Loader, Bronze/Silver/Gold, ACID and schema management</td>
+</tr>
+<tr>
+<td>Amazon Redshift</td>
+<td>Legacy ingestion or source extracts, parity during migration</td>
+</tr>
+<tr>
+<td>PostgreSQL on RDS</td>
+<td>Delivery manifests, state machine, API cursor and SLO ledger</td>
+</tr>
+<tr>
+<td>Airflow</td>
+<td>Dependencies, vendor cutoffs, scheduling, retries and backfills</td>
+</tr>
+<tr>
+<td>Python / REST</td>
+<td>API pulling, source connectors, serving integration</td>
+</tr>
+<tr>
+<td>Docker / ECS</td>
+<td>Isolated connector workers, lightweight endpoints</td>
+</tr>
+<tr>
+<td>GitHub Actions / Jenkins</td>
+<td>Source adapter packaging, schema fixture tests, release pipelines</td>
+</tr>
+<tr>
+<td>Grafana, Sentry, VictoriaLogs</td>
+<td>Freshness/quality dashboard, collector exceptions, structured logs</td>
+</tr>
+</tbody></table></div>
+<p><strong>CI/CD tests:</strong> vendor contract fixtures for v1/v2, schema drift tests, duplicate files, deleted records, replacement snapshots, out-of-order changes, restart from checkpoint, 10× file burst and controlled privacy test fixtures. Pin dependency/runtime versions. Deploy Airflow and Databricks changes as a coordinated versioned release.</p>
+</section><section class="chapter" aria-labelledby="11-failure-scenarios-and-senior-level-expected-answers"><h2 id="11-failure-scenarios-and-senior-level-expected-answers">11. Failure scenarios and senior-level expected answers</h2>
+<ol>
+<li><strong>Vendor sends 4 of 5 files, then goes silent:</strong> hold completeness state; alert independently from processing. Don&#39;t accept a misleading &#39;job succeeded&#39; metric.</li>
+<li><strong>An API cursor expires mid-collection:</strong> restart from last durable page/contractual replay checkpoint; use overlap + business keys and avoid lost pages.</li>
+<li><strong>New vendor schema adds a field:</strong> rescued data should prevent silent loss; schema owner approves additive promotion; canonical consumer model changes separately.</li>
+<li><strong>A field silently changes meaning:</strong> quarantine and version parser; physical schema equality is insufficient.</li>
+<li><strong>Same delivery resent under a different filename:</strong> file-level checkpoint alone can&#39;t identify business duplicate; use delivery identity/checksum and event-level dedup.</li>
+<li><strong>Same event ID updated to version 2 after publication:</strong> apply deterministic correction, propagate affected historical windows and republish a new version.</li>
+<li><strong>A whole snapshot is replaced but missing 20% of prior IDs:</strong> distinguish legitimate deletions from incomplete replacement; accept deletes only after validated full-snapshot contract.</li>
+<li><strong>Auto Loader checkpoint accidentally deleted:</strong> restore from backup or reinitialize into isolated replay target, reconcile source/delivery ledger, dedup Silver and avoid double-publishing.</li>
+<li><strong>Two ingestion DAG runs for the same vendor/day overlap:</strong> lock/idempotency token and unique delivery ledger constraints; choose one accepted version; test crash-recovery race.</li>
+<li><strong>Ingestion finish time triples:</strong> distinguish source late arrival, S3 discovery, parsing, Spark shuffle, Delta <code>MERGE</code> amplification, and concurrency saturation.</li>
+<li><strong>Identity vendor stops permitting cross-provider linkage:</strong> stop prohibited joins, update access and derived data lifecycle, invalidate affected reach methods and republish appropriately.</li>
+<li><strong>RDS ledger is unavailable while S3 upload succeeded:</strong> recover via immutable manifest/outbox reconciliation; never delete already durable objects blindly.</li>
+</ol>
+<h3 id="interview-scoring-criteria">Interview scoring criteria</h3>
+<ul>
+<li>Can define exact source contract and business identity/version semantics (20%).</li>
+<li>Can design atomic-enough delivery finalization and restartability (20%).</li>
+<li>Can explain Spark/Delta scalability and data correctness (25%).</li>
+<li>Can handle out-of-order changes, schema drift and backfills (20%).</li>
+<li>Can justify cost, security, SLAs and observability (15%).</li>
+</ul>
+<p><strong>Whiteboard close:</strong> “The core engineering job is not discovering an S3 file; it is turning unreliable external deliveries into an auditable, versioned, reproducible business state without losing or double counting data.”</p>
+</section><section class="chapter" aria-labelledby="sources--further-reading"><h2 id="sources--further-reading">Sources / further reading</h2>
+<ul>
+<li><a href="https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/auto-loader">Databricks Auto Loader overview</a></li>
+<li><a href="https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/auto-loader/file-events-explained">Auto Loader managed file events</a></li>
+<li><a href="https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/auto-loader/faq">Auto Loader FAQ and overwrite caveats</a></li>
+<li><a href="https://docs.databricks.com/aws/en/delta/merge">Databricks MERGE semantics</a></li>
+<li><a href="https://airflow.apache.org/docs/apache-airflow/stable/best-practices.html">Airflow best practices</a></li>
+<li><a href="https://docs.aws.amazon.com/redshift/latest/dg/cm-c-implementing-workload-management.html">Redshift workload management</a></li>
+</ul>
+</section><footer class="footer"><a href="README.html">All cases</a><a href="04-campaign-measurement-attribution.html">← Previous</a><a href="#main">Back to top ↑</a></footer></main></div></body></html>
