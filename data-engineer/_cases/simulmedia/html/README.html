@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Senior Data Engineer — AWS + Databricks system design interview pack"><meta name="theme-color" content="#f7f5ef"><title>Senior Data Engineer — AWS + Databricks system design interview pack</title><script src="assets/theme.js"></script><link rel="stylesheet" href="assets/design-system.css"><link rel="stylesheet" href="assets/collection.css"><script src="assets/design-system.js" defer></script></head><body><a class="skip" href="#main">Skip to article</a><header class="site-header"><a class="brand" href="README.html">simulmedia<span> / </span>cases</a><span class="edition">Data engineering · Interview practice</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Article sections"><ol><li><a href="#case-index"><span>01</span>Case index</a></li><li><a href="#1-required-senior-level-coverage--all-seven-priority-areas"><span>02</span>1. Required senior-level coverage — all seven priority areas</a></li><li><a href="#2-nine-businessengineering-challenges--explicit-solution-map"><span>03</span>2. Nine business/engineering challenges — explicit solution map</a></li><li><a href="#3-all-technologies-what-they-should-do-and-should-not-do"><span>04</span>3. All technologies: what they should do (and should <em>not</em> do)</a></li><li><a href="#4-common-90-minute-interview-structure"><span>05</span>4. Common 90-minute interview structure</a></li><li><a href="#5-how-to-study-this-package"><span>06</span>5. How to study this package</a></li><li><a href="#6-reference-documentation"><span>07</span>6. Reference documentation</a></li></ol></nav></aside><main id="main"><header class="hero"><div class="eyebrow">Simulmedia / Interview practice</div><h1>Senior Data Engineer — AWS + Databricks system design interview pack</h1></header>
-<p><strong>Domain:</strong> Advertising analytics (Simulmedia-style TV viewership, audience history, campaign measurement)<br><strong>Target:</strong> Senior Data Engineer / technical architecture discussion<br><strong>Stack:</strong> AWS, S3, Spark/PySpark, EMR, Databricks, Delta Lake, Redshift, RDS/PostgreSQL, Airflow, Python/REST, Docker/ECS, GitHub Actions/Jenkins, Grafana/Sentry/VictoriaLogs<br><strong>Format:</strong> Five <strong>standalone</strong> Markdown case studies. Each includes requirements, a PNG architecture preview, an editable Draw.io diagram importable into Lucidchart, additional inline Mermaid diagrams, SQL schemas, processing and optimization, failures, operational controls, interview drills, and official documentation links.</p>
+<p><strong>Domain:</strong> Advertising analytics (Simulmedia-style TV viewership, audience history, campaign measurement)<br><strong>Target:</strong> Senior Data Engineer / technical architecture discussion<br><strong>Stack:</strong> AWS, S3, Spark/PySpark, EMR, Databricks, Delta Lake, Redshift, RDS/PostgreSQL, Airflow, Python/REST, Docker/ECS, GitHub Actions/Jenkins, Grafana/Sentry/VictoriaLogs<br><strong>Format:</strong> Five <strong>standalone</strong> Markdown case studies. Each includes requirements, native HTML/SVG architecture and supporting diagrams, SQL schemas, processing and optimization, failures, operational controls, interview drills, and official documentation links.</p>
 <blockquote>
 <p><strong>Important:</strong> These are hypothetical interview designs, not an internal Simulmedia architecture description. The volume of 2 billion events/day, 100 TB migration, deadlines and example data are practice assumptions. Verify product availability and syntax against your actual AWS, Databricks Runtime, Airflow and Redshift versions.</p>
 </blockquote>
@@ -45,42 +45,36 @@
 <td><a href="05-multi-provider-ingestion-framework.html">05-multi-provider-ingestion-framework.md</a></td>
 </tr>
 </tbody></table></div>
-<h3 id="architecture-previews-and-lucidchart-editables">Architecture previews and Lucidchart editables</h3>
+<h3 id="architecture-previews">Architecture previews</h3>
 <div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
 <thead>
 <tr>
 <th>Diagram</th>
 <th>Preview</th>
-<th>Editable source</th>
 </tr>
 </thead>
 <tbody><tr>
 <td>End-to-end lakehouse</td>
 <td><a href="01-end-to-end-viewership-platform.html#architecture-01_platform_overview">HTML / SVG</a></td>
-<td><a href="assets/01_platform_overview.drawio">Draw.io</a></td>
 </tr>
 <tr>
 <td>Ingestion and orchestration</td>
 <td><a href="05-multi-provider-ingestion-framework.html#architecture-02_ingestion_orchestration">HTML / SVG</a></td>
-<td><a href="assets/02_ingestion_orchestration.drawio">Draw.io</a></td>
 </tr>
 <tr>
 <td>Audience and temporal enrichment</td>
 <td><a href="02-audience-identity-temporal-modeling.html#architecture-03_audience_temporal_modeling">HTML / SVG</a></td>
-<td><a href="assets/03_audience_temporal_modeling.drawio">Draw.io</a></td>
 </tr>
 <tr>
 <td>Campaign measurement</td>
 <td><a href="04-campaign-measurement-attribution.html#architecture-04_campaign_measurement">HTML / SVG</a></td>
-<td><a href="assets/04_campaign_measurement.drawio">Draw.io</a></td>
 </tr>
 <tr>
 <td>Warehouse migration</td>
 <td><a href="03-redshift-to-databricks-migration.html#architecture-05_redshift_migration">HTML / SVG</a></td>
-<td><a href="assets/05_redshift_migration.drawio">Draw.io</a></td>
 </tr>
 </tbody></table></div>
-<p>A <a href="assets/Simulmedia_AWS_Databricks_Architecture.drawio">multi-page editable Draw.io collection</a> is also included. Import individual <code>.drawio</code> files into Lucidchart for predictable page handling. Architecture previews are editable inline SVG figures with selectable labels and directed connections. Additional Mermaid definitions are represented by native HTML figures; no diagram runtime is required.</p>
+<p>Architecture previews are editable inline SVG figures with selectable labels and directed connections. Additional Mermaid definitions are represented by native HTML figures; no diagram runtime is required.</p>
 </section><section class="chapter" aria-labelledby="1-required-senior-level-coverage--all-seven-priority-areas"><h2 id="1-required-senior-level-coverage--all-seven-priority-areas">1. Required senior-level coverage — all seven priority areas</h2>
 <p>The seven priority areas are all examined in multiple cases, not merely named.</p>
 <div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
@@ -349,7 +343,7 @@
 <p>Each case contains:</p>
 <ul>
 <li>Interview requirements and <strong>assumption table</strong>.</li>
-<li>Native HTML/SVG architecture diagram and its editable <code>.drawio</code> source.</li>
+<li>Native HTML/SVG architecture diagram.</li>
 <li>Additional Mermaid flowcharts / ER or sequence/state diagrams in Markdown.</li>
 <li>DDL/SQL or PySpark examples labeled as illustrative when external environment requirements are missing.</li>
 <li>Spark/Delta/Redshift performance and failure discussion.</li>
@@ -369,6 +363,5 @@
 <li><a href="https://docs.aws.amazon.com/redshift/latest/dg/c_choosing_dist_sort.html">Amazon Redshift distribution styles</a></li>
 <li><a href="https://docs.aws.amazon.com/redshift/latest/dg/cm-c-implementing-workload-management.html">Amazon Redshift WLM</a></li>
 <li><a href="https://airflow.apache.org/docs/apache-airflow/stable/dag-run.html">Apache Airflow DAG runs and backfills</a></li>
-<li><a href="https://help.lucid.co/hc/en-us/articles/16389149809428-Import-files-into-Lucidchart">Lucidchart import</a></li>
 </ul>
 </section><footer class="footer"><a href="README.html">All cases</a><a href="01-end-to-end-viewership-platform.html">Next →</a><a href="#main">Back to top ↑</a></footer></main></div></body></html>
