@@ -1,0 +1,123 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<mxfile host="app.diagrams.net" modified="2026-11-11T00:00:00.000Z" agent="ChatGPT" version="25.1.0" type="device">
+  <diagram id="diagram-1" name="01 - Audience identity and temporal enrichment">
+    <mxGraphModel dx="1700" dy="1010" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1700" pageHeight="1010" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="header" value="03 | Audience identity and temporal enrichment" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontColor=#172B4D;fontStyle=1;fontSize=29;fontFamily=Arial;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="45" y="28" width="1550" height="52" as="geometry"/>
+        </mxCell>
+        <mxCell id="sub" value="Point-in-time correctness: use the audience state effective when the viewing event occurred" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontColor=#536579;fontSize=15;fontFamily=Arial;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="45" y="84" width="1550" height="32" as="geometry"/>
+        </mxCell>
+        <mxCell id="lane0" value="&lt;b&gt;SILVER INPUT DATA&lt;/b&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#DAE4EE;strokeWidth=1;dashed=0;align=left;verticalAlign=top;spacingLeft=18;spacingTop=16;fontColor=#334D66;fontSize=16;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="40" y="150" width="385" height="770" as="geometry"/>
+        </mxCell>
+        <mxCell id="lane1" value="&lt;b&gt;HISTORICAL MODELING&lt;/b&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FCFCFF;strokeColor=#DAE4EE;strokeWidth=1;dashed=0;align=left;verticalAlign=top;spacingLeft=18;spacingTop=16;fontColor=#334D66;fontSize=16;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="445" y="150" width="410" height="770" as="geometry"/>
+        </mxCell>
+        <mxCell id="lane2" value="&lt;b&gt;JOIN + CORRECTNESS&lt;/b&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FFFDF9;strokeColor=#DAE4EE;strokeWidth=1;dashed=0;align=left;verticalAlign=top;spacingLeft=18;spacingTop=16;fontColor=#334D66;fontSize=16;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="875" y="150" width="360" height="770" as="geometry"/>
+        </mxCell>
+        <mxCell id="lane3" value="&lt;b&gt;CURATED OUTPUTS&lt;/b&gt;" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#FAFFFD;strokeColor=#DAE4EE;strokeWidth=1;dashed=0;align=left;verticalAlign=top;spacingLeft=18;spacingTop=16;fontColor=#334D66;fontSize=16;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="1255" y="150" width="405" height="770" as="geometry"/>
+        </mxCell>
+        <mxCell id="e0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#65819B;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="events" target="eventclean">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#65819B;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="snapshots" target="scd">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#65819B;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="idmap" target="mapping">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#65819B;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="eventclean" target="asof">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="870" y="290"/>
+              <mxPoint x="870" y="413"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#65819B;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="scd" target="asof">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="870" y="522"/>
+              <mxPoint x="870" y="435"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#8F64BC;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="mapping" target="asof">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="858" y="767"/>
+              <mxPoint x="858" y="455"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#15916C;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="asof" target="enriched">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1244" y="414"/>
+              <mxPoint x="1244" y="306"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#15916C;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="enriched" target="features">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#C87935;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="recon" target="version">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#C87935;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;dashed=1;dashPattern=8 5;" edge="1" parent="1" source="scd" target="recon">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="660" y="644"/>
+              <mxPoint x="891" y="644"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#15916C;strokeWidth=2;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;dashed=1;dashPattern=8 5;" edge="1" parent="1" source="version" target="features">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="events" value="&lt;div style=&quot;font-size:17px;line-height:1.23;color:#172B4D&quot;&gt;&lt;b&gt;Viewership events&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:13px;color:#50657A;line-height:1.45;margin-top:7px&quot;&gt;household_source_id, event_time&lt;br&gt;network_id, viewing_duration&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#EAF2FA;strokeColor=#397DAE;strokeWidth=1.7;shadow=0;align=left;verticalAlign=middle;spacingLeft=18;spacingRight=16;spacingTop=8;spacingBottom=7;fontColor=#172B4D;fontSize=16;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="65" y="224" width="336" height="131" as="geometry"/>
+        </mxCell>
+        <mxCell id="snapshots" value="&lt;div style=&quot;font-size:17px;line-height:1.23;color:#172B4D&quot;&gt;&lt;b&gt;Audience snapshots / CDC&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:13px;color:#50657A;line-height:1.45;margin-top:7px&quot;&gt;household_source_id, segment&lt;br&gt;effective_date, vendor_version&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#64748B;strokeWidth=1.7;shadow=0;align=left;verticalAlign=middle;spacingLeft=18;spacingRight=16;spacingTop=8;spacingBottom=7;fontColor=#172B4D;fontSize=16;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="65" y="457" width="336" height="131" as="geometry"/>
+        </mxCell>
+        <mxCell id="idmap" value="&lt;div style=&quot;font-size:17px;line-height:1.23;color:#172B4D&quot;&gt;&lt;b&gt;Pseudonymous identity map&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:13px;color:#50657A;line-height:1.45;margin-top:7px&quot;&gt;vendor IDs ↔ canonical household IDs&lt;br&gt;Effective-dated + privacy controlled&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#F2EDFA;strokeColor=#8F64BC;strokeWidth=1.7;shadow=0;align=left;verticalAlign=middle;spacingLeft=18;spacingRight=16;spacingTop=8;spacingBottom=7;fontColor=#172B4D;fontSize=16;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="65" y="700" width="336" height="131" as="geometry"/>
+        </mxCell>
+        <mxCell id="eventclean" value="&lt;div style=&quot;font-size:17px;line-height:1.23;color:#172B4D&quot;&gt;&lt;b&gt;Canonicalized event fact&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:13px;color:#50657A;line-height:1.45;margin-top:7px&quot;&gt;Normalize timestamps + ID scheme&lt;br&gt;Deduplication and event time&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#EAF2FA;strokeColor=#397DAE;strokeWidth=1.7;shadow=0;align=left;verticalAlign=middle;spacingLeft=18;spacingRight=16;spacingTop=8;spacingBottom=7;fontColor=#172B4D;fontSize=16;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="472" y="224" width="354" height="131" as="geometry"/>
+        </mxCell>
+        <mxCell id="scd" value="&lt;div style=&quot;font-size:17px;line-height:1.23;color:#172B4D&quot;&gt;&lt;b&gt;Audience SCD Type 2&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:13px;color:#50657A;line-height:1.45;margin-top:7px&quot;&gt;household_id / segment&lt;br&gt;valid_from / valid_to&lt;br&gt;Reject overlapping intervals&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#F2EDFA;strokeColor=#8F64BC;strokeWidth=1.7;shadow=0;align=left;verticalAlign=middle;spacingLeft=18;spacingRight=16;spacingTop=8;spacingBottom=7;fontColor=#172B4D;fontSize=16;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="472" y="457" width="354" height="131" as="geometry"/>
+        </mxCell>
+        <mxCell id="mapping" value="&lt;div style=&quot;font-size:17px;line-height:1.23;color:#172B4D&quot;&gt;&lt;b&gt;Effective-dated ID resolution&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:13px;color:#50657A;line-height:1.45;margin-top:7px&quot;&gt;Identity mapping as of event_time&lt;br&gt;No unauthorized joins&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#EFF3FF;strokeColor=#5978BA;strokeWidth=1.7;shadow=0;align=left;verticalAlign=middle;spacingLeft=18;spacingRight=16;spacingTop=8;spacingBottom=7;fontColor=#172B4D;fontSize=16;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="472" y="700" width="354" height="131" as="geometry"/>
+        </mxCell>
+        <mxCell id="asof" value="&lt;div style=&quot;font-size:17px;line-height:1.23;color:#172B4D&quot;&gt;&lt;b&gt;Point-in-time enrichment&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:13px;color:#50657A;line-height:1.45;margin-top:7px&quot;&gt;Join on household + event_time&lt;br&gt;valid_from ≤ t &amp;lt; valid_to&lt;br&gt;Explicit missing-match policy&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#EFF3FF;strokeColor=#5978BA;strokeWidth=1.7;shadow=0;align=left;verticalAlign=middle;spacingLeft=18;spacingRight=16;spacingTop=8;spacingBottom=7;fontColor=#172B4D;fontSize=16;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="902" y="322" width="306" height="183" as="geometry"/>
+        </mxCell>
+        <mxCell id="recon" value="&lt;div style=&quot;font-size:17px;line-height:1.23;color:#172B4D&quot;&gt;&lt;b&gt;History correction engine&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:13px;color:#50657A;line-height:1.45;margin-top:7px&quot;&gt;Detect retroactive changes&lt;br&gt;Reprocess impacted event windows&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#FFF2E5;strokeColor=#C87935;strokeWidth=1.7;shadow=0;align=left;verticalAlign=middle;spacingLeft=18;spacingRight=16;spacingTop=8;spacingBottom=7;fontColor=#172B4D;fontSize=16;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="902" y="670" width="306" height="137" as="geometry"/>
+        </mxCell>
+        <mxCell id="enriched" value="&lt;div style=&quot;font-size:17px;line-height:1.23;color:#172B4D&quot;&gt;&lt;b&gt;Enriched viewership fact&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:13px;color:#50657A;line-height:1.45;margin-top:7px&quot;&gt;Canonical household + viewer segments&lt;br&gt;Versioned output and quality checks&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#E6F7F0;strokeColor=#229A72;strokeWidth=1.7;shadow=0;align=left;verticalAlign=middle;spacingLeft=18;spacingRight=16;spacingTop=8;spacingBottom=7;fontColor=#172B4D;fontSize=16;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="1282" y="238" width="350" height="136" as="geometry"/>
+        </mxCell>
+        <mxCell id="features" value="&lt;div style=&quot;font-size:17px;line-height:1.23;color:#172B4D&quot;&gt;&lt;b&gt;Audience forecasting features&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:13px;color:#50657A;line-height:1.45;margin-top:7px&quot;&gt;Network / daypart / segment&lt;br&gt;Daily or weekly aggregates&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#E6F7F0;strokeColor=#229A72;strokeWidth=1.7;shadow=0;align=left;verticalAlign=middle;spacingLeft=18;spacingRight=16;spacingTop=8;spacingBottom=7;fontColor=#172B4D;fontSize=16;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="1282" y="459" width="350" height="136" as="geometry"/>
+        </mxCell>
+        <mxCell id="version" value="&lt;div style=&quot;font-size:17px;line-height:1.23;color:#172B4D&quot;&gt;&lt;b&gt;Reproducible metrics&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;font-size:13px;color:#50657A;line-height:1.45;margin-top:7px&quot;&gt;Publication version, source versions&lt;br&gt;Rebuild affected downstream marts&lt;/div&gt;" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#B6C5D4;strokeWidth=1.7;shadow=0;align=left;verticalAlign=middle;spacingLeft=18;spacingRight=16;spacingTop=8;spacingBottom=7;fontColor=#172B4D;fontSize=16;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="1282" y="684" width="350" height="133" as="geometry"/>
+        </mxCell>
+        <mxCell id="footer" value="SCD2: business effective time   ·   BITEMPORAL: add knowledge time if historical report replay is required   ·   PII: governed linkage" style="rounded=0;html=1;fillColor=none;strokeColor=none;fontColor=#65788C;fontSize=13;fontFamily=Arial;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="45" y="954" width="1600" height="33" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
