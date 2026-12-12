@@ -1,9 +1,293 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Load Balancing — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>Load Balancing — SRE Expert Checklist</title><script src="../assets/theme.js"></script><link rel="stylesheet" href="../assets/design-system.css"><script src="../assets/design-system.js" defer></script><link rel="stylesheet" href="../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-fundamentals--architecture"><span>02</span>1. Fundamentals &amp; Architecture</a></li><li><a href="#2-load-balancing-algorithms"><span>03</span>2. Load Balancing Algorithms</a></li><li><a href="#3-network--protocol-internals"><span>04</span>3. Network &amp; Protocol Internals</a></li><li><a href="#4-health-checks--traffic-routing"><span>05</span>4. Health Checks &amp; Traffic Routing</a></li><li><a href="#5-high-availability--fault-tolerance"><span>06</span>5. High Availability &amp; Fault Tolerance</a></li><li><a href="#6-performance--capacity-planning"><span>07</span>6. Performance &amp; Capacity Planning</a></li><li><a href="#7-load-balancer-technologies"><span>08</span>7. Load Balancer Technologies</a></li><li><a href="#8-kubernetes--cloud-native-load-balancing"><span>09</span>8. Kubernetes &amp; Cloud-Native Load Balancing</a></li><li><a href="#9-security"><span>10</span>9. Security</a></li><li><a href="#10-observability--troubleshooting"><span>11</span>10. Observability &amp; Troubleshooting</a></li><li><a href="#11-expert-interview-scenarios"><span>12</span>11. Expert Interview Scenarios</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="load-balancing--sre-expert-checklist">Load Balancing — SRE Expert Checklist</h1></header><p>A service can have healthy replicas and still fail because traffic reaches them unevenly, connections outlive their destinations, or retries consume the remaining capacity. Load balancing determines where work goes, but reliability depends on the entire path: discovery, routing, admission, transport, application behavior, and recovery.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Load Balancing — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>Load Balancing — SRE Expert Checklist</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+.calc-fields,.calc-results {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.75rem 1rem;text-align:left}
+.calc-fields label {display:grid;align-content:end;gap:.25rem;font-size:.88rem}
+.calc-fields input {min-width:0;width:100%;padding:.45rem .55rem;border:1px solid var(--muted);border-radius:var(--radius-sm);color:var(--ink);background:var(--paper)}
+.calc button {margin-top:1rem}.calc-results dt {font-size:.85rem;color:var(--muted)}.calc-results dd {margin:.25rem 0;font-weight:650;font-variant-numeric:tabular-nums}.calc [data-calc-error] {color:var(--orange);font-weight:650}.calc [data-calc-error]:empty {display:none}
+@media print {.calc button {display:none!important}.calc-results>div {break-inside:avoid}}
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-fundamentals--architecture"><span>02</span>Fundamentals &amp; Architecture</a></li><li><a href="#2-load-balancing-algorithms"><span>03</span>Load Balancing Algorithms</a></li><li><a href="#3-network--protocol-internals"><span>04</span>Network &amp; Protocol Internals</a></li><li><a href="#4-health-checks--traffic-routing"><span>05</span>Health Checks &amp; Traffic Routing</a></li><li><a href="#5-high-availability--fault-tolerance"><span>06</span>High Availability &amp; Fault Tolerance</a></li><li><a href="#6-performance--capacity-planning"><span>07</span>Performance &amp; Capacity Planning</a></li><li><a href="#7-load-balancer-technologies"><span>08</span>Load Balancer Technologies</a></li><li><a href="#8-kubernetes--cloud-native-load-balancing"><span>09</span>Kubernetes &amp; Cloud-Native Load Balancing</a></li><li><a href="#9-security"><span>10</span>Security</a></li><li><a href="#10-observability--troubleshooting"><span>11</span>Observability &amp; Troubleshooting</a></li><li><a href="#11-expert-interview-scenarios"><span>12</span>Expert Interview Scenarios</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="load-balancing--sre-expert-checklist">Load Balancing — SRE Expert Checklist</h1></header><p>A service can have healthy replicas and still fail because traffic reaches them unevenly, connections outlive their destinations, or retries consume the remaining capacity. Load balancing determines where work goes, but reliability depends on the entire path: discovery, routing, admission, transport, application behavior, and recovery.</p>
 <p>This guide follows the supplied checklist. It assumes basic networking and Linux knowledge and emphasizes mechanisms, operational trade-offs, and interview reasoning. Product capabilities vary by version, edition, cloud SKU, and configuration; verify those details for the system you operate. Numerical examples are hypothetical, not sizing recommendations.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-9">
 <li><a href="#1-fundamentals--architecture">Fundamentals &amp; Architecture</a></li>
 <li><a href="#2-load-balancing-algorithms">Load Balancing Algorithms</a></li>
 <li><a href="#3-network--protocol-internals">Network &amp; Protocol Internals</a></li>
@@ -16,41 +300,41 @@
 <li><a href="#10-observability--troubleshooting">Observability &amp; Troubleshooting</a></li>
 <li><a href="#11-expert-interview-scenarios">Expert Interview Scenarios</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-fundamentals--architecture"><h2 id="1-fundamentals--architecture">1. Fundamentals &amp; Architecture</h2><h3 id="distribution-availability-and-scalability">Distribution, availability, and scalability</h3>
+</section><section aria-labelledby="1-fundamentals--architecture" class="chapter"><h2 id="1-fundamentals--architecture">Fundamentals &amp; Architecture</h2><h3 id="distribution-availability-and-scalability">Distribution, availability, and scalability</h3>
 <p>A load balancer selects an eligible destination for incoming work. Distribution can improve utilization and horizontal scalability; health filtering and redundancy can improve availability. Neither creates backend capacity nor makes application state resilient. A balancer that sends requests fairly to an overloaded database-backed fleet still produces an outage.</p>
 <p>Selection usually happens in stages: match a listener and route, choose a pool or locality, filter eligible endpoints, apply affinity or a balancing algorithm, then acquire a connection and dispatch. When investigating imbalance, inspect every stage. An algorithm cannot select endpoints excluded by topology, readiness, or a stale discovery snapshot.</p>
 <h3 id="layer-4-versus-layer-7">Layer 4 versus Layer 7</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Layer 4 versus Layer 7 — Dimension / L4: TCP/UDP / L7: HTTP/HTTPS" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Layer 4 versus Layer 7 — Dimension / L4: TCP/UDP / L7: HTTP/HTTPS</caption>
 <thead>
 <tr>
-<th>Dimension</th>
-<th>L4: TCP/UDP</th>
-<th>L7: HTTP/HTTPS</th>
+<th scope="col">Dimension</th>
+<th scope="col">L4: TCP/UDP</th>
+<th scope="col">L7: HTTP/HTTPS</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Selection input</td>
+<th scope="row">Selection input</th>
 <td>Addresses, ports, flow metadata</td>
 <td>Host, path, headers, cookies, request metadata</td>
 </tr>
 <tr>
-<td>Typical decision unit</td>
+<th scope="row">Typical decision unit</th>
 <td>TCP connection or UDP flow</td>
 <td>HTTP request or RPC, subject to implementation</td>
 </tr>
 <tr>
-<td>Encryption</td>
+<th scope="row">Encryption</th>
 <td>Can carry encrypted payloads without terminating TLS</td>
 <td>Usually terminates TLS to inspect HTTP</td>
 </tr>
 <tr>
-<td>Routing strengths</td>
+<th scope="row">Routing strengths</th>
 <td>General transport support, low processing overhead</td>
 <td>Content routing, HTTP observability, application policy</td>
 </tr>
 <tr>
-<td>Operational costs</td>
+<th scope="row">Operational costs</th>
 <td>Flow state, NAT ports, limited application visibility</td>
 <td>Parsing, TLS, buffering, pools, more policy complexity</td>
 </tr>
@@ -72,53 +356,53 @@
 <h3 id="connections-requests-discovery-and-mesh">Connections, requests, discovery, and mesh</h3>
 <p>Connection-level balancing chooses a backend when a transport flow begins. Every request on a persistent connection can therefore reach the same backend. Request-level balancing can distribute successive requests independently, including separate HTTP/2 streams when the proxy implements that behavior. It cannot move an in-flight request to another backend without replay or application support.</p>
 <p><strong>Service discovery</strong> answers which endpoints exist. <strong>Load balancing</strong> selects one for work. A <strong>service mesh</strong> combines distributed proxies or node-level mechanisms with identity, policy, telemetry, and traffic management. DNS returning multiple addresses provides discovery; whether those addresses receive balanced traffic depends on client behavior.</p>
-</section><section class="chapter" aria-labelledby="2-load-balancing-algorithms"><h2 id="2-load-balancing-algorithms">2. Load Balancing Algorithms</h2><h3 id="match-the-signal-to-the-work">Match the signal to the work</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="2-load-balancing-algorithms" class="chapter"><h2 id="2-load-balancing-algorithms">Load Balancing Algorithms</h2><h3 id="match-the-signal-to-the-work">Match the signal to the work</h3>
+<div aria-label="Match the signal to the work — Algorithm / Mechanism / Best fit and limitation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Match the signal to the work — Algorithm / Mechanism / Best fit and limitation</caption>
 <thead>
 <tr>
-<th>Algorithm</th>
-<th>Mechanism</th>
-<th>Best fit and limitation</th>
+<th scope="col">Algorithm</th>
+<th scope="col">Mechanism</th>
+<th scope="col">Best fit and limitation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Round Robin</td>
+<th scope="row">Round Robin</th>
 <td>Cycles through eligible destinations</td>
 <td>Simple for similar work and capacity; equal selections do not imply equal CPU</td>
 </tr>
 <tr>
-<td>Weighted Round Robin</td>
+<th scope="row">Weighted Round Robin</th>
 <td>Allocates selections in proportion to configured weights</td>
 <td>Models unequal capacity; static weights age as conditions change</td>
 </tr>
 <tr>
-<td>Least Connections</td>
+<th scope="row">Least Connections</th>
 <td>Prefers the fewest active connections</td>
 <td>Useful when connection count tracks work; misleading with idle or multiplexed connections</td>
 </tr>
 <tr>
-<td>Weighted Least Connections</td>
+<th scope="row">Weighted Least Connections</th>
 <td>Normalizes active connections by capacity weight</td>
 <td>Handles unequal servers, but still depends on connection count being meaningful</td>
 </tr>
 <tr>
-<td>Least Outstanding Requests</td>
+<th scope="row">Least Outstanding Requests</th>
 <td>Prefers fewer in-flight requests</td>
 <td>Better for multiplexed HTTP and variable request duration; request cost still varies</td>
 </tr>
 <tr>
-<td>Least Response Time</td>
+<th scope="row">Least Response Time</th>
 <td>Uses observed latency, often with active work</td>
 <td>Avoids slow endpoints; stale observations and fast failures can mislead it</td>
 </tr>
 <tr>
-<td>Random</td>
+<th scope="row">Random</th>
 <td>Samples an eligible endpoint</td>
 <td>Cheap, decentralized, and avoids synchronized round-robin phases; short windows are noisy</td>
 </tr>
 <tr>
-<td>Power of Two Choices (P2C)</td>
+<th scope="row">Power of Two Choices (P2C)</th>
 <td>Samples two endpoints, chooses the less loaded</td>
 <td>Reduces hotspots with small selection cost; quality depends on the load signal</td>
 </tr>
@@ -136,7 +420,7 @@
 <h3 id="long-lived-connections-and-uneven-workloads">Long-lived connections and uneven workloads</h3>
 <p>Ten idle keep-alive connections can cost less than one CPU-heavy request. One HTTP/2 connection may carry hundreds of concurrent RPCs. A WebSocket remains assigned for its lifetime, so adding replicas may help only new sessions. Rebalancing existing connections requires reconnecting clients or application-level migration, which has user-visible consequences.</p>
 <p>For interviews, identify the scheduling unit first, then compare the distribution of connections, requests, in-flight work, bytes, and CPU. An algorithm that equalizes one of these cannot necessarily equalize the others.</p>
-</section><section class="chapter" aria-labelledby="3-network--protocol-internals"><h2 id="3-network--protocol-internals">3. Network &amp; Protocol Internals</h2><h3 id="tcp-handshake-lifecycle-fin-rst-and-time_wait">TCP handshake, lifecycle, FIN, RST, and TIME_WAIT</h3>
+</section><section aria-labelledby="3-network--protocol-internals" class="chapter"><h2 id="3-network--protocol-internals">Network &amp; Protocol Internals</h2><h3 id="tcp-handshake-lifecycle-fin-rst-and-time_wait">TCP handshake, lifecycle, FIN, RST, and TIME_WAIT</h3>
 <p>A TCP connection normally starts with SYN, SYN-ACK, ACK. Endpoints negotiate transport options and maintain sequencing, retransmission, congestion control, and receive windows. Packet loss or a full accept queue can cause delays before HTTP exists.</p>
 <p>FIN closes one direction gracefully; the peer can still send until it closes its direction. RST aborts the connection and may indicate a closed port, application abort, stale state, or an intermediary decision. Its meaning depends on where it originated and what happened immediately before it.</p>
 <p>The active closer normally enters TIME_WAIT to handle delayed segments and retransmitted final acknowledgments. Simultaneous close can put both endpoints there. A high TIME_WAIT count can reflect healthy connection churn; investigate allocation failures and tuple pressure before changing kernel behavior. A terminating proxy maintains separate client-side and backend-side TCP lifecycles.</p>
@@ -149,32 +433,32 @@
 <p>HTTP/2 multiplexes streams over one TCP connection. Independent streams remove HTTP/1.1 application-level serialization, but packet loss can stall all streams sharing that TCP transport. Backend selection at the HTTP request layer can spread streams; an L4 balancer sees a single TCP flow.</p>
 <p>HTTP/3 runs HTTP over QUIC, using UDP and stream-level transport behavior. Loss affecting one stream need not block delivery on unrelated streams, though congestion and resource limits remain shared. QUIC supports connection migration using connection IDs, so a five-tuple-only balancer may need additional routing support to preserve the correct destination. UDP support alone does not establish correct HTTP/3 behavior.</p>
 <h3 id="tls-termination-passthrough-re-encryption-and-mtls">TLS termination, passthrough, re-encryption, and mTLS</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="TLS termination, passthrough, re-encryption, and mTLS — Mode / Where TLS ends / Operational consequence" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>TLS termination, passthrough, re-encryption, and mTLS — Mode / Where TLS ends / Operational consequence</caption>
 <thead>
 <tr>
-<th>Mode</th>
-<th>Where TLS ends</th>
-<th>Operational consequence</th>
+<th scope="col">Mode</th>
+<th scope="col">Where TLS ends</th>
+<th scope="col">Operational consequence</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Termination</td>
+<th scope="row">Termination</th>
 <td>At the balancer; backend may receive plaintext</td>
 <td>Enables HTTP policy; protect the internal plaintext leg if used</td>
 </tr>
 <tr>
-<td>Passthrough</td>
+<th scope="row">Passthrough</th>
 <td>At the backend</td>
 <td>Backend owns certificates and TLS; encrypted HTTP is unavailable to the balancer</td>
 </tr>
 <tr>
-<td>Re-encryption</td>
+<th scope="row">Re-encryption</th>
 <td>Client TLS ends at balancer; separate TLS goes upstream</td>
 <td>Encrypts both legs; requires independent backend identity validation</td>
 </tr>
 <tr>
-<td>mTLS</td>
+<th scope="row">mTLS</th>
 <td>Both peers present certificates on a TLS leg</td>
 <td>Authenticates both sides; authorization still requires policy</td>
 </tr>
@@ -194,8 +478,8 @@
 <h3 id="ephemeral-ports-and-conntrack">Ephemeral ports and conntrack</h3>
 <p>Outbound proxy and SNAT connections require usable address/port tuples. A common pressure point is many connections from a limited set of source IPs to the same destination IP and port. Tuple reuse rules, active connections, TIME_WAIT, and NAT implementation determine effective capacity; there is no universal 64K-connection limit for an entire host.</p>
 <p>Conntrack is a separate resource: entries consume memory and persist until timeout or cleanup. Exhaustion can drop new flows even when application CPU is low. Diagnose source-port allocation failures and conntrack drops separately; adding file descriptors does not fix either one.</p>
-</section><section class="chapter" aria-labelledby="4-health-checks--traffic-routing"><h2 id="4-health-checks--traffic-routing">4. Health Checks &amp; Traffic Routing</h2><h3 id="active-passive-and-application-level-health">Active, passive, and application-level health</h3>
-<p><strong>Active checks</strong> generate probes. <strong>Passive checks</strong> infer health from real traffic, including connection failures, resets, and selected application errors. Active checks can find failures without user traffic; passive checks cover paths that a synthetic probe may miss. Both need care when a local network failure is mistaken for a globally unhealthy backend.</p>
+</section><section aria-labelledby="4-health-checks--traffic-routing" class="chapter"><h2 id="4-health-checks--traffic-routing">Health Checks &amp; Traffic Routing</h2><h3 id="active-passive-and-application-level-health">Active, passive, and application-level health</h3>
+<p><strong>Active checks</strong> generate probes. <strong>Passive checks</strong> infer health from real traffic, including connection failures, resets, and selected application errors. Active checks can find failures without user traffic; passive checks cover paths that a synthetic probe may miss. Both need care when a local network failure is mistaken for a globally unhealthy backend.</p><figure data-object="flow" data-source="flow-migration-11"><ol class="obj-flow"><li><div class="obj-panel"><strong>Backend probe</strong></div><span class="obj-edge">↓ update health after configured thresholds</span></li><li><div class="obj-panel"><strong>Endpoint health state</strong></div><span class="obj-edge">↓ select from eligible endpoints</span></li><li><div class="obj-panel"><strong>New request routing</strong></div></li></ol><figcaption>Health changes where new work can go. Draining existing connections is a separate policy from removing a backend for new requests.</figcaption></figure>
 <p>A TCP check proves that something accepts a connection. An HTTP check can validate a status, body, host, or route. An application-level check should represent the minimum capability required to accept useful work. A lightweight health endpoint can remain green while expensive requests fail, so compare probe success with real request outcomes.</p>
 <p><strong>Liveness</strong> asks whether restarting can recover the process. <strong>Readiness</strong> asks whether it should receive new work. <strong>Startup</strong> allows initialization before normal failure decisions apply. Including a shared database outage in every liveness probe can restart the whole fleet without repairing the database. Dependency-aware readiness can also remove all capacity at once; define degraded behavior deliberately.</p>
 <h3 id="intervals-thresholds-hysteresis-and-ejection">Intervals, thresholds, hysteresis, and ejection</h3>
@@ -213,7 +497,7 @@
 <h3 id="canary-blue-green-shadow-traffic-and-progressive-delivery">Canary, blue-green, shadow traffic, and progressive delivery</h3>
 <p>A canary sends a limited share to a new version and advances based on errors, latency, saturation, and business outcomes. A weighted split is a statistical target, not an exact request count; affinity and long-lived streams can distort it.</p>
 <p>Blue-green deployment switches between two environments, requiring compatible state and a tested rollback. Shadowing copies traffic to a candidate without using its response for the user. Prevent shadow requests from triggering real writes, messages, payments, or sensitive-data exposure, and bound the additional work. Progressive delivery combines gradual routing changes, observation periods, and automatic or deliberate rollback criteria.</p>
-</section><section class="chapter" aria-labelledby="5-high-availability--fault-tolerance"><h2 id="5-high-availability--fault-tolerance">5. High Availability &amp; Fault Tolerance</h2><h3 id="active-active-and-active-passive">Active-active and active-passive</h3>
+</section><section aria-labelledby="5-high-availability--fault-tolerance" class="chapter"><h2 id="5-high-availability--fault-tolerance">High Availability &amp; Fault Tolerance</h2><h3 id="active-active-and-active-passive">Active-active and active-passive</h3>
 <p>Active-active balancers serve traffic concurrently and can provide capacity as well as redundancy. Active-passive keeps a standby ready to take over an address or route. Either design must retain enough capacity after a failure. Configuration, certificates, and dependency health must be correct on every instance before traffic moves.</p>
 <p>Failover may preserve a VIP while losing connection state. Existing TCP sessions can reset even though new sessions succeed immediately. State synchronization helps only for the state the product actually replicates; application sessions and TLS connections may have different recovery behavior.</p>
 <h3 id="vrrp-keepalived-and-a-floating-vip">VRRP, Keepalived, and a floating VIP</h3>
@@ -230,20 +514,20 @@
 <p>Health-based traffic shifting should incorporate destination capacity and avoid moving the entire load repeatedly between unhealthy regions. Define recovery hysteresis and a controlled failback. A healthy HTTP endpoint does not prove acceptable replication lag or write safety.</p>
 <p>Asymmetric routing occurs when request and response paths differ. It may be intentional with DSR, but it can break NAT and stateful firewalls. Trace both directions before declaring the service healthy.</p>
 <p>A redundant balancer fleet can still share a single control plane, bad configuration, DNS zone, certificate process, or power domain. Reduce blast radius through independent cells, bounded route changes, and staged configuration rollout. Test what continues working when each shared dependency disappears.</p>
-</section><section class="chapter" aria-labelledby="6-performance--capacity-planning"><h2 id="6-performance--capacity-planning">6. Performance &amp; Capacity Planning</h2><h3 id="throughput-concurrency-connection-rate-and-tail-latency">Throughput, concurrency, connection rate, and tail latency</h3>
+</section><section aria-labelledby="6-performance--capacity-planning" class="chapter"><h2 id="6-performance--capacity-planning">Performance &amp; Capacity Planning</h2><h3 id="throughput-concurrency-connection-rate-and-tail-latency">Throughput, concurrency, connection rate, and tail latency</h3>
 <p>RPS measures requests per second; Mbps/Gbps measure bandwidth; CPS measures new connections per second. Concurrency measures simultaneous active requests or connections. A balancer handling large downloads can saturate bandwidth at low RPS, while short TLS connections can saturate CPU at low concurrent request count.</p>
 <p>p50 represents typical latency; p95 and p99 reveal slower tails. State whether latency includes queueing, connection setup, retries, and response transfer. A percentile averaged across replicas is not the fleet percentile: combine compatible histogram counts or retain an appropriate distribution.</p>
 <p>As utilization approaches capacity, queueing and variance can make tail latency rise sharply before throughput visibly collapses. A growing queue is an early capacity signal, not evidence that the queue should be made larger.</p>
 <h3 id="littles-law-and-sizing">Little’s Law and sizing</h3>
 <p>For a stable system measured over a consistent boundary:</p>
-<pre><code class="language-text">L = λ × W
+<div class="obj-code" data-object="code" data-source="code-migration-6"><p class="obj-label">Example · Little’s Law and sizing</p><pre aria-label="Example · Little’s Law and sizing" tabindex="0"><code class="language-text">L = λ × W
 L: average work in the system
 λ: average arrival/completion rate
 W: average time spent in that system
 
 100,000 requests/s × 0.050 s = 5,000 average concurrent requests
 100,000 requests/s × 0.500 s = 50,000 average concurrent requests
-</code></pre>
+</code></pre></div>
 <p>The second case needs ten times the in-flight capacity at the same RPS. Use means in Little’s Law; multiplying RPS by p99 is not the law. Model connections separately: keep-alive and multiplexing mean request concurrency is not socket count. In an unstable, growing queue, steady-state averages do not predict a bounded system.</p>
 <p>Suppose a representative test finds that one backend sustains 4,000 RPS within its latency target. Operating at 60% of that tested rate gives 2,400 RPS per backend; 100,000 RPS then needs at least 42 healthy backends. If three equally populated zones must tolerate losing one, 63 total provides 42 survivors. Validate this estimate against skew, dependencies, deployment surge, and actual failure tests. Size the balancer fleet independently.</p>
 <h3 id="host-resources-and-kernel-limits">Host resources and kernel limits</h3>
@@ -258,7 +542,17 @@ W: average time spent in that system
 <p>Use k6 for scripted user journeys and arrival-rate scenarios; wrk and hey for focused HTTP tests; iperf3 for transport bandwidth baselines. Verify protocol support in the chosen tool: a fast HTTP/1.1 benchmark does not validate production gRPC or HTTP/3 behavior.</p>
 <p>Include realistic payloads, TLS, keep-alive, request mixes, streams, slow clients, skew, and backend failures. A closed-loop generator sends less work as responses slow and can hide the full impact of overload, often discussed as coordinated omission. Use an appropriate arrival model and verify that generators themselves are not saturated. Record offered, admitted, completed, rejected, and timed-out work.</p>
 <p>Autoscaling reacts after metric collection, decision, provisioning, discovery, and warm-up delays. Maintain headroom for that interval and for the chosen failure domain. A 10× instantaneous spike needs admission control or pre-existing capacity; autoscaling alone cannot absorb it. Managed balancers also have scaling behavior and quotas to validate with representative tests.</p>
-</section><section class="chapter" aria-labelledby="7-load-balancer-technologies"><h2 id="7-load-balancer-technologies">7. Load Balancer Technologies</h2><h3 id="nginx">NGINX</h3>
+<section class="obj-panel calc" data-object="custom" data-component="calculator" data-source="calc-payload" id="calc-payload"><h3>Estimate response bandwidth before overhead</h3><p id="payload-assumptions">Uses decimal KB and Gbps and the chapter’s illustrative request volume. Enter a representative payload size and response rate; this excludes framing, TLS, retransmissions and headroom.</p>
+<form hidden aria-describedby="payload-assumptions" data-calc-form><div class="calc-fields">
+<label for="payload-responses">Response rate (responses/s)<input type="number" id="payload-responses" name="responses" step="any" value="100000" min="0" required></label>
+<label for="payload-size">Mean response payload (KB)<input type="number" id="payload-size" name="size" step="any" value="10" min="0"></label>
+</div><button type="reset">Reset assumptions</button></form><noscript><p>JavaScript is disabled. Default scenario inputs:</p><dl class="calc-results">
+<div><dt>Response rate</dt><dd>100,000 responses/s</dd></div>
+<div><dt>Mean response payload</dt><dd>10 KB</dd></div>
+</dl></noscript><p data-calc-error role="status"></p><div data-calc-results><dl class="calc-results" aria-live="polite">
+<div><dt>Payload bandwidth</dt><dd id="payload-gbps">8 Gbps</dd></div>
+</dl>
+</div><script type="application/json" data-calc-spec>{"id":"payload","title":"Estimate response bandwidth before overhead","assumptions":"Uses decimal KB and Gbps and the chapter\u2019s illustrative request volume. Enter a representative payload size and response rate; this excludes framing, TLS, retransmissions and headroom.","inputs":[{"id":"responses","label":"Response rate","unit":"responses/s","default":100000,"optional":false,"integer":false,"min":0},{"id":"size","label":"Mean response payload","unit":"KB","default":10,"optional":true,"integer":false,"min":0}],"outputs":[{"id":"gbps","label":"Payload bandwidth","unit":"Gbps","expr":["/",["*",["*",["ref","responses"],["ref","size"]],["literal",8]],["literal",1000000]],"unknown":"Enter a payload size"}],"constraints":[],"bars":[]}</script></section></section><section aria-labelledby="7-load-balancer-technologies" class="chapter"><h2 id="7-load-balancer-technologies">Load Balancer Technologies</h2><h3 id="nginx">NGINX</h3>
 <p>NGINX uses event-driven workers to proxy requests and serve content. An upstream group defines destinations; proxy configuration connects routes to that group. Important operational choices include request and response buffering, upstream keepalive, resolver behavior, retry policy, and per-worker or shared upstream state.</p>
 <p>A graceful reload starts workers with a new configuration and lets old workers finish existing work. Long-lived sessions can keep old workers and their configuration alive, so test retirement and resource overlap. Validate configuration before reload and confirm that all processes adopted the intended version.</p>
 <p>Upstream keepalive is an idle-connection cache, not a general active-connection limit. Feature availability and defaults vary by release and edition; use the installed-version documentation rather than assuming every online example applies. See the <a href="https://nginx.org/en/docs/http/ngx_http_upstream_module.html">NGINX upstream reference</a>.</p>
@@ -271,27 +565,27 @@ W: average time spent in that system
 <h3 id="traefik">Traefik</h3>
 <p>Traefik uses entry points, routers, services, and middleware to accept traffic, match routes, select backends, and apply policy. Providers watch sources such as Kubernetes or container metadata to build dynamic configuration. This reduces manual endpoint management while making provider permissions, label ownership, and reconciliation visibility operational concerns. See <a href="https://doc.traefik.io/traefik/reference/routing-configuration/dynamic-configuration-methods/">Traefik dynamic configuration</a>.</p>
 <h3 id="cloud-managed-options">Cloud-managed options</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Cloud-managed options — Platform / Main distinction / What an SRE must verify" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Cloud-managed options — Platform / Main distinction / What an SRE must verify</caption>
 <thead>
 <tr>
-<th>Platform</th>
-<th>Main distinction</th>
-<th>What an SRE must verify</th>
+<th scope="col">Platform</th>
+<th scope="col">Main distinction</th>
+<th scope="col">What an SRE must verify</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>AWS</td>
+<th scope="row">AWS</th>
 <td>ALB provides HTTP-aware routing; NLB provides transport-oriented balancing, including TLS listener options</td>
 <td>Listener/target protocols, target type, address preservation, health behavior, zone policy, quotas</td>
 </tr>
 <tr>
-<td>Azure</td>
+<th scope="row">Azure</th>
 <td>Application Gateway provides HTTP-aware routing; Azure Load Balancer handles L4 traffic</td>
 <td>SKU and frontend scope, probes, outbound SNAT, backend connectivity, TLS behavior</td>
 </tr>
 <tr>
-<td>Google Cloud</td>
+<th scope="row">Google Cloud</th>
 <td>Application Load Balancers handle HTTP; Network Load Balancers include proxy and passthrough families</td>
 <td>Regional/global scope, internal/external mode, proxy versus passthrough, supported protocols</td>
 </tr>
@@ -304,10 +598,10 @@ W: average time spent in that system
 <h3 id="haproxy-versus-nginx-versus-envoy">HAProxy versus NGINX versus Envoy</h3>
 <p>All three use asynchronous networking and can perform well. HAProxy is often a good fit for focused connection and HTTP traffic control; NGINX combines proxying with content-serving and buffering behavior; Envoy offers a rich extensible proxy model and dynamic control-plane integration. These are tendencies, not exclusive capabilities.</p>
 <p>Choose based on protocol correctness, operational familiarity, configuration lifecycle, observability, and measured workload. Compare tail latency, CPU per useful request, memory per connection, reload overlap, and behavior during failures. A benchmark with different TLS, logging, buffering, or retry settings is not an architecture comparison.</p>
-</section><section class="chapter" aria-labelledby="8-kubernetes--cloud-native-load-balancing"><h2 id="8-kubernetes--cloud-native-load-balancing">8. Kubernetes &amp; Cloud-Native Load Balancing</h2><h3 id="service-types-and-the-packet-path">Service types and the packet path</h3>
+</section><section aria-labelledby="8-kubernetes--cloud-native-load-balancing" class="chapter"><h2 id="8-kubernetes--cloud-native-load-balancing">Kubernetes &amp; Cloud-Native Load Balancing</h2><h3 id="service-types-and-the-packet-path">Service types and the packet path</h3>
 <p>A <strong>ClusterIP</strong> Service provides a stable virtual address for eligible endpoints. <strong>NodePort</strong> exposes a service port on nodes, subject to proxy mode and address configuration. <strong>LoadBalancer</strong> requests an external load-balancing implementation; the actual path depends on the controller and target mode. It may send traffic through NodePorts or directly to Pod addresses.</p>
 <p>A headless Service publishes endpoints without a normal ClusterIP forwarding path. Clients then need suitable discovery and selection behavior. A Service object itself is not a running proxy process. See <a href="https://kubernetes.io/docs/concepts/services-networking/service/">Kubernetes Services</a>.</p>
-<pre><code class="language-text">Possible node-target path:
+<div class="obj-code" data-object="code" data-source="code-migration-7"><p class="obj-label">Example · Service types and the packet path</p><pre aria-label="Example · Service types and the packet path" tabindex="0"><code class="language-text">Possible node-target path:
 client -&gt; cloud LB -&gt; node:NodePort -&gt; Service forwarding -&gt; Pod
 
 Possible Pod-target path:
@@ -315,7 +609,7 @@ client -&gt; cloud LB -&gt; Pod IP
 
 Possible HTTP ingress path:
 client -&gt; cloud LB -&gt; ingress/gateway proxy -&gt; application Pod
-</code></pre>
+</code></pre></div>
 <p>The last hop may use discovered Pod endpoints directly or traverse a Service address. Trace the controller’s implementation rather than assuming every diagram contains kube-proxy.</p>
 <h3 id="kube-proxy-endpointslices-and-ebpf-replacements">kube-proxy, EndpointSlices, and eBPF replacements</h3>
 <p>kube-proxy watches Service and EndpointSlice state and programs node forwarding. In iptables mode, rules select endpoints for new flows; conntrack normally preserves the selection. IPVS mode uses the kernel IPVS mechanism. nftables mode uses newer packet-rule infrastructure. eBPF-based dataplanes can replace kube-proxy functionality, but policy, source-address handling, and observability depend on the implementation.</p>
@@ -337,7 +631,7 @@ client -&gt; cloud LB -&gt; ingress/gateway proxy -&gt; application Pod
 <p>Termination changes endpoint conditions while kubelet also runs the shutdown sequence. Routing propagation and application shutdown are not a globally ordered transaction. A terminating Pod can still see traffic from stale consumers or existing connections.</p>
 <p>Allow time for routing convergence while the application can still respond, then stop accepting new work and drain in-flight requests. A preStop hook consumes part of the termination grace period; it does not add extra time. Size the grace period for propagation, hook execution, application drain, and sidecar behavior. Fixed sleep alone is not proof of safe draining.</p>
 <p>Keep sufficient ready capacity through rolling-update settings, readiness behavior, and warm-up. Disruption budgets constrain supported voluntary evictions; they do not prevent all failures or replace rollout configuration. Test actual HTTP, gRPC, and streaming connections during termination. See <a href="https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination">Pod termination</a>.</p>
-</section><section class="chapter" aria-labelledby="9-security"><h2 id="9-security">9. Security</h2><h3 id="certificates-backend-identity-and-rotation">Certificates, backend identity, and rotation</h3>
+</section><section aria-labelledby="9-security" class="chapter"><h2 id="9-security">Security</h2><h3 id="certificates-backend-identity-and-rotation">Certificates, backend identity, and rotation</h3>
 <p>Rotate certificates and private keys before expiry and verify that every serving instance loaded them. Include intermediate chains, hostname validation, trust stores, and clock correctness. Monitor the certificate actually presented on each path, rather than just the file or secret stored in the control plane.</p>
 <p>Use appropriate TLS versions and cipher policy for required clients. With upstream TLS, verify the backend certificate chain and intended identity, and send the correct SNI where needed. Encryption without peer validation does not establish which backend received the request. mTLS adds peer authentication; map that identity to explicit authorization.</p>
 <h3 id="waf-ddos-protection-and-limits">WAF, DDoS protection, and limits</h3>
@@ -349,46 +643,46 @@ client -&gt; cloud LB -&gt; ingress/gateway proxy -&gt; application Pod
 <h3 id="network-boundaries-and-management-access">Network boundaries and management access</h3>
 <p>Limit frontend and backend access with appropriate network ACLs, firewalls, security groups, and private endpoints. Account for health checker sources and return traffic. A firewall rule that permits a proxy’s address is insufficient if that proxy forwards an attacker-controlled destination without validation.</p>
 <p>Restrict configuration, runtime APIs, dashboards, and secret access using strong authentication, authorization, and least privilege. Audit route, weight, certificate, and policy changes. Logs should support investigations without recording credentials, session cookies, or sensitive request bodies unnecessarily.</p>
-</section><section class="chapter" aria-labelledby="10-observability--troubleshooting"><h2 id="10-observability--troubleshooting">10. Observability &amp; Troubleshooting</h2><h3 id="red-metrics-and-capacity-signals">RED metrics and capacity signals</h3>
+</section><section aria-labelledby="10-observability--troubleshooting" class="chapter"><h2 id="10-observability--troubleshooting">Observability &amp; Troubleshooting</h2><h3 id="red-metrics-and-capacity-signals">RED metrics and capacity signals</h3>
 <p>Use RED metrics—request rate, errors, duration—at both listener and upstream boundaries. Separate original requests from retry attempts and local rejections from backend responses. Track active and idle connections, CPS, outstanding requests, pending queue depth, ejections, and healthy endpoint counts.</p>
 <p>Correlate these with backend CPU, memory, thread or event-loop saturation, downstream pool usage, and network drops. Low LB CPU does not rule out a saturated backend connection pool or a per-worker hot spot. Limit metric label cardinality: raw paths, request IDs, and arbitrary user identities belong in controlled logs or traces rather than unbounded labels.</p>
 <h3 id="status-codes-and-failure-ownership">Status codes and failure ownership</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Status codes and failure ownership — Code / Common meaning / What to investigate" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Status codes and failure ownership — Code / Common meaning / What to investigate</caption>
 <thead>
 <tr>
-<th>Code</th>
-<th>Common meaning</th>
-<th>What to investigate</th>
+<th scope="col">Code</th>
+<th scope="col">Common meaning</th>
+<th scope="col">What to investigate</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>408</td>
+<th scope="row">408</th>
 <td>Request timeout</td>
 <td>Which server timed out receiving the request; slow client or header/body delivery</td>
 </tr>
 <tr>
-<td>429</td>
+<th scope="row">429</th>
 <td>Too many requests</td>
 <td>Which quota or rate limiter acted; retry guidance and client behavior</td>
 </tr>
 <tr>
-<td>499</td>
+<th scope="row">499</th>
 <td>Nonstandard code commonly logged by NGINX for client disconnect</td>
 <td>Caller deadline, cancellation, or an earlier proxy closing the connection</td>
 </tr>
 <tr>
-<td>502</td>
+<th scope="row">502</th>
 <td>Bad gateway response</td>
 <td>Upstream connect/reset/TLS/protocol failures or invalid response; product mapping varies</td>
 </tr>
 <tr>
-<td>503</td>
+<th scope="row">503</th>
 <td>Service unavailable</td>
 <td>No eligible destination, overload, maintenance, local rejection, or application response</td>
 </tr>
 <tr>
-<td>504</td>
+<th scope="row">504</th>
 <td>Gateway timeout</td>
 <td>Upstream connect/read/response deadline, depending on implementation</td>
 </tr>
@@ -401,7 +695,7 @@ client -&gt; cloud LB -&gt; ingress/gateway proxy -&gt; application Pod
 <p>Prometheus exporters and native metrics can feed Grafana dashboards for traffic, latency distributions, health, resource pressure, and configuration convergence. Alert primarily on user-visible SLO burn, with supporting alerts for capacity exhaustion, certificate expiry, and failing configuration rollout. A dashboard with only average latency and healthy target count cannot explain tail failures.</p>
 <h3 id="focused-diagnostic-tools">Focused diagnostic tools</h3>
 <p>Run probes from the affected network location and compare equivalent requests. The following commands use example addresses and assume the tools support the shown flags. Packet capture normally requires elevated privileges; capture only approved traffic and protect the resulting data.</p>
-<pre><code class="language-bash">curl -sv --connect-timeout 3 --max-time 10 https://api.example.com/health
+<div class="obj-code" data-object="code" data-source="code-migration-8"><p class="obj-label">Shell · Focused diagnostic tools</p><pre aria-label="Shell · Focused diagnostic tools" tabindex="0"><code class="language-bash">curl -sv --connect-timeout 3 --max-time 10 https://api.example.com/health
 curl -sv --resolve api.example.com:443:192.0.2.10 https://api.example.com/health
 openssl s_client -connect api.example.com:443 -servername api.example.com -alpn h2 -verify_hostname api.example.com -verify_return_error &lt;/dev/null
 ss -s
@@ -410,11 +704,11 @@ dig api.example.com A
 dig api.example.com AAAA
 mtr -rw -c 20 api.example.com
 tcpdump -ni any -c 100 'host 192.0.2.10 and tcp port 443'
-</code></pre>
+</code></pre></div>
 <p><code>curl --resolve</code> changes destination resolution while preserving the URL hostname for Host and TLS. It is useful for testing one LB address without changing public DNS. Do not disable certificate validation when validating the production trust path.</p>
 <p><code>ss</code> shows socket state; tcpdump and Wireshark reveal handshakes, retransmissions, FIN/RST, and advertised windows. Encrypted payloads remain encrypted. <code>dig</code> tests a particular resolver view, which can differ from an application cache. <code>mtr</code> helps compare routes and loss, but an intermediate router deprioritizing probes is not proof of end-to-end packet loss.</p>
 <h3 id="a-repeatable-troubleshooting-sequence">A repeatable troubleshooting sequence</h3>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-10">
 <li>Establish scope: clients, protocols, regions, zones, routes, timestamps, and recent changes. Preserve evidence before restarting components.</li>
 <li>Resolve DNS from the affected environment and compare the actual chosen address, address family, and cached state.</li>
 <li>Check transport establishment and TLS identity separately from HTTP. Locate retransmissions, resets, handshake errors, and listener failures.</li>
@@ -423,7 +717,7 @@ tcpdump -ni any -c 100 'host 192.0.2.10 and tcp port 443'
 <li>Correlate failures with application traces and resource limits. Apply the smallest reversible mitigation and verify user outcomes.</li>
 </ol>
 <p>For uneven distribution, compare per-endpoint requests, bytes, active streams, CPU, weights, affinity keys, and locality. For intermittent errors, group by endpoint, zone, connection age, deployment generation, and IP family. For latency spikes, separate queueing, DNS, connect, TLS, upstream execution, and transfer. This identifies whether the next investigation belongs in the LB, network, resolver, or application.</p>
-</section><section class="chapter" aria-labelledby="11-expert-interview-scenarios"><h2 id="11-expert-interview-scenarios">11. Expert Interview Scenarios</h2><h3 id="1-explain-the-complete-l4-versus-l7-path">1. Explain the complete L4 versus L7 path</h3>
+</section><section aria-labelledby="11-expert-interview-scenarios" class="chapter"><h2 id="11-expert-interview-scenarios">Expert Interview Scenarios</h2><h3 id="1-explain-the-complete-l4-versus-l7-path">1. Explain the complete L4 versus L7 path</h3>
 <p>Start with DNS, destination address, route, and the frontend listener. In an L4 NAT design, the first packet selects a backend, translation and flow state preserve the choice, and replies traverse the required return path. TLS and HTTP remain between client and backend. In DSR, the reply path bypasses the balancer.</p>
 <p>In an L4 full proxy, the LB terminates one TCP connection and opens another, even if it forwards encrypted TLS bytes. In an L7 terminating proxy, it also handles client TLS, parses HTTP, matches a route, chooses an upstream, acquires a backend connection, and forwards the request. Backend TLS, if used, is a separate session. Trace response buffering, logging, timeout ownership, and source identity on the return path.</p>
 <h3 id="2-design-an-architecture-for-100k-rps">2. Design an architecture for 100K+ RPS</h3>
@@ -462,4 +756,177 @@ tcpdump -ni any -c 100 'host 192.0.2.10 and tcp port 443'
 <p>Look for the first saturated resource: LB CPS, TLS CPU, backend concurrency, database pool, queue, bandwidth, or a shared dependency. Preserve basic observability and identify original traffic versus retries. A CPU graph alone may miss sockets, ports, or queue limits.</p>
 <p>Shed excess work early using bounded admission, concurrency limits, rate limits, and priority for critical operations. Reduce retries and optional fan-out, cap queues, and serve cached or degraded responses where correct. Add capacity where it can become useful without overwhelming the next dependency.</p>
 <p>Avoid ejecting the entire fleet because overloaded instances fail probes together, and avoid flooding recovering instances before they warm up. Recover progressively, verify useful completion rate and tail latency, and then review headroom, autoscaling delay, retry policy, and failure-domain capacity against the observed spike.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer>
+<script>
+/* Restricted expression tree interpreter. Never evaluates arbitrary source text. */
+(function () {
+  'use strict';
+  const finite = x => typeof x === 'number' && Number.isFinite(x);
+  function evaluate(tree, values) {
+    const [op, ...args] = tree;
+    if (op === 'literal') return args[0];
+    if (op === 'ref') return Object.hasOwn(values,args[0]) ? values[args[0]] : null;
+    const get = i => evaluate(args[i],values);
+    const a = get(0);
+    if (op === 'known') return a !== null;
+    if (op === 'if') return a === null ? null : get(a ? 1 : 2);
+    if (op === 'and' || op === 'or') {
+      for (let i=0;i<args.length;i++) { const v=get(i); if(v===null) return null; if(op==='and'&&!v) return false; if(op==='or'&&v) return true; }
+      return op==='and';
+    }
+    if (a === null) return null;
+    if(op==='not') return !a;
+    if(op==='neg') return -a;
+    if(op==='pos') return +a;
+    if(op==='ceil') return Math.ceil(a);
+    if(op==='floor') return Math.floor(a);
+    if(op==='abs') return Math.abs(a);
+    const b=get(1); if(b===null) return null;
+    switch(op) {
+      case '+': return a+b; case '-': return a-b; case '*': return a*b; case '/': return a/b;
+      case '%': return ((a%b)+b)%b;
+      case '<': return a<b; case '<=': return a<=b; case '>': return a>b; case '>=': return a>=b;
+      case '==': return a===b; case '!=': return a!==b; case 'min': return Math.min(a,b); case 'max': return Math.max(a,b);
+      default: throw new Error('Invalid expression operation');
+    }
+  }
+  const format = (v,unit) => (Math.abs(v)>=1e12 || (v!==0&&Math.abs(v)<0.0001) ? v.toExponential(4) : new Intl.NumberFormat('en',{maximumSignificantDigits:5}).format(v))+(unit?' '+unit:'');
+  function compute(s,input) {
+    const values=Object.create(null), formatted=Object.create(null);
+    for (const f of s.inputs) {
+      const v=input[f.id];
+      if(v===null&&f.optional) { values[f.id]=null; formatted[f.id]='Unknown'; continue; }
+      if(!finite(v)||v<(f.min??-Infinity)||v>(f.max??Infinity)||(f.integer&&!Number.isInteger(v))) return {error:'Invalid input: '+f.label};
+      values[f.id]=v; formatted[f.id]=format(v,f.unit);
+    }
+    for (const c of s.constraints) if(evaluate(c.expr,values)!==true) return {error:c.message};
+    for (const f of s.outputs) {
+      const v=evaluate(f.expr,values);
+      if(v!==null&&!finite(v)) return {error:'Result outside numeric range: '+f.label};
+      values[f.id]=v; formatted[f.id]=v===null?f.unknown:format(v,f.unit);
+    }
+    return {values,formatted};
+  }
+  if(typeof module!=='undefined'&&module.exports) {
+    module.exports={compute,evaluate};
+    if(require.main===module&&process.argv.includes('--defaults')) {
+      const specs=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
+      const results=specs.map(s=>compute(s,Object.fromEntries(s.inputs.map(f=>[f.id,f.default]))));
+      if(results.some(r=>r.error)) { console.error(results.filter(r=>r.error)); process.exitCode=1; }
+      else process.stdout.write(JSON.stringify(results));
+    }
+    return;
+  }
+  for(const root of document.querySelectorAll('[data-component="calculator"]')) {
+    const spec=JSON.parse(root.querySelector('[data-calc-spec]').textContent), form=root.querySelector('[data-calc-form]');
+    const results=root.querySelector('[data-calc-results]'), error=root.querySelector('[data-calc-error]');
+    function update() {
+      const data=Object.fromEntries(spec.inputs.map(f=>{const el=form.elements.namedItem(f.id); return [f.id,el.value===''&&!el.validity.badInput?null:el.valueAsNumber];}));
+      const r=compute(spec,data); error.textContent=r.error??''; results.hidden=!!r.error;
+      if(r.error) return;
+      for(const f of spec.outputs) root.querySelector('#'+spec.id+'-'+f.id).textContent=r.formatted[f.id];
+      spec.bars.forEach((b,i)=>{
+        const fig=root.querySelector('[data-calc-bars="'+i+'"]'), vals=b.fields.map(k=>r.values[k]);
+        fig.hidden=vals.some(v=>!finite(v)||v<0); if(fig.hidden)return;
+        const max=Math.max(1,...vals); fig.querySelector('[data-calc-scale]').textContent=format(max,'');
+        for(const k of b.fields){const m=fig.querySelector('[data-calc-meter="'+k+'"]'); m.max=max; m.value=r.values[k]; fig.querySelector('[data-calc-label="'+k+'"]').textContent=r.formatted[k];}
+      });
+    }
+    form.addEventListener('input',update); form.addEventListener('submit',e=>{e.preventDefault();update();}); form.addEventListener('reset',()=>requestAnimationFrame(update));
+    update(); form.hidden=false;
+  }
+})();
+
+</script></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

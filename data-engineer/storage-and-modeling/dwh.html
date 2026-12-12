@@ -1,10 +1,289 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Data Warehousing (DWH): Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Data Warehousing (DWH): Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-architecture--fundamentals"><span>02</span>1. Architecture &amp; Fundamentals</a></li><li><a href="#2-data-modeling"><span>03</span>2. Data Modeling</a></li><li><a href="#3-advanced-modeling"><span>04</span>3. Advanced Modeling</a></li><li><a href="#4-data-integration--transformation"><span>05</span>4. Data Integration &amp; Transformation</a></li><li><a href="#5-query-processing--optimization"><span>06</span>5. Query Processing &amp; Optimization</a></li><li><a href="#6-distributed-dwh--performance"><span>07</span>6. Distributed DWH &amp; Performance</a></li><li><a href="#7-data-quality--governance"><span>08</span>7. Data Quality &amp; Governance</a></li><li><a href="#8-modern-dwh--analytics"><span>09</span>8. Modern DWH &amp; Analytics</a></li><li><a href="#9-production--advanced-topics"><span>10</span>9. Production &amp; Advanced Topics</a></li><li><a href="#10-interview-practice"><span>11</span>10. Interview Practice</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="data-warehousing-dwh-data-engineer-interview-guide">Data Warehousing (DWH): Data Engineer Interview Guide</h1></header><p>Ask the sales system for today's orders and it can probably answer. Ask it to compare three years of revenue using each customer's region at the time of purchase, and the problem changes. A data warehouse brings operational data together into a consistent historical foundation for those analytical questions. Its design starts with what the business needs to know and what each row must mean.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Data Warehousing (DWH): Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Data Warehousing (DWH): Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-architecture--fundamentals"><span>02</span>Architecture &amp; Fundamentals</a></li><li><a href="#2-data-modeling"><span>03</span>Data Modeling</a></li><li><a href="#3-advanced-modeling"><span>04</span>Advanced Modeling</a></li><li><a href="#4-data-integration--transformation"><span>05</span>Data Integration &amp; Transformation</a></li><li><a href="#5-query-processing--optimization"><span>06</span>Query Processing &amp; Optimization</a></li><li><a href="#6-distributed-dwh--performance"><span>07</span>Distributed DWH &amp; Performance</a></li><li><a href="#7-data-quality--governance"><span>08</span>Data Quality &amp; Governance</a></li><li><a href="#8-modern-dwh--analytics"><span>09</span>Modern DWH &amp; Analytics</a></li><li><a href="#9-production--advanced-topics"><span>10</span>Production &amp; Advanced Topics</a></li><li><a href="#10-interview-practice"><span>11</span>Interview Practice</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="data-warehousing-dwh-data-engineer-interview-guide">Data Warehousing (DWH): Data Engineer Interview Guide</h1></header><p>Ask the sales system for today's orders and it can probably answer. Ask it to compare three years of revenue using each customer's region at the time of purchase, and the problem changes. A data warehouse brings operational data together into a consistent historical foundation for those analytical questions. Its design starts with what the business needs to know and what each row must mean.</p>
 <p><strong>Scope:</strong> Platform-neutral fundamentals, with selected Snowflake, BigQuery, Redshift, and dbt examples. Product documentation was checked on October 21, 2026; capabilities depend on deployment, edition, adapter, and version. SQL examples illustrate individual patterns rather than a complete deployable pipeline. Bind parameters, timestamp syntax, transactions, and <code>MERGE</code> behavior vary by engine.</p>
 <p><strong>Running example:</strong> An online store has customers, products, orders, order lines, payments, and shipments. A sales fact has one row per order line; customer attributes can change over time. This example appears throughout the guide.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-34">
 <li><a href="#1-architecture--fundamentals">Architecture &amp; Fundamentals</a></li>
 <li><a href="#2-data-modeling">Data Modeling</a></li>
 <li><a href="#3-advanced-modeling">Advanced Modeling</a></li>
@@ -16,44 +295,44 @@
 <li><a href="#9-production--advanced-topics">Production &amp; Advanced Topics</a></li>
 <li><a href="#10-interview-practice">Interview Practice</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-architecture--fundamentals"><h2 id="1-architecture--fundamentals">1. Architecture &amp; Fundamentals</h2><h3 id="oltp-vs-olap">OLTP vs. OLAP</h3>
+</section><section aria-labelledby="1-architecture--fundamentals" class="chapter"><h2 id="1-architecture--fundamentals">Architecture &amp; Fundamentals</h2><h3 id="oltp-vs-olap">OLTP vs. OLAP</h3>
 <p>Placing an order and comparing monthly revenue both involve data, but they put different demands on a system. <strong>Online transaction processing (OLTP)</strong> supports operational workflows such as the order placement. <strong>Online analytical processing (OLAP)</strong> examines many records to answer questions such as revenue by product category. That difference in workload drives the architectural choices below.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="OLTP vs. OLAP — Aspect / OLTP / OLAP" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>OLTP vs. OLAP — Aspect / OLTP / OLAP</caption>
 <thead>
 <tr>
-<th>Aspect</th>
-<th>OLTP</th>
-<th>OLAP</th>
+<th scope="col">Aspect</th>
+<th scope="col">OLTP</th>
+<th scope="col">OLAP</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Typical operation</td>
+<th scope="row">Typical operation</th>
 <td>Read or modify a few records</td>
 <td>Scan, join, and aggregate many records</td>
 </tr>
 <tr>
-<td>Priority</td>
+<th scope="row">Priority</th>
 <td>Low latency, transaction integrity, concurrent writes</td>
 <td>Efficient analysis across large datasets</td>
 </tr>
 <tr>
-<td>Common modeling choice</td>
+<th scope="row">Common modeling choice</th>
 <td>Normalized entities</td>
 <td>Dimensional or other analytical models</td>
 </tr>
 <tr>
-<td>Common physical layout</td>
+<th scope="row">Common physical layout</th>
 <td>Row-oriented storage and indexes</td>
 <td>Columnar storage and distributed scans</td>
 </tr>
 <tr>
-<td>History</td>
+<th scope="row">History</th>
 <td>Primarily current operational state</td>
 <td>Integrated historical state and events</td>
 </tr>
 <tr>
-<td>Example</td>
+<th scope="row">Example</th>
 <td>Update one order's shipping address</td>
 <td>Compare return rates across three years</td>
 </tr>
@@ -61,30 +340,30 @@
 </table></div>
 <p>These are workload patterns, not absolute product categories. An OLAP system can support ACID transactions, and an OLTP database can run analytical SQL. Heavy reporting on a production OLTP system can compete with customer transactions for CPU, memory, and I/O. Replication or extraction isolates analytics, with an explicit freshness tradeoff.</p>
 <h3 id="dwh-vs-data-lake-vs-lakehouse">DWH vs. Data Lake vs. Lakehouse</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="DWH vs. Data Lake vs. Lakehouse — Architecture / Core idea / Strength / Responsibility or limitation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>DWH vs. Data Lake vs. Lakehouse — Architecture / Core idea / Strength / Responsibility or limitation</caption>
 <thead>
 <tr>
-<th>Architecture</th>
-<th>Core idea</th>
-<th>Strength</th>
-<th>Responsibility or limitation</th>
+<th scope="col">Architecture</th>
+<th scope="col">Core idea</th>
+<th scope="col">Strength</th>
+<th scope="col">Responsibility or limitation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Data warehouse</td>
+<th scope="row">Data warehouse</th>
 <td>Managed analytical tables with integrated business meaning</td>
 <td>SQL analytics, predictable serving, governed reporting</td>
 <td>Curating models and controlling compute and storage costs</td>
 </tr>
 <tr>
-<td>Data lake</td>
+<th scope="row">Data lake</th>
 <td>Store varied data in files, often in object storage</td>
 <td>Flexible ingestion, replay, exploration, ML inputs</td>
 <td>Cataloging, quality, access controls, and table consistency need deliberate design</td>
 </tr>
 <tr>
-<td>Lakehouse</td>
+<th scope="row">Lakehouse</th>
 <td>Add transactional table metadata and analytical management over lake storage</td>
 <td>Share governed tables across analytical engines</td>
 <td>Engine compatibility, catalog coordination, file maintenance, and operational complexity</td>
@@ -102,67 +381,67 @@
 <p>These can coexist: an EDW can contain a Data Vault integration layer and publish dimensional sales and finance marts. Data Vault is not a competing storage engine.</p>
 <h3 id="etl-vs-elt-staging-ods-and-dwh-layers">ETL vs. ELT, staging, ODS, and DWH layers</h3>
 <p><strong>ETL</strong> extracts data, transforms it in an intermediate engine, then loads the target. <strong>ELT</strong> loads data into an analytical platform before transforming it there. The difference is where transformation occurs, not whether data quality matters.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="ETL vs. ELT, staging, ODS, and DWH layers — Approach / Useful when / Main tradeoff" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>ETL vs. ELT, staging, ODS, and DWH layers — Approach / Useful when / Main tradeoff</caption>
 <thead>
 <tr>
-<th>Approach</th>
-<th>Useful when</th>
-<th>Main tradeoff</th>
+<th scope="col">Approach</th>
+<th scope="col">Useful when</th>
+<th scope="col">Main tradeoff</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>ETL</td>
+<th scope="row">ETL</th>
 <td>Data must be sanitized before entering the target; specialized processing is needed</td>
 <td>Separate transformation infrastructure and potentially less replayable detail</td>
 </tr>
 <tr>
-<td>ELT</td>
+<th scope="row">ELT</th>
 <td>The target has scalable compute and raw inputs should be retained</td>
 <td>Raw data access, target resource contention, and transformation costs need control</td>
 </tr>
 </tbody>
 </table></div>
 <p>A common flow is:</p>
-<pre><code class="language-text">Operational sources -&gt; ingestion / CDC -&gt; restricted raw landing
+<div class="obj-code" data-object="code" data-source="code-migration-24"><p class="obj-label">Example · ETL vs. ELT, staging, ODS, and DWH layers</p><pre aria-label="Example · ETL vs. ELT, staging, ODS, and DWH layers" tabindex="0"><code class="language-text">Operational sources -&gt; ingestion / CDC -&gt; restricted raw landing
                                             |
                                    staging / standardization
                                             |
                                integrated historical core
                                             |
                                   marts / semantic layer -&gt; BI
-</code></pre>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</code></pre></div>
+<div aria-label="ETL vs. ELT, staging, ODS, and DWH layers — Layer / Purpose / Example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>ETL vs. ELT, staging, ODS, and DWH layers — Layer / Purpose / Example</caption>
 <thead>
 <tr>
-<th>Layer</th>
-<th>Purpose</th>
-<th>Example</th>
+<th scope="col">Layer</th>
+<th scope="col">Purpose</th>
+<th scope="col">Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Landing/raw</td>
+<th scope="row">Landing/raw</th>
 <td>Preserve received payloads and ingestion metadata for replay</td>
 <td>Source order JSON plus source position and arrival time</td>
 </tr>
 <tr>
-<td>Staging</td>
+<th scope="row">Staging</th>
 <td>Type, rename, validate, and standardize source data</td>
 <td>Convert amounts to decimal; parse timestamps</td>
 </tr>
 <tr>
-<td>ODS: operational data store</td>
+<th scope="row">ODS: operational data store</th>
 <td>Integrate relatively current operational data for operational reporting</td>
 <td>Current customer and order status across applications</td>
 </tr>
 <tr>
-<td>Integrated core</td>
+<th scope="row">Integrated core</th>
 <td>Reconcile identifiers, preserve history, apply shared integration rules</td>
 <td>Historical customers and orders across countries</td>
 </tr>
 <tr>
-<td>Presentation/marts</td>
+<th scope="row">Presentation/marts</th>
 <td>Publish business-friendly facts, dimensions, and aggregates</td>
 <td>Daily sales by customer segment</td>
 </tr>
@@ -170,32 +449,32 @@
 </table></div>
 <p>An ODS is optional; it is usually more current-state oriented than a historical warehouse. Layer names are conventions, and not every logical layer needs a physical table. In dbt, “staging” often means source-aligned transformation models, not a deployment environment or a raw-file landing area.</p>
 <h3 id="inmon-vs-kimball-architectures">Inmon vs. Kimball architectures</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Inmon vs. Kimball architectures — Aspect / Inmon's classic approach / Kimball's approach" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Inmon vs. Kimball architectures — Aspect / Inmon's classic approach / Kimball's approach</caption>
 <thead>
 <tr>
-<th>Aspect</th>
-<th>Inmon's classic approach</th>
-<th>Kimball's approach</th>
+<th scope="col">Aspect</th>
+<th scope="col">Inmon's classic approach</th>
+<th scope="col">Kimball's approach</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Integration center</td>
+<th scope="row">Integration center</th>
 <td>Enterprise model, commonly normalized to third normal form (3NF)</td>
 <td>Dimensional bus with conformed dimensions</td>
 </tr>
 <tr>
-<td>Delivery path</td>
+<th scope="row">Delivery path</th>
 <td>Integrated EDW, then downstream marts</td>
 <td>Deliver business-process dimensional models incrementally</td>
 </tr>
 <tr>
-<td>Enterprise consistency</td>
+<th scope="row">Enterprise consistency</th>
 <td>Shared enterprise integration model</td>
 <td>Shared dimensions, facts, and business definitions</td>
 </tr>
 <tr>
-<td>Main challenge</td>
+<th scope="row">Main challenge</th>
 <td>Upfront integration effort and downstream serving work</td>
 <td>Maintaining conformance as teams and marts grow</td>
 </tr>
@@ -211,12 +490,12 @@
 </ul>
 <p>MPP describes parallel execution; shared-nothing and shared-storage describe resource organization. They are not mutually exclusive labels at every layer. Snowflake explicitly describes a hybrid architecture combining shared storage with MPP compute. <a href="https://docs.snowflake.com/en/user-guide/intro-key-concepts">Snowflake architecture</a>.</p>
 <p><strong>Interview question: Why build a DWH if the production database already supports SQL?</strong> Explain workload isolation, cross-source integration, historical consistency, analytical modeling, and governance. SQL support alone does not provide those properties.</p>
-</section><section class="chapter" aria-labelledby="2-data-modeling"><h2 id="2-data-modeling">2. Data Modeling</h2><h3 id="star-vs-snowflake-schemas">Star vs. Snowflake schemas</h3>
-<p>A sales report needs measures such as quantity and revenue alongside context such as product category and customer region. A <strong>star schema</strong> keeps the fact table at the center and joins it to descriptive dimensions. A <strong>snowflake schema</strong> takes some of those dimensions and normalizes them into additional tables. The choice changes how that context is maintained and how many joins a consumer must understand.</p>
-<pre><code class="language-text">Star:       fact_sales -&gt; dim_product(category_name, department_name)
+</section><section aria-labelledby="2-data-modeling" class="chapter"><h2 id="2-data-modeling">Data Modeling</h2><h3 id="star-vs-snowflake-schemas">Star vs. Snowflake schemas</h3>
+<p>A sales report needs measures such as quantity and revenue alongside context such as product category and customer region. A <strong>star schema</strong> keeps the fact table at the center and joins it to descriptive dimensions. A <strong>snowflake schema</strong> takes some of those dimensions and normalizes them into additional tables. The choice changes how that context is maintained and how many joins a consumer must understand.</p><figure data-object="flow" data-source="flow-migration-41"><ol class="obj-flow"><li><div class="obj-panel"><strong>Business process</strong></div><span class="obj-edge">↓ decide what one row represents</span></li><li><div class="obj-panel"><strong>Declared grain</strong></div><span class="obj-edge">↓ select measures and keys consistent with the grain</span></li><li><div class="obj-panel"><strong>Fact and dimension design</strong></div></li></ol><figcaption>From business process to fact rows. Declare the grain before adding facts; joining across incompatible grains can multiply measures.</figcaption></figure>
+<div class="obj-code" data-object="code" data-source="code-migration-25"><p class="obj-label">Example · Star vs. Snowflake schemas</p><pre aria-label="Example · Star vs. Snowflake schemas" tabindex="0"><code class="language-text">Star:       fact_sales -&gt; dim_product(category_name, department_name)
 
 Snowflake:  fact_sales -&gt; dim_product -&gt; dim_category -&gt; dim_department
-</code></pre>
+</code></pre></div>
 <p>Star schemas simplify query paths and business navigation. Snowflaking can centralize shared hierarchies and reduce repeated attributes, but adds joins and can complicate historical consistency. Columnar compression often reduces the storage penalty of repeated dimension labels; benchmark query and maintenance costs rather than deciding from storage size alone.</p>
 <p>The snowflake schema modeling pattern is unrelated to the Snowflake product name.</p>
 <h3 id="fact-tables-dimension-tables-and-grain">Fact tables, dimension tables, and grain</h3>
@@ -226,32 +505,32 @@ Snowflake:  fact_sales -&gt; dim_product -&gt; dim_category -&gt; dim_department
 <li><strong>Grain:</strong> the exact business meaning of one row. Declare it before choosing measures or keys.</li>
 </ul>
 <p>For the running example:</p>
-<pre><code class="language-text">fact_sales: one row per (source_system, order_id, order_line_id)
+<div class="obj-code" data-object="code" data-source="code-migration-26"><p class="obj-label">Example · Fact tables, dimension tables, and grain</p><pre aria-label="Example · Fact tables, dimension tables, and grain" tabindex="0"><code class="language-text">fact_sales: one row per (source_system, order_id, order_line_id)
   source_system, order_id, order_line_id, customer_sk, product_sk, order_date_key,
   quantity, gross_amount, discount_amount, net_amount, currency_code
-</code></pre>
+</code></pre></div>
 <p>Do not place the full order shipping charge on every line: summing it duplicates the charge. Keep it at order grain or allocate it using a documented rule. A unique row ID does not substitute for a business grain declaration.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Fact tables, dimension tables, and grain — Measure class / What can be summed? / Example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Fact tables, dimension tables, and grain — Measure class / What can be summed? / Example</caption>
 <thead>
 <tr>
-<th>Measure class</th>
-<th>What can be summed?</th>
-<th>Example</th>
+<th scope="col">Measure class</th>
+<th scope="col">What can be summed?</th>
+<th scope="col">Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Additive</td>
+<th scope="row">Additive</th>
 <td>Across relevant dimensions, within compatible units</td>
 <td>Sales quantity; revenue in one reporting currency</td>
 </tr>
 <tr>
-<td>Semi-additive</td>
+<th scope="row">Semi-additive</th>
 <td>Across some dimensions, but not others</td>
 <td>Account balances across accounts, not across dates</td>
 </tr>
 <tr>
-<td>Non-additive</td>
+<th scope="row">Non-additive</th>
 <td>Requires recomputing from components</td>
 <td>Margin percentage; distinct customers</td>
 </tr>
@@ -259,30 +538,30 @@ Snowflake:  fact_sales -&gt; dim_product -&gt; dim_category -&gt; dim_department
 </table></div>
 <p>For margin, compute <code>SUM(profit) / SUM(revenue)</code> with zero handling; averaging row percentages generally changes the weighting. Currency conversion needs a defined rate type and effective date. These distinctions are part of dimensional measure design. <a href="https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/additive-semi-additive-non-additive-fact/">Kimball: additive, semi-additive, and non-additive facts</a>.</p>
 <h3 id="transactional-periodic-snapshot-and-accumulating-snapshot-facts">Transactional, periodic snapshot, and accumulating snapshot facts</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Transactional, periodic snapshot, and accumulating snapshot facts — Fact type / Grain / Write pattern / Typical question" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Transactional, periodic snapshot, and accumulating snapshot facts — Fact type / Grain / Write pattern / Typical question</caption>
 <thead>
 <tr>
-<th>Fact type</th>
-<th>Grain</th>
-<th>Write pattern</th>
-<th>Typical question</th>
+<th scope="col">Fact type</th>
+<th scope="col">Grain</th>
+<th scope="col">Write pattern</th>
+<th scope="col">Typical question</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Transactional</td>
+<th scope="row">Transactional</th>
 <td>One business event or transaction line</td>
 <td>Usually append, with a correction strategy</td>
 <td>What sold yesterday?</td>
 </tr>
 <tr>
-<td>Periodic snapshot</td>
+<th scope="row">Periodic snapshot</th>
 <td>One entity per fixed reporting interval</td>
 <td>Publish an interval's state</td>
 <td>What was each account's end-of-day balance?</td>
 </tr>
 <tr>
-<td>Accumulating snapshot</td>
+<th scope="row">Accumulating snapshot</th>
 <td>One workflow instance</td>
 <td>Update milestone dates as it progresses</td>
 <td>How long from order creation to shipment?</td>
@@ -292,47 +571,47 @@ Snowflake:  fact_sales -&gt; dim_product -&gt; dim_category -&gt; dim_department
 <p>A transaction fact is sparse: no event means no row. A periodic snapshot is designed around regular coverage, including inactive entities where the business requires them. An accumulating snapshot typically has several date roles, such as created, paid, shipped, and delivered. Updating its current row alone does not retain every intermediate workflow state; keep events or additional history if that is required. <a href="https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/transaction-fact-table/">Kimball: transaction facts</a>, <a href="https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/periodic-snapshot-fact-table/">periodic snapshots</a>, <a href="https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/accumulating-snapshot-fact-table/">accumulating snapshots</a>.</p>
 <h3 id="slowly-changing-dimensions-types-06">Slowly Changing Dimensions: Types 0–6</h3>
 <p>An SCD policy specifies how an attribute responds to change. Different attributes in the same dimension can use different policies.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Slowly Changing Dimensions: Types 0–6 — Type / Mechanism / Example and implication" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Slowly Changing Dimensions: Types 0–6 — Type / Mechanism / Example and implication</caption>
 <thead>
 <tr>
-<th>Type</th>
-<th>Mechanism</th>
-<th>Example and implication</th>
+<th scope="col">Type</th>
+<th scope="col">Mechanism</th>
+<th scope="col">Example and implication</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>0</td>
+<th scope="row">0</th>
 <td>Keep the original value</td>
 <td>Retain original acquisition channel</td>
 </tr>
 <tr>
-<td>1</td>
+<th scope="row">1</th>
 <td>Overwrite the attribute</td>
 <td>Correct a misspelled name; previous value is unavailable here</td>
 </tr>
 <tr>
-<td>2</td>
+<th scope="row">2</th>
 <td>Insert a new versioned row</td>
 <td>Preserve the customer's region at each point in time</td>
 </tr>
 <tr>
-<td>3</td>
+<th scope="row">3</th>
 <td>Add an attribute for a prior or alternative value</td>
 <td>Keep <code>current_region</code> and <code>previous_region</code>; limited history</td>
 </tr>
 <tr>
-<td>4</td>
+<th scope="row">4</th>
 <td>Move selected attributes into a mini-dimension</td>
 <td>Keep changing customer profiles separately; facts reference the applicable profile</td>
 </tr>
 <tr>
-<td>5</td>
+<th scope="row">5</th>
 <td>Type 4 plus an overwritten current-profile reference in the base dimension</td>
 <td>Support the profile at the event and the customer's current profile</td>
 </tr>
 <tr>
-<td>6</td>
+<th scope="row">6</th>
 <td>Type 2 history plus Type 1 current-value attributes</td>
 <td>Keep historical region and overwrite current region across an entity's versions</td>
 </tr>
@@ -340,26 +619,26 @@ Snowflake:  fact_sales -&gt; dim_product -&gt; dim_category -&gt; dim_department
 </table></div>
 <p>Types 4–6 follow Kimball's terminology. Some materials call a separate current/history-table pattern “Type 4”; clarify the mechanism rather than relying on the number. Type 6 is also commonly described as combining Types 1, 2, and 3. Maintaining its current-value attributes requires updating historical rows for that entity, not just its latest row. <a href="https://www.kimballgroup.com/2013/02/design-tip-152-slowly-changing-dimension-types-0-4-5-6-7/">Kimball: SCD Types 0, 4, 5, and 6</a>.</p>
 <p>A Type 2 dimension might look like this; timestamps are UTC:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Slowly Changing Dimensions: Types 0–6 — customer_sk / customer_id / region / valid_from / valid_to" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>Slowly Changing Dimensions: Types 0–6 — customer_sk / customer_id / region / valid_from / valid_to</caption>
 <thead>
 <tr>
-<th>customer_sk</th>
-<th>customer_id</th>
-<th>region</th>
-<th>valid_from</th>
-<th>valid_to</th>
+<th scope="col">customer_sk</th>
+<th scope="col">customer_id</th>
+<th scope="col">region</th>
+<th scope="col">valid_from</th>
+<th scope="col">valid_to</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>101</td>
+<th scope="row">101</th>
 <td>C17</td>
 <td>West</td>
 <td>2025-01-01 00:00</td>
 <td>2025-04-01 00:00</td>
 </tr>
 <tr>
-<td>205</td>
+<th scope="row">205</th>
 <td>C17</td>
 <td>East</td>
 <td>2025-04-01 00:00</td>
@@ -368,32 +647,32 @@ Snowflake:  fact_sales -&gt; dim_product -&gt; dim_category -&gt; dim_department
 </tbody>
 </table></div>
 <p>Use half-open intervals <code>[valid_from, valid_to)</code>: the end belongs to the next version. Here <code>NULL</code> means the open end. For an event at exactly April 1, the East version applies.</p>
-<pre><code class="language-sql">SELECT f.order_line_id, d.customer_sk, f.net_amount
+<div class="obj-code" data-object="code" data-source="code-migration-27"><p class="obj-label">SQL · Slowly Changing Dimensions: Types 0–6</p><pre aria-label="SQL · Slowly Changing Dimensions: Types 0–6" tabindex="0"><code class="language-sql">SELECT f.order_line_id, d.customer_sk, f.net_amount
 FROM staged_sales AS f
 JOIN dim_customer AS d
   ON f.customer_id = d.customer_id
  AND f.order_ts &gt;= d.valid_from
  AND (f.order_ts &lt; d.valid_to OR d.valid_to IS NULL);
-</code></pre>
+</code></pre></div>
 <p>This example assumes one source namespace and resolved dimension coverage. In a real load, add the source namespace when keys can collide, and route unmatched facts to an explicit inferred/unknown-member policy rather than silently dropping them through an inner join. Validate that exactly one version matches each fact. <a href="https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/type-2/">Kimball: Type 2 dimensions</a>.</p>
 <p>For a normal forward-moving Type 2 change, expire the current version and insert its successor atomically. Detect actual attribute changes using null-safe comparison. Historical corrections can require splitting intervals and rebuilding affected fact references; a simple current-row update does not handle that case.</p>
 <h3 id="surrogate-vs-natural-keys">Surrogate vs. natural keys</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Surrogate vs. natural keys — Key / Meaning / Main concern" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-10" role="region" tabindex="0"><table><caption>Surrogate vs. natural keys — Key / Meaning / Main concern</caption>
 <thead>
 <tr>
-<th>Key</th>
-<th>Meaning</th>
-<th>Main concern</th>
+<th scope="col">Key</th>
+<th scope="col">Meaning</th>
+<th scope="col">Main concern</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Natural/business key</td>
+<th scope="row">Natural/business key</th>
 <td>Identifier meaningful to a source or business, such as customer number</td>
 <td>Can be reused, changed, or collide across sources</td>
 </tr>
 <tr>
-<td>Surrogate key</td>
+<th scope="row">Surrogate key</th>
 <td>Warehouse-controlled identifier for a modeled row</td>
 <td>Needs consistent generation and mapping</td>
 </tr>
@@ -411,29 +690,29 @@ JOIN dim_customer AS d
 <li><strong>Bridge table:</strong> represents a multivalued relationship, such as one sale attributed to multiple campaigns. Its grain and validity determine how facts can be counted or allocated.</li>
 </ul>
 <p><strong>Interview question: What causes double counting?</strong> Common causes are mixed grains, nonunique dimension joins, overlapping Type 2 intervals, many-to-many joins without allocation, and direct joins between detailed fact tables.</p>
-</section><section class="chapter" aria-labelledby="3-advanced-modeling"><h2 id="3-advanced-modeling">3. Advanced Modeling</h2><h3 id="data-vault-20-hubs-links-and-satellites">Data Vault 2.0: Hubs, Links, and Satellites</h3>
+</section><section aria-labelledby="3-advanced-modeling" class="chapter"><h2 id="3-advanced-modeling">Advanced Modeling</h2><h3 id="data-vault-20-hubs-links-and-satellites">Data Vault 2.0: Hubs, Links, and Satellites</h3>
 <p>When several sources disagree about a customer or change at different times, it helps to separate identity, relationships, and descriptive history. That separation is central to Data Vault's modeling approach. <strong>Data Vault 2.0</strong> also includes architecture and delivery practices; its core modeling objects divide the work as follows:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Data Vault 2.0: Hubs, Links, and Satellites — Object / Stores / Store example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-11" role="region" tabindex="0"><table><caption>Data Vault 2.0: Hubs, Links, and Satellites — Object / Stores / Store example</caption>
 <thead>
 <tr>
-<th>Object</th>
-<th>Stores</th>
-<th>Store example</th>
+<th scope="col">Object</th>
+<th scope="col">Stores</th>
+<th scope="col">Store example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Hub</td>
+<th scope="row">Hub</th>
 <td>Distinct business identities with load metadata</td>
 <td><code>hub_customer(customer_hk, customer_id, load_ts, record_source)</code></td>
 </tr>
 <tr>
-<td>Link</td>
+<th scope="row">Link</th>
 <td>Relationships between identities at a declared grain</td>
 <td><code>link_order_customer(order_customer_hk, order_hk, customer_hk, load_ts, record_source)</code></td>
 </tr>
 <tr>
-<td>Satellite</td>
+<th scope="row">Satellite</th>
 <td>Descriptive attributes and observed history for a parent hub or link</td>
 <td><code>sat_customer_profile(customer_hk, load_ts, hashdiff, region, segment, record_source)</code></td>
 </tr>
@@ -454,22 +733,22 @@ JOIN dim_customer AS d
 <p>An analytical architecture may normalize its integration core and denormalize its serving layer. Denormalization transfers work from query time to load time and increases the work needed to propagate corrections. Neither approach determines whether the data has valid keys, history, or business definitions.</p>
 <h3 id="one-big-table-obt-vs-dimensional-models">One Big Table (OBT) vs. dimensional models</h3>
 <p>An OBT prejoins descriptive attributes onto a fact-like dataset. Keep an explicit grain: “one big table” is a serving shape, not permission to mix orders, lines, payments, and shipments arbitrarily.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="One Big Table (OBT) vs. dimensional models — Choice / Good fit / Main risk" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-12" role="region" tabindex="0"><table><caption>One Big Table (OBT) vs. dimensional models — Choice / Good fit / Main risk</caption>
 <thead>
 <tr>
-<th>Choice</th>
-<th>Good fit</th>
-<th>Main risk</th>
+<th scope="col">Choice</th>
+<th scope="col">Good fit</th>
+<th scope="col">Main risk</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>OBT</td>
+<th scope="row">OBT</th>
 <td>Stable, focused workload; easy self-service; repeated expensive joins</td>
 <td>Duplicated attributes, costly updates, metric drift, and join fanout during construction</td>
 </tr>
 <tr>
-<td>Dimensional model</td>
+<th scope="row">Dimensional model</th>
 <td>Reusable dimensions and several analytical processes</td>
 <td>Consumers need correct relationships and grain awareness</td>
 </tr>
@@ -479,7 +758,7 @@ JOIN dim_customer AS d
 <h3 id="late-arriving-facts-and-dimensions">Late-arriving facts and dimensions</h3>
 <p><strong>Late fact:</strong> an event arrives after its business period or after newer dimension versions have loaded. Resolve its foreign keys using the dimension version effective at the event time, then update the affected reporting periods.</p>
 <p><strong>Late dimension:</strong> a fact arrives before its dimension attributes. Depending on the contract:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-35">
 <li>Create an <strong>inferred member</strong> with the known business key and a stable surrogate key, then fill its missing attributes when they arrive.</li>
 <li>Use a designated <strong>unknown member</strong>, record unresolved keys, and repair references later.</li>
 <li>Hold facts in a bounded reconciliation queue when publishing incomplete data is unacceptable.</li>
@@ -487,34 +766,34 @@ JOIN dim_customer AS d
 <p>Keep “unknown,” “not applicable,” and “invalid” distinguishable when they mean different things to the business. Filling an inferred record is different from receiving evidence of a genuine historical change. Retroactive dimension changes can require new intervals and fact rekeying. <a href="https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/late-arriving-fact/">Kimball: late-arriving facts</a>, <a href="https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/late-arriving-dimension/">late-arriving dimensions</a>.</p>
 <h3 id="many-to-many-relationships-and-factless-facts">Many-to-many relationships and factless facts</h3>
 <p>For campaign attribution:</p>
-<pre><code class="language-text">fact_sales:          order_line_id, net_amount
+<div class="obj-code" data-object="code" data-source="code-migration-28"><p class="obj-label">Example · Many-to-many relationships and factless facts</p><pre aria-label="Example · Many-to-many relationships and factless facts" tabindex="0"><code class="language-text">fact_sales:          order_line_id, net_amount
 bridge_attribution:  order_line_id, campaign_sk, allocation_weight
-</code></pre>
+</code></pre></div>
 <p>If a $100 sale has weights 0.6 and 0.4, allocated campaign revenue is $60 and $40. Validate uniqueness at the bridge grain, valid campaign references, and a total weight of 1 per allocated sale. Giving each campaign the full $100 is a different metric—“influenced revenue”—whose campaign totals are not additive.</p>
 <p>A <strong>factless fact table</strong> records an occurrence or coverage relationship without numeric measures: one row per student attending a class, or one row per product eligible for a promotion on a date. Counts become measures. To find non-events, compare expected coverage with observed events; missing event rows alone do not define the population that should have occurred. <a href="https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/multivalued-dimension-bridge-table/">Kimball: bridge tables</a>, <a href="https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/factless-fact-table/">factless facts</a>.</p>
 <h3 id="historization-and-temporal-modeling">Historization and temporal modeling</h3>
 <p>Separate these clocks:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Historization and temporal modeling — Clock / Meaning / Example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-13" role="region" tabindex="0"><table><caption>Historization and temporal modeling — Clock / Meaning / Example</caption>
 <thead>
 <tr>
-<th>Clock</th>
-<th>Meaning</th>
-<th>Example</th>
+<th scope="col">Clock</th>
+<th scope="col">Meaning</th>
+<th scope="col">Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Event/business time</td>
+<th scope="row">Event/business time</th>
 <td>When an event happened</td>
 <td>Order placed on March 3</td>
 </tr>
 <tr>
-<td>Valid/effective time</td>
+<th scope="row">Valid/effective time</th>
 <td>When a business assertion applies</td>
 <td>Customer region effective from March 1</td>
 </tr>
 <tr>
-<td>System/recorded time</td>
+<th scope="row">System/recorded time</th>
 <td>When this system recorded that assertion</td>
 <td>Region correction loaded on March 10</td>
 </tr>
@@ -523,10 +802,10 @@ bridge_attribution:  order_line_id, campaign_sk, allocation_weight
 <p><strong>Bitemporal modeling</strong> tracks valid time and system time. It can answer both “What do we now believe was true on March 3?” and “What did our system believe on March 3, before the correction arrived?” An ordinary Type 2 table with only one validity interval does not necessarily answer both.</p>
 <p>Use consistent timezones, precise boundary rules, and nonoverlapping intervals per identity and temporal axis. Source updates, source deletions, inferred defaults, and business-effective changes need explicit history semantics. Storage-level time travel is a different mechanism: it retains earlier table states rather than automatically modeling business validity.</p>
 <p><strong>Interview question: How would you handle a customer's region corrected retroactively?</strong> Establish effective and recorded times, preserve the original assertion if auditability requires it, split the affected interval, identify facts in that interval, and rebuild dependent outputs under a controlled restatement.</p>
-</section><section class="chapter" aria-labelledby="4-data-integration--transformation"><h2 id="4-data-integration--transformation">4. Data Integration &amp; Transformation</h2><h3 id="etlelt-pipelines-and-incremental-loading">ETL/ELT pipelines and incremental loading</h3>
+</section><section aria-labelledby="4-data-integration--transformation" class="chapter"><h2 id="4-data-integration--transformation">Data Integration &amp; Transformation</h2><h3 id="etlelt-pipelines-and-incremental-loading">ETL/ELT pipelines and incremental loading</h3>
 <p>The transformation query is only one part of getting orders into a warehouse. You also need to define extraction boundaries, land data durably, validate it, resolve identities, publish the target, record progress, and recover incomplete work. Those boundaries determine whether a pipeline remains correct when a run fails halfway through.</p>
 <p>An incremental load processes a bounded change set instead of rebuilding all history. A useful batch protocol is:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-36">
 <li>Read the last <strong>committed</strong> source position and choose a stable upper bound.</li>
 <li>Land the batch durably with a batch ID and source metadata.</li>
 <li>Validate, deduplicate, and order changes according to the target's semantics.</li>
@@ -538,30 +817,30 @@ bridge_attribution:  order_line_id, campaign_sk, allocation_weight
 <p>Use <a href="../ingestion/ingestion.html#5-full-load-incremental-extraction-and-watermarks">incremental extraction</a> for bounded windows, cursor ties, and polling limits, and <a href="../ingestion/replication.html#2-change-data-capture-cdc">CDC</a> for log positions and snapshot handoff. Here, decide how source changes affect warehouse facts, dimensions, and historical corrections.</p>
 <p>An extraction cursor tracks source progress; an event-time watermark guides late-data handling. Neither proves that a warehouse batch has been reconciled and published. Advance warehouse progress only under the recovery protocol above.</p>
 <h3 id="full-refresh-vs-incremental-vs-merge">Full refresh vs. incremental vs. MERGE</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Full refresh vs. incremental vs. MERGE — Approach / Meaning / Good fit / Risk" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-14" role="region" tabindex="0"><table><caption>Full refresh vs. incremental vs. MERGE — Approach / Meaning / Good fit / Risk</caption>
 <thead>
 <tr>
-<th>Approach</th>
-<th>Meaning</th>
-<th>Good fit</th>
-<th>Risk</th>
+<th scope="col">Approach</th>
+<th scope="col">Meaning</th>
+<th scope="col">Good fit</th>
+<th scope="col">Risk</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Full refresh</td>
+<th scope="row">Full refresh</th>
 <td>Recompute the complete intended target</td>
 <td>Small datasets, major logic changes, recoverable rebuilds</td>
 <td>Expensive; historical inputs may no longer exist</td>
 </tr>
 <tr>
-<td>Incremental</td>
+<th scope="row">Incremental</th>
 <td>Process changed inputs or affected output ranges</td>
 <td>Large datasets with reliable change tracking</td>
 <td>Missed updates, deletes, or dependency changes</td>
 </tr>
 <tr>
-<td><code>MERGE</code></td>
+<th scope="row"><code>MERGE</code></th>
 <td>SQL operation applying conditional changes by a match</td>
 <td>Upserting a prepared change set</td>
 <td>Duplicate source matches and incorrect ordering can corrupt results or cause errors</td>
@@ -570,7 +849,7 @@ bridge_attribution:  order_line_id, campaign_sk, allocation_weight
 </table></div>
 <p><code>MERGE</code> is an implementation tool, not a third extraction strategy. An incremental load can append, merge, delete-and-insert, or replace partitions. A full refresh can build a replacement table and publish it atomically rather than truncating the live table first.</p>
 <p>The following current-state example assumes <code>stage_order_changes</code> already contains exactly one latest change per <code>order_id</code>. <code>source_version</code> is strictly ordered per key; deletes are retained as tombstones so an older replay cannot resurrect a deleted order:</p>
-<pre><code class="language-sql">MERGE INTO current_orders AS t
+<div class="obj-code" data-object="code" data-source="code-migration-29"><p class="obj-label">SQL · Full refresh vs. incremental vs. MERGE</p><pre aria-label="SQL · Full refresh vs. incremental vs. MERGE" tabindex="0"><code class="language-sql">MERGE INTO current_orders AS t
 USING stage_order_changes AS s
    ON t.order_id = s.order_id
 WHEN MATCHED AND s.source_version &gt; t.source_version THEN
@@ -580,11 +859,11 @@ WHEN MATCHED AND s.source_version &gt; t.source_version THEN
 WHEN NOT MATCHED THEN
   INSERT (order_id, status, is_deleted, source_version)
   VALUES (s.order_id, s.status, s.is_deleted, s.source_version);
-</code></pre>
+</code></pre></div>
 <p>Require non-null keys and versions, a stable namespace, and equal-version payload consistency. Consumers exclude tombstones through a governed view. Tombstones must remain available for the possible replay horizon, or equivalent version state must live elsewhere. Concurrent writers also need serialization or an appropriate isolation/retry strategy. This current-state reduction deliberately does not preserve every intermediate change; an event-history target needs each distinct change retained.</p>
 <h3 id="deduplication-idempotency-and-backfills">Deduplication, idempotency, and backfills</h3>
 <p><strong>Deduplication</strong> chooses one record per declared identity. Define whether identity means business entity, business event, or source change. Two purchases by the same customer are not duplicates simply because their attributes match.</p>
-<pre><code class="language-sql">WITH ranked AS (
+<div class="obj-code" data-object="code" data-source="code-migration-30"><p class="obj-label">SQL · Deduplication, idempotency, and backfills</p><pre aria-label="SQL · Deduplication, idempotency, and backfills" tabindex="0"><code class="language-sql">WITH ranked AS (
     SELECT order_id, status, is_deleted, source_version, ingestion_id,
            ROW_NUMBER() OVER (
                PARTITION BY order_id
@@ -595,7 +874,7 @@ WHEN NOT MATCHED THEN
 SELECT order_id, status, is_deleted, source_version
 FROM ranked
 WHERE rn = 1;
-</code></pre>
+</code></pre></div>
 <p>This prepares a current-state batch under the same assumptions as the <code>MERGE</code>. <code>ingestion_id</code> is only a deterministic tie breaker for equivalent replays; conflicting payloads at one source version should fail validation. Do not use “latest per entity” when building a historical change log or a Type 2 history, because it discards intervening versions.</p>
 <p><strong>Idempotency:</strong> applying the same logical batch twice has the same intended effect as applying it once. Stable event IDs, version-aware upserts, and atomic partition replacement are common mechanisms. Appending the same aggregate twice or applying <code>balance = balance + delta</code> twice is not idempotent without separate deduplication.</p>
 <p><strong>Backfill:</strong> recompute a historical range after missing data or changed logic. Bound it by business time and dependency scope; preserve inputs and code versions; isolate resources; validate a replacement; then publish. Coordinate overlapping live runs so an old backfill cannot overwrite newer results. Replacing one day's raw data can require rebuilding a longer range for rolling windows or cumulative metrics.</p>
@@ -603,37 +882,37 @@ WHERE rn = 1;
 <p>Use <a href="../quality-and-governance/data-contracts.html">data contracts</a> for schema and semantic compatibility. For a warehouse change, review fact grain, dimension keys, historical interpretation, downstream metrics, and migration of existing models. Validate at both ingestion and publication; protect and account for quarantined records.</p>
 <h3 id="data-reconciliation-and-validation">Data reconciliation and validation</h3>
 <p>Reconciliation proves that source and target agree under the same scope and accounting rules. Match extraction positions, effective filters, timezone, grain, and delete handling before comparing totals.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Data reconciliation and validation — Check / Detects / Limitation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-15" role="region" tabindex="0"><table><caption>Data reconciliation and validation — Check / Detects / Limitation</caption>
 <thead>
 <tr>
-<th>Check</th>
-<th>Detects</th>
-<th>Limitation</th>
+<th scope="col">Check</th>
+<th scope="col">Detects</th>
+<th scope="col">Limitation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Row and distinct-key counts</td>
+<th scope="row">Row and distinct-key counts</th>
 <td>Missing records, duplicates</td>
 <td>Equal counts can hide substitutions</td>
 </tr>
 <tr>
-<td>Totals by date/source/currency</td>
+<th scope="row">Totals by date/source/currency</th>
 <td>Missing value or incorrect allocation</td>
 <td>Offsetting errors can cancel</td>
 </tr>
 <tr>
-<td>Key-level anti-joins</td>
+<th scope="row">Key-level anti-joins</th>
 <td>Records missing on either side</td>
 <td>Requires comparable identity and scope</td>
 </tr>
 <tr>
-<td>Attribute comparison or hashes</td>
+<th scope="row">Attribute comparison or hashes</th>
 <td>Changed values</td>
 <td>Requires canonicalization; hashes have collision risk</td>
 </tr>
 <tr>
-<td>Referential and temporal checks</td>
+<th scope="row">Referential and temporal checks</th>
 <td>Orphans, overlapping history</td>
 <td>Does not prove the source was complete</td>
 </tr>
@@ -641,39 +920,39 @@ WHERE rn = 1;
 </table></div>
 <p>Track input, accepted, rejected, duplicate, inserted, updated, and deleted counts per batch. Define tolerances only where business semantics justify them. A successful SQL statement proves execution, not reconciliation.</p>
 <p><strong>Interview question: Why can <code>MAX(updated_at)</code> miss data?</strong> A transaction may commit after extraction with an older timestamp, timestamps may tie or be imprecise, some updates may not change the field, and hard-deleted records disappear. Explain the source guarantees before selecting the cursor.</p>
-</section><section class="chapter" aria-labelledby="5-query-processing--optimization"><h2 id="5-query-processing--optimization">5. Query Processing &amp; Optimization</h2><h3 id="columnar-storage-compression-and-encoding">Columnar storage, compression, and encoding</h3>
+</section><section aria-labelledby="5-query-processing--optimization" class="chapter"><h2 id="5-query-processing--optimization">Query Processing &amp; Optimization</h2><h3 id="columnar-storage-compression-and-encoding">Columnar storage, compression, and encoding</h3>
 <p>A revenue report may read four columns from a table with dozens. <strong>Columnar storage</strong> groups values from the same column, allowing the engine to avoid decoding the rest. Values stored together also tend to share patterns that compress well. Encoding and compression exploit those patterns in different ways:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Columnar storage, compression, and encoding — Technique / Idea / Useful pattern" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-16" role="region" tabindex="0"><table><caption>Columnar storage, compression, and encoding — Technique / Idea / Useful pattern</caption>
 <thead>
 <tr>
-<th>Technique</th>
-<th>Idea</th>
-<th>Useful pattern</th>
+<th scope="col">Technique</th>
+<th scope="col">Idea</th>
+<th scope="col">Useful pattern</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Dictionary encoding</td>
+<th scope="row">Dictionary encoding</th>
 <td>Replace repeated values with small codes</td>
 <td>Region or status strings</td>
 </tr>
 <tr>
-<td>Run-length encoding</td>
+<th scope="row">Run-length encoding</th>
 <td>Store a value and its repetition count</td>
 <td>Long sorted runs of equal values</td>
 </tr>
 <tr>
-<td>Delta encoding</td>
+<th scope="row">Delta encoding</th>
 <td>Store differences between nearby values</td>
 <td>Ordered timestamps or IDs</td>
 </tr>
 <tr>
-<td>Bit packing</td>
+<th scope="row">Bit packing</th>
 <td>Use only the bits required for a value range</td>
 <td>Small integers</td>
 </tr>
 <tr>
-<td>General compression</td>
+<th scope="row">General compression</th>
 <td>Compress encoded blocks</td>
 <td>Many column types, with CPU/I/O tradeoffs</td>
 </tr>
@@ -690,35 +969,35 @@ WHERE rn = 1;
 <p>Storage partitioning, hash distribution across workers, and a streaming topic's partitions solve different problems. A date-partitioned table may still shuffle for a join on customer ID.</p>
 <h3 id="predicate-pushdown-and-partition-pruning">Predicate pushdown and partition pruning</h3>
 <p><strong>Predicate pushdown</strong> moves supported filtering toward the data source or scan. <strong>Partition pruning</strong> skips partitions proven irrelevant from partition metadata. <strong>Column pruning</strong> avoids unneeded columns. Block or file statistics can enable additional skipping within selected partitions.</p>
-<pre><code class="language-sql">SELECT product_sk, SUM(net_amount) AS revenue
+<div class="obj-code" data-object="code" data-source="code-migration-31"><p class="obj-label">SQL · Predicate pushdown and partition pruning</p><pre aria-label="SQL · Predicate pushdown and partition pruning" tabindex="0"><code class="language-sql">SELECT product_sk, SUM(net_amount) AS revenue
 FROM fact_sales
 WHERE order_date &gt;= DATE '2025-03-01'
   AND order_date &lt; DATE '2025-04-01'
 GROUP BY product_sk;
-</code></pre>
+</code></pre></div>
 <p>If <code>order_date</code> is the partition key, this form exposes a useful range. Wrapping a key in a function or using incompatible casts may prevent pruning, although some optimizers rewrite supported expressions. Verify bytes and partitions scanned instead of assuming a filter was effective. Filters on ingestion date and event date can select different rows when events arrive late.</p>
 <h3 id="join-strategies-and-query-execution-plans">Join strategies and query execution plans</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Join strategies and query execution plans — Join strategy / Mechanism / Typical fit or risk" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-17" role="region" tabindex="0"><table><caption>Join strategies and query execution plans — Join strategy / Mechanism / Typical fit or risk</caption>
 <thead>
 <tr>
-<th>Join strategy</th>
-<th>Mechanism</th>
-<th>Typical fit or risk</th>
+<th scope="col">Join strategy</th>
+<th scope="col">Mechanism</th>
+<th scope="col">Typical fit or risk</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Hash join</td>
+<th scope="row">Hash join</th>
 <td>Build a hash table from one input and probe with the other</td>
 <td>Equality joins; oversized build side can spill</td>
 </tr>
 <tr>
-<td>Sort-merge join</td>
+<th scope="row">Sort-merge join</th>
 <td>Sort or reuse sorted inputs, then merge matching keys</td>
 <td>Large equality joins; sorting can be expensive</td>
 </tr>
 <tr>
-<td>Nested-loop join</td>
+<th scope="row">Nested-loop join</th>
 <td>Probe or compare one side for rows of the other</td>
 <td>Small inputs or effective indexed lookup; otherwise expensive</td>
 </tr>
@@ -735,34 +1014,34 @@ GROUP BY product_sk;
 <p>A <strong>cost-based optimizer (CBO)</strong> compares candidate plans using estimated cardinality and resource cost. Statistics can include row counts, distinct counts, null fractions, histograms, and value ranges.</p>
 <p>Bad estimates can select the wrong build side, broadcast too much data, or join large intermediates too early. Stale statistics, correlated columns, skew, and complex expressions are common causes. Confirm a material estimate/actual mismatch before refreshing statistics, changing physical design, or adding hints. Statistics collection is automatic in some systems and explicit in others.</p>
 <p><strong>Interview question: How do you investigate a slow query?</strong> Establish queue time versus execution time, inspect the profile, verify scan volume and joins, compare estimates with actuals, locate skew or spills, then change one justified factor and measure both runtime and cost.</p>
-</section><section class="chapter" aria-labelledby="6-distributed-dwh--performance"><h2 id="6-distributed-dwh--performance">6. Distributed DWH &amp; Performance</h2><h3 id="mpp-execution-distribution-and-shuffling">MPP execution, distribution, and shuffling</h3>
+</section><section aria-labelledby="6-distributed-dwh--performance" class="chapter"><h2 id="6-distributed-dwh--performance">Distributed DWH &amp; Performance</h2><h3 id="mpp-execution-distribution-and-shuffling">MPP execution, distribution, and shuffling</h3>
 <p>To aggregate a large sales table, workers can first scan their local data and calculate partial results. They then exchange the rows needed to finish joins or final aggregations. Data placement shapes that movement: hash distribution brings equal keys together, even or round-robin distribution spreads rows without join-key locality, and replication places selected copies on multiple workers.</p>
 <p><strong>Shuffle</strong> redistributes intermediate data across the network. It consumes serialization, network, memory, and sometimes disk resources. Reducing rows and columns before an exchange can save more than increasing compute size. Physical colocation can avoid some movement, but only when the engine recognizes compatible distributions.</p>
 <h3 id="broadcast-vs-repartitioned-joins">Broadcast vs. repartitioned joins</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Broadcast vs. repartitioned joins — Strategy / Data movement / Good fit / Main failure mode" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-18" role="region" tabindex="0"><table><caption>Broadcast vs. repartitioned joins — Strategy / Data movement / Good fit / Main failure mode</caption>
 <thead>
 <tr>
-<th>Strategy</th>
-<th>Data movement</th>
-<th>Good fit</th>
-<th>Main failure mode</th>
+<th scope="col">Strategy</th>
+<th scope="col">Data movement</th>
+<th scope="col">Good fit</th>
+<th scope="col">Main failure mode</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Broadcast</td>
+<th scope="row">Broadcast</th>
 <td>Copy the small side to participating workers</td>
 <td>A filtered dimension small enough for each worker</td>
 <td>Compressed storage size hides a large in-memory hash table</td>
 </tr>
 <tr>
-<td>Repartitioned</td>
+<th scope="row">Repartitioned</th>
 <td>Redistribute inputs by join key</td>
 <td>Two large inputs without suitable colocation</td>
 <td>Network cost and skew on popular keys</td>
 </tr>
 <tr>
-<td>Colocated</td>
+<th scope="row">Colocated</th>
 <td>Join already compatible local partitions</td>
 <td>Physical layout matches the join</td>
 <td>Layout may favor one workload and hurt another</td>
@@ -794,7 +1073,7 @@ GROUP BY product_sk;
 <p>Do not assume adding independent clusters makes one query faster. In Snowflake, multi-cluster warehouses primarily address concurrency, while resizing a warehouse changes resources available to individual queries. <a href="https://docs.snowflake.com/en/user-guide/warehouses-multicluster">Snowflake: multi-cluster warehouses</a>.</p>
 <h3 id="cost-performance-optimization">Cost-performance optimization</h3>
 <p>Optimize a unit of useful work: cost per successful pipeline run, per dashboard refresh, or per query meeting its latency target.</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-37">
 <li>Remove unnecessary scans, joins, columns, and duplicate computation.</li>
 <li>Repair physical layout and incremental processing where the workload supports them.</li>
 <li>Right-size compute and concurrency from profiles.</li>
@@ -803,14 +1082,14 @@ GROUP BY product_sk;
 </ol>
 <p>Under compute-time pricing, doubling compute but halving runtime can leave compute cost roughly unchanged. Under bytes-scanned pricing, pruning can directly reduce query charges. Billing granularity and platform rules affect both examples; avoid universal price comparisons.</p>
 <p><strong>Interview question: The query is fast in development and slow in production. Why?</strong> Check scale, concurrency, queue time, skew, statistics, cache state, data distribution, and production security policies. Query text alone is insufficient evidence.</p>
-</section><section class="chapter" aria-labelledby="7-data-quality--governance"><h2 id="7-data-quality--governance">7. Data Quality &amp; Governance</h2><h3 id="data-quality-dimensions-and-testing">Data quality dimensions and testing</h3>
+</section><section aria-labelledby="7-data-quality--governance" class="chapter"><h2 id="7-data-quality--governance">Data Quality &amp; Governance</h2><h3 id="data-quality-dimensions-and-testing">Data quality dimensions and testing</h3>
 <p>A warehouse test becomes meaningful when it protects the table's promised grain and history. The broader methods live in <a href="../quality-and-governance/data-quality.html">Data quality and observability</a>, covering definitions, monitoring, reconciliation, and publication gates, and <a href="../quality-and-governance/testing.html">Data platform testing</a>, covering test levels, fixtures, and failure injection. Apply them to the row identity and historical behavior the warehouse promises.</p>
 <p>For a fact table at one row per source order line:</p>
-<pre><code class="language-sql">SELECT source_system, order_id, order_line_id, COUNT(*) AS row_count
+<div class="obj-code" data-object="code" data-source="code-migration-32"><p class="obj-label">SQL · Data quality dimensions and testing</p><pre aria-label="SQL · Data quality dimensions and testing" tabindex="0"><code class="language-sql">SELECT source_system, order_id, order_line_id, COUNT(*) AS row_count
 FROM fact_sales
 GROUP BY source_system, order_id, order_line_id
 HAVING COUNT(*) &gt; 1;
-</code></pre>
+</code></pre></div>
 <p>An empty result passes this uniqueness check; it does not prove completeness or non-null keys. Add separate checks for required keys, missing partitions, referential integrity, Type 2 overlaps, and reconciliation. Thresholds should reflect expected behavior: a zero-row source can be legitimate on a holiday or evidence of a failed feed.</p>
 <h3 id="data-lineage-and-metadata-management">Data lineage and metadata management</h3>
 <p>Use <a href="../quality-and-governance/governance.html#1-data-catalogs-metadata-management-and-lineage">catalogs, ownership, and lineage</a> for metadata definitions and operating responsibilities. For a warehouse load, retain source positions, batch IDs, code versions, and model dependencies. These connect an incorrect dashboard result to the affected fact or dimension partitions.</p>
@@ -819,7 +1098,7 @@ HAVING COUNT(*) &gt; 1;
 <p>Test tenant-aware joins and keys, negative access cases, and raw-storage bypass paths. Resource isolation is separate from access isolation.</p>
 <h3 id="auditing-compliance-and-retention">Auditing, compliance, and retention</h3>
 <p>Follow the <a href="../quality-and-governance/governance.html#7-data-retention-deletion-and-gdpr-compliance">retention and deletion lifecycle</a> and <a href="../quality-and-governance/governance.html#8-audit-logs-access-monitoring-and-policy-enforcement">audit requirements</a>. For warehouse operations, account for historical dimensions, staging copies, snapshots, backups, caches, and downstream extracts. A business delete, privacy erasure, and retention expiry require different handling.</p>
-</section><section class="chapter" aria-labelledby="8-modern-dwh--analytics"><h2 id="8-modern-dwh--analytics">8. Modern DWH &amp; Analytics</h2><h3 id="snowflake-bigquery-and-redshift-architectures">Snowflake, BigQuery, and Redshift architectures</h3>
+</section><section aria-labelledby="8-modern-dwh--analytics" class="chapter"><h2 id="8-modern-dwh--analytics">Modern DWH &amp; Analytics</h2><h3 id="snowflake-bigquery-and-redshift-architectures">Snowflake, BigQuery, and Redshift architectures</h3>
 <p>Once the logical model is clear, compare how the candidate platforms would execute its workload. Query mix, updates, concurrency, isolation, and measured cost matter more than a list of feature names. The product guides cover the relevant architecture and operations: <a href="../cloud-and-platforms/snowflake.html">Snowflake</a>, <a href="../cloud-and-platforms/gcp.html#3-bigquery-architecture--internals">BigQuery in GCP</a>, and <a href="../cloud-and-platforms/aws.html#5-data-warehousing--analytics">Redshift in AWS</a>.</p>
 <p>Before implementing the model, verify the platform's SQL syntax, constraint enforcement, and transaction scope.</p>
 <h3 id="dbt-models-materializations-tests-and-snapshots">dbt: models, materializations, tests, and snapshots</h3>
@@ -828,27 +1107,27 @@ HAVING COUNT(*) &gt; 1;
 <h3 id="semantic-layers">Semantic layers</h3>
 <p>The <a href="semantic-layer.html">semantic layer and metrics guide</a> owns metric definitions, join cardinality, valid grains, time semantics, and MetricFlow. Warehouse models must supply the tested facts and dimensions those definitions depend on; storage and transformation alone do not establish a consistent business metric.</p>
 <h3 id="medallion-architecture-bronze-silver-and-gold">Medallion architecture: Bronze, Silver, and Gold</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Medallion architecture: Bronze, Silver, and Gold — Layer / Typical responsibility / Store example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-19" role="region" tabindex="0"><table><caption>Medallion architecture: Bronze, Silver, and Gold — Layer / Typical responsibility / Store example</caption>
 <thead>
 <tr>
-<th>Layer</th>
-<th>Typical responsibility</th>
-<th>Store example</th>
+<th scope="col">Layer</th>
+<th scope="col">Typical responsibility</th>
+<th scope="col">Store example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Bronze</td>
+<th scope="row">Bronze</th>
 <td>Retain source observations with ingestion metadata</td>
 <td>Received order events, including duplicates</td>
 </tr>
 <tr>
-<td>Silver</td>
+<th scope="row">Silver</th>
 <td>Validate, deduplicate, standardize, and integrate</td>
 <td>Typed orders and consistent customer identities</td>
 </tr>
 <tr>
-<td>Gold</td>
+<th scope="row">Gold</th>
 <td>Publish business-ready models and aggregates</td>
 <td>Sales fact, customer dimension, daily revenue</td>
 </tr>
@@ -861,27 +1140,27 @@ HAVING COUNT(*) &gt; 1;
 <p>Mesh can reduce a central team's domain bottleneck, but introduces coordination and product ownership demands. Choose it based on organizational needs and capability, rather than assuming decentralization improves every pipeline.</p>
 <h3 id="lakehouse-integration-and-open-table-formats">Lakehouse integration and open table formats</h3>
 <p>Parquet is a file format. Iceberg, Delta Lake, and Hudi add table metadata and transactional management over data files, with different capabilities and engine support.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Lakehouse integration and open table formats — Format / Interview-level distinction / Operational concern" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-20" role="region" tabindex="0"><table><caption>Lakehouse integration and open table formats — Format / Interview-level distinction / Operational concern</caption>
 <thead>
 <tr>
-<th>Format</th>
-<th>Interview-level distinction</th>
-<th>Operational concern</th>
+<th scope="col">Format</th>
+<th scope="col">Interview-level distinction</th>
+<th scope="col">Operational concern</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Apache Iceberg</td>
+<th scope="row">Apache Iceberg</th>
 <td>Snapshot-based table metadata, field IDs, schema evolution, and partition evolution</td>
 <td>Catalog and commit coordination; reader/writer compatibility</td>
 </tr>
 <tr>
-<td>Delta Lake</td>
+<th scope="row">Delta Lake</th>
 <td>Transaction log describing table versions and changes</td>
 <td>Protocol and feature support across engines; file and log maintenance</td>
 </tr>
 <tr>
-<td>Apache Hudi</td>
+<th scope="row">Apache Hudi</th>
 <td>Record-level mutation and incremental processing with table services</td>
 <td>Indexing, compaction, clustering, and query-type choices</td>
 </tr>
@@ -892,10 +1171,10 @@ HAVING COUNT(*) &gt; 1;
 <p>Hudi emphasizes upserts, deletes, incremental queries, and services such as compaction. <a href="https://hudi.apache.org/docs/overview/">Hudi overview</a>.</p>
 <p>A warehouse may query these tables externally, manage them natively, or ingest them into internal tables. Check read versus write support, supported table features, credential boundaries, and whether query engines share the same catalog. A transaction on one table format does not automatically make a multi-table transformation atomic. Plan compaction, snapshot expiration, orphan cleanup, and retention with active readers and recovery requirements in mind.</p>
 <p><strong>Interview question: Does adopting a lakehouse eliminate modeling?</strong> No. Transactional storage manages table state; the team must still define grain, identifiers, relationships, metric semantics, history, access, and quality.</p>
-</section><section class="chapter" aria-labelledby="9-production--advanced-topics"><h2 id="9-production--advanced-topics">9. Production &amp; Advanced Topics</h2><h3 id="historical-corrections-and-restatements">Historical corrections and restatements</h3>
+</section><section aria-labelledby="9-production--advanced-topics" class="chapter"><h2 id="9-production--advanced-topics">Production &amp; Advanced Topics</h2><h3 id="historical-corrections-and-restatements">Historical corrections and restatements</h3>
 <p>Suppose yesterday's revenue used an incorrect exchange rate. Fixing the historical assertion is a <strong>correction</strong>; republishing the affected report from corrected data or rules is a <strong>restatement</strong>. A refund raises a different modeling question: it may be a new business event rather than an overwrite of the original sale. Accounting and reporting requirements determine which representation is appropriate.</p>
 <p>A controlled restatement process:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-38">
 <li>Identify affected keys, effective dates, reporting periods, and dependent models.</li>
 <li>Preserve original inputs and rule versions where required.</li>
 <li>Recompute into isolated tables or partitions.</li>
@@ -911,18 +1190,18 @@ HAVING COUNT(*) &gt; 1;
 <h3 id="exactly-once-effects-and-transactional-consistency">Exactly-once effects and transactional consistency</h3>
 <p><strong>Exactly-once effects</strong> means each logical event affects the intended target once, despite retries. It is an end-to-end property with a defined boundary, not a universal guarantee from an orchestrator or <code>MERGE</code> statement.</p>
 <p>Common building blocks are durable source positions, stable event identity, deduplication, transactional publication, and checkpoints tied to publication. With an external checkpoint, a useful crash sequence is:</p>
-<pre><code class="language-text">1. Read batch B.
+<div class="obj-code" data-object="code" data-source="code-migration-33"><p class="obj-label">Example · Exactly-once effects and transactional consistency</p><pre aria-label="Example · Exactly-once effects and transactional consistency" tabindex="0"><code class="language-text">1. Read batch B.
 2. Commit B to the target.
 3. Crash before checkpointing.
 4. Read B again after recovery.
 5. Reapplying B produces the same target state.
 6. Commit the checkpoint.
-</code></pre>
+</code></pre></div>
 <p>This works only if replay is truly idempotent. Target writes plus an external email, payment, or API call are not automatically one transaction. Use an outbox and consumer-side idempotency where such side effects are required.</p>
 <p><strong>Transactional consistency</strong> also concerns readers: a dashboard must not combine a refreshed fact with an incompatible old dimension. Use a supported multi-table transaction, consistent release identifiers, or versioned views. Distinguish statement atomicity, transaction isolation, source snapshot consistency, and cross-system consistency; one does not imply all the others.</p>
 <h3 id="zero-downtime-schema-migrations">Zero-downtime schema migrations</h3>
 <p>Use an <strong>expand–migrate–contract</strong> sequence:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-39">
 <li>Add the new nullable field, table, or versioned interface.</li>
 <li>Deploy writers that populate compatible old and new representations as needed.</li>
 <li>Backfill historical values and validate meaning, counts, and permissions.</li>
@@ -931,27 +1210,27 @@ HAVING COUNT(*) &gt; 1;
 </ol>
 <p>For a rename, an alias or compatibility view can protect consumers during transition. For unit changes, publish an explicit new field such as <code>amount_cents</code> rather than silently changing <code>amount</code>. Atomic table swaps and view replacement have engine-specific behavior; check grants, dependencies, locks, and stream or CDC consumers before relying on them.</p>
 <h3 id="slaslo-freshness-and-observability">SLA/SLO, freshness, and observability</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="SLA/SLO, freshness, and observability — Term / Meaning / Example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-21" role="region" tabindex="0"><table><caption>SLA/SLO, freshness, and observability — Term / Meaning / Example</caption>
 <thead>
 <tr>
-<th>Term</th>
-<th>Meaning</th>
-<th>Example</th>
+<th scope="col">Term</th>
+<th scope="col">Meaning</th>
+<th scope="col">Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>SLI</td>
+<th scope="row">SLI</th>
 <td>Measured indicator</td>
 <td>Proportion of expected hourly partitions published on time</td>
 </tr>
 <tr>
-<td>SLO</td>
+<th scope="row">SLO</th>
 <td>Internal reliability target</td>
 <td>99% of expected hourly partitions available within 30 minutes</td>
 </tr>
 <tr>
-<td>SLA</td>
+<th scope="row">SLA</th>
 <td>Agreement with defined obligations and consequences</td>
 <td>Consumer service agreement for a daily publication deadline</td>
 </tr>
@@ -971,32 +1250,32 @@ HAVING COUNT(*) &gt; 1;
 <p>Test restores and failovers against the RPO/RTO, including source replay and access controls. After restoring an older target, reset or reconcile checkpoints: leaving a checkpoint ahead of restored data can permanently skip records. Rewinding it without idempotency can create duplicates. Confirm platform-specific recovery behavior before an incident. <a href="https://docs.snowflake.com/en/user-guide/data-time-travel">Snowflake: Time Travel</a>, <a href="https://docs.cloud.google.com/bigquery/docs/time-travel">BigQuery: time travel</a>, <a href="https://docs.aws.amazon.com/redshift/latest/mgmt/working-with-snapshots.html">Redshift: snapshots</a>.</p>
 <h3 id="multi-tenant-workload-isolation">Multi-tenant workload isolation</h3>
 <p>Separate <strong>data isolation</strong> from <strong>resource isolation</strong>. Row security may prevent tenant A from reading tenant B's data while A's expensive query still delays B.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Multi-tenant workload isolation — Deployment shape / Advantage / Tradeoff" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-22" role="region" tabindex="0"><table><caption>Multi-tenant workload isolation — Deployment shape / Advantage / Tradeoff</caption>
 <thead>
 <tr>
-<th>Deployment shape</th>
-<th>Advantage</th>
-<th>Tradeoff</th>
+<th scope="col">Deployment shape</th>
+<th scope="col">Advantage</th>
+<th scope="col">Tradeoff</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Shared tables with tenant keys and enforced policies</td>
+<th scope="row">Shared tables with tenant keys and enforced policies</th>
 <td>Efficient shared operation</td>
 <td>Policy, join, and export mistakes can expose data; workloads contend</td>
 </tr>
 <tr>
-<td>Separate schemas or datasets</td>
+<th scope="row">Separate schemas or datasets</th>
 <td>Clearer object ownership and lifecycle</td>
 <td>More objects and grants; compute may still be shared</td>
 </tr>
 <tr>
-<td>Separate compute pools</td>
+<th scope="row">Separate compute pools</th>
 <td>More predictable resource use</td>
 <td>More capacity planning and potentially idle cost</td>
 </tr>
 <tr>
-<td>Separate accounts/projects or stronger boundaries</td>
+<th scope="row">Separate accounts/projects or stronger boundaries</th>
 <td>Greater administrative isolation</td>
 <td>Higher provisioning, governance, and cross-tenant reporting effort</td>
 </tr>
@@ -1004,9 +1283,9 @@ HAVING COUNT(*) &gt; 1;
 </table></div>
 <p>Enforce trusted tenant identity, scoped keys, and least privilege. Route workloads to appropriate pools, apply quotas and timeouts, and measure per-tenant utilization and tail latency. Choose isolation based on contractual requirements and measured contention. <a href="https://docs.cloud.google.com/bigquery/docs/best-practices-for-multi-tenant-workloads-on-bigquery">BigQuery: multi-tenant workload practices</a>.</p>
 <p><strong>Interview question: A pipeline failed after writing half its outputs. What do you do?</strong> Establish the committed boundary, prevent publication of an inconsistent release, identify durable source inputs, replay or rebuild idempotently, reconcile, publish, and advance progress. Avoid rerunning blind while assuming partial writes disappeared.</p>
-</section><section class="chapter" aria-labelledby="10-interview-practice"><h2 id="10-interview-practice">10. Interview Practice</h2><h3 id="a-structure-for-architecture-answers">A structure for architecture answers</h3>
+</section><section aria-labelledby="10-interview-practice" class="chapter"><h2 id="10-interview-practice">Interview Practice</h2><h3 id="a-structure-for-architecture-answers">A structure for architecture answers</h3>
 <p>Start a warehouse design answer with a report someone needs to trust. Then explain what one fact row represents, how its history is preserved, and how the result reaches consumers. This sequence helps connect architecture choices to the business outcome instead of turning the answer into a catalog of technologies.</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-40">
 <li><strong>Clarify requirements:</strong> business questions, sources, scale, latency, history, sensitivity, and budget.</li>
 <li><strong>Declare grain and identity:</strong> what each record means and how changes are ordered.</li>
 <li><strong>Choose the flow:</strong> extraction, landing, integration, serving, and publication.</li>
@@ -1016,52 +1295,52 @@ HAVING COUNT(*) &gt; 1;
 <li><strong>State a tradeoff:</strong> what the design makes easier and what it makes more expensive.</li>
 </ol>
 <h3 id="questions-to-rehearse">Questions to rehearse</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Questions to rehearse — Question / What a strong answer includes" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-23" role="region" tabindex="0"><table><caption>Questions to rehearse — Question / What a strong answer includes</caption>
 <thead>
 <tr>
-<th>Question</th>
-<th>What a strong answer includes</th>
+<th scope="col">Question</th>
+<th scope="col">What a strong answer includes</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Design a sales warehouse</td>
+<th scope="row">Design a sales warehouse</th>
 <td>Order-line grain, measures, currencies, customer/product/date dimensions, returns, and history</td>
 </tr>
 <tr>
-<td>Why are totals too high after a join?</td>
+<th scope="row">Why are totals too high after a join?</th>
 <td>Key cardinality, mixed grain, bridge allocation, and overlapping SCD versions</td>
 </tr>
 <tr>
-<td>Which SCD type should region use?</td>
+<th scope="row">Which SCD type should region use?</th>
 <td>Whether reporting needs event-time region, current region, or both</td>
 </tr>
 <tr>
-<td>How do you capture deletes incrementally?</td>
+<th scope="row">How do you capture deletes incrementally?</th>
 <td>CDC tombstones or an explicit deletion/reconciliation mechanism</td>
 </tr>
 <tr>
-<td>How do retries avoid duplicate revenue?</td>
+<th scope="row">How do retries avoid duplicate revenue?</th>
 <td>Stable identities, idempotent writes, versioning, and checkpoint boundaries</td>
 </tr>
 <tr>
-<td>How do you replay six months of data?</td>
+<th scope="row">How do you replay six months of data?</th>
 <td>Retained inputs, dependency range, isolation, reconciliation, and coordinated publication</td>
 </tr>
 <tr>
-<td>Why did adding workers not help?</td>
+<th scope="row">Why did adding workers not help?</th>
 <td>Serial bottlenecks, skew, colocation, network, queueing, and inappropriate scale-out</td>
 </tr>
 <tr>
-<td>When would you choose Data Vault?</td>
+<th scope="row">When would you choose Data Vault?</th>
 <td>Integration and audit requirements weighed against modeling and serving complexity</td>
 </tr>
 <tr>
-<td>Does <code>unique_key</code> guarantee unique dbt rows?</td>
+<th scope="row">Does <code>unique_key</code> guarantee unique dbt rows?</th>
 <td>Matching configuration versus explicit tests and source deduplication</td>
 </tr>
 <tr>
-<td>How do you recover a bad deployment?</td>
+<th scope="row">How do you recover a bad deployment?</th>
 <td>Compatibility, versioned outputs, restore boundaries, checkpoint reconciliation, and downstream repair</td>
 </tr>
 </tbody>
@@ -1077,4 +1356,96 @@ HAVING COUNT(*) &gt; 1;
 <li>“The job succeeded, so the data is correct.” Execution success does not prove freshness, completeness, or reconciliation.</li>
 <li>“Serverless removes capacity planning.” Concurrency, quotas, reservation choices, and cost remain relevant.</li>
 </ul>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

@@ -1,9 +1,293 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Data Replication: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Data Replication: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-fundamentals--architecture"><span>02</span>1. Fundamentals &amp; Architecture</a></li><li><a href="#2-change-data-capture-cdc"><span>03</span>2. Change Data Capture (CDC)</a></li><li><a href="#3-consistency--delivery-guarantees"><span>04</span>3. Consistency &amp; Delivery Guarantees</a></li><li><a href="#4-initial-load--backfill"><span>05</span>4. Initial Load &amp; Backfill</a></li><li><a href="#5-replication-pipelines--integration"><span>06</span>5. Replication Pipelines &amp; Integration</a></li><li><a href="#6-schema-evolution--data-transformation"><span>07</span>6. Schema Evolution &amp; Data Transformation</a></li><li><a href="#7-performance--scalability"><span>08</span>7. Performance &amp; Scalability</a></li><li><a href="#8-reliability--recovery"><span>09</span>8. Reliability &amp; Recovery</a></li><li><a href="#9-data-validation--reconciliation"><span>10</span>9. Data Validation &amp; Reconciliation</a></li><li><a href="#10-production--advanced-topics"><span>11</span>10. Production &amp; Advanced Topics</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="data-replication-data-engineer-interview-guide">Data Replication: Data Engineer Interview Guide</h1></header><p>Copying a table once is a transfer. Keeping that copy useful while the source continues to change is a coordination problem. You need a starting point, an ordered account of later changes, and a recovery path when either side fails. This guide follows that journey from the first snapshot to a destination you can validate and, when needed, cut over to.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Data Replication: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Data Replication: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+.calc-fields,.calc-results {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.75rem 1rem;text-align:left}
+.calc-fields label {display:grid;align-content:end;gap:.25rem;font-size:.88rem}
+.calc-fields input {min-width:0;width:100%;padding:.45rem .55rem;border:1px solid var(--muted);border-radius:var(--radius-sm);color:var(--ink);background:var(--paper)}
+.calc button {margin-top:1rem}.calc-results dt {font-size:.85rem;color:var(--muted)}.calc-results dd {margin:.25rem 0;font-weight:650;font-variant-numeric:tabular-nums}.calc [data-calc-error] {color:var(--orange);font-weight:650}.calc [data-calc-error]:empty {display:none}
+@media print {.calc button {display:none!important}.calc-results>div {break-inside:avoid}}
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-fundamentals--architecture"><span>02</span>Fundamentals &amp; Architecture</a></li><li><a href="#2-change-data-capture-cdc"><span>03</span>Change Data Capture (CDC)</a></li><li><a href="#3-consistency--delivery-guarantees"><span>04</span>Consistency &amp; Delivery Guarantees</a></li><li><a href="#4-initial-load--backfill"><span>05</span>Initial Load &amp; Backfill</a></li><li><a href="#5-replication-pipelines--integration"><span>06</span>Replication Pipelines &amp; Integration</a></li><li><a href="#6-schema-evolution--data-transformation"><span>07</span>Schema Evolution &amp; Data Transformation</a></li><li><a href="#7-performance--scalability"><span>08</span>Performance &amp; Scalability</a></li><li><a href="#8-reliability--recovery"><span>09</span>Reliability &amp; Recovery</a></li><li><a href="#9-data-validation--reconciliation"><span>10</span>Data Validation &amp; Reconciliation</a></li><li><a href="#10-production--advanced-topics"><span>11</span>Production &amp; Advanced Topics</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="data-replication-data-engineer-interview-guide">Data Replication: Data Engineer Interview Guide</h1></header><p>Copying a table once is a transfer. Keeping that copy useful while the source continues to change is a coordination problem. You need a starting point, an ordered account of later changes, and a recovery path when either side fails. This guide follows that journey from the first snapshot to a destination you can validate and, when needed, cut over to.</p>
 <p>This guide covers database replicas and analytical replication pipelines. Examples are illustrative, rather than production configurations. Product capabilities depend on the database, connector, destination, version, and settings; verify those together before promising a guarantee.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-16">
 <li><a href="#1-fundamentals--architecture">Fundamentals &amp; Architecture</a></li>
 <li><a href="#2-change-data-capture-cdc">Change Data Capture (CDC)</a></li>
 <li><a href="#3-consistency--delivery-guarantees">Consistency &amp; Delivery Guarantees</a></li>
@@ -15,29 +299,29 @@
 <li><a href="#9-data-validation--reconciliation">Data Validation &amp; Reconciliation</a></li>
 <li><a href="#10-production--advanced-topics">Production &amp; Advanced Topics</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-fundamentals--architecture"><h2 id="1-fundamentals--architecture">1. Fundamentals &amp; Architecture</h2><h3 id="replication-vs-synchronization-vs-migration">Replication vs. synchronization vs. migration</h3>
+</section><section aria-labelledby="1-fundamentals--architecture" class="chapter"><h2 id="1-fundamentals--architecture">Fundamentals &amp; Architecture</h2><h3 id="replication-vs-synchronization-vs-migration">Replication vs. synchronization vs. migration</h3>
 <p>Before designing the copy, ask what it is for. A read replica, two applications exchanging customer updates, and a database migration may all move the same rows, yet they need different ownership and completion rules. The terms below help separate those goals.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Replication vs. synchronization vs. migration — Term / Purpose / Typical example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Replication vs. synchronization vs. migration — Term / Purpose / Typical example</caption>
 <thead>
 <tr>
-<th>Term</th>
-<th>Purpose</th>
-<th>Typical example</th>
+<th scope="col">Term</th>
+<th scope="col">Purpose</th>
+<th scope="col">Typical example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Replication</td>
+<th scope="row">Replication</th>
 <td>Maintain another copy by transferring initial data and subsequent changes</td>
 <td>PostgreSQL primary to a read replica; OLTP database to a warehouse</td>
 </tr>
 <tr>
-<td>Synchronization</td>
+<th scope="row">Synchronization</th>
 <td>Bring systems into an agreed state, potentially with changes from either side</td>
 <td>Two applications reconcile customer records and resolve conflicts</td>
 </tr>
 <tr>
-<td>Migration</td>
+<th scope="row">Migration</th>
 <td>Move a workload or dataset to a new system, ending with a cutover</td>
 <td>Move an on-premises database into a managed database</td>
 </tr>
@@ -54,37 +338,37 @@
 <p>An increasing ID captures new rows only if IDs become visible in the expected order; it misses updates and deletes. Even insert-only tables can commit out of ID order. An update timestamp can capture inserts and updates under additional assumptions, but hard deletes require another mechanism.</p>
 <p><strong>Interview question:</strong> Is incremental replication the same as CDC? Explain that incremental describes how much data moves; CDC describes how changes are detected. Log-based CDC is one way to implement incremental replication.</p>
 <h3 id="physical-vs-logical-replication">Physical vs. logical replication</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Physical vs. logical replication — Aspect / Physical replication / Logical replication" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Physical vs. logical replication — Aspect / Physical replication / Logical replication</caption>
 <thead>
 <tr>
-<th>Aspect</th>
-<th>Physical replication</th>
-<th>Logical replication</th>
+<th scope="col">Aspect</th>
+<th scope="col">Physical replication</th>
+<th scope="col">Logical replication</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Replicated representation</td>
+<th scope="row">Replicated representation</th>
 <td>Storage-level changes, such as WAL records needed to reproduce database pages</td>
 <td>Logical operations or row changes decoded from database activity</td>
 </tr>
 <tr>
-<td>Compatibility</td>
+<th scope="row">Compatibility</th>
 <td>Usually tightly coupled to the database engine, version, and storage format</td>
 <td>Can support different versions, schemas, and database products</td>
 </tr>
 <tr>
-<td>Selection and transformation</td>
+<th scope="row">Selection and transformation</th>
 <td>Usually an entire instance or storage unit; limited filtering</td>
 <td>Often selected tables, columns, or rows; transformations are possible</td>
 </tr>
 <tr>
-<td>Common purpose</td>
+<th scope="row">Common purpose</th>
 <td>Standby databases, high availability, read scaling</td>
 <td>Data integration, analytics, selective replication, migrations</td>
 </tr>
 <tr>
-<td>Main concern</td>
+<th scope="row">Main concern</th>
 <td>Promotion, replay position, storage compatibility</td>
 <td>Keys, schema mapping, transaction semantics, apply correctness</td>
 </tr>
@@ -110,29 +394,29 @@
 <li><strong>Query-based:</strong> periodically select changed rows or compare snapshots. Easier to introduce where log access is unavailable, but scans, watermark correctness, and missing delete information can be significant limitations.</li>
 </ul>
 <p>A connector can pull a log stream and push decoded events to Kafka. These dimensions are independent.</p>
-</section><section class="chapter" aria-labelledby="2-change-data-capture-cdc"><h2 id="2-change-data-capture-cdc">2. Change Data Capture (CDC)</h2><h3 id="log-based-cdc-wal-binlog-and-redo-logs">Log-based CDC: WAL, binlog, and redo logs</h3>
+</section><section aria-labelledby="2-change-data-capture-cdc" class="chapter"><h2 id="2-change-data-capture-cdc">Change Data Capture (CDC)</h2><h3 id="log-based-cdc-wal-binlog-and-redo-logs">Log-based CDC: WAL, binlog, and redo logs</h3>
 <p>A database already records changes so it can recover from a crash or maintain replicas. <strong>Log-based CDC</strong> uses that record of work to reconstruct changes, identify their transactions, and establish positions from which capture can resume. The source's log format and configuration determine what a reader can recover.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Log-based CDC: WAL, binlog, and redo logs — Database / Relevant mechanism / Important preparation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Log-based CDC: WAL, binlog, and redo logs — Database / Relevant mechanism / Important preparation</caption>
 <thead>
 <tr>
-<th>Database</th>
-<th>Relevant mechanism</th>
-<th>Important preparation</th>
+<th scope="col">Database</th>
+<th scope="col">Relevant mechanism</th>
+<th scope="col">Important preparation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>PostgreSQL</td>
+<th scope="row">PostgreSQL</th>
 <td>Logical decoding of write-ahead log (WAL)</td>
 <td>Logical replication configuration, publication, replication slot, suitable replica identity</td>
 </tr>
 <tr>
-<td>MySQL</td>
+<th scope="row">MySQL</th>
 <td>Binary log, commonly row-based for CDC</td>
 <td>Supported row logging settings, sufficient row images, binlog retention, connector identity</td>
 </tr>
 <tr>
-<td>Oracle</td>
+<th scope="row">Oracle</th>
 <td>Online and archived redo; capture through mechanisms such as LogMiner</td>
 <td>Required privileges, supplemental logging, redo/archive availability, supported capture configuration</td>
 </tr>
@@ -141,30 +425,30 @@
 <p>The MySQL binlog is distinct from InnoDB's internal redo log. Oracle CDC must account for transaction state and supplemental information, rather than treating each redo record as an independent committed row event. <a href="https://dev.mysql.com/doc/refman/8.4/en/replication-formats.html">MySQL replication formats</a>, <a href="https://docs.oracle.com/en/database/oracle/oracle-database/19/sutil/oracle-logminer-utility.html">Oracle LogMiner</a>.</p>
 <p>CDC avoids repeatedly scanning whole tables, but it is not free: extra logging, retained logs, decoding CPU, snapshot reads, network transfer, and destination writes all consume resources.</p>
 <h3 id="trigger-based-timestamp-based-and-query-based-cdc">Trigger-based, timestamp-based, and query-based CDC</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Trigger-based, timestamp-based, and query-based CDC — Approach / How it works / Strength / Main limitation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Trigger-based, timestamp-based, and query-based CDC — Approach / How it works / Strength / Main limitation</caption>
 <thead>
 <tr>
-<th>Approach</th>
-<th>How it works</th>
-<th>Strength</th>
-<th>Main limitation</th>
+<th scope="col">Approach</th>
+<th scope="col">How it works</th>
+<th scope="col">Strength</th>
+<th scope="col">Main limitation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Trigger-based</td>
+<th scope="row">Trigger-based</th>
 <td>Row triggers write changes into a change table, ideally in the same transaction</td>
 <td>Can record deletes and application-specific values</td>
 <td>Adds work to source writes; triggers and change-table cleanup need maintenance</td>
 </tr>
 <tr>
-<td>Timestamp-based</td>
+<th scope="row">Timestamp-based</th>
 <td>Poll rows whose update timestamp falls in a selected interval</td>
 <td>Simple when the source maintains a reliable indexed timestamp</td>
 <td>Misses hard deletes and intermediate updates; timestamp and commit ordering can differ</td>
 </tr>
 <tr>
-<td>Query-based comparison</td>
+<th scope="row">Query-based comparison</th>
 <td>Compare keys, versions, or hashes between successive reads</td>
 <td>Works without log access</td>
 <td>Reads more data and observes states rather than every transition</td>
@@ -188,7 +472,7 @@
 <p>Many CDC tools publish committed transactions, buffering or otherwise tracking open transactions first. Where an implementation streams fragments before commit, downstream logic must honor commit and rollback boundaries before making effects visible.</p>
 <h3 id="initial-snapshot--cdc-transition">Initial snapshot + CDC transition</h3>
 <p>The correctness requirement is <strong>complete coverage across the snapshot boundary</strong>, with a defined rule for any overlap:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-17">
 <li>Establish a consistent source snapshot and its coordinated CDC position using the database/connector protocol.</li>
 <li>Retain or durably capture the required change history while scanning the snapshot.</li>
 <li>Load snapshot rows into a destination generation that is not yet serving inconsistent results.</li>
@@ -198,27 +482,27 @@
 <p>The exact protocol varies. MVCC visibility includes the state of transactions already in progress, so recording the current log position and independently starting a table scan is not sufficient. A transaction that started before the scan and committed during it must be covered correctly.</p>
 <p>An overlap is often recoverable with ordered, idempotent apply; a missing interval cannot be reconstructed without another source of history. A late snapshot row must also not overwrite a newer CDC update or resurrect a deleted record. Debezium documents coordinated snapshot and streaming behavior for its PostgreSQL connector. <a href="https://debezium.io/documentation/reference/stable/connectors/postgresql.html#postgresql-snapshots">Debezium PostgreSQL snapshots</a>.</p>
 <h3 id="debezium-aws-dms-and-datastream">Debezium, AWS DMS, and Datastream</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Debezium, AWS DMS, and Datastream — Tool / Common role / Questions to ask" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Debezium, AWS DMS, and Datastream — Tool / Common role / Questions to ask</caption>
 <thead>
 <tr>
-<th>Tool</th>
-<th>Common role</th>
-<th>Questions to ask</th>
+<th scope="col">Tool</th>
+<th scope="col">Common role</th>
+<th scope="col">Questions to ask</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Debezium</td>
+<th scope="row">Debezium</th>
 <td>Open-source database change capture, commonly run through Kafka Connect</td>
 <td>Which connector and snapshot mode? Where are offsets stored? How are schemas, deletes, and source failover handled?</td>
 </tr>
 <tr>
-<td>AWS Database Migration Service (DMS)</td>
+<th scope="row">AWS Database Migration Service (DMS)</th>
 <td>Managed full load and ongoing replication across supported endpoints</td>
 <td>Which source/target pair? What happens to LOBs, DDL, cached changes, apply order, and validation?</td>
 </tr>
 <tr>
-<td>Google Cloud Datastream</td>
+<th scope="row">Google Cloud Datastream</th>
 <td>Managed backfill and CDC into supported Google Cloud destinations</td>
 <td>How are duplicate and out-of-order events resolved? How is destination freshness measured?</td>
 </tr>
@@ -226,41 +510,41 @@
 </table></div>
 <p>DMS full-load-plus-CDC processing includes table loading, cached changes, and ongoing replication; loading tables does not make the entire target immediately transactionally consistent. Datastream documents at-least-once delivery and does not guarantee event arrival order; destination handling must account for this. <a href="https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Introduction.HighLevelView.html">DMS processing overview</a>, <a href="https://docs.cloud.google.com/datastream/docs/events-and-streams">Datastream events and consistency</a>.</p>
 <p><strong>Interview question:</strong> Which tool is best? Start with source/target support, correctness requirements, operational ownership, recovery, throughput, and cost. A managed service reduces infrastructure work but does not remove the need to verify semantics.</p>
-</section><section class="chapter" aria-labelledby="3-consistency--delivery-guarantees"><h2 id="3-consistency--delivery-guarantees">3. Consistency &amp; Delivery Guarantees</h2><h3 id="strong-vs-eventual-consistency">Strong vs. eventual consistency</h3>
+</section><section aria-labelledby="3-consistency--delivery-guarantees" class="chapter"><h2 id="3-consistency--delivery-guarantees">Consistency &amp; Delivery Guarantees</h2><h3 id="strong-vs-eventual-consistency">Strong vs. eventual consistency</h3>
 <p>After a customer changes an address, must the next read from a replica show it? That question needs a precise consistency contract. In replication discussions, <strong>strong consistency</strong> often means linearizable operations: a read begun after a completed write sees that write or a newer one. Serializable transactions describe a different property and are not automatically linearizable.</p>
 <p><strong>Eventual consistency</strong> means replicas converge after updates stop, assuming delivery and conflict resolution continue successfully. It does not promise a maximum stale-read interval. A freshness SLO adds a measurable bound or percentile target under defined conditions.</p>
 <p>For read-your-writes behavior, route the user to the primary, wait until a replica has applied a returned commit position, or use a database-supported session consistency mechanism. A fixed sleep guesses at lag and is not a correctness guarantee.</p>
 <h3 id="at-most-once-at-least-once-and-exactly-once-effects">At-most-once, at-least-once, and exactly-once effects</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="At-most-once, at-least-once, and exactly-once effects — Guarantee / Typical failure behavior / Practical meaning" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>At-most-once, at-least-once, and exactly-once effects — Guarantee / Typical failure behavior / Practical meaning</caption>
 <thead>
 <tr>
-<th>Guarantee</th>
-<th>Typical failure behavior</th>
-<th>Practical meaning</th>
+<th scope="col">Guarantee</th>
+<th scope="col">Typical failure behavior</th>
+<th scope="col">Practical meaning</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>At-most-once</td>
+<th scope="row">At-most-once</th>
 <td>Progress can advance before an output is durable</td>
 <td>Changes can be lost; delivery does not retry them</td>
 </tr>
 <tr>
-<td>At-least-once</td>
+<th scope="row">At-least-once</th>
 <td>A durable output can precede a saved checkpoint</td>
 <td>Changes can be replayed; the destination must handle duplicates</td>
 </tr>
 <tr>
-<td>Exactly-once effects</td>
+<th scope="row">Exactly-once effects</th>
 <td>Output and progress are atomic, or replay cannot alter the logical result</td>
 <td>Each logical change affects the result once within a defined boundary</td>
 </tr>
 </tbody>
 </table></div>
 <p>The classic crash window is:</p>
-<pre><code class="language-text">Read event E -&gt; commit destination update -&gt; crash -&gt; checkpoint not saved
+<div class="obj-code" data-object="code" data-source="code-migration-10"><p class="obj-label">Example · At-most-once, at-least-once, and exactly-once effects</p><pre aria-label="Example · At-most-once, at-least-once, and exactly-once effects" tabindex="0"><code class="language-text">Read event E -&gt; commit destination update -&gt; crash -&gt; checkpoint not saved
 Restart     -&gt; read event E again         -&gt; duplicate attempt
-</code></pre>
+</code></pre></div>
 <p>Saving the checkpoint before the write merely changes duplicates into possible data loss. Solutions include committing the output and consumed position in the same destination transaction, or combining at-least-once delivery with durable event deduplication or version-aware state replacement.</p>
 <p>Kafka transactions can make records and offsets atomic within a supported Kafka processing path. They do not automatically make a database update, file publication, or external API call atomic with those offsets. Always identify the exact source-to-sink boundary and recovery assumptions behind an exactly-once claim.</p>
 <h3 id="transaction-boundaries-atomicity-and-ordering">Transaction boundaries, atomicity, and ordering</h3>
@@ -271,12 +555,12 @@ Restart     -&gt; read event E again         -&gt; duplicate attempt
 <h3 id="idempotency-deduplication-and-replay">Idempotency, deduplication, and replay</h3>
 <p><strong>Idempotency</strong> means applying the same operation again has the same effect. Setting <code>balance = 100</code> is idempotent for immediate repetition; adding <code>balance += 10</code> is not. However, replaying an old state after a newer state can still corrupt an idempotent upsert.</p>
 <p>For a current-state destination, store a source version per key and atomically accept only newer changes. Keep version information for deletes too. Otherwise an older replayed insert can resurrect a row after its delete removed both data and version.</p>
-<pre><code class="language-text">key=42, version=100, UPDATE status='paid'  -&gt; apply
+<div class="obj-code" data-object="code" data-source="code-migration-11"><p class="obj-label">Example · Idempotency, deduplication, and replay</p><pre aria-label="Example · Idempotency, deduplication, and replay" tabindex="0"><code class="language-text">key=42, version=100, UPDATE status='paid'  -&gt; apply
 key=42, version=100, UPDATE status='paid'  -&gt; duplicate; ignore
 key=42, version=99,  UPDATE status='new'   -&gt; stale; ignore
 key=42, version=101, DELETE               -&gt; retain deletion version
 key=42, version=100, UPDATE status='paid'  -&gt; stale; do not resurrect
-</code></pre>
+</code></pre></div>
 <p>Here <code>version</code> is an illustrative monotonic order for this key, not a promise that one raw LSN uniquely identifies every change. Updates of different fields may require reconstruction before applying a full row replacement. Concurrent consumers need an atomic compare-and-write, not a separate unlocked read followed by a write.</p>
 <p>For an event-history destination, deduplicate using a stable source-event identity. A key alone is insufficient because many legitimate events can share it. A broker offset identifies a broker record, but the same source event republished at another offset needs source-level deduplication. Retain deduplication state for the supported replay window.</p>
 <h3 id="replication-lag-and-data-freshness">Replication lag and data freshness</h3>
@@ -292,20 +576,20 @@ key=42, version=100, UPDATE status='paid'  -&gt; stale; do not resurrect
 <p>Conflicts arise when independent writers modify the same logical data. Resolution options include single ownership per key, deterministic source priority, last-write-wins, application merges, or suitable conflict-free replicated data types (CRDTs).</p>
 <p>Last-write-wins can silently discard valid updates, and wall-clock timestamps can misorder them. Uniqueness constraints, balances, and inventory reservations often need coordination rather than a generic merge rule. Deletes also need conflict rules to prevent resurrection.</p>
 <p>Split-brain occurs when competing nodes both behave as the authoritative writer. Use quorum-based leadership, leases with appropriate assumptions, and fencing that prevents an old primary from continuing writes after promotion. Replication alone does not elect or fence a primary.</p>
-</section><section class="chapter" aria-labelledby="4-initial-load--backfill"><h2 id="4-initial-load--backfill">4. Initial Load &amp; Backfill</h2><h3 id="consistent-snapshots-and-mvcc">Consistent snapshots and MVCC</h3>
-<p>A long-running copy can otherwise combine yesterday's customers with today's orders. <strong>Multi-version concurrency control (MVCC)</strong> lets a reader see a stable version while writers continue. For replication, a consistent snapshot should put the selected data at one logical visibility boundary, rather than stitch together independently timed table scans.</p>
+</section><section aria-labelledby="4-initial-load--backfill" class="chapter"><h2 id="4-initial-load--backfill">Initial Load &amp; Backfill</h2><h3 id="consistent-snapshots-and-mvcc">Consistent snapshots and MVCC</h3>
+<p>A long-running copy can otherwise combine yesterday's customers with today's orders. <strong>Multi-version concurrency control (MVCC)</strong> lets a reader see a stable version while writers continue. For replication, a consistent snapshot should put the selected data at one logical visibility boundary, rather than stitch together independently timed table scans.</p><figure data-object="flow" data-source="flow-migration-22"><ol class="obj-flow"><li><div class="obj-panel"><strong>Consistent snapshot and log position</strong></div><span class="obj-edge">↓ load the historical baseline</span></li><li><div class="obj-panel"><strong>Historical load</strong></div><span class="obj-edge">↓ apply captured changes in source order where required</span></li><li><div class="obj-panel"><strong>Source changes after the boundary</strong></div><span class="obj-edge">↓ validate equivalent source and target positions</span></li><li><div class="obj-panel"><strong>Reconciled target</strong></div></li></ol><figcaption>Join the snapshot to the source log. Retain the source log during the load so changes between the snapshot and catch-up are still available.</figcaption></figure>
 <p>An exported/shared snapshot can let parallel readers use the same boundary where the database supports it. Merely starting several repeatable-read transactions does not give them the same snapshot. A replica used for extraction must also support alignment between its visible state and the CDC starting position.</p>
 <p><strong>Interview question:</strong> Why can counts match while the snapshot is wrong? Two tables can have the correct individual row counts but refer to different moments, breaking relationships such as order-to-payment consistency.</p>
 <h3 id="parallel-extraction-chunking-and-pagination">Parallel extraction, chunking, and pagination</h3>
 <p>Split large tables into non-overlapping ranges using a stable indexed key. Balance work by estimated bytes or sampled key distribution, rather than assuming equal numeric ranges contain equal work. Handle composite keys, sparse IDs, and skew.</p>
 <p>Prefer keyset pagination for a suitable key:</p>
-<pre><code class="language-sql">SELECT id, customer_id, amount
+<div class="obj-code" data-object="code" data-source="code-migration-12"><p class="obj-label">SQL · Parallel extraction, chunking, and pagination</p><pre aria-label="SQL · Parallel extraction, chunking, and pagination" tabindex="0"><code class="language-sql">SELECT id, customer_id, amount
 FROM orders
 WHERE id &gt; :last_id
   AND id &lt;= :snapshot_max_id
 ORDER BY id
 LIMIT :batch_size;
-</code></pre>
+</code></pre></div>
 <p>This is illustrative parameterized SQL. It needs a defined starting boundary and snapshot semantics. <code>snapshot_max_id</code> bounds the scan; it does not make reads consistent or capture later updates/deletes. Mutable pagination keys can move rows across chunk boundaries.</p>
 <p>Large <code>OFFSET</code> values often require scanning and discarding preceding rows. Pagination over a changing live dataset can also skip or repeat rows. Durable chunk manifests should record boundaries, completion, row counts, and the snapshot generation so retries do not mix incompatible runs.</p>
 <h3 id="snapshot-isolation-and-long-running-transactions">Snapshot isolation and long-running transactions</h3>
@@ -322,7 +606,7 @@ LIMIT :batch_size;
 <p>A full re-synchronization should use a new generation or include explicit handling for extra destination keys. Upserting every row from a fresh snapshot into an old target leaves behind rows that were deleted at the source.</p>
 <h3 id="cutover-strategies-and-zero-downtime-migration">Cutover strategies and zero-downtime migration</h3>
 <p>A practical migration sequence is:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-18">
 <li>Prepare destination schema, permissions, networking, and required non-table objects.</li>
 <li>Load a coordinated snapshot and run CDC while applications continue using the source.</li>
 <li>Validate data and test destination application behavior and performance.</li>
@@ -332,19 +616,19 @@ LIMIT :batch_size;
 </ol>
 <p>Near-zero downtime usually means moving almost all work before a short write pause. A fully interruption-free handover needs an explicit routing and transaction protocol. Naive dual writes create partial-failure windows.</p>
 <p>Define rollback before cutover. Once new writes reach the destination, switching back can lose them unless reverse replication or another controlled reconciliation path exists. A metric that reports zero lag is not a substitute for verifying the final transaction boundary.</p>
-</section><section class="chapter" aria-labelledby="5-replication-pipelines--integration"><h2 id="5-replication-pipelines--integration">5. Replication Pipelines &amp; Integration</h2><h3 id="database--database-replication">Database → Database replication</h3>
+</section><section aria-labelledby="5-replication-pipelines--integration" class="chapter"><h2 id="5-replication-pipelines--integration">Replication Pipelines &amp; Integration</h2><h3 id="database--database-replication">Database → Database replication</h3>
 <p>The destination's purpose helps determine the replication path. For high availability or read scaling within one database family, native replication often fits well. For selected tables or a different database engine, logical tools may be more suitable. In either case, check what the destination actually applies: type conversion and apply behavior can change the result.</p>
 <p>Check indexes needed for updates/deletes, key uniqueness, foreign keys, generated values, sequences, triggers, and stored procedures. Applying replicated changes through ordinary writes can fire destination side effects or create replication loops. Configure those behaviors deliberately rather than disabling all controls indiscriminately.</p>
 <p>A destination that matches row data is not automatically a usable failover database. It also needs appropriate schema objects, identities, privileges, capacity, and a tested promotion process.</p>
 <h3 id="database--kafka--data-lakedwh">Database → Kafka → Data Lake/DWH</h3>
-<pre><code class="language-text">Source DB -&gt; CDC connector -&gt; Kafka topics -&gt; apply/processing job
+<div class="obj-code" data-object="code" data-source="code-migration-13"><p class="obj-label">Example · Database → Kafka → Data Lake/DWH</p><pre aria-label="Example · Database → Kafka → Data Lake/DWH" tabindex="0"><code class="language-text">Source DB -&gt; CDC connector -&gt; Kafka topics -&gt; apply/processing job
                 |                 |                  |
           source cursor     durable retention    checkpoint
                                                      |
                                      +---------------+---------------+
                                      v                               v
                               raw change history             current-state tables
-</code></pre>
+</code></pre></div>
 <p>Kafka decouples source capture from downstream processing and supports replay within retention. A raw event layer preserves operation, key, source position, transaction information, schema identity, and capture metadata. A curated layer applies upserts/deletes or creates historical models.</p>
 <p>Raw history and current state answer different questions. An append-only set of CDC files does not by itself represent the latest table state. Conversely, a compacted current-state topic may no longer contain all intermediate changes required for an audit.</p>
 <h3 id="debezium--kafka-connect">Debezium + Kafka Connect</h3>
@@ -358,61 +642,61 @@ LIMIT :batch_size;
 <h3 id="schema-registry-serialization-and-event-envelopes">Schema Registry, serialization, and event envelopes</h3>
 <p>Serialization defines the wire representation, such as Avro, Protobuf, or JSON. A Schema Registry can associate records with schemas and enforce configured compatibility rules. It does not automatically migrate warehouse tables or prove that a business meaning remained compatible.</p>
 <p>A simplified CDC envelope might be:</p>
-<pre><code class="language-json">{
-  &quot;key&quot;: {&quot;order_id&quot;: 42},
-  &quot;op&quot;: &quot;u&quot;,
-  &quot;before&quot;: {&quot;order_id&quot;: 42, &quot;status&quot;: &quot;new&quot;},
-  &quot;after&quot;: {&quot;order_id&quot;: 42, &quot;status&quot;: &quot;paid&quot;},
-  &quot;source&quot;: {&quot;table&quot;: &quot;orders&quot;, &quot;position&quot;: &quot;source-specific-cursor&quot;},
-  &quot;transaction&quot;: {&quot;id&quot;: &quot;tx-17&quot;, &quot;event_order&quot;: 2}
+<div class="obj-code" data-object="code" data-source="code-migration-14"><p class="obj-label">JSON · Schema Registry, serialization, and event envelopes</p><pre aria-label="JSON · Schema Registry, serialization, and event envelopes" tabindex="0"><code class="language-json">{
+  "key": {"order_id": 42},
+  "op": "u",
+  "before": {"order_id": 42, "status": "new"},
+  "after": {"order_id": 42, "status": "paid"},
+  "source": {"table": "orders", "position": "source-specific-cursor"},
+  "transaction": {"id": "tx-17", "event_order": 2}
 }
-</code></pre>
+</code></pre></div>
 <p>This is a teaching format, not an exact connector payload; Kafka keys are commonly serialized separately from values. Preserve the metadata needed for ordering, deletes, diagnostics, and replay even if a transformation flattens the business columns. Treat missing fields, unavailable images, and explicit <code>NULL</code> values distinctly.</p>
 <h3 id="outbox-pattern-and-event-driven-integration">Outbox pattern and event-driven integration</h3>
 <p>The outbox pattern writes business state and an outbox record in one local database transaction. CDC or a relay publishes the outbox record to a broker. This closes the gap where a database commit succeeds but a separate message publication fails.</p>
 <p>The relay can still publish twice, so consumers need stable event IDs and idempotent handling. Use an aggregate key for ordering where appropriate, and clean up outbox rows only under a safe publication/retention policy.</p>
 <p>Table CDC describes storage changes; outbox events can describe business intent, such as <code>OrderPlaced</code>. This reduces coupling to internal table structure. Neither pattern makes downstream side effects automatically exactly-once, and neither should expose sensitive columns indiscriminately.</p>
-</section><section class="chapter" aria-labelledby="6-schema-evolution--data-transformation"><h2 id="6-schema-evolution--data-transformation">6. Schema Evolution &amp; Data Transformation</h2><h3 id="ddl-propagation-and-schema-drift">DDL propagation and schema drift</h3>
+</section><section aria-labelledby="6-schema-evolution--data-transformation" class="chapter"><h2 id="6-schema-evolution--data-transformation">Schema Evolution &amp; Data Transformation</h2><h3 id="ddl-propagation-and-schema-drift">DDL propagation and schema drift</h3>
 <p>A source team adds a column, but the destination still rejects the next record. Detecting the change did not make every part of the pipeline compatible. <strong>DDL propagation</strong> applies schema changes downstream; <strong>schema drift</strong> is divergence from an expected schema or contract. Detecting a schema change, decoding the new records, and altering the destination are three separate capabilities.</p>
 <p>Classify changes before rollout: adding an optional column, widening a type, renaming or dropping a column, changing a key, or changing a field's meaning. Use an expand-and-contract rollout where possible: make readers and destination compatible, introduce the source change, backfill if needed, then retire old fields.</p>
 <p>Do not assume a rename will preserve identity in every serializer or sink; some see a dropped field and a new field. Keep the schema history needed to decode older events during replay. Coordinate non-compatible DDL so it cannot leave capture silently dropping or misinterpreting records.</p>
 <h3 id="type-mapping-precision-and-timezone-handling">Type mapping, precision, and timezone handling</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Type mapping, precision, and timezone handling — Source concern / Failure mode / Safe approach" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Type mapping, precision, and timezone handling — Source concern / Failure mode / Safe approach</caption>
 <thead>
 <tr>
-<th>Source concern</th>
-<th>Failure mode</th>
-<th>Safe approach</th>
+<th scope="col">Source concern</th>
+<th scope="col">Failure mode</th>
+<th scope="col">Safe approach</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Decimal precision and scale</td>
+<th scope="row">Decimal precision and scale</th>
 <td>Rounding, overflow, monetary errors</td>
 <td>Preserve decimal representation and validate destination precision/scale</td>
 </tr>
 <tr>
-<td>Unsigned or large integers</td>
+<th scope="row">Unsigned or large integers</th>
 <td>Overflow or JSON consumer precision loss</td>
 <td>Use a supported exact integer, decimal, or documented string encoding</td>
 </tr>
 <tr>
-<td>Timestamp with timezone</td>
+<th scope="row">Timestamp with timezone</th>
 <td>Same instant displayed or stored differently</td>
 <td>Preserve the instant, normalize consistently, retain zone information if required</td>
 </tr>
 <tr>
-<td>Timestamp without timezone</td>
+<th scope="row">Timestamp without timezone</th>
 <td>Incorrect assumption that local wall time is UTC</td>
 <td>Document the intended timezone and daylight-saving ambiguity policy</td>
 </tr>
 <tr>
-<td>NULL, missing, empty string</td>
+<th scope="row">NULL, missing, empty string</th>
 <td>Semantically different values collapse</td>
 <td>Preserve distinctions or document an explicit mapping</td>
 </tr>
 <tr>
-<td>Binary, JSON, arrays, LOBs</td>
+<th scope="row">Binary, JSON, arrays, LOBs</th>
 <td>Encoding changes, unsupported values, truncation</td>
 <td>Define representation and test boundary sizes and nested values</td>
 </tr>
@@ -439,11 +723,11 @@ LIMIT :batch_size;
 <p>Keep capture transformations small when possible: select approved fields, rename columns, map types, and add provenance. Preserve keys, operation type, source ordering, and delete semantics. Apply heavier business transformations downstream when that makes capture easier to recover.</p>
 <p>Prefer deterministic transformations for replay. Enriching an old event with today's customer attributes can produce a different result than the original run; use versioned reference data or explicit as-of semantics when historical reproducibility matters.</p>
 <p>Filter changes carefully. If a row changes from <code>region = 'EU'</code> to <code>region = 'US'</code>, a destination containing only EU rows needs a deletion or retraction. Filtering only the after-image can incorrectly leave the old EU row behind.</p>
-</section><section class="chapter" aria-labelledby="7-performance--scalability"><h2 id="7-performance--scalability">7. Performance &amp; Scalability</h2><h3 id="throughput-latency-and-lag">Throughput, latency, and lag</h3>
+</section><section aria-labelledby="7-performance--scalability" class="chapter"><h2 id="7-performance--scalability">Performance &amp; Scalability</h2><h3 id="throughput-latency-and-lag">Throughput, latency, and lag</h3>
 <p>A replication pipeline may handle a large volume and still fall further behind every minute. To see why, distinguish <strong>throughput</strong>, or work per unit time, from <strong>latency</strong>, the elapsed time for one change, and <strong>lag</strong>, the outstanding progress relative to the source. Larger batches may improve throughput while making individual changes wait longer.</p>
 <p>If incoming rate is <code>lambda</code> and sustainable apply rate is <code>mu</code>, backlog drains only when <code>mu &gt; lambda</code>. Under a roughly steady workload:</p>
-<pre><code class="language-text">catch-up time ≈ backlog / (apply rate - incoming rate)
-</code></pre>
+<div class="obj-code" data-object="code" data-source="code-migration-15"><p class="obj-label">Example · Throughput, latency, and lag</p><pre aria-label="Example · Throughput, latency, and lag" tabindex="0"><code class="language-text">catch-up time ≈ backlog / (apply rate - incoming rate)
+</code></pre></div>
 <p>For a 600 GB backlog, 150 MB/s apply, and 100 MB/s incoming, the estimated drain time is <code>600,000 / 50 = 12,000 seconds</code>, about 3 hours 20 minutes using decimal units. Real rates vary with record sizes, transactions, indexes, and compaction, so measure rather than treating this as a service guarantee.</p>
 <h3 id="snapshot-parallelism-and-batch-sizing">Snapshot parallelism and batch sizing</h3>
 <p>Increase snapshot concurrency until source I/O, CPU, network, or destination apply becomes the bottleneck. More readers can increase source latency and compete with the production workload. Key-range skew can leave most workers idle behind one large chunk.</p>
@@ -462,7 +746,29 @@ LIMIT :batch_size;
 <p>Partition by a stable row or aggregate key to distribute work while preserving the needed order. More partitions enable more consumers but increase coordination and do not solve a single hot key.</p>
 <p>Parallelize independent transactions or key ranges; serialize conflicts or use dependency tracking. Check whether parallel apply preserves commit order and whether readers can observe intermediate states. A source transaction spanning several target partitions can constrain useful parallelism.</p>
 <p>For hot tables, identify whether the bottleneck is source capture, one partition, target key lookup, index maintenance, or repeated merges into the same files. Extra workers do not help when every operation contends on the same target row or storage unit.</p>
-</section><section class="chapter" aria-labelledby="8-reliability--recovery"><h2 id="8-reliability--recovery">8. Reliability &amp; Recovery</h2><h3 id="checkpointing-offsets-and-lsn-tracking">Checkpointing, offsets, and LSN tracking</h3>
+<section class="obj-panel calc" data-object="custom" data-component="calculator" data-source="calc-drain" id="calc-drain"><h3>Estimate replication catch-up and retention</h3><p id="drain-assumptions">Illustrative defaults from the examples. Use sustained decimal MB/s at the source and sink under comparable load; the retained log rate can differ from the apply stream. This does not include a safety margin.</p>
+<form hidden aria-describedby="drain-assumptions" data-calc-form><div class="calc-fields">
+<label for="drain-backlog">Backlog (GB)<input type="number" id="drain-backlog" name="backlog" step="any" value="600" min="0" required></label>
+<label for="drain-incoming">Incoming rate (MB/s)<input type="number" id="drain-incoming" name="incoming" step="any" value="100" min="0" required></label>
+<label for="drain-apply">Sustainable apply rate (MB/s)<input type="number" id="drain-apply" name="apply" step="any" value="150" min="0"></label>
+<label for="drain-log">Source log generation (MB/s)<input type="number" id="drain-log" name="log" step="any" value="20" min="0" required></label>
+<label for="drain-retention">Retention window (h)<input type="number" id="drain-retention" name="retention" step="any" value="2" min="0" required></label>
+</div><button type="reset">Reset assumptions</button></form><noscript><p>JavaScript is disabled. Default scenario inputs:</p><dl class="calc-results">
+<div><dt>Backlog</dt><dd>600 GB</dd></div>
+<div><dt>Incoming rate</dt><dd>100 MB/s</dd></div>
+<div><dt>Sustainable apply rate</dt><dd>150 MB/s</dd></div>
+<div><dt>Source log generation</dt><dd>20 MB/s</dd></div>
+<div><dt>Retention window</dt><dd>2 h</dd></div>
+</dl></noscript><p data-calc-error role="status"></p><div data-calc-results><dl class="calc-results" aria-live="polite">
+<div><dt>Net drain</dt><dd id="drain-net">50 MB/s</dd></div>
+<div><dt>Estimated catch-up</dt><dd id="drain-hours">3.3333 h</dd></div>
+<div><dt>Raw retained log budget</dt><dd id="drain-retained">144 GB</dd></div>
+</dl>
+<figure data-object="bars" data-source="calc-drain-bars-0" data-calc-bars="0"><ol class="obj-bars">
+<li><span>Incoming rate</span><strong data-calc-label="incoming">100 MB/s</strong><meter aria-label="Incoming rate MB/s" data-calc-meter="incoming" min="0" max="150" value="100"></meter></li>
+<li><span>Sustainable apply rate</span><strong data-calc-label="apply">150 MB/s</strong><meter aria-label="Sustainable apply rate MB/s" data-calc-meter="apply" min="0" max="150" value="150"></meter></li>
+</ol><figcaption>Incoming and apply rates · Common scale: 0–<span data-calc-scale>150</span> MB/s</figcaption></figure>
+</div><script type="application/json" data-calc-spec>{"id":"drain","title":"Estimate replication catch-up and retention","assumptions":"Illustrative defaults from the examples. Use sustained decimal MB/s at the source and sink under comparable load; the retained log rate can differ from the apply stream. This does not include a safety margin.","inputs":[{"id":"backlog","label":"Backlog","unit":"GB","default":600,"optional":false,"integer":false,"min":0},{"id":"incoming","label":"Incoming rate","unit":"MB/s","default":100,"optional":false,"integer":false,"min":0},{"id":"apply","label":"Sustainable apply rate","unit":"MB/s","default":150,"optional":true,"integer":false,"min":0},{"id":"log","label":"Source log generation","unit":"MB/s","default":20,"optional":false,"integer":false,"min":0},{"id":"retention","label":"Retention window","unit":"h","default":2,"optional":false,"integer":false,"min":0}],"outputs":[{"id":"net","label":"Net drain","unit":"MB/s","expr":["-",["ref","apply"],["ref","incoming"]],"unknown":"Unknown / not applicable"},{"id":"hours","label":"Estimated catch-up","unit":"h","expr":["if",["==",["ref","backlog"],["literal",0]],["literal",0],["if",["and",["known",["ref","net"]],[">",["ref","net"],["literal",0]]],["/",["/",["*",["ref","backlog"],["literal",1000]],["ref","net"]],["literal",3600]],["literal",null]]],"unknown":"No finite estimate"},{"id":"retained","label":"Raw retained log budget","unit":"GB","expr":["*",["*",["ref","log"],["ref","retention"]],["literal",3.6]],"unknown":"Unknown / not applicable"}],"constraints":[],"bars":[{"label":"Incoming and apply rates","fields":["incoming","apply"]}]}</script></section></section><section aria-labelledby="8-reliability--recovery" class="chapter"><h2 id="8-reliability--recovery">Reliability &amp; Recovery</h2><h3 id="checkpointing-offsets-and-lsn-tracking">Checkpointing, offsets, and LSN tracking</h3>
 <p>After a restart, the pipeline needs more than the last row it happened to read. A <strong>checkpoint</strong> must describe durable progress and the state required to resume safely. Depending on the path, that can include the source cursor, snapshot generation and completion, broker positions, destination progress, and decoding or schema state.</p>
 <p>There can be several distinct frontiers: read from source, durably published to transport, applied to destination, and visible to queries. Acknowledge source progress only when the captured data is recoverable from the next durable stage. A destination checkpoint must not claim unapplied records.</p>
 <p>Protect checkpoint stores from accidental deletion and incompatible reuse. Reusing an old connector name or cursor with a different source incarnation can cause duplicates, gaps, or incorrect ordering. A cursor string without its source identity is incomplete recovery information.</p>
@@ -490,7 +796,7 @@ LIMIT :batch_size;
 <p>Recover configuration, secrets through the approved secret store, offsets, schema history, broker data, destination state, and deployment definitions as required. Test restoration in a separate environment rather than assuming a saved configuration is enough.</p>
 <p>Choose recovery scope deliberately: replay a retained interval, reload a table, repair a key range, or rebuild a full generation. Fence writers during recovery and publish the rebuilt state only after validation. A fresh snapshot merged into old data must also remove keys absent from the new source state.</p>
 <p>Resnapshotting restores a baseline, but it can be expensive and does not restore unavailable event history. Preserve raw changes separately when auditability or historical reconstruction requires them.</p>
-</section><section class="chapter" aria-labelledby="9-data-validation--reconciliation"><h2 id="9-data-validation--reconciliation">9. Data Validation &amp; Reconciliation</h2><h3 id="schema-parity-and-row-count-validation">Schema parity and row-count validation</h3>
+</section><section aria-labelledby="9-data-validation--reconciliation" class="chapter"><h2 id="9-data-validation--reconciliation">Data Validation &amp; Reconciliation</h2><h3 id="schema-parity-and-row-count-validation">Schema parity and row-count validation</h3>
 <p>Before comparing row values, establish whether the source and destination represent the same dataset. Check the required tables and columns, data types, nullability, keys, expected mappings, and intentional omissions. A heterogeneous destination may use different SQL type names; what matters is whether the types preserve the intended meaning.</p>
 <p>Counts are a cheap first check, but equal counts can hide one missing row and one extra row. Run comparisons at an aligned snapshot or commit boundary; comparing a changing source with a lagging destination produces false positives and can conceal real differences.</p>
 <p>For continuous checks, use a coordinated validation protocol, source snapshots with aligned target watermarks, or delayed/repeated checks under a documented convergence window. Waiting a fixed number of seconds alone does not establish equivalent states.</p>
@@ -499,7 +805,7 @@ LIMIT :batch_size;
 <p>For large tables, compare ranges or stable hash buckets instead of exporting the entire key set at once. Include composite-key encoding and null rules. Fetch exact records for mismatched ranges to distinguish lag, deletion handling, and incorrect values.</p>
 <h3 id="checksums-hashes-and-bucketed-reconciliation">Checksums, hashes, and bucketed reconciliation</h3>
 <p>A scalable comparison can use:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-19">
 <li>Assign rows to deterministic buckets, such as <code>hash(primary_key) mod N</code>.</li>
 <li>Canonically encode compared fields with explicit types, lengths, null markers, decimal rules, and timestamp normalization.</li>
 <li>Compute counts and deterministic digests for each bucket at equivalent source/target boundaries.</li>
@@ -509,7 +815,7 @@ LIMIT :batch_size;
 <p>Hashing is often CPU-intensive and can load the source. Start with low-cost summaries, run bounded checks, and increase detail where discrepancies appear.</p>
 <h3 id="insertupdatedelete-propagation-validation">Insert/update/delete propagation validation</h3>
 <p>Use a controlled fixture or approved canary dataset with a known key:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-20">
 <li>Insert a record and verify the expected destination state.</li>
 <li>Update several types of fields, including a nullable field, and verify the newer version.</li>
 <li>Delete it and verify removal or the defined soft-delete representation.</li>
@@ -524,7 +830,7 @@ LIMIT :batch_size;
 <p>Combine frequent inexpensive checks with rotating deep checks. Prioritize recently changed partitions, critical tables, and known high-risk types. Keep records of validation boundaries, affected ranges, discrepancy age, and repair status.</p>
 <p>Detect both structural drift and content drift. Alert on sustained unexplained discrepancies, uniqueness violations, delete failures, and freshness breaches. A running connector and an empty error log do not prove replication correctness.</p>
 <p>Repairs should use the authoritative source at a defined boundary and the normal ordering/idempotency rules. Blindly overwriting destination rows can race with CDC and introduce another divergence.</p>
-</section><section class="chapter" aria-labelledby="10-production--advanced-topics"><h2 id="10-production--advanced-topics">10. Production &amp; Advanced Topics</h2><h3 id="postgresql-logical-replication-mysql-binlog-and-oracle-redo">PostgreSQL logical replication, MySQL binlog, and Oracle redo</h3>
+</section><section aria-labelledby="10-production--advanced-topics" class="chapter"><h2 id="10-production--advanced-topics">Production &amp; Advanced Topics</h2><h3 id="postgresql-logical-replication-mysql-binlog-and-oracle-redo">PostgreSQL logical replication, MySQL binlog, and Oracle redo</h3>
 <p>A useful way to ground a PostgreSQL replication discussion is to follow an update from WAL to a readable destination row. Explain publication/subscription or logical decoding, the replication slot and resume position, replica identity, retained WAL, and how this differs from physical streaming replication. Before making a logical replica writable at cutover, separately coordinate DDL and prepare sequences. <a href="https://www.postgresql.org/docs/18/logical-replication-restrictions.html">PostgreSQL logical replication restrictions</a>.</p>
 <p>For MySQL, explain row-based binlog capture, row image requirements, binlog positions versus GTIDs, expiration, and the continuity checks required after source failover. Statement-based replication can depend on execution context and determinism. <a href="https://dev.mysql.com/doc/refman/8.4/en/replication-formats.html">MySQL replication formats</a>.</p>
 <p>For Oracle, explain redo/archive retention, supplemental logging, SCNs, transaction boundaries, and the capture method's supported types and privileges. An SCN is useful for source consistency and restart, but row events still need their full documented identity/order metadata. <a href="https://docs.oracle.com/en/database/oracle/oracle-database/19/sutil/oracle-logminer-utility.html">Oracle LogMiner</a>.</p>
@@ -540,32 +846,32 @@ LIMIT :batch_size;
 <p>Asynchronous replication risks losing acknowledged changes not durably available in the recovery region. Average lag is not a bound on worst-case data loss. Synchronous cross-region replication can reduce RPO under stated failure assumptions, while increasing commit latency and potentially blocking writes when coordination is unavailable.</p>
 <p>RTO includes detection, fencing, promotion, log replay, endpoint changes, application recovery, and validation. A standby that exists but has never been promoted in a drill is weak evidence for a short RTO.</p>
 <h3 id="cdc-into-iceberg-delta-lake-snowflake-and-bigquery">CDC into Iceberg, Delta Lake, Snowflake, and BigQuery</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="CDC into Iceberg, Delta Lake, Snowflake, and BigQuery — Destination / Typical apply pattern / Important caveat" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>CDC into Iceberg, Delta Lake, Snowflake, and BigQuery — Destination / Typical apply pattern / Important caveat</caption>
 <thead>
 <tr>
-<th>Destination</th>
-<th>Typical apply pattern</th>
-<th>Important caveat</th>
+<th scope="col">Destination</th>
+<th scope="col">Typical apply pattern</th>
+<th scope="col">Important caveat</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Apache Iceberg</td>
+<th scope="row">Apache Iceberg</th>
 <td>A supported engine applies upserts/deletes through merges or streaming changelog writes</td>
 <td>Table format, equality keys, engine support, checkpoint commits, and file maintenance matter</td>
 </tr>
 <tr>
-<td>Delta Lake</td>
+<th scope="row">Delta Lake</th>
 <td>Apply CDC through ordered <code>MERGE</code>/stream processing; optionally expose downstream Change Data Feed</td>
 <td>Deduplicate/order input and make retries safe; CDF tracks Delta changes rather than capturing the original database log</td>
 </tr>
 <tr>
-<td>Snowflake</td>
+<th scope="row">Snowflake</th>
 <td>Land CDC in staging, then apply ordered changes; streams/tasks can process changes within Snowflake</td>
 <td>A Snowflake stream is a table-change tracking offset, not an external database log reader</td>
 </tr>
 <tr>
-<td>BigQuery</td>
+<th scope="row">BigQuery</th>
 <td>Datastream integration or supported CDC ingestion through the Storage Write API</td>
 <td>Supply correct key/sequence semantics and monitor background apply and query freshness</td>
 </tr>
@@ -577,37 +883,37 @@ LIMIT :batch_size;
 <p>BigQuery CDC ingestion uses upsert/delete operations and supports user-supplied <code>_CHANGE_SEQUENCE_NUMBER</code> values for ordering. Query freshness and background application must be considered separately from successful ingestion. <a href="https://docs.cloud.google.com/bigquery/docs/change-data-capture">BigQuery CDC ingestion</a>.</p>
 <h3 id="monitoring-lag-metrics-and-alerting">Monitoring, lag metrics, and alerting</h3>
 <p>Monitor the whole path:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Monitoring, lag metrics, and alerting — Layer / Useful signals / What failure can look like" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>Monitoring, lag metrics, and alerting — Layer / Useful signals / What failure can look like</caption>
 <thead>
 <tr>
-<th>Layer</th>
-<th>Useful signals</th>
-<th>What failure can look like</th>
+<th scope="col">Layer</th>
+<th scope="col">Useful signals</th>
+<th scope="col">What failure can look like</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Source</td>
+<th scope="row">Source</th>
 <td>Log generation/retention, disk free, slot progress, oldest transaction</td>
 <td>Disk exhaustion or required logs expiring</td>
 </tr>
 <tr>
-<td>Capture</td>
+<th scope="row">Capture</th>
 <td>Last successful read/checkpoint, reconnects, task state, heartbeat</td>
 <td>Connector runs but makes no durable progress</td>
 </tr>
 <tr>
-<td>Transport</td>
+<th scope="row">Transport</th>
 <td>Consumer lag, oldest unconsumed data, retention headroom</td>
 <td>Downstream backlog outlives replay retention</td>
 </tr>
 <tr>
-<td>Apply</td>
+<th scope="row">Apply</th>
 <td>Commit rate/latency, retries, rejected records, merge duration</td>
 <td>Healthy capture with stale destination tables</td>
 </tr>
 <tr>
-<td>Business data</td>
+<th scope="row">Business data</th>
 <td>Freshness, reconciliation drift, missing deletes, key uniqueness</td>
 <td>Silent corruption despite healthy infrastructure</td>
 </tr>
@@ -620,7 +926,7 @@ LIMIT :batch_size;
 <p>CDC can expose before-images and deleted values that an ordinary current-state query no longer returns. Apply minimization at a trusted boundary, restrict sensitive topics/raw zones, and include replicas, history, and DLQs in deletion/retention policies. Masking a warehouse view does not secure the raw change stream behind it.</p>
 <h3 id="recovery-after-prolonged-outages">Recovery after prolonged outages</h3>
 <p>Use this decision sequence:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-21">
 <li>Fence conflicting writers and identify the last durable source, transport, and destination boundaries.</li>
 <li>Verify which required intervals still exist in source logs, transport, or durable archives.</li>
 <li>If complete history is available, replay with the original identities/order and enough spare capacity to catch up.</li>
@@ -634,4 +940,177 @@ LIMIT :batch_size;
 <p>Backups preserve recovery points; they require restore and possibly log replay, which affects RTO. Replicas provide ready or nearly ready serving capacity; asynchronous ones can lag, and synchronous ones can share failure or compromise paths.</p>
 <p>Use replication, isolated backups, retained recovery logs, access separation, and restoration drills according to the required failure model. Verify recoverability after operator error and credential compromise as well as infrastructure failure.</p>
 <p><strong>Interview scenario:</strong> “Design replication from a busy OLTP database to a warehouse with a five-minute freshness target.” A strong answer establishes keys and delete semantics, chooses a coordinated snapshot plus CDC, defines durable checkpoints and version-aware apply, budgets retention and catch-up capacity, validates at aligned boundaries, and describes both outage recovery and alerting. State whether cross-table atomicity and complete event history are required before choosing parallelism and storage layouts.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer>
+<script>
+/* Restricted expression tree interpreter. Never evaluates arbitrary source text. */
+(function () {
+  'use strict';
+  const finite = x => typeof x === 'number' && Number.isFinite(x);
+  function evaluate(tree, values) {
+    const [op, ...args] = tree;
+    if (op === 'literal') return args[0];
+    if (op === 'ref') return Object.hasOwn(values,args[0]) ? values[args[0]] : null;
+    const get = i => evaluate(args[i],values);
+    const a = get(0);
+    if (op === 'known') return a !== null;
+    if (op === 'if') return a === null ? null : get(a ? 1 : 2);
+    if (op === 'and' || op === 'or') {
+      for (let i=0;i<args.length;i++) { const v=get(i); if(v===null) return null; if(op==='and'&&!v) return false; if(op==='or'&&v) return true; }
+      return op==='and';
+    }
+    if (a === null) return null;
+    if(op==='not') return !a;
+    if(op==='neg') return -a;
+    if(op==='pos') return +a;
+    if(op==='ceil') return Math.ceil(a);
+    if(op==='floor') return Math.floor(a);
+    if(op==='abs') return Math.abs(a);
+    const b=get(1); if(b===null) return null;
+    switch(op) {
+      case '+': return a+b; case '-': return a-b; case '*': return a*b; case '/': return a/b;
+      case '%': return ((a%b)+b)%b;
+      case '<': return a<b; case '<=': return a<=b; case '>': return a>b; case '>=': return a>=b;
+      case '==': return a===b; case '!=': return a!==b; case 'min': return Math.min(a,b); case 'max': return Math.max(a,b);
+      default: throw new Error('Invalid expression operation');
+    }
+  }
+  const format = (v,unit) => (Math.abs(v)>=1e12 || (v!==0&&Math.abs(v)<0.0001) ? v.toExponential(4) : new Intl.NumberFormat('en',{maximumSignificantDigits:5}).format(v))+(unit?' '+unit:'');
+  function compute(s,input) {
+    const values=Object.create(null), formatted=Object.create(null);
+    for (const f of s.inputs) {
+      const v=input[f.id];
+      if(v===null&&f.optional) { values[f.id]=null; formatted[f.id]='Unknown'; continue; }
+      if(!finite(v)||v<(f.min??-Infinity)||v>(f.max??Infinity)||(f.integer&&!Number.isInteger(v))) return {error:'Invalid input: '+f.label};
+      values[f.id]=v; formatted[f.id]=format(v,f.unit);
+    }
+    for (const c of s.constraints) if(evaluate(c.expr,values)!==true) return {error:c.message};
+    for (const f of s.outputs) {
+      const v=evaluate(f.expr,values);
+      if(v!==null&&!finite(v)) return {error:'Result outside numeric range: '+f.label};
+      values[f.id]=v; formatted[f.id]=v===null?f.unknown:format(v,f.unit);
+    }
+    return {values,formatted};
+  }
+  if(typeof module!=='undefined'&&module.exports) {
+    module.exports={compute,evaluate};
+    if(require.main===module&&process.argv.includes('--defaults')) {
+      const specs=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
+      const results=specs.map(s=>compute(s,Object.fromEntries(s.inputs.map(f=>[f.id,f.default]))));
+      if(results.some(r=>r.error)) { console.error(results.filter(r=>r.error)); process.exitCode=1; }
+      else process.stdout.write(JSON.stringify(results));
+    }
+    return;
+  }
+  for(const root of document.querySelectorAll('[data-component="calculator"]')) {
+    const spec=JSON.parse(root.querySelector('[data-calc-spec]').textContent), form=root.querySelector('[data-calc-form]');
+    const results=root.querySelector('[data-calc-results]'), error=root.querySelector('[data-calc-error]');
+    function update() {
+      const data=Object.fromEntries(spec.inputs.map(f=>{const el=form.elements.namedItem(f.id); return [f.id,el.value===''&&!el.validity.badInput?null:el.valueAsNumber];}));
+      const r=compute(spec,data); error.textContent=r.error??''; results.hidden=!!r.error;
+      if(r.error) return;
+      for(const f of spec.outputs) root.querySelector('#'+spec.id+'-'+f.id).textContent=r.formatted[f.id];
+      spec.bars.forEach((b,i)=>{
+        const fig=root.querySelector('[data-calc-bars="'+i+'"]'), vals=b.fields.map(k=>r.values[k]);
+        fig.hidden=vals.some(v=>!finite(v)||v<0); if(fig.hidden)return;
+        const max=Math.max(1,...vals); fig.querySelector('[data-calc-scale]').textContent=format(max,'');
+        for(const k of b.fields){const m=fig.querySelector('[data-calc-meter="'+k+'"]'); m.max=max; m.value=r.values[k]; fig.querySelector('[data-calc-label="'+k+'"]').textContent=r.formatted[k];}
+      });
+    }
+    form.addEventListener('input',update); form.addEventListener('submit',e=>{e.preventDefault();update();}); form.addEventListener('reset',()=>requestAnimationFrame(update));
+    update(); form.hidden=false;
+  }
+})();
+
+</script></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

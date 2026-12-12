@@ -1,10 +1,289 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="PostgreSQL Internals: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>PostgreSQL Internals: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-heap-storage-and-pages"><span>02</span>1. Heap Storage and Pages</a></li><li><a href="#2-indexes-and-bitmap-scans"><span>03</span>2. Indexes and Bitmap Scans</a></li><li><a href="#3-wal-checkpoints-and-crash-recovery"><span>04</span>3. WAL, Checkpoints, and Crash Recovery</a></li><li><a href="#4-mvcc-transaction-isolation-and-locking"><span>05</span>4. MVCC, Transaction Isolation, and Locking</a></li><li><a href="#5-vacuum-analyze-and-version-cleanup"><span>06</span>5. VACUUM, ANALYZE, and Version Cleanup</a></li><li><a href="#6-query-planner-cbo-and-cardinality-estimation"><span>07</span>6. Query Planner, CBO, and Cardinality Estimation</a></li><li><a href="#7-buffer-pools-caching-and-execution-operators"><span>08</span>7. Buffer Pools, Caching, and Execution Operators</a></li><li><a href="#8-replication-consistency-and-failover"><span>09</span>8. Replication, Consistency, and Failover</a></li><li><a href="#9-connecting-the-internals"><span>10</span>9. Connecting the Internals</a></li><li><a href="#10-interview-practice"><span>11</span>10. Interview Practice</a></li><li><a href="#11-postgresql-mysql-and-microsoft-sql-server"><span>12</span>11. PostgreSQL, MySQL, and Microsoft SQL Server</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="postgresql-internals-data-engineer-interview-guide">PostgreSQL Internals: Data Engineer Interview Guide</h1></header><p>An orders table must support customer lookups, concurrent updates, bulk loads, and revenue reports. In PostgreSQL, these requests share heap storage, indexes, MVCC, WAL, and the query executor. Understanding how those parts interact helps explain both slow queries and correctness failures.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="PostgreSQL Internals: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>PostgreSQL Internals: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-heap-storage-and-pages"><span>02</span>Heap Storage and Pages</a></li><li><a href="#2-indexes-and-bitmap-scans"><span>03</span>Indexes and Bitmap Scans</a></li><li><a href="#3-wal-checkpoints-and-crash-recovery"><span>04</span>WAL, Checkpoints, and Crash Recovery</a></li><li><a href="#4-mvcc-transaction-isolation-and-locking"><span>05</span>MVCC, Transaction Isolation, and Locking</a></li><li><a href="#5-vacuum-analyze-and-version-cleanup"><span>06</span>VACUUM, ANALYZE, and Version Cleanup</a></li><li><a href="#6-query-planner-cbo-and-cardinality-estimation"><span>07</span>Query Planner, CBO, and Cardinality Estimation</a></li><li><a href="#7-buffer-pools-caching-and-execution-operators"><span>08</span>Buffer Pools, Caching, and Execution Operators</a></li><li><a href="#8-replication-consistency-and-failover"><span>09</span>Replication, Consistency, and Failover</a></li><li><a href="#9-connecting-the-internals"><span>10</span>Connecting the Internals</a></li><li><a href="#10-interview-practice"><span>11</span>Interview Practice</a></li><li><a href="#11-postgresql-mysql-and-microsoft-sql-server"><span>12</span>PostgreSQL, MySQL, and Microsoft SQL Server</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="postgresql-internals-data-engineer-interview-guide">PostgreSQL Internals: Data Engineer Interview Guide</h1></header><p>An orders table must support customer lookups, concurrent updates, bulk loads, and revenue reports. In PostgreSQL, these requests share heap storage, indexes, MVCC, WAL, and the query executor. Understanding how those parts interact helps explain both slow queries and correctness failures.</p>
 <p><strong>Scope:</strong> PostgreSQL 18 internals for data engineering interviews. SQL snippets illustrate individual concepts; they assume the relevant tables exist. A short comparison with MySQL and Microsoft SQL Server appears at the end.</p>
 <p><strong>Running example:</strong> An online store keeps <code>orders</code> in PostgreSQL and copies changes downstream through CDC. Each order has <code>order_id</code>, <code>customer_id</code>, <code>order_date</code>, <code>status</code>, <code>region</code>, and <code>total_amount</code>.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-20">
 <li><a href="#1-heap-storage-and-pages">Heap Storage and Pages</a></li>
 <li><a href="#2-indexes-and-bitmap-scans">Indexes and Bitmap Scans</a></li>
 <li><a href="#3-wal-checkpoints-and-crash-recovery">WAL, Checkpoints, and Crash Recovery</a></li>
@@ -17,11 +296,11 @@
 <li><a href="#10-interview-practice">Interview Practice</a></li>
 <li><a href="#11-postgresql-mysql-and-microsoft-sql-server">PostgreSQL, MySQL, and Microsoft SQL Server</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-heap-storage-and-pages"><h2 id="1-heap-storage-and-pages">1. Heap Storage and Pages</h2><p>PostgreSQL's standard tables use <strong>row-oriented heap storage</strong>: tuple versions live in table pages, separately from indexes. Fetching an order can read its attributes together, but a revenue report may still scan pages containing columns it does not need. Selecting fewer columns reduces processing and output; it does not turn a heap scan into a columnar scan.</p>
+</section><section aria-labelledby="1-heap-storage-and-pages" class="chapter"><h2 id="1-heap-storage-and-pages">Heap Storage and Pages</h2><p>PostgreSQL's standard tables use <strong>row-oriented heap storage</strong>: tuple versions live in table pages, separately from indexes. Fetching an order can read its attributes together, but a revenue report may still scan pages containing columns it does not need. Selecting fewer columns reduces processing and output; it does not turn a heap scan into a columnar scan.</p>
 <p>A heap page contains a header, item identifiers, tuple data, and free space. An item identifier points to a tuple within the page. Large variable-length values can be compressed or moved out of line through <strong>TOAST</strong>. Pages are normally 8 KiB, with the size selected when PostgreSQL is built. <a href="https://www.postgresql.org/docs/18/storage-page-layout.html">PostgreSQL page layout</a>, <a href="https://www.postgresql.org/docs/18/storage-toast.html">TOAST</a>.</p>
 <p>A primary-key index locates tuple versions in the heap; it does not keep the heap continuously sorted by that key. <code>CLUSTER</code> can reorder a table using an index, but later writes do not preserve that ordering automatically. Physical locality affects how many pages an index scan must visit. <a href="https://www.postgresql.org/docs/18/sql-cluster.html">PostgreSQL CLUSTER</a>.</p>
 <p>For a large orders table partitioned by date, <strong>partition pruning</strong> can exclude partitions outside the requested month. Within the remaining partitions, the planner still chooses between sequential scans and available index paths. Pruning, indexing, and selecting fewer output columns solve different parts of the query's work.</p>
-</section><section class="chapter" aria-labelledby="2-indexes-and-bitmap-scans"><h2 id="2-indexes-and-bitmap-scans">2. Indexes and Bitmap Scans</h2><h3 id="b-tree-and-b-tree">B-Tree and B+ tree</h3>
+</section><section aria-labelledby="2-indexes-and-bitmap-scans" class="chapter"><h2 id="2-indexes-and-bitmap-scans">Indexes and Bitmap Scans</h2><h3 id="b-tree-and-b-tree">B-Tree and B+ tree</h3>
 <p>To find an order by ID, the engine needs a way to reach its key without examining every order. A <strong>B-Tree</strong> keeps keys ordered in a balanced structure with many children per internal node. PostgreSQL B-tree indexes use internal pages to route searches and leaf pages to associate keys with heap tuple locations. Links between leaves also make ordered range scans practical.</p>
 <p>For <code>order_id = 103</code>, the engine descends from root to leaf and locates the key. For an ID range, it finds the first matching leaf entry and walks forward. High fan-out keeps the tree shallow; cached upper levels can make most traversal work memory-resident.</p>
 <ul>
@@ -37,75 +316,75 @@
 <p>For example, separate indexes on <code>status</code> and <code>region</code> might be combined for <code>status = 'paid' AND region = 'EU'</code>. The planner can instead choose one index and filter, a composite index, or a sequential scan according to estimated cost.</p>
 <p>A bitmap scan is an execution strategy, not a persistent bitmap index type. Memory pressure can make the bitmap lossy, recording whole pages instead of exact tuple positions and requiring predicate rechecks. <a href="https://www.postgresql.org/docs/18/indexes-bitmap-scans.html">PostgreSQL bitmap scans</a>.</p>
 <h3 id="choosing-an-access-structure">Choosing an access structure</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Choosing an access structure — Index type / Useful access pattern / Main consideration" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Choosing an access structure — Index type / Useful access pattern / Main consideration</caption>
 <thead>
 <tr>
-<th>Index type</th>
-<th>Useful access pattern</th>
-<th>Main consideration</th>
+<th scope="col">Index type</th>
+<th scope="col">Useful access pattern</th>
+<th scope="col">Main consideration</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>B-tree</td>
+<th scope="row">B-tree</th>
 <td>Equality, ranges, and ordered retrieval</td>
 <td>Default choice; adds maintenance work to writes</td>
 </tr>
 <tr>
-<td>Hash</td>
+<th scope="row">Hash</th>
 <td>Equality comparisons</td>
 <td>Does not support ordered range scans</td>
 </tr>
 <tr>
-<td>GIN</td>
+<th scope="row">GIN</th>
 <td>Membership searches in arrays, JSONB, or full-text data</td>
 <td>Supported operators depend on the operator class; updates add maintenance work</td>
 </tr>
 <tr>
-<td>GiST / SP-GiST</td>
+<th scope="row">GiST / SP-GiST</th>
 <td>Specialized searches, including spatial data</td>
 <td>Suitability depends on the data type and operator class</td>
 </tr>
 <tr>
-<td>BRIN</td>
+<th scope="row">BRIN</th>
 <td>Large tables where values correlate with physical location</td>
 <td>Small summaries of page ranges; candidate ranges need rechecking</td>
 </tr>
 </tbody>
 </table></div>
 <p>A BRIN index on <code>order_date</code> can help when orders arrive mostly in date order. If every page range contains a wide spread of dates, its summaries exclude little data. PostgreSQL's built-in index methods do not include an LSM-tree or persistent bitmap index. <a href="https://www.postgresql.org/docs/18/indexes-types.html">PostgreSQL index types</a>.</p>
-</section><section class="chapter" aria-labelledby="3-wal-checkpoints-and-crash-recovery"><h2 id="3-wal-checkpoints-and-crash-recovery">3. WAL, Checkpoints, and Crash Recovery</h2><h3 id="what-wal-guarantees">What WAL guarantees</h3>
+</section><section aria-labelledby="3-wal-checkpoints-and-crash-recovery" class="chapter"><h2 id="3-wal-checkpoints-and-crash-recovery">WAL, Checkpoints, and Crash Recovery</h2><h3 id="what-wal-guarantees">What WAL guarantees</h3>
 <p>Suppose a database reports that an order was saved, then loses power before its changed data page reaches disk. <strong>Write-ahead logging (WAL)</strong> makes that recovery possible by recording enough information to reconstruct changes. Its central rule concerns write order: the recovery log for a change must be durable before the corresponding changed data page reaches persistent storage. The engine can modify a page in memory earlier; it cannot safely flush that page ahead of the required log.</p>
 <p>With durable local commit settings, the required log records, including the commit record, reach durable storage before the database acknowledges success. Data pages can be flushed later. <strong>Group commit</strong> lets multiple transactions share a log synchronization, reducing the cost per transaction. <a href="https://www.postgresql.org/docs/18/wal-intro.html">PostgreSQL WAL introduction</a>.</p>
 <p>For an order update:</p>
-<pre><code class="language-text">Modify cached record and generate recovery log records
+<div class="obj-code" data-object="code" data-source="code-migration-15"><p class="obj-label">Example · What WAL guarantees</p><pre aria-label="Example · What WAL guarantees" tabindex="0"><code class="language-text">Modify cached record and generate recovery log records
     -&gt; flush required WAL through commit
     -&gt; acknowledge durable commit
     -&gt; flush the dirty data page later
-</code></pre>
+</code></pre></div>
 <p>This is a conceptual order; PostgreSQL can interleave work and flush uncommitted pages after satisfying the WAL rule. Synchronous replication may add a remote acknowledgment requirement before commit returns.</p>
 <p>Durability depends on the failure model and configuration. An operating-system write is not necessarily a durable device flush. Asynchronous commit can acknowledge before local WAL is durable and therefore lose recent acknowledged transactions after a crash. Disabling required synchronization has broader consequences than simply accepting replica lag.</p>
 <h3 id="checkpoints">Checkpoints</h3>
 <p>A <strong>checkpoint</strong> records a recovery boundary after flushing the required dirty buffers. Recovery can begin from an appropriate log position associated with that boundary rather than replaying the entire log history.</p>
 <p>PostgreSQL checkpoints are <strong>fuzzy</strong>: transactions continue while dirty pages are written over time. A checkpoint is neither a transaction commit nor a backup. It does not make all transactions committed, and it does not mean all log files can immediately be deleted.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Checkpoints — More frequent checkpoints / Less frequent checkpoints" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Checkpoints — More frequent checkpoints / Less frequent checkpoints</caption>
 <thead>
 <tr>
-<th>More frequent checkpoints</th>
-<th>Less frequent checkpoints</th>
+<th scope="col">More frequent checkpoints</th>
+<th scope="col">Less frequent checkpoints</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Usually less redo work after a crash</td>
+<th scope="row">Usually less redo work after a crash</th>
 <td>Usually more redo work after a crash</td>
 </tr>
 <tr>
-<td>More frequent page flushing and possible I/O pressure</td>
+<th scope="row">More frequent page flushing and possible I/O pressure</th>
 <td>More opportunity to combine repeated page modifications</td>
 </tr>
 <tr>
-<td>More full-page images when <code>full_page_writes</code> is enabled</td>
+<th scope="row">More full-page images when <code>full_page_writes</code> is enabled</th>
 <td>Potentially larger retained recovery-log volume</td>
 </tr>
 </tbody>
@@ -114,28 +393,28 @@
 <h3 id="crash-recovery">Crash recovery</h3>
 <p>After an unclean shutdown, PostgreSQL starts from checkpoint information and replays required WAL records. Transaction status and MVCC visibility prevent incomplete transactions from appearing committed; recovery does not need to physically undo every uncommitted heap change before queries can resume. Later vacuuming can reclaim obsolete versions.</p>
 <p><strong>Log sequence numbers (LSNs)</strong> identify WAL positions. Recovery requires intact storage and the necessary WAL; it does not replace restoring a backup after media loss. <a href="https://www.postgresql.org/docs/18/wal-internals.html">PostgreSQL WAL internals</a>.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Crash recovery — Failure point / Expected outcome under durable local commit" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Crash recovery — Failure point / Expected outcome under durable local commit</caption>
 <thead>
 <tr>
-<th>Failure point</th>
-<th>Expected outcome under durable local commit</th>
+<th scope="col">Failure point</th>
+<th scope="col">Expected outcome under durable local commit</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Before a durable commit record</td>
+<th scope="row">Before a durable commit record</th>
 <td>The transaction must not become a visible committed transaction</td>
 </tr>
 <tr>
-<td>Commit durable, modified data page not yet persisted</td>
+<th scope="row">Commit durable, modified data page not yet persisted</th>
 <td>Recovery restores the committed change from the log</td>
 </tr>
 <tr>
-<td>Commit durable, response lost in the network</td>
+<th scope="row">Commit durable, response lost in the network</th>
 <td>The transaction may have succeeded; the client has an unknown outcome</td>
 </tr>
 <tr>
-<td>Local durable storage permanently lost</td>
+<th scope="row">Local durable storage permanently lost</th>
 <td>Recovery requires a suitable replica or backup and retained logs</td>
 </tr>
 </tbody>
@@ -144,34 +423,34 @@
 <h3 id="recovery-logs-cdc-and-backups">Recovery logs, CDC, and backups</h3>
 <p>WAL supports recovery and can feed physical replication or logical decoding. A CDC stream typically adds transaction interpretation, schema handling, positions, and delivery semantics; raw WAL is not automatically an application event log.</p>
 <p><strong>Point-in-time recovery (PITR)</strong> combines a compatible base backup with an uninterrupted sequence of required archived log records up to the recovery target. A checkpoint alone cannot recover an accidentally dropped table. A stalled replication or CDC consumer can retain logs until disk fills; retention needs monitoring rather than arbitrary manual log deletion.</p>
-</section><section class="chapter" aria-labelledby="4-mvcc-transaction-isolation-and-locking"><h2 id="4-mvcc-transaction-isolation-and-locking">4. MVCC, Transaction Isolation, and Locking</h2><h3 id="acid-and-transaction-boundaries">ACID and transaction boundaries</h3>
+</section><section aria-labelledby="4-mvcc-transaction-isolation-and-locking" class="chapter"><h2 id="4-mvcc-transaction-isolation-and-locking">MVCC, Transaction Isolation, and Locking</h2><h3 id="acid-and-transaction-boundaries">ACID and transaction boundaries</h3>
 <p>An order update is useful only if its guarantees match what the application expects. Can half the transaction survive? Can another transaction see an intermediate state? Will an acknowledged commit survive a crash? ACID gives names to these questions, but the transaction boundary and engine configuration determine what the application actually receives.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="ACID and transaction boundaries — Property / Meaning / Engineering implication" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>ACID and transaction boundaries — Property / Meaning / Engineering implication</caption>
 <thead>
 <tr>
-<th>Property</th>
-<th>Meaning</th>
-<th>Engineering implication</th>
+<th scope="col">Property</th>
+<th scope="col">Meaning</th>
+<th scope="col">Engineering implication</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Atomicity</td>
+<th scope="row">Atomicity</th>
 <td>The transaction's changes commit together or do not become committed effects</td>
 <td>Avoid an order update without its corresponding ledger update inside the transaction boundary</td>
 </tr>
 <tr>
-<td>Consistency</td>
+<th scope="row">Consistency</th>
 <td>Correct transactions preserve declared invariants</td>
 <td>Constraints help; ACID does not discover missing business rules</td>
 </tr>
 <tr>
-<td>Isolation</td>
+<th scope="row">Isolation</th>
 <td>Concurrent execution obeys the chosen isolation contract</td>
 <td>Weaker levels permit some anomalies</td>
 </tr>
 <tr>
-<td>Durability</td>
+<th scope="row">Durability</th>
 <td>Acknowledged commits survive failures covered by the configuration</td>
 <td>Asynchronous flushing or failover can weaken the practical guarantee</td>
 </tr>
@@ -181,7 +460,7 @@
 <h3 id="mvcc-and-snapshots">MVCC and snapshots</h3>
 <p><strong>Multiversion concurrency control (MVCC)</strong> keeps enough version history to give each read an appropriate view of the data. The engine evaluates version visibility using a snapshot, transaction status, and version metadata. PostgreSQL keeps old tuple versions in heap storage until they can be reclaimed safely.</p>
 <p>Suppose an order starts as <code>status = unpaid</code>:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-21">
 <li>Transaction A takes a snapshot that includes the unpaid version.</li>
 <li>Transaction B changes the order to paid and commits.</li>
 <li>A read using A's original snapshot can still see unpaid; a sufficiently new snapshot sees paid.</li>
@@ -190,32 +469,32 @@
 <p>MVCC reduces conflicts between ordinary readers and writers by letting them use different versions. It does not eliminate writer conflicts, schema locks, or synchronization inside the engine. <a href="https://www.postgresql.org/docs/18/mvcc-intro.html">PostgreSQL MVCC introduction</a>.</p>
 <h3 id="isolation-levels-and-anomalies">Isolation levels and anomalies</h3>
 <p><strong>Isolation</strong> defines which interactions between concurrent transactions are allowed. A consistent-looking snapshot is useful, but it does not prove the entire concurrent execution is serializable.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Isolation levels and anomalies — PostgreSQL isolation level / Snapshot behavior / Remaining concern" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Isolation levels and anomalies — PostgreSQL isolation level / Snapshot behavior / Remaining concern</caption>
 <thead>
 <tr>
-<th>PostgreSQL isolation level</th>
-<th>Snapshot behavior</th>
-<th>Remaining concern</th>
+<th scope="col">PostgreSQL isolation level</th>
+<th scope="col">Snapshot behavior</th>
+<th scope="col">Remaining concern</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Read Uncommitted</td>
+<th scope="row">Read Uncommitted</th>
 <td>Behaves as Read Committed</td>
 <td>No separate dirty-read mode</td>
 </tr>
 <tr>
-<td>Read Committed (default)</td>
+<th scope="row">Read Committed (default)</th>
 <td>Generally a new snapshot per statement</td>
 <td>Successive statements can observe different committed states</td>
 </tr>
 <tr>
-<td>Repeatable Read</td>
+<th scope="row">Repeatable Read</th>
 <td>Transaction snapshot; prevents phantoms</td>
 <td>Write skew and other serialization anomalies remain possible</td>
 </tr>
 <tr>
-<td>Serializable</td>
+<th scope="row">Serializable</th>
 <td>Snapshot-based reads plus serializable conflict detection</td>
 <td>Serialization failures require whole-transaction retries</td>
 </tr>
@@ -238,34 +517,34 @@
 <p><strong>Example:</strong> Two consumers try to update an order. Comparing a source version prevents an older update from silently overwriting the newer value; unconditional upsert does not provide that protection.</p>
 <h3 id="transaction-locks-internal-synchronization-and-deadlocks">Transaction locks, internal synchronization, and deadlocks</h3>
 <p>A <strong>transaction lock</strong> coordinates operations such as concurrent updates or DDL. PostgreSQL also uses internal synchronization, including lightweight locks (<code>LWLock</code>), to protect shared structures. Waiting on an internal lock is a different bottleneck from waiting for another transaction to commit.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Transaction locks, internal synchronization, and deadlocks — Mechanism / Purpose" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Transaction locks, internal synchronization, and deadlocks — Mechanism / Purpose</caption>
 <thead>
 <tr>
-<th>Mechanism</th>
-<th>Purpose</th>
+<th scope="col">Mechanism</th>
+<th scope="col">Purpose</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Shared/exclusive locks</td>
+<th scope="row">Shared/exclusive locks</th>
 <td>Permit compatible readers or exclude conflicting access, according to engine rules</td>
 </tr>
 <tr>
-<td>Row/key locks</td>
+<th scope="row">Row/key locks</th>
 <td>Coordinate updates to particular records or keys</td>
 </tr>
 <tr>
-<td>Serializable predicate locks (<code>SIReadLock</code>)</td>
+<th scope="row">Serializable predicate locks (<code>SIReadLock</code>)</th>
 <td>Track read dependencies for SSI; do not block writers like range locks</td>
 </tr>
 <tr>
-<td>Table/schema locks</td>
+<th scope="row">Table/schema locks</th>
 <td>Coordinate DDL and operations that require broader protection</td>
 </tr>
 </tbody>
 </table></div>
 <p>PostgreSQL example, assuming <code>order_id</code> uniquely identifies an existing row:</p>
-<pre><code class="language-sql">BEGIN;
+<div class="obj-code" data-object="code" data-source="code-migration-16"><p class="obj-label">SQL · Transaction locks, internal synchronization, and deadlocks</p><pre aria-label="SQL · Transaction locks, internal synchronization, and deadlocks" tabindex="0"><code class="language-sql">BEGIN;
 SELECT status
 FROM orders
 WHERE order_id = 101
@@ -275,43 +554,43 @@ UPDATE orders
 SET status = 'paid'
 WHERE order_id = 101;
 COMMIT;
-</code></pre>
+</code></pre></div>
 <p>The row lock coordinates concurrent writers while application logic inspects the order. It does not lock a missing row or automatically protect an arbitrary multi-row business rule. A single conditional update can often express a state transition with less work; use constraints for invariants they can enforce.</p>
 <p>A <strong>deadlock</strong> is a wait cycle: A holds order 101 and wants 102, while B holds 102 and wants 101. PostgreSQL detects the cycle and aborts a transaction. Acquire resources in a consistent order, keep transactions short, and retry aborted transactions with bounded backoff. A lock timeout alone is not proof of a deadlock. <a href="https://www.postgresql.org/docs/18/explicit-locking.html">PostgreSQL locking and deadlocks</a>.</p>
 <h3 id="data-engineering-implications">Data engineering implications</h3>
 <p>A multi-statement extraction under Read Committed can combine data from different moments. If a consistent extract is required, use a consistent PostgreSQL snapshot and coordinate it with the CDC starting position. Long snapshots retain history and can interfere with cleanup; correctness and retention costs must both be part of the design.</p>
 <p>Transaction retries must preserve application semantics. Retrying only the last statement after a serialization failure can reuse stale decisions; retry the whole transaction, and keep external side effects idempotent or coordinate them through a durable mechanism.</p>
-</section><section class="chapter" aria-labelledby="5-vacuum-analyze-and-version-cleanup"><h2 id="5-vacuum-analyze-and-version-cleanup">5. VACUUM, ANALYZE, and Version Cleanup</h2><h3 id="why-deleted-data-can-remain-on-disk">Why deleted data can remain on disk</h3>
+</section><section aria-labelledby="5-vacuum-analyze-and-version-cleanup" class="chapter"><h2 id="5-vacuum-analyze-and-version-cleanup">VACUUM, ANALYZE, and Version Cleanup</h2><h3 id="why-deleted-data-can-remain-on-disk">Why deleted data can remain on disk</h3>
 <p>Delete a million orders and the table file may barely shrink. PostgreSQL first changes tuple visibility; older snapshots may still need the deleted versions. Once versions are safely dead, vacuum can make their space reusable.</p>
 <p>Deleting rows, reclaiming space for reuse within a table, and returning bytes to the operating system are different outcomes. WAL retention is another concern: replication slots or archiving failures can retain WAL even when heap cleanup is healthy.</p>
 <h3 id="postgresql-vacuum-and-analyze">PostgreSQL VACUUM and ANALYZE</h3>
 <p>PostgreSQL generally creates a new tuple version for an update and leaves the old version for cleanup. Standard <strong>VACUUM</strong> makes safely dead tuple space reusable and cleans up associated structures. It also maintains visibility information and handles transaction-ID freezing to prevent wraparound problems.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="PostgreSQL VACUUM and ANALYZE — Operation / Main purpose / Operational consequence" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>PostgreSQL VACUUM and ANALYZE — Operation / Main purpose / Operational consequence</caption>
 <thead>
 <tr>
-<th>Operation</th>
-<th>Main purpose</th>
-<th>Operational consequence</th>
+<th scope="col">Operation</th>
+<th scope="col">Main purpose</th>
+<th scope="col">Operational consequence</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>VACUUM</code></td>
+<th scope="row"><code>VACUUM</code></th>
 <td>Reclaim reusable space and maintain visibility/freezing metadata</td>
 <td>Runs alongside ordinary reads and writes, but consumes resources and can conflict with some operations</td>
 </tr>
 <tr>
-<td><code>ANALYZE</code></td>
+<th scope="row"><code>ANALYZE</code></th>
 <td>Collect sampled distributions for query planning</td>
 <td>Improves estimates when statistics capture the relevant data shape</td>
 </tr>
 <tr>
-<td><code>VACUUM ANALYZE</code></td>
+<th scope="row"><code>VACUUM ANALYZE</code></th>
 <td>Perform both operations</td>
 <td>Cleanup and distribution-statistics refresh are separate tasks</td>
 </tr>
 <tr>
-<td><code>VACUUM FULL</code></td>
+<th scope="row"><code>VACUUM FULL</code></th>
 <td>Rewrite a table into a compact representation</td>
 <td>Requires extra working space and an exclusive table lock</td>
 </tr>
@@ -323,9 +602,9 @@ COMMIT;
 <p>An old active snapshot can hold back the horizon beyond which versions are safe to remove. Long transactions and forgotten idle transactions can therefore cause growing storage and extra read work, even when vacuum runs frequently. Some replication mechanisms also retain required history; distinguish retained tuple/catalog versions from retained WAL.</p>
 <p>Before increasing cleanup resources, determine whether cleanup is slow or prohibited by a still-valid retention requirement. More vacuum workers cannot safely remove a version still visible to a supported reader.</p>
 <p><strong>Operational signals:</strong> dead tuple estimates, oldest transaction/snapshot age, autovacuum progress, transaction-ID age, retained WAL, maintenance I/O, and free disk space. Cleanup competes with queries and ingestion; it needs capacity to keep up.</p>
-</section><section class="chapter" aria-labelledby="6-query-planner-cbo-and-cardinality-estimation"><h2 id="6-query-planner-cbo-and-cardinality-estimation">6. Query Planner, CBO, and Cardinality Estimation</h2><h3 id="from-sql-to-a-physical-plan">From SQL to a physical plan</h3>
+</section><section aria-labelledby="6-query-planner-cbo-and-cardinality-estimation" class="chapter"><h2 id="6-query-planner-cbo-and-cardinality-estimation">Query Planner, CBO, and Cardinality Estimation</h2><h3 id="from-sql-to-a-physical-plan">From SQL to a physical plan</h3>
 <p>Between writing a query and receiving its result, the engine must establish what the query means and choose how to do the work. A useful way to follow that journey is through four stages:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-22">
 <li><strong>Parsing and binding:</strong> check syntax, resolve tables and columns, validate types and permissions.</li>
 <li><strong>Logical rewriting:</strong> simplify expressions and transform the relational plan while preserving semantics.</li>
 <li><strong>Physical planning:</strong> choose access paths, join order, algorithms, and parallel execution paths.</li>
@@ -340,51 +619,51 @@ COMMIT;
 <h3 id="cardinality-and-selectivity">Cardinality and selectivity</h3>
 <p><strong>Cardinality</strong> is the number of rows at a plan node. <strong>Selectivity</strong> is the fraction of input rows satisfying a condition. Statistics can include row counts, distinct counts, null fractions, common values, histograms, and relationships between columns.</p>
 <p>For a simple filter:</p>
-<pre><code class="language-text">estimated output rows = input rows × estimated selectivity
+<div class="obj-code" data-object="code" data-source="code-migration-17"><p class="obj-label">Example · Cardinality and selectivity</p><pre aria-label="Example · Cardinality and selectivity" tabindex="0"><code class="language-text">estimated output rows = input rows × estimated selectivity
 
 10,000,000 orders × 0.02 = 200,000 matching orders
-</code></pre>
+</code></pre></div>
 <p>For an equality predicate, a uniformity assumption gives selectivity near <code>1 / distinct_values</code>, with adjustments for nulls and known frequent values. For an equijoin, a simplified estimate is:</p>
-<pre><code class="language-text">|A JOIN B| ≈ |A| × |B| / max(distinct(A.key), distinct(B.key))
-</code></pre>
+<div class="obj-code" data-object="code" data-source="code-migration-18"><p class="obj-label">Example · Cardinality and selectivity</p><pre aria-label="Example · Cardinality and selectivity" tabindex="0"><code class="language-text">|A JOIN B| ≈ |A| × |B| / max(distinct(A.key), distinct(B.key))
+</code></pre></div>
 <p>This heuristic assumes conditions such as roughly uniform frequencies and sufficient overlap between key domains. Skew, nulls, disjoint domains, filters, and key constraints can change the answer dramatically. A valid foreign-key relationship to a unique parent supports a much stronger estimate than an unconstrained many-to-many join.</p>
 <h3 id="why-estimates-fail">Why estimates fail</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Why estimates fail — Cause / Example / Possible response" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Why estimates fail — Cause / Example / Possible response</caption>
 <thead>
 <tr>
-<th>Cause</th>
-<th>Example</th>
-<th>Possible response</th>
+<th scope="col">Cause</th>
+<th scope="col">Example</th>
+<th scope="col">Possible response</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Stale statistics</td>
+<th scope="row">Stale statistics</th>
 <td>Yesterday's count remains after today's large load</td>
 <td>Refresh statistics after material data changes</td>
 </tr>
 <tr>
-<td>Skew</td>
+<th scope="row">Skew</th>
 <td>One customer generates half the orders</td>
 <td>Inspect most-common-value statistics and the statistics target</td>
 </tr>
 <tr>
-<td>Correlated predicates</td>
+<th scope="row">Correlated predicates</th>
 <td>Country and city are treated as independent</td>
 <td>Use supported multicolumn statistics or a clearer model</td>
 </tr>
 <tr>
-<td>Expressions or opaque functions</td>
+<th scope="row">Expressions or opaque functions</th>
 <td>Filtering a transformed timestamp hides its distribution</td>
 <td>Use a semantically equivalent searchable predicate or supported expression statistics</td>
 </tr>
 <tr>
-<td>Parameter-sensitive data</td>
+<th scope="row">Parameter-sensitive data</th>
 <td>One prepared plan serves both tiny and huge customers</td>
 <td>Inspect representative parameter values and plan-cache behavior</td>
 </tr>
 <tr>
-<td>Join propagation</td>
+<th scope="row">Join propagation</th>
 <td>An early underestimate becomes the input to several later joins</td>
 <td>Fix the earliest important estimation error</td>
 </tr>
@@ -394,46 +673,46 @@ COMMIT;
 <p>A severe underestimate may choose repeated index probes when a scan and hash join would be cheaper. An overestimate may choose unnecessary scans or a large hash build. Bad plans can also arise with accurate row estimates because of cost assumptions, resource contention, or skew.</p>
 <h3 id="reading-explain">Reading EXPLAIN</h3>
 <p>PostgreSQL example, assuming the running-example table exists:</p>
-<pre><code class="language-sql">EXPLAIN (ANALYZE, BUFFERS)
+<div class="obj-code" data-object="code" data-source="code-migration-19"><p class="obj-label">SQL · Reading EXPLAIN</p><pre aria-label="SQL · Reading EXPLAIN" tabindex="0"><code class="language-sql">EXPLAIN (ANALYZE, BUFFERS)
 SELECT region, SUM(total_amount)
 FROM orders
 WHERE order_date &gt;= DATE '2026-01-01'
   AND order_date &lt; DATE '2026-02-01'
   AND status = 'paid'
 GROUP BY region;
-</code></pre>
+</code></pre></div>
 <p><code>EXPLAIN ANALYZE</code> executes the statement. Even a read can be expensive, and statements with writes or side-effecting functions retain their effects. Use representative test data or an appropriate controlled environment.</p>
 <p>Inspect estimated versus actual rows, actual work, loops, buffers, spill, and elapsed time. In PostgreSQL, actual rows and timing at a repeatedly executed node are reported per-loop averages; multiply by loops to understand repeated work. Parent times and buffer counts can include child work, so summing every node double-counts it. <a href="https://www.postgresql.org/docs/18/using-explain.html">PostgreSQL EXPLAIN guide</a>.</p>
 <p><strong>Example diagnosis:</strong> A nested-loop inner lookup returning one row per execution looks cheap until it runs five million times. Find why the outer input was much larger than expected before adding indexes or increasing memory.</p>
-</section><section class="chapter" aria-labelledby="7-buffer-pools-caching-and-execution-operators"><h2 id="7-buffer-pools-caching-and-execution-operators">7. Buffer Pools, Caching, and Execution Operators</h2><h3 id="buffer-pools-and-the-memory-hierarchy">Buffer pools and the memory hierarchy</h3>
+</section><section aria-labelledby="7-buffer-pools-caching-and-execution-operators" class="chapter"><h2 id="7-buffer-pools-caching-and-execution-operators">Buffer Pools, Caching, and Execution Operators</h2><h3 id="buffer-pools-and-the-memory-hierarchy">Buffer pools and the memory hierarchy</h3>
 <p>An order lookup need not reach disk every time. A <strong>buffer pool</strong> keeps database pages in engine-managed memory, where a read can locate or load a page and pin it for use. Updates mark pages dirty. When the engine needs to reuse memory, it selects an unpinned page; a dirty page must first be persisted safely, including meeting WAL's write-ordering rule.</p>
 <p>Replacement policies such as clock or LRU variants approximate which pages will be useful again. A large sequential scan can evict frequently used pages unless the engine uses scan-resistant policies or separate strategies.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Buffer pools and the memory hierarchy — Layer / Cached content / Important limitation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>Buffer pools and the memory hierarchy — Layer / Cached content / Important limitation</caption>
 <thead>
 <tr>
-<th>Layer</th>
-<th>Cached content</th>
-<th>Important limitation</th>
+<th scope="col">Layer</th>
+<th scope="col">Cached content</th>
+<th scope="col">Important limitation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>CPU caches</td>
+<th scope="row">CPU caches</th>
 <td>Cache lines containing instructions and data</td>
 <td>Poor locality or branching can limit CPU efficiency</td>
 </tr>
 <tr>
-<td>PostgreSQL shared buffers</td>
+<th scope="row">PostgreSQL shared buffers</th>
 <td>Heap and index pages</td>
 <td>Large scans and concurrency compete for capacity</td>
 </tr>
 <tr>
-<td>OS page cache</td>
+<th scope="row">OS page cache</th>
 <td>Filesystem data</td>
 <td>May duplicate engine caching; direct I/O can bypass it</td>
 </tr>
 <tr>
-<td>Plan cache</td>
+<th scope="row">Plan cache</th>
 <td>Prepared statement plans</td>
 <td>Reused plans can be unsuitable for different parameters</td>
 </tr>
@@ -445,62 +724,62 @@ GROUP BY region;
 <p>PostgreSQL's executor generally passes tuples between plan nodes: a parent requests rows from its children, enabling operations such as filters and nested loops to stream results. Storage layout and execution strategy are separate concerns.</p>
 <p>PostgreSQL can use <strong>just-in-time compilation (JIT)</strong> to accelerate expression evaluation and tuple deforming when available and enabled. Compilation adds startup cost, so it is more useful for sufficiently expensive queries than for short lookups. <a href="https://www.postgresql.org/docs/18/jit-reason.html">PostgreSQL JIT</a>.</p>
 <h3 id="execution-operators">Execution operators</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Execution operators — Operator / Work performed / Main pressure or failure mode" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-10" role="region" tabindex="0"><table><caption>Execution operators — Operator / Work performed / Main pressure or failure mode</caption>
 <thead>
 <tr>
-<th>Operator</th>
-<th>Work performed</th>
-<th>Main pressure or failure mode</th>
+<th scope="col">Operator</th>
+<th scope="col">Work performed</th>
+<th scope="col">Main pressure or failure mode</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Sequential scan</td>
+<th scope="row">Sequential scan</th>
 <td>Read heap pages and return visible qualifying tuples</td>
 <td>Pages read, visibility checks, and filtering work</td>
 </tr>
 <tr>
-<td>Index scan</td>
+<th scope="row">Index scan</th>
 <td>Find keys and fetch required records</td>
 <td>Many scattered fetches or repeated probes</td>
 </tr>
 <tr>
-<td>Filter/project</td>
+<th scope="row">Filter/project</th>
 <td>Evaluate predicates and expressions</td>
 <td>CPU-heavy expressions and late filtering</td>
 </tr>
 <tr>
-<td>Nested-loop join</td>
+<th scope="row">Nested-loop join</th>
 <td>Evaluate an inner input for each outer row</td>
 <td>Huge repetition unless the outer is small or inner lookup is cheap</td>
 </tr>
 <tr>
-<td>Hash join</td>
+<th scope="row">Hash join</th>
 <td>Build a hash table, then probe matching keys</td>
 <td>Build-side memory, skew, spill, and many-to-many output</td>
 </tr>
 <tr>
-<td>Sort-merge join</td>
+<th scope="row">Sort-merge join</th>
 <td>Walk compatible ordered inputs</td>
 <td>Sorting cost unless useful ordering already exists</td>
 </tr>
 <tr>
-<td>Hash aggregate</td>
+<th scope="row">Hash aggregate</th>
 <td>Maintain state per grouping key</td>
 <td>Many groups or large states can exceed memory</td>
 </tr>
 <tr>
-<td>Sort/ordered aggregate</td>
+<th scope="row">Sort/ordered aggregate</th>
 <td>Group compatible adjacent keys</td>
 <td>Input ordering or an added sort is required</td>
 </tr>
 <tr>
-<td>Sort/top-N</td>
+<th scope="row">Sort/top-N</th>
 <td>Order all rows or retain the best candidates</td>
 <td>Memory and spill; top-N still may need to inspect all candidates</td>
 </tr>
 <tr>
-<td>Gather / Gather Merge</td>
+<th scope="row">Gather / Gather Merge</th>
 <td>Collect parallel worker output, preserving order with Gather Merge</td>
 <td>Worker availability, transfer overhead, and uneven work</td>
 </tr>
@@ -514,31 +793,31 @@ GROUP BY region;
 <h3 id="measuring-execution-performance">Measuring execution performance</h3>
 <p>For a slow revenue query, establish whether time is spent queueing, planning, reading, computing, spilling, coordinating workers, or waiting on locks. Compare cold and warm cache runs only when their difference answers the question being investigated. Record workload concurrency and data size; an isolated warm query does not establish production throughput.</p>
 <p><strong>Interview trap:</strong> More memory or workers helps only when it addresses the limiting resource. It cannot repair a wrong join condition, missing pruning, a long lock wait, or an inherently enormous result.</p>
-</section><section class="chapter" aria-labelledby="8-replication-consistency-and-failover"><h2 id="8-replication-consistency-and-failover">8. Replication, Consistency, and Failover</h2><h3 id="physical-and-logical-replication">Physical and logical replication</h3>
+</section><section aria-labelledby="8-replication-consistency-and-failover" class="chapter"><h2 id="8-replication-consistency-and-failover">Replication, Consistency, and Failover</h2><h3 id="physical-and-logical-replication">Physical and logical replication</h3>
 <p>PostgreSQL streaming <strong>physical replication</strong> transfers WAL to standbys that replay the primary's storage changes. A hot standby can serve read-only queries, but replay and queries can conflict: recovery may cancel a query, while settings that preserve standby snapshots can increase cleanup pressure on the primary.</p>
 <p><strong>Logical replication</strong> publishes changes to subscribed tables using logical row identities. A subscription is not a complete replacement-primary image: schema changes and sequence state need separate handling. Updates and deletes require an appropriate replica identity. <a href="https://www.postgresql.org/docs/18/warm-standby.html">PostgreSQL standby replication</a>, <a href="https://www.postgresql.org/docs/18/logical-replication-restrictions.html">logical replication restrictions</a>.</p>
 <h3 id="asynchronous-vs-synchronous-acknowledgment">Asynchronous vs. synchronous acknowledgment</h3>
 <p><strong>Asynchronous replication</strong> lets the primary acknowledge without waiting for a remote copy. It reduces commit-path network coupling, but a promoted replica can lack recently acknowledged transactions.</p>
 <p><strong>Synchronous replication</strong> waits for a specified remote condition. State exactly which condition: receipt in memory, operating-system write, durable log flush, or application of the change. Waiting for more replicas or a distant region increases latency and can reduce write availability when the required replicas are unavailable.</p>
 <p>For PostgreSQL 18, with synchronous standbys configured:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Asynchronous vs. synchronous acknowledgment — Commit setting / Remote condition before acknowledgment" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-11" role="region" tabindex="0"><table><caption>Asynchronous vs. synchronous acknowledgment — Commit setting / Remote condition before acknowledgment</caption>
 <thead>
 <tr>
-<th>Commit setting</th>
-<th>Remote condition before acknowledgment</th>
+<th scope="col">Commit setting</th>
+<th scope="col">Remote condition before acknowledgment</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>remote_write</code></td>
+<th scope="row"><code>remote_write</code></th>
 <td>Required standbys have written WAL to the OS; their OS crash can still lose it</td>
 </tr>
 <tr>
-<td><code>on</code></td>
+<th scope="row"><code>on</code></th>
 <td>Required standbys have durably flushed WAL</td>
 </tr>
 <tr>
-<td><code>remote_apply</code></td>
+<th scope="row"><code>remote_apply</code></th>
 <td>Required standbys have also replayed the commit so sufficiently new snapshots can see it</td>
 </tr>
 </tbody>
@@ -552,7 +831,7 @@ GROUP BY region;
 <p><strong>Split-brain</strong> means competing nodes act as authoritative writers. A health-check timeout establishes suspicion, not proof that the old primary has stopped. Promotion needs reliable fencing and routing so isolated clients cannot continue writing to the former primary.</p>
 <h3 id="failover-sequence-and-recovery-objectives">Failover sequence and recovery objectives</h3>
 <p>A safe failover design must:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-23">
 <li>Detect a suspected primary failure and obtain authoritative permission to change leadership.</li>
 <li>Prevent the old primary from continuing authoritative writes through fencing or protocol enforcement.</li>
 <li>Select an eligible replica according to the durability and log-history rules; recover/apply the required history.</li>
@@ -565,69 +844,69 @@ GROUP BY region;
 <p>Synchronous durability can support zero loss of acknowledged commits within its defined failure model and promotion rules. It does not protect against losing every required durable copy, promoting an unsuitable node, or a bad delete replicated everywhere. Backups and tested restores cover different failure cases from replication.</p>
 <h3 id="data-engineering-implications-1">Data engineering implications</h3>
 <p>A failover can change source connections, log histories, or CDC positions. Resume from positions the connector can validate for the new source, preserve transaction boundaries where needed, and make downstream application idempotent. A replica suitable for reports is not automatically a suitable CDC source or failover candidate.</p>
-</section><section class="chapter" aria-labelledby="9-connecting-the-internals"><h2 id="9-connecting-the-internals">9. Connecting the Internals</h2><h3 id="one-read-through-the-engine">One read through the engine</h3>
+</section><section aria-labelledby="9-connecting-the-internals" class="chapter"><h2 id="9-connecting-the-internals">Connecting the Internals</h2><h3 id="one-read-through-the-engine">One read through the engine</h3>
 <p>Now follow one request through the whole engine: calculate revenue from the orders visible to a transaction. The plan determines how to find and combine the data, the snapshot determines which versions count, and the cache determines how much storage access is necessary. The diagram connects the mechanisms covered so far.</p>
-<figure class="lesson-diagram vector-figure" aria-labelledby="figure-1-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-1-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1130" width="800" height="1130" role="img" aria-labelledby="figure-1-title figure-1-desc"><title id="figure-1-title">One read through the engine</title><desc id="figure-1-desc">SQL → Parse and bind; Parse and bind → Rewrite and optimize; Statistics and access paths → Rewrite and optimize; Rewrite and optimize → Physical operators; Transaction snapshot → Physical operators; Physical operators → Shared buffers; Shared buffers → Persistent storage (Cache miss); Physical operators → Query result</desc><defs><marker id="figure-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M180.0,128.0 L180.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,318.0 L180.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M480.0,460.0 L320.0,460.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,508.0 L180.0,602.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M480.0,650.0 L320.0,650.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,698.0 L180.0,792.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,888.0 L180.0,982.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><text x="180.0" y="925.0" class="v-small" text-anchor="middle">Cache miss</text><path d="M180.0,698.0 L180.0,745.0 L620.0,745.0 L620.0,792.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><rect x="40.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="85.0" class="v-small" text-anchor="middle">SQL</text><rect x="40.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="275.0" class="v-small" text-anchor="middle">Parse and bind</text><rect x="40.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="465.0" class="v-small" text-anchor="middle">Rewrite and optimize</text><rect x="480.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="465.0" class="v-small" text-anchor="middle">Statistics and access paths</text><rect x="40.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="655.0" class="v-small" text-anchor="middle">Physical operators</text><rect x="480.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="655.0" class="v-small" text-anchor="middle">Transaction snapshot</text><rect x="40.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="845.0" class="v-small" text-anchor="middle">Shared buffers</text><rect x="40.0" y="982.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="1035.0" class="v-small" text-anchor="middle">Persistent storage</text><rect x="480.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="845.0" class="v-small" text-anchor="middle">Query result</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">SQL → Parse and bind; Parse and bind → Rewrite and optimize; Statistics and access paths → Rewrite and optimize; Rewrite and optimize → Physical operators; Transaction snapshot → Physical operators; Physical operators → Shared buffers; Shared buffers → Persistent storage (Cache miss); Physical operators → Query result</p><figcaption id="figure-1-caption">One read through the engine</figcaption></figure>
+<figure aria-labelledby="figure-1-caption" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-25"><div aria-labelledby="figure-1-caption" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="figure-1-title figure-1-desc" class="vector-diagram obj-svg" height="1130" role="img" viewBox="0 0 800 1130" width="800" xmlns="http://www.w3.org/2000/svg"><title id="figure-1-title">One read through the engine</title><desc id="figure-1-desc">SQL → Parse and bind; Parse and bind → Rewrite and optimize; Statistics and access paths → Rewrite and optimize; Rewrite and optimize → Physical operators; Transaction snapshot → Physical operators; Physical operators → Shared buffers; Shared buffers → Persistent storage (Cache miss); Physical operators → Query result</desc><defs><marker id="figure-1-arrow" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker></defs><path class="v-wire" d="M180.0,128.0 L180.0,222.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,318.0 L180.0,412.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M480.0,460.0 L320.0,460.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,508.0 L180.0,602.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M480.0,650.0 L320.0,650.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,698.0 L180.0,792.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,888.0 L180.0,982.0" marker-end="url(#figure-1-arrow)"></path><text class="v-small" text-anchor="middle" x="180.0" y="925.0">Cache miss</text><path class="v-wire" d="M180.0,698.0 L180.0,745.0 L620.0,745.0 L620.0,792.0" marker-end="url(#figure-1-arrow)"></path><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="85.0">SQL</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="275.0">Parse and bind</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="465.0">Rewrite and optimize</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="465.0">Statistics and access paths</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="655.0">Physical operators</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="655.0">Transaction snapshot</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="792.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="845.0">Shared buffers</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="982.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="1035.0">Persistent storage</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="792.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="845.0">Query result</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">SQL → Parse and bind; Parse and bind → Rewrite and optimize; Statistics and access paths → Rewrite and optimize; Rewrite and optimize → Physical operators; Transaction snapshot → Physical operators; Physical operators → Shared buffers; Shared buffers → Persistent storage (Cache miss); Physical operators → Query result</p><figcaption id="figure-1-caption">One read through the engine</figcaption></figure>
 <p>The planner estimates how to access the orders. The executor runs scans, filters, joins, and aggregates. Storage layout determines what bytes are available together; indexes and metadata reduce the work; MVCC determines which versions count. Caches reduce access cost, while memory limits influence spill and concurrency.</p>
 <h3 id="one-write-through-the-engine">One write through the engine</h3>
 <p>In PostgreSQL, updating an order involves locating its record, obtaining the necessary concurrency protection, producing a new state/version and recovery records, satisfying commit durability, and releasing transaction resources. The exact internal order follows the engine's locking and logging protocol.</p>
 <p>The committed version can become visible without its data page already being persisted. Later page flushing respects WAL ordering. Old versions remain until cleanup is safe. Replication progresses through receipt, flush, and replay; which stage commit waits for depends on policy. A checkpoint reduces future recovery work but does not replace any of these guarantees.</p>
 <h3 id="symptoms-and-first-evidence-to-inspect">Symptoms and first evidence to inspect</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Symptoms and first evidence to inspect — Symptom / Plausible mechanism / First evidence" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-12" role="region" tabindex="0"><table><caption>Symptoms and first evidence to inspect — Symptom / Plausible mechanism / First evidence</caption>
 <thead>
 <tr>
-<th>Symptom</th>
-<th>Plausible mechanism</th>
-<th>First evidence</th>
+<th scope="col">Symptom</th>
+<th scope="col">Plausible mechanism</th>
+<th scope="col">First evidence</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Table grows after many deletes</td>
+<th scope="row">Table grows after many deletes</th>
 <td>Reusable internal space, retained snapshots, or delayed cleanup</td>
 <td>Live/dead estimates, oldest snapshot, cleanup progress, file layout</td>
 </tr>
 <tr>
-<td>Ingestion slows periodically</td>
+<th scope="row">Ingestion slows periodically</th>
 <td>Checkpoint I/O, index maintenance, vacuum work, or contention</td>
 <td>Wait events, device latency, vacuum activity, checkpoint timing</td>
 </tr>
 <tr>
-<td>Query reads little data but stays slow</td>
+<th scope="row">Query reads little data but stays slow</th>
 <td>CPU-heavy expressions, locks, spill, queueing, or network waits</td>
 <td>Operator times and resource/wait profile</td>
 </tr>
 <tr>
-<td>Query slows after a bulk load</td>
+<th scope="row">Query slows after a bulk load</th>
 <td>Changed distributions, stale statistics, or increased heap/index size</td>
 <td>Estimated vs. actual rows, partition pruning, relation sizes, statistics age</td>
 </tr>
 <tr>
-<td>New orders disappear briefly after checkout</td>
+<th scope="row">New orders disappear briefly after checkout</th>
 <td>Reads routed to a replica behind the write</td>
 <td>Read destination and applied replication position</td>
 </tr>
 <tr>
-<td>Database disk fills during a CDC outage</td>
+<th scope="row">Database disk fills during a CDC outage</th>
 <td>Required logs retained for a stalled consumer</td>
 <td>Consumer positions, retained log bytes, retention policy</td>
 </tr>
 <tr>
-<td>Adding workers gives little speedup</td>
+<th scope="row">Adding workers gives little speedup</th>
 <td>Skew, serial stages, coordination overhead, or saturated storage</td>
 <td>Per-worker rows/time and stage-level resource use</td>
 </tr>
 <tr>
-<td>Failover loses acknowledged writes</td>
+<th scope="row">Failover loses acknowledged writes</th>
 <td>Async lag or promotion outside the durability contract</td>
 <td>Commit policy, replica durable positions, election/promotion history</td>
 </tr>
 </tbody>
 </table></div>
 <p>Treat these as hypotheses, not diagnoses. Establish the bottleneck or correctness boundary before changing configuration.</p>
-</section><section class="chapter" aria-labelledby="10-interview-practice"><h2 id="10-interview-practice">10. Interview Practice</h2><h3 id="a-structure-for-technical-answers">A structure for technical answers</h3>
+</section><section aria-labelledby="10-interview-practice" class="chapter"><h2 id="10-interview-practice">Interview Practice</h2><h3 id="a-structure-for-technical-answers">A structure for technical answers</h3>
 <p>For practice, take an ordinary order lookup and explain what the engine does from start to finish. Then change one condition: the relevant page is missing from cache, another transaction updates the order, or the server crashes during a write. A clear answer connects the mechanism to the changed outcome. Use the sequence below to keep that explanation grounded.</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-24">
 <li><strong>Define the mechanism:</strong> name the data structure or protocol and its invariant.</li>
 <li><strong>Walk through an operation:</strong> use one order lookup, update, scan, or failure.</li>
 <li><strong>State the tradeoff:</strong> identify extra reads, writes, memory, latency, or retained history.</li>
@@ -636,97 +915,97 @@ GROUP BY region;
 <li><strong>Qualify engine details:</strong> separate a general principle from a particular implementation.</li>
 </ol>
 <h3 id="questions-to-rehearse">Questions to rehearse</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Questions to rehearse — Question / What a strong answer includes" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-13" role="region" tabindex="0"><table><caption>Questions to rehearse — Question / What a strong answer includes</caption>
 <thead>
 <tr>
-<th>Question</th>
-<th>What a strong answer includes</th>
+<th scope="col">Question</th>
+<th scope="col">What a strong answer includes</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>How does a B+ tree range scan work?</td>
+<th scope="row">How does a B+ tree range scan work?</th>
 <td>Root-to-leaf seek, ordered leaf traversal, and record-fetch cost</td>
 </tr>
 <tr>
-<td>Is a bitmap scan a bitmap index?</td>
+<th scope="row">Is a bitmap scan a bitmap index?</th>
 <td>Persistent representation versus a temporary execution structure</td>
 </tr>
 <tr>
-<td>Why is a table scan sometimes better than an index?</td>
+<th scope="row">Why is a table scan sometimes better than an index?</th>
 <td>Many matching rows, scattered fetches, sequential I/O, and heap visibility checks</td>
 </tr>
 <tr>
-<td>How can a committed update survive without its data page on disk?</td>
+<th scope="row">How can a committed update survive without its data page on disk?</th>
 <td>Durable WAL and recovery replay</td>
 </tr>
 <tr>
-<td>Does a checkpoint commit active transactions?</td>
+<th scope="row">Does a checkpoint commit active transactions?</th>
 <td>Checkpoint recovery boundaries are separate from transaction outcomes</td>
 </tr>
 <tr>
-<td>What happens if a client times out during commit?</td>
+<th scope="row">What happens if a client times out during commit?</th>
 <td>Unknown outcome, stable operation identity, and safe retry handling</td>
 </tr>
 <tr>
-<td>Does MVCC remove locking?</td>
+<th scope="row">Does MVCC remove locking?</th>
 <td>Versioned reads coexist with writer conflicts, schema locks, and internal latches</td>
 </tr>
 <tr>
-<td>Why can snapshot isolation violate a business rule?</td>
+<th scope="row">Why can snapshot isolation violate a business rule?</th>
 <td>Write skew across different records and a concrete invariant</td>
 </tr>
 <tr>
-<td>Why does an old extract increase storage use?</td>
+<th scope="row">Why does an old extract increase storage use?</th>
 <td>Its snapshot retains versions and can hold back safe cleanup</td>
 </tr>
 <tr>
-<td>Why does DELETE not immediately shrink a table?</td>
+<th scope="row">Why does DELETE not immediately shrink a table?</th>
 <td>Logical visibility, safe reclamation, internal reuse, and file rewriting</td>
 </tr>
 <tr>
-<td>How do VACUUM and ANALYZE differ?</td>
+<th scope="row">How do VACUUM and ANALYZE differ?</th>
 <td>Version cleanup/freezing versus statistics collection</td>
 </tr>
 <tr>
-<td>Why can a fresh CBO estimate still be wrong?</td>
+<th scope="row">Why can a fresh CBO estimate still be wrong?</th>
 <td>Sampling, skew, correlation, expression visibility, and model assumptions</td>
 </tr>
 <tr>
-<td>Why is an inner lookup with one result still expensive?</td>
+<th scope="row">Why is an inner lookup with one result still expensive?</th>
 <td>Repetition count and total work across outer rows</td>
 </tr>
 <tr>
-<td>What causes a hash join to spill?</td>
+<th scope="row">What causes a hash join to spill?</th>
 <td>Filtered build size, row width, overhead, memory allowance, and concurrency</td>
 </tr>
 <tr>
-<td>Does synchronous replication mean every replica is current?</td>
+<th scope="row">Does synchronous replication mean every replica is current?</th>
 <td>Required acknowledgments, flush versus replay, and replica/snapshot selection</td>
 </tr>
 <tr>
-<td>How do you make failover safe?</td>
+<th scope="row">How do you make failover safe?</th>
 <td>Authoritative leadership, fencing, eligible history, routing, and retry handling</td>
 </tr>
 <tr>
-<td>Why is replication not a backup?</td>
+<th scope="row">Why is replication not a backup?</th>
 <td>It propagates bad changes; recovery needs independent retained history</td>
 </tr>
 <tr>
-<td>How do engine internals affect a CDC pipeline?</td>
+<th scope="row">How do engine internals affect a CDC pipeline?</th>
 <td>Source log retention, snapshot handoff, ordering, failover positions, and idempotent apply</td>
 </tr>
 </tbody>
 </table></div>
-<h3 id="scenario-a-report-slows-down-after-loading-a-month-of-orders">Scenario: a report slows down after loading a month of orders</h3>
-<p>Start with a representative execution plan and resource profile. Compare estimated and actual rows at the first major divergence. Confirm that the date predicate prunes the expected partitions and that the join keys preserve the intended grain.</p>
-<p>Then inspect statistics, heap/index growth, spill, cache state, and concurrent load. Run <code>ANALYZE</code> when statistics no longer reflect the loaded data. Consider index changes only when the plan and access pattern justify them; more memory helps only when an appropriate operation is spilling.</p>
-<h3 id="scenario-a-large-delete-frees-no-disk-space">Scenario: a large delete frees no disk space</h3>
-<p>Separate visibility from reclamation. Check whether old snapshots or retention policies require the deleted data, whether cleanup has completed, and whether the engine retains freed pages for reuse. Determine whether logs or temporary rewrite outputs account for the space instead of the table itself.</p>
-<p>Explain the cost of a rewrite before proposing one: an exclusive table lock for <code>VACUUM FULL</code>, extra free-space requirements, I/O, and effects on replication or readers. For routine turnover, internal reuse may already be the desired outcome.</p>
-<h3 id="scenario-a-successful-order-update-is-missing-after-failover">Scenario: a successful order update is missing after failover</h3>
-<p>Establish whether the client received a success or merely timed out. Inspect the old primary's commit policy and the promoted replica's durable/applied positions. Determine whether the update is missing from the new authoritative history or only hidden by a lagging read path or old snapshot.</p>
-<p>If the commit existed only on the lost asynchronous primary, promotion can lose it. If the system promised synchronous durability, verify the required replica acknowledgments, eligible promotion rules, and actual failure scope. Reconcile application operations using durable identities before replaying uncertain work.</p>
+<h3 id="scenario-a-report-slows-down-after-loading-a-month-of-orders">Scenario: a report slows down after loading a month of orders</h3><details data-object="disclosure" data-source="disclosure-migration-26" id="answer-disclosure-migration-26"><summary>Reveal the worked answer</summary><p>Start with a representative execution plan and resource profile. Compare estimated and actual rows at the first major divergence. Confirm that the date predicate prunes the expected partitions and that the join keys preserve the intended grain.</p><p>Then inspect statistics, heap/index growth, spill, cache state, and concurrent load. Run <code>ANALYZE</code> when statistics no longer reflect the loaded data. Consider index changes only when the plan and access pattern justify them; more memory helps only when an appropriate operation is spilling.</p></details>
+
+
+<h3 id="scenario-a-large-delete-frees-no-disk-space">Scenario: a large delete frees no disk space</h3><details data-object="disclosure" data-source="disclosure-migration-27" id="answer-disclosure-migration-27"><summary>Reveal the worked answer</summary><p>Separate visibility from reclamation. Check whether old snapshots or retention policies require the deleted data, whether cleanup has completed, and whether the engine retains freed pages for reuse. Determine whether logs or temporary rewrite outputs account for the space instead of the table itself.</p><p>Explain the cost of a rewrite before proposing one: an exclusive table lock for <code>VACUUM FULL</code>, extra free-space requirements, I/O, and effects on replication or readers. For routine turnover, internal reuse may already be the desired outcome.</p></details>
+
+
+<h3 id="scenario-a-successful-order-update-is-missing-after-failover">Scenario: a successful order update is missing after failover</h3><details data-object="disclosure" data-source="disclosure-migration-28" id="answer-disclosure-migration-28"><summary>Reveal the worked answer</summary><p>Establish whether the client received a success or merely timed out. Inspect the old primary's commit policy and the promoted replica's durable/applied positions. Determine whether the update is missing from the new authoritative history or only hidden by a lagging read path or old snapshot.</p><p>If the commit existed only on the lost asynchronous primary, promotion can lose it. If the system promised synchronous durability, verify the required replica acknowledgments, eligible promotion rules, and actual failure scope. Reconcile application operations using durable identities before replaying uncertain work.</p></details>
+
+
 <h3 id="common-claims-to-challenge">Common claims to challenge</h3>
 <ul>
 <li>“An index is always faster than a scan.” Selectivity, locality, visibility, and required columns determine the work.</li>
@@ -739,43 +1018,43 @@ GROUP BY region;
 <li>“A 99% cache-hit ratio proves the query is efficient.” It can still do enormous unnecessary work in memory.</li>
 <li>“Automatic failover guarantees zero data loss.” Durability, eligible promotion, fencing, and the failure model determine that guarantee.</li>
 </ul>
-</section><section class="chapter" aria-labelledby="11-postgresql-mysql-and-microsoft-sql-server"><h2 id="11-postgresql-mysql-and-microsoft-sql-server">11. PostgreSQL, MySQL, and Microsoft SQL Server</h2><p>All three support relational transactions, indexes, recovery, and replication. Their isolation defaults differ, so the same transaction boundaries can produce different blocking and visibility behavior.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="11-postgresql-mysql-and-microsoft-sql-server" class="chapter"><h2 id="11-postgresql-mysql-and-microsoft-sql-server">PostgreSQL, MySQL, and Microsoft SQL Server</h2><p>All three support relational transactions, indexes, recovery, and replication. Their isolation defaults differ, so the same transaction boundaries can produce different blocking and visibility behavior.</p>
+<div aria-label="PostgreSQL, MySQL, and Microsoft SQL Server — Aspect / PostgreSQL 18 / MySQL 8.4 with InnoDB / Microsoft SQL Server" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-14" role="region" tabindex="0"><table><caption>PostgreSQL, MySQL, and Microsoft SQL Server — Aspect / PostgreSQL 18 / MySQL 8.4 with InnoDB / Microsoft SQL Server</caption>
 <thead>
 <tr>
-<th>Aspect</th>
-<th>PostgreSQL 18</th>
-<th>MySQL 8.4 with InnoDB</th>
-<th>Microsoft SQL Server</th>
+<th scope="col">Aspect</th>
+<th scope="col">PostgreSQL 18</th>
+<th scope="col">MySQL 8.4 with InnoDB</th>
+<th scope="col">Microsoft SQL Server</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Standard row storage</td>
+<th scope="row">Standard row storage</th>
 <td>Heap with separate indexes</td>
 <td>Clustered index, usually keyed by the primary key</td>
 <td>Heap or clustered index</td>
 </tr>
 <tr>
-<td>Default isolation</td>
+<th scope="row">Default isolation</th>
 <td>Read Committed</td>
 <td>Repeatable Read</td>
 <td>Read Committed</td>
 </tr>
 <tr>
-<td>Ordinary reads</td>
+<th scope="row">Ordinary reads</th>
 <td>MVCC snapshots; generally a new snapshot per statement at the default level</td>
 <td>Nonlocking consistent reads use MVCC; default-level reads share a transaction snapshot</td>
 <td>Default Read Committed uses shared locks unless <code>READ_COMMITTED_SNAPSHOT</code> is enabled</td>
 </tr>
 <tr>
-<td>Stronger isolation</td>
+<th scope="row">Stronger isolation</th>
 <td>Repeatable Read provides snapshot isolation; Serializable adds SSI and may abort</td>
 <td>Locking reads at Repeatable Read can use next-key/gap locks to protect scanned ranges</td>
 <td>Snapshot isolation requires configuration; Serializable uses range locks for qualifying ranges</td>
 </tr>
 <tr>
-<td>Practical consequence</td>
+<th scope="row">Practical consequence</th>
 <td>Plan for vacuum and whole-transaction retries</td>
 <td>Distinguish snapshot reads from locking reads</td>
 <td>Check row-versioning configuration before assuming readers and writers avoid blocking</td>
@@ -784,4 +1063,96 @@ GROUP BY region;
 </table></div>
 <p>These defaults are configurable. Azure SQL Database enables <code>READ_COMMITTED_SNAPSHOT</code> by default, unlike SQL Server. Compare the actual isolation and database settings before porting a workload. Storage references: <a href="https://dev.mysql.com/doc/refman/8.4/en/innodb-index-types.html">InnoDB clustered indexes</a>, <a href="https://learn.microsoft.com/en-us/sql/relational-databases/indexes/clustered-and-nonclustered-indexes-described?view=sql-server-ver17">SQL Server indexes</a>. Isolation references: <a href="https://www.postgresql.org/docs/18/transaction-iso.html">PostgreSQL isolation</a>, <a href="https://dev.mysql.com/doc/refman/8.4/en/innodb-transaction-isolation-levels.html">MySQL InnoDB isolation</a>, <a href="https://learn.microsoft.com/en-us/sql/t-sql/statements/set-transaction-isolation-level-transact-sql?view=sql-server-ver17">SQL Server isolation</a>.</p>
 <p>Related guides: <a href="core.html">Core Engineering Concepts</a>, <a href="../storage-and-modeling/dwh.html">Data Warehousing</a>, <a href="../ingestion/replication.html">Data Replication</a>, and <a href="sql.html">SQL</a>.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

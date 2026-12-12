@@ -1,10 +1,289 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Argo CD — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>Argo CD — SRE Expert Checklist</title><script src="../assets/theme.js"></script><link rel="stylesheet" href="../assets/design-system.css"><script src="../assets/design-system.js" defer></script><link rel="stylesheet" href="../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-fundamentals--gitops-architecture"><span>02</span>1. Fundamentals &amp; GitOps Architecture</a></li><li><a href="#2-argo-cd-components--internals"><span>03</span>2. Argo CD Components &amp; Internals</a></li><li><a href="#3-applications--configuration"><span>04</span>3. Applications &amp; Configuration</a></li><li><a href="#4-synchronization--reconciliation"><span>05</span>4. Synchronization &amp; Reconciliation</a></li><li><a href="#5-helm--kustomize-integration"><span>06</span>5. Helm &amp; Kustomize Integration</a></li><li><a href="#6-applicationset--multi-cluster-gitops"><span>07</span>6. ApplicationSet &amp; Multi-Cluster GitOps</a></li><li><a href="#7-security--access-control"><span>08</span>7. Security &amp; Access Control</a></li><li><a href="#8-high-availability--reliability"><span>09</span>8. High Availability &amp; Reliability</a></li><li><a href="#9-performance--scalability"><span>10</span>9. Performance &amp; Scalability</a></li><li><a href="#10-observability--troubleshooting"><span>11</span>10. Observability &amp; Troubleshooting</a></li><li><a href="#11-deployment-strategies--production-operations"><span>12</span>11. Deployment Strategies &amp; Production Operations</a></li><li><a href="#12-expert-interview-scenarios"><span>13</span>12. Expert Interview Scenarios</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="argo-cd--sre-expert-checklist">Argo CD — SRE Expert Checklist</h1></header><p>A deployment can finish successfully while the Application stays <code>OutOfSync</code>, an HPA fights the reconciler, or a removed cluster label triggers deletion of production Applications. An SRE needs to explain the controllers and ownership rules behind those outcomes, then recover without turning a configuration incident into data loss.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Argo CD — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>Argo CD — SRE Expert Checklist</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-fundamentals--gitops-architecture"><span>02</span>Fundamentals &amp; GitOps Architecture</a></li><li><a href="#2-argo-cd-components--internals"><span>03</span>Argo CD Components &amp; Internals</a></li><li><a href="#3-applications--configuration"><span>04</span>Applications &amp; Configuration</a></li><li><a href="#4-synchronization--reconciliation"><span>05</span>Synchronization &amp; Reconciliation</a></li><li><a href="#5-helm--kustomize-integration"><span>06</span>Helm &amp; Kustomize Integration</a></li><li><a href="#6-applicationset--multi-cluster-gitops"><span>07</span>ApplicationSet &amp; Multi-Cluster GitOps</a></li><li><a href="#7-security--access-control"><span>08</span>Security &amp; Access Control</a></li><li><a href="#8-high-availability--reliability"><span>09</span>High Availability &amp; Reliability</a></li><li><a href="#9-performance--scalability"><span>10</span>Performance &amp; Scalability</a></li><li><a href="#10-observability--troubleshooting"><span>11</span>Observability &amp; Troubleshooting</a></li><li><a href="#11-deployment-strategies--production-operations"><span>12</span>Deployment Strategies &amp; Production Operations</a></li><li><a href="#12-expert-interview-scenarios"><span>13</span>Expert Interview Scenarios</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="argo-cd--sre-expert-checklist">Argo CD — SRE Expert Checklist</h1></header><p>A deployment can finish successfully while the Application stays <code>OutOfSync</code>, an HPA fights the reconciler, or a removed cluster label triggers deletion of production Applications. An SRE needs to explain the controllers and ownership rules behind those outcomes, then recover without turning a configuration incident into data loss.</p>
 <p>This guide follows the supplied checklist. It assumes familiarity with Kubernetes, Git, Helm, and basic SRE practice. Examples use illustrative repositories and namespaces; YAML fragments show only the relevant fields unless labeled as complete resources. Argo CD delivers declarative GitOps continuous delivery for Kubernetes. It does not build images, replace Kubernetes workload controllers, or back up application data.</p>
 <p>Version baseline: API details were checked against the official Argo CD documentation, including the v3.5.1 documentation available through Context7. This is a documentation baseline, not a claim about the newest supported release. Match server, CLI, CRDs, Kubernetes compatibility, and feature settings to your installation. Links using <code>/stable/</code> can change independently of this guide.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-18">
 <li><a href="#1-fundamentals--gitops-architecture">Fundamentals &amp; GitOps Architecture</a></li>
 <li><a href="#2-argo-cd-components--internals">Argo CD Components &amp; Internals</a></li>
 <li><a href="#3-applications--configuration">Applications &amp; Configuration</a></li>
@@ -18,31 +297,31 @@
 <li><a href="#11-deployment-strategies--production-operations">Deployment Strategies &amp; Production Operations</a></li>
 <li><a href="#12-expert-interview-scenarios">Expert Interview Scenarios</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-fundamentals--gitops-architecture"><h2 id="1-fundamentals--gitops-architecture">1. Fundamentals &amp; GitOps Architecture</h2><h3 id="declarative-configuration-versioning-and-reconciliation">Declarative configuration, versioning, and reconciliation</h3>
+</section><section aria-labelledby="1-fundamentals--gitops-architecture" class="chapter"><h2 id="1-fundamentals--gitops-architecture">Fundamentals &amp; GitOps Architecture</h2><h3 id="declarative-configuration-versioning-and-reconciliation">Declarative configuration, versioning, and reconciliation</h3>
 <p>Declarative configuration describes the intended result: a Deployment should use an image digest, expose a port, and mount a particular ConfigMap. Version control records how that intention changes. A reconciler repeatedly compares the rendered desired objects with observed cluster objects and takes permitted actions to converge them.</p>
 <p>The complete delivery input includes more than YAML in one repository. Chart dependencies, external values, renderer versions, Kubernetes capabilities, and referenced artifacts can change the output. Reproducibility requires controlling those inputs. Git history explains intent; Kubernetes events, operation results, and workload telemetry explain what actually happened.</p>
 <h3 id="continuous-delivery-continuous-deployment-and-gitops">Continuous Delivery, Continuous Deployment, and GitOps</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Continuous Delivery, Continuous Deployment, and GitOps — Practice / Main property / Production implication" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Continuous Delivery, Continuous Deployment, and GitOps — Practice / Main property / Production implication</caption>
 <thead>
 <tr>
-<th>Practice</th>
-<th>Main property</th>
-<th>Production implication</th>
+<th scope="col">Practice</th>
+<th scope="col">Main property</th>
+<th scope="col">Production implication</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Continuous Delivery</td>
+<th scope="row">Continuous Delivery</th>
 <td>Validated changes remain ready to deploy</td>
 <td>An approval or schedule can gate production</td>
 </tr>
 <tr>
-<td>Continuous Deployment</td>
+<th scope="row">Continuous Deployment</th>
 <td>Every qualifying change deploys automatically</td>
 <td>Automated policy makes the deployment decision</td>
 </tr>
 <tr>
-<td>GitOps</td>
+<th scope="row">GitOps</th>
 <td>Versioned declarative intent is pulled and continuously reconciled</td>
 <td>Can implement either approval-gated or automatic delivery</td>
 </tr>
@@ -53,27 +332,27 @@
 <p>A push pipeline connects to a destination and executes deployment commands. A pull reconciler observes an approved source and drives convergence using its own destination credentials. Argo CD is pull-based with respect to desired configuration, even when a central controller sends API requests to remote clusters. A Git webhook accelerates discovery; it does not carry an imperative deployment transaction.</p>
 <p>Desired state is rendered configuration at resolved source revisions. Live state is the controller's observed Kubernetes state, usually read through caches. Both observations can lag. A Git commit, API write, scheduler decision, readiness transition, and cache update occur at different times, so consistency is eventual. It is conditional on valid inputs, access, healthy dependencies, and a policy that allows progress.</p>
 <h3 id="argo-cd-flux-and-traditional-cicd">Argo CD, Flux, and traditional CI/CD</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Argo CD, Flux, and traditional CI/CD — Approach / Typical design / Operational distinction" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Argo CD, Flux, and traditional CI/CD — Approach / Typical design / Operational distinction</caption>
 <thead>
 <tr>
-<th>Approach</th>
-<th>Typical design</th>
-<th>Operational distinction</th>
+<th scope="col">Approach</th>
+<th scope="col">Typical design</th>
+<th scope="col">Operational distinction</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Argo CD</td>
+<th scope="row">Argo CD</th>
 <td>Application-oriented comparison, UI/API, AppProjects, ApplicationSets</td>
 <td>Strong application inventory and centralized operations; credentials and control-plane scope need isolation</td>
 </tr>
 <tr>
-<td>Flux CD</td>
+<th scope="row">Flux CD</th>
 <td>Composable Kubernetes controllers for sources and reconciliation</td>
 <td>GitOps APIs compose through CRDs; operational workflows often center on Kubernetes tooling</td>
 </tr>
 <tr>
-<td>Traditional pipeline</td>
+<th scope="row">Traditional pipeline</th>
 <td>Ordered jobs build, test, and push changes</td>
 <td>Excellent build orchestration; ongoing drift correction must be supplied separately</td>
 </tr>
@@ -86,48 +365,48 @@
 <h3 id="argo-projects-and-kubernetes-native-management">Argo projects and Kubernetes-native management</h3>
 <p>Argo CD reconciles desired application resources. Argo Workflows runs Kubernetes-native workflow graphs and Jobs, such as batch processing or build tasks. Argo Rollouts controls progressive workload delivery, traffic shifting, and analysis. They can integrate, but installing Argo CD does not install a canary engine or workflow runner.</p>
 <p><code>Application</code>, <code>AppProject</code>, and <code>ApplicationSet</code> are custom resources in the Kubernetes API. Controllers watch these objects, record status, and act on their specifications. Kubernetes RBAC protects direct CRD access; Argo CD RBAC protects actions through its API. Both access paths matter.</p>
-</section><section class="chapter" aria-labelledby="2-argo-cd-components--internals"><h2 id="2-argo-cd-components--internals">2. Argo CD Components &amp; Internals</h2><h3 id="component-responsibilities">Component responsibilities</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="2-argo-cd-components--internals" class="chapter"><h2 id="2-argo-cd-components--internals">Argo CD Components &amp; Internals</h2><h3 id="component-responsibilities">Component responsibilities</h3>
+<div aria-label="Component responsibilities — Component / Responsibility / Typical failure symptom" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Component responsibilities — Component / Responsibility / Typical failure symptom</caption>
 <thead>
 <tr>
-<th>Component</th>
-<th>Responsibility</th>
-<th>Typical failure symptom</th>
+<th scope="col">Component</th>
+<th scope="col">Responsibility</th>
+<th scope="col">Typical failure symptom</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>API Server</td>
+<th scope="row">API Server</th>
 <td>REST/gRPC interfaces, UI, authentication, authorization, operation requests</td>
 <td>UI/CLI unavailable or access denied</td>
 </tr>
 <tr>
-<td>Application Controller</td>
+<th scope="row">Application Controller</th>
 <td>Compare desired/live state, assess health, execute sync and prune</td>
 <td>Stale status, delayed drift correction, stalled operations</td>
 </tr>
 <tr>
-<td>Repository Server</td>
+<th scope="row">Repository Server</th>
 <td>Fetch/cache source and generate manifests through rendering tools</td>
 <td>Manifest generation errors or slow comparisons</td>
 </tr>
 <tr>
-<td>Redis</td>
+<th scope="row">Redis</th>
 <td>Cache generated manifests and application-related data</td>
 <td>Cache errors, slower operations, expensive reconstruction</td>
 </tr>
 <tr>
-<td>ApplicationSet Controller</td>
+<th scope="row">ApplicationSet Controller</th>
 <td>Generate and reconcile Application specifications</td>
 <td>Missing, unexpectedly changed, or deleted Applications</td>
 </tr>
 <tr>
-<td>Dex</td>
+<th scope="row">Dex</th>
 <td>Optional identity broker for upstream identity providers</td>
 <td>SSO login failure</td>
 </tr>
 <tr>
-<td>Notifications Controller</td>
+<th scope="row">Notifications Controller</th>
 <td>Evaluate triggers and render/send notification templates</td>
 <td>Missing or duplicate delivery notifications</td>
 </tr>
@@ -139,7 +418,7 @@
 <p>A Kubernetes list establishes an initial resource view; watches deliver subsequent events. Informer-backed caches allow comparisons without reading every object from the API on every loop. Watch disconnects, relists, permissions, and large object sets affect freshness and memory use.</p>
 <p>Events enqueue reconciliation keys. Workers process those keys and may retry transient failures with backoff. Duplicate events need not cause duplicate completed deployments, but they can still create load. A watch event says that something changed; the worker must read current state before deciding what to do.</p>
 <h3 id="reconciliation-lifecycle">Reconciliation lifecycle</h3>
-<pre><code class="language-text">CI publishes an immutable artifact and updates configuration in Git
+<div class="obj-code" data-object="code" data-source="code-migration-10"><p class="obj-label">Example · Reconciliation lifecycle</p><pre aria-label="Example · Reconciliation lifecycle" tabindex="0"><code class="language-text">CI publishes an immutable artifact and updates configuration in Git
   → webhook or periodic source check requests refresh
   → controller requests desired manifests from Repository Server
   → source revisions resolve; Helm/Kustomize/plugin produces objects
@@ -148,14 +427,14 @@
   → controller applies hooks/resources and permitted deletions
   → Kubernetes controllers converge workloads
   → watches update observed state, health, and notifications
-</code></pre>
+</code></pre></div>
 <p>Generation, comparison, synchronization, and workload readiness are separate stages. An Application can render successfully but lack permission to create a Deployment, or synchronize successfully while its Pods cannot pull the image.</p>
 <h3 id="refresh-hard-refresh-polling-and-webhooks">Refresh, hard refresh, polling, and webhooks</h3>
 <p>A normal refresh requests an updated comparison using applicable caches. A hard refresh also invalidates cached target manifests, forcing regeneration. It can expose stale rendering results or mutable upstream dependencies, but it costs more and does not repair invalid configuration.</p>
 <p>Polling provides periodic discovery when webhooks are missed. Webhooks reduce detection latency; authenticate their configured secrets, validate incoming events, and rate-limit the endpoint. Retain periodic reconciliation unless a deliberate alternative provides equivalent recovery. The <a href="https://argo-cd.readthedocs.io/en/stable/faq/">FAQ</a> explains refresh behavior and source checks; the <a href="https://argo-cd.readthedocs.io/en/stable/operator-manual/webhook/">webhook guide</a> covers provider integration.</p>
-</section><section class="chapter" aria-labelledby="3-applications--configuration"><h2 id="3-applications--configuration">3. Applications &amp; Configuration</h2><h3 id="application-fields-and-a-minimal-example">Application fields and a minimal example</h3>
+</section><section aria-labelledby="3-applications--configuration" class="chapter"><h2 id="3-applications--configuration">Applications &amp; Configuration</h2><h3 id="application-fields-and-a-minimal-example">Application fields and a minimal example</h3>
 <p>This complete illustrative Application requires an existing <code>payments</code> AppProject, registered destination, and repository access:</p>
-<pre><code class="language-yaml">apiVersion: argoproj.io/v1alpha1
+<div class="obj-code" data-object="code" data-source="code-migration-11"><p class="obj-label">YAML · Application fields and a minimal example</p><pre aria-label="YAML · Application fields and a minimal example" tabindex="0"><code class="language-yaml">apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: payments-prod
@@ -177,7 +456,7 @@ spec:
       allowEmpty: false
     syncOptions:
       - CreateNamespace=true
-</code></pre>
+</code></pre></div>
 <p><code>source</code> selects input and renderer configuration; <code>destination</code> identifies the target cluster and namespace; <code>project</code> selects authorization boundaries; <code>syncPolicy</code> governs automation and apply options. <code>CreateNamespace=true</code> requires permission to create the namespace. An Application's destination namespace supplies a default for eligible namespaced resources; it is not an authorization sandbox for all rendered manifests.</p>
 <h3 id="sources-and-target-revisions">Sources and target revisions</h3>
 <p>A directory supplies ordinary YAML/JSON; Helm renders templates; Kustomize builds bases and overlays; Jsonnet evaluates configuration; a Config Management Plugin supplies custom generation. Pick one generation mechanism per source and keep its inputs reviewable.</p>
@@ -195,37 +474,37 @@ spec:
 <h3 id="app-of-apps-inheritance-and-promotion">App-of-Apps, inheritance, and promotion</h3>
 <p>An App-of-Apps root manages child Application objects. It is useful for bootstrap, but permission to edit the root repository can effectively authorize deployment across every project the child definitions can select. Treat that repository as administrative infrastructure.</p>
 <p>Applications have no general object-oriented inheritance system. Reuse configuration through Helm values, Kustomize overlays/components, or ApplicationSet templates. Promote an immutable artifact identifier by changing environment configuration in Git. Keep environment-specific policy visible, and avoid UI parameter overrides that silently become another configuration layer.</p>
-</section><section class="chapter" aria-labelledby="4-synchronization--reconciliation"><h2 id="4-synchronization--reconciliation">4. Synchronization &amp; Reconciliation</h2><h3 id="manual-sync-and-automated-policy">Manual sync and automated policy</h3>
-<p>Manual sync requires an explicit operation; refreshes can still detect drift. Automated sync starts eligible operations when the Application is <code>OutOfSync</code>. <code>selfHeal</code> permits correction after live changes, <code>prune</code> permits deletion of tracked resources absent from desired output, and <code>allowEmpty</code> removes the automated-prune safeguard against an empty desired set. <code>allowEmpty</code> does not enable pruning by itself.</p>
+</section><section aria-labelledby="4-synchronization--reconciliation" class="chapter"><h2 id="4-synchronization--reconciliation">Synchronization &amp; Reconciliation</h2><h3 id="manual-sync-and-automated-policy">Manual sync and automated policy</h3>
+<p>Manual sync requires an explicit operation; refreshes can still detect drift. Automated sync starts eligible operations when the Application is <code>OutOfSync</code>. <code>selfHeal</code> permits correction after live changes, <code>prune</code> permits deletion of tracked resources absent from desired output, and <code>allowEmpty</code> removes the automated-prune safeguard against an empty desired set. <code>allowEmpty</code> does not enable pruning by itself.</p><figure data-object="flow" data-source="flow-migration-19"><ol class="obj-flow"><li><div class="obj-panel"><strong>Desired state in Git</strong></div><span class="obj-edge">↓ render the desired configuration</span></li><li><div class="obj-panel"><strong>Generated manifests</strong></div><span class="obj-edge">↓ compare with live objects and apply if synchronization permits</span></li><li><div class="obj-panel"><strong>Live cluster state</strong></div></li></ol><figcaption>The reconciliation loop. Drift detection and authorization to synchronize are separate decisions.</figcaption></figure>
 <p>In versions supporting <code>automated.enabled</code>, <code>false</code> disables automation even if other automated flags are present. For ApplicationSet-managed Applications, change the generating template or supported override mechanism; a direct edit to the child can be restored by its owner.</p>
 <p>An automated sync is keyed by resolved revision and application parameters. A prior successful combination is normally not synced again unless self-healing applies. A failed combination does not imply endless fresh automatic attempts; configured operation retries are a separate mechanism. Multi-source changes can also trigger synchronization that affects resources from an unchanged source. See the versioned <a href="https://github.com/argoproj/argo-cd/blob/v3.5.1/docs/user-guide/auto_sync.md">automated sync semantics</a>.</p>
 <h3 id="phases-waves-and-hook-cleanup">Phases, waves, and hook cleanup</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Phases, waves, and hook cleanup — Phase / Purpose" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Phases, waves, and hook cleanup — Phase / Purpose</caption>
 <thead>
 <tr>
-<th>Phase</th>
-<th>Purpose</th>
+<th scope="col">Phase</th>
+<th scope="col">Purpose</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>PreSync</code></td>
+<th scope="row"><code>PreSync</code></th>
 <td>Checks or preparation before ordinary resources</td>
 </tr>
 <tr>
-<td><code>Sync</code></td>
+<th scope="row"><code>Sync</code></th>
 <td>Ordinary resource application and hooks in this phase</td>
 </tr>
 <tr>
-<td><code>PostSync</code></td>
+<th scope="row"><code>PostSync</code></th>
 <td>Validation after successful sync and required health</td>
 </tr>
 <tr>
-<td><code>SyncFail</code></td>
+<th scope="row"><code>SyncFail</code></th>
 <td>Failure handling; does not undo earlier writes</td>
 </tr>
 <tr>
-<td><code>PostDelete</code></td>
+<th scope="row"><code>PostDelete</code></th>
 <td>Cleanup after Application resources are deleted; available from v2.10</td>
 </tr>
 </tbody>
@@ -233,32 +512,32 @@ spec:
 <p>Ordering uses phase, then numeric wave, then kind and name. Lower waves run first; negative waves are allowed. Pruning reverses wave ordering. A wave blocked by unhealthy resources can prevent later waves. A <code>PreSync</code> hook cannot depend on an ordinary <code>Sync</code> resource merely because that resource has a lower wave.</p>
 <p><code>HookSucceeded</code> and <code>HookFailed</code> control cleanup by outcome; <code>BeforeHookCreation</code> removes a previous named hook before its next execution. Hooks do not run in selective resource sync. Waves order resources inside an operation; they do not automatically establish readiness dependencies between independent child Applications. See <a href="https://argo-cd.readthedocs.io/en/stable/user-guide/sync-waves/">sync phases and waves</a>.</p>
 <h3 id="apply-mechanisms">Apply mechanisms</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Apply mechanisms — Mechanism / Behavior / Consequence" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Apply mechanisms — Mechanism / Behavior / Consequence</caption>
 <thead>
 <tr>
-<th>Mechanism</th>
-<th>Behavior</th>
-<th>Consequence</th>
+<th scope="col">Mechanism</th>
+<th scope="col">Behavior</th>
+<th scope="col">Consequence</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Default apply</td>
+<th scope="row">Default apply</th>
 <td>Client-side apply using previous applied configuration</td>
 <td>Large last-applied annotations can fail</td>
 </tr>
 <tr>
-<td><code>ServerSideApply=true</code></td>
+<th scope="row"><code>ServerSideApply=true</code></th>
 <td>API server manages apply fields</td>
 <td>Examine field ownership; Argo CD uses force-conflicts in the documented implementation</td>
 </tr>
 <tr>
-<td><code>Replace=true</code></td>
+<th scope="row"><code>Replace=true</code></th>
 <td>Replace existing object or create it</td>
 <td>Potentially disruptive; takes precedence over SSA</td>
 </tr>
 <tr>
-<td><code>Force=true,Replace=true</code></td>
+<th scope="row"><code>Force=true,Replace=true</code></th>
 <td>Delete and recreate selected resource</td>
 <td>Changes identity and can interrupt service</td>
 </tr>
@@ -273,7 +552,7 @@ spec:
 <p>Diffing removes irrelevant representation differences and can use configured comparison strategies. Server-side diff predicts API behavior using server-side dry-run; server-side apply controls writes. These are separate features. Inspect the installed release's <a href="https://argo-cd.readthedocs.io/en/stable/user-guide/diff-strategies/">diff strategies</a> before depending on admission behavior or caching.</p>
 <p><code>ignoreDifferences</code> can target JSON pointers, JQ expressions, or fields associated with managed-field managers. First fix invalid fields, unstable templates, and mistaken ownership. A broad ignore rule can conceal an actual security or deployment change. See <a href="https://argo-cd.readthedocs.io/en/stable/user-guide/diffing/">diff customization</a>.</p>
 <p>For an HPA-managed Deployment, prefer omitting static replicas from the desired template where practical. This Application fragment scopes an exception to one Deployment:</p>
-<pre><code class="language-yaml">spec:
+<div class="obj-code" data-object="code" data-source="code-migration-12"><p class="obj-label">YAML · Diffing, normalization, and runtime ownership</p><pre aria-label="YAML · Diffing, normalization, and runtime ownership" tabindex="0"><code class="language-yaml">spec:
   ignoreDifferences:
     - group: apps
       kind: Deployment
@@ -284,12 +563,12 @@ spec:
   syncPolicy:
     syncOptions:
       - RespectIgnoreDifferences=true
-</code></pre>
+</code></pre></div>
 <p>Ignoring a field normally changes comparison, not what sync writes. <code>RespectIgnoreDifferences=true</code> also accounts for ignored fields during sync for existing resources. Initial creation still uses the desired object, so inspect chart defaults and field-ownership migration when introducing the rule. This avoids recurring correction of a value intentionally owned by the autoscaler.</p>
 <h3 id="selective-sync-retries-and-partial-failures">Selective sync, retries, and partial failures</h3>
 <p>Resource-level sync targets selected objects and skips hooks; it can bypass migration or validation assumptions. <code>ApplyOutOfSyncOnly=true</code> reduces writes to unchanged resources, but still requires comparison. Use the normal complete operation when coordinated hooks are part of correctness.</p>
 <p>A sync is not an atomic transaction. Several objects may update before one fails, and successful writes remain. Retries must be safe against that partial state, especially for migration Jobs and external side effects. This fragment configures bounded operation retries:</p>
-<pre><code class="language-yaml">spec:
+<div class="obj-code" data-object="code" data-source="code-migration-13"><p class="obj-label">YAML · Selective sync, retries, and partial failures</p><pre aria-label="YAML · Selective sync, retries, and partial failures" tabindex="0"><code class="language-yaml">spec:
   syncPolicy:
     retry:
       limit: 5
@@ -297,15 +576,15 @@ spec:
         duration: 5s
         factor: 2
         maxDuration: 3m
-</code></pre>
+</code></pre></div>
 <p>Retries help transient API failures; they cannot repair forbidden access or malformed manifests. Decide whether retries should stay on the original revision or refresh to a newer one using supported retry settings. Distinguish retry exhaustion from revision deduplication when explaining why automation stopped.</p>
-</section><section class="chapter" aria-labelledby="5-helm--kustomize-integration"><h2 id="5-helm--kustomize-integration">5. Helm &amp; Kustomize Integration</h2><h3 id="rendering-and-helm-value-precedence">Rendering and Helm value precedence</h3>
+</section><section aria-labelledby="5-helm--kustomize-integration" class="chapter"><h2 id="5-helm--kustomize-integration">Helm &amp; Kustomize Integration</h2><h3 id="rendering-and-helm-value-precedence">Rendering and Helm value precedence</h3>
 <p>Argo CD uses Helm to render a chart, then manages the resulting resources itself. It does not normally create a Helm release with Helm's upgrade history. <code>helm list</code> and <code>helm rollback</code> therefore do not describe this delivery lifecycle.</p>
 <p>The documented precedence, highest first, is <code>parameters</code> → <code>valuesObject</code> → inline <code>values</code> → <code>valueFiles</code> → chart defaults. Later value files override earlier ones. Inspect the Application and rendered manifests rather than relying on a UI list of parameters. Supported Helm hooks map to Argo CD hooks; unsupported hooks and install-versus-upgrade assumptions need review. Defining Argo CD hooks changes Helm-hook handling, so use one explicit lifecycle model. See <a href="https://argo-cd.readthedocs.io/en/stable/user-guide/helm/">Helm integration</a>.</p>
 <h3 id="dependencies-oci-and-external-values">Dependencies, OCI, and external values</h3>
 <p>Pin chart versions and dependency versions, retain dependency lockfiles where applicable, and configure registry credentials explicitly. OCI-backed Helm chart sources require the repository configuration and URL format supported by the installed release; Helm-source examples commonly omit <code>oci://</code> from <code>repoURL</code>. Registry authentication, repository trust, and version immutability are separate concerns.</p>
 <p>This multi-source fragment takes a chart and its values from separate locations:</p>
-<pre><code class="language-yaml">spec:
+<div class="obj-code" data-object="code" data-source="code-migration-14"><p class="obj-label">YAML · Dependencies, OCI, and external values</p><pre aria-label="YAML · Dependencies, OCI, and external values" tabindex="0"><code class="language-yaml">spec:
   sources:
     - repoURL: https://charts.example.com
       chart: payments
@@ -316,7 +595,7 @@ spec:
     - repoURL: https://github.com/example/platform-config.git
       targetRevision: main
       ref: values
-</code></pre>
+</code></pre></div>
 <p><code>$values</code> refers to the root of the source with <code>ref: values</code>; it must begin the values-file path. Omitting <code>path</code> on that source avoids separately rendering its files as manifests. Fix both chart and values revisions when an exact reproducible release is required. See <a href="https://argo-cd.readthedocs.io/en/stable/user-guide/multiple_sources/">external value files</a>.</p>
 <h3 id="kustomize-composition-and-generated-names">Kustomize composition and generated names</h3>
 <p>A base defines reusable resources; an overlay selects a base and applies environment changes. Patches alter selected fields, while components bundle optional reusable configuration. Keep overlay changes small enough that a reviewer can identify the final image, destination, privileges, and storage effects.</p>
@@ -324,38 +603,38 @@ spec:
 <h3 id="deterministic-output-and-generation-failures">Deterministic output and generation failures</h3>
 <p>The same input should render the same manifests. Avoid random chart functions, current timestamps, moving remote bases, mutable image tags, and uncontrolled network lookups. Pin renderer and plugin versions, dependencies, and relevant capabilities. Never resolve non-determinism by broadly ignoring generated Secret data.</p>
 <p>For generation errors, reproduce with the same revision, renderer version, values order, and credentials. Check syntax, dependencies, missing files, tool timeouts, memory, and temporary disk space. A cached error can survive an input-independent repair until cache expiry or hard refresh. Hard refresh is a diagnostic step after identifying the dependency; repeatedly clearing all caches can amplify an outage.</p>
-</section><section class="chapter" aria-labelledby="6-applicationset--multi-cluster-gitops"><h2 id="6-applicationset--multi-cluster-gitops">6. ApplicationSet &amp; Multi-Cluster GitOps</h2><h3 id="generators-templates-and-composition">Generators, templates, and composition</h3>
+</section><section aria-labelledby="6-applicationset--multi-cluster-gitops" class="chapter"><h2 id="6-applicationset--multi-cluster-gitops">ApplicationSet &amp; Multi-Cluster GitOps</h2><h3 id="generators-templates-and-composition">Generators, templates, and composition</h3>
 <p>ApplicationSet reconciles a set of Application definitions. Its generators produce parameters; its template turns each parameter set into an Application. It does not replace each generated Application's normal reconciliation.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Generators, templates, and composition — Generator / Input and use" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Generators, templates, and composition — Generator / Input and use</caption>
 <thead>
 <tr>
-<th>Generator</th>
-<th>Input and use</th>
+<th scope="col">Generator</th>
+<th scope="col">Input and use</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>List</td>
+<th scope="row">List</th>
 <td>Explicit elements, such as approved environment/cluster pairs</td>
 </tr>
 <tr>
-<td>Git</td>
+<th scope="row">Git</th>
 <td>Repository directories or structured configuration files</td>
 </tr>
 <tr>
-<td>Cluster</td>
+<th scope="row">Cluster</th>
 <td>Registered cluster Secrets and label selectors</td>
 </tr>
 <tr>
-<td>Matrix</td>
+<th scope="row">Matrix</th>
 <td>Combinations of two generator outputs, such as services × clusters</td>
 </tr>
 <tr>
-<td>Merge</td>
+<th scope="row">Merge</th>
 <td>Merge parameter sets by configured keys, adding targeted overrides</td>
 </tr>
 <tr>
-<td>Pull Request</td>
+<th scope="row">Pull Request</th>
 <td>Open proposals from a supported provider, commonly preview environments</td>
 </tr>
 </tbody>
@@ -373,13 +652,13 @@ spec:
 <p>A central Argo CD installation provides shared inventory and policy with fewer installations, but concentrates remote credentials, connectivity requirements, and failure impact. Per-cluster installations limit credential reach and often retain local reconciliation during regional disconnection, at the cost of fleet upgrades and policy distribution.</p>
 <p>For a large organization, partition control planes by production trust boundary, region, or business ownership. Register remote clusters with restricted ServiceAccounts and verified API endpoints. Do not assume the convenience defaults of a registration command are least privilege. Cross-namespace projects inside one installation provide policy boundaries, while separate installations or clusters provide stronger fault and credential boundaries.</p>
 <p>Promotion from dev to staging to production should update explicit immutable versions after each environment's checks. Avoid selecting production by a label that an untrusted team can edit, or moving one shared branch in a way that upgrades every environment at once.</p>
-</section><section class="chapter" aria-labelledby="7-security--access-control"><h2 id="7-security--access-control">7. Security &amp; Access Control</h2><h3 id="three-authorization-layers">Three authorization layers</h3>
+</section><section aria-labelledby="7-security--access-control" class="chapter"><h2 id="7-security--access-control">Security &amp; Access Control</h2><h3 id="three-authorization-layers">Three authorization layers</h3>
 <p>Argo CD API RBAC controls who can view, synchronize, update, delete, or execute supported actions through the API. AppProjects constrain what an Application may deploy and where. Destination Kubernetes RBAC constrains what the controller's credentials can actually do. Direct Kubernetes access to Argo CD CRDs is a fourth entry path into those decisions.</p>
 <p>Argo CD's Casbin-style policy lines bind subjects to resources, actions, objects, and effects. Groups map external identity claims to roles. This illustrative policy grants a team visibility and sync within one project:</p>
-<pre><code class="language-csv">p, role:payments-operator, applications, get, payments/*, allow
+<div class="obj-code" data-object="code" data-source="code-migration-15"><p class="obj-label">csv · Three authorization layers</p><pre aria-label="csv · Three authorization layers" tabindex="0"><code class="language-csv">p, role:payments-operator, applications, get, payments/*, allow
 p, role:payments-operator, applications, sync, payments/*, allow
 g, sre-payments, role:payments-operator
-</code></pre>
+</code></pre></div>
 <p>The object format changes when Applications in arbitrary namespaces are enabled; verify matching semantics and default-role grants. A permissive default role can undermine carefully scoped group rules. Test both allowed and denied operations after SSO changes. See <a href="https://argo-cd.readthedocs.io/en/stable/operator-manual/rbac/">RBAC configuration</a>.</p>
 <h3 id="sso-dex-oidc-and-ldap">SSO, Dex, OIDC, and LDAP</h3>
 <p>Argo CD can integrate directly with an OIDC provider or use Dex as an identity broker. LDAP integration commonly occurs through a supported Dex connector or an upstream identity system. Verify issuer, audience/client settings, redirect URLs, trusted roots, and group claims; authentication success does not imply correct authorization.</p>
@@ -388,32 +667,32 @@ g, sre-payments, role:payments-operator
 <p>Use scoped SSH keys, HTTPS tokens, or GitHub App credentials, with read-only repository access where possible. Credential templates reuse authentication for matching repository URL prefixes; review matching behavior and avoid unexpectedly broad prefixes. Rotation must cover stored Secrets, upstream issuance, expiry, and validation that refresh still works.</p>
 <p>Cluster registrations store access configuration and credentials or supported credential-acquisition settings. Restrict their Secrets and the controller ServiceAccount. A tenant permitted to deploy Pods may inherit powerful workload identities, secret access, host mounts, or network reach even without permission to create a ClusterRoleBinding. Enforce workload policy and destination permissions as well as Argo CD project rules. See <a href="https://argo-cd.readthedocs.io/en/stable/operator-manual/declarative-setup/">declarative setup</a> and the <a href="https://argo-cd.readthedocs.io/en/stable/operator-manual/security/">security overview</a>.</p>
 <h3 id="secrets-and-trust-boundaries">Secrets and trust boundaries</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Secrets and trust boundaries — Approach / Where plaintext becomes available / Recovery requirement" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Secrets and trust boundaries — Approach / Where plaintext becomes available / Recovery requirement</caption>
 <thead>
 <tr>
-<th>Approach</th>
-<th>Where plaintext becomes available</th>
-<th>Recovery requirement</th>
+<th scope="col">Approach</th>
+<th scope="col">Where plaintext becomes available</th>
+<th scope="col">Recovery requirement</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>SOPS with an appropriate integration</td>
+<th scope="row">SOPS with an appropriate integration</th>
 <td>Decryption tool/controller or rendering environment</td>
 <td>Recover keys or KMS authorization; Argo CD does not decrypt SOPS files by default</td>
 </tr>
 <tr>
-<td>External Secrets</td>
+<th scope="row">External Secrets</th>
 <td>Destination controller reads a secret backend</td>
 <td>Restore backend access and controller identity</td>
 </tr>
 <tr>
-<td>Sealed Secrets</td>
+<th scope="row">Sealed Secrets</th>
 <td>Destination controller decrypts sealed resources</td>
 <td>Preserve and protect sealing private keys</td>
 </tr>
 <tr>
-<td>Vault integration</td>
+<th scope="row">Vault integration</th>
 <td>Plugin, external-secret controller, or workload identity path</td>
 <td>Restore authentication, policies, and required secret versions</td>
 </tr>
@@ -428,7 +707,7 @@ g, sre-payments, role:payments-operator
 <p>A Config Management Plugin executes code during rendering. Use the supported sidecar model, controlled images, non-root execution, isolated temporary directories, minimal mounts, and restricted network access. A sidecar is a process boundary, not a complete sandbox against hostile repository input. Do not share a temporary directory with Repository Server or pass Git credentials to a plugin without a demonstrated need. See <a href="https://argo-cd.readthedocs.io/en/stable/operator-manual/config-management-plugins/">Config Management Plugins</a>.</p>
 <p>Protect repositories that define Applications, AppProjects, ApplicationSets, plugins, and Argo CD itself. A templated project field derived from untrusted input can turn repository write access into elevated deployment authority. Restrict remote Kustomize bases and chart dependencies too: a trusted top-level repository can consume untrusted code or manifests.</p>
 <p>Expose UI/API only through intended ingress and authentication paths. Protect webhook secrets and rate limits, restrict Redis to authorized control-plane clients, and prevent tenant workloads from reaching internal services unnecessarily. Keep patches current and preserve audit records without logging credentials or full Secret manifests.</p>
-</section><section class="chapter" aria-labelledby="8-high-availability--reliability"><h2 id="8-high-availability--reliability">8. High Availability &amp; Reliability</h2><h3 id="what-ha-actually-replicates">What HA actually replicates</h3>
+</section><section aria-labelledby="8-high-availability--reliability" class="chapter"><h2 id="8-high-availability--reliability">High Availability &amp; Reliability</h2><h3 id="what-ha-actually-replicates">What HA actually replicates</h3>
 <p>Replicate API Server and Repository Server behind stable Services. Use a supported Redis HA topology when cache availability warrants it; Sentinel coordinates Redis master discovery/failover, not lossless durable storage. Spread replicas across failure domains and verify that quorum and networking survive the failures being claimed.</p>
 <p>Application Controller scale commonly uses cluster sharding. In static sharding, replica count and configured shard count must agree; merely adding replicas does not guarantee balanced work. One large destination cluster can dominate one shard. Different distribution modes have different failover behavior.</p>
 <p>Leader election is component-specific. Replicated ApplicationSet or Notifications controllers must use their supported leadership configuration; do not assume every replica actively processes every object. Application Controller sharding is not equivalent to a single active leader with instant standby takeover. Check the selected distribution mode and recovery behavior. See <a href="https://argo-cd.readthedocs.io/en/stable/operator-manual/high_availability/">high availability</a>.</p>
@@ -443,7 +722,7 @@ g, sre-payments, role:payments-operator
 <p>Back up Applications, AppProjects, ApplicationSets, relevant ConfigMaps and Secrets, repository credentials, cluster registrations, signing trust, and encryption keys according to the recovery design. Exported configuration is sensitive. Test that exports contain the intended namespace and objects; an empty-looking successful command is not proof of a usable backup. The official <a href="https://argo-cd.readthedocs.io/en/stable/operator-manual/disaster_recovery/">disaster recovery procedure</a> describes <code>argocd admin export</code> and import with matching tooling.</p>
 <p>Git reconstructs declarative objects, not persistent volume contents, databases, external DNS, cloud identities, or lost decryption keys. Preserve separate workload backups and infrastructure state, and measure restore time through drills.</p>
 <p>Before upgrades, review every intervening release note and upgrade guide, compatible Kubernetes versions, CRD schemas, RBAC changes, bundled renderers, and plugins. Test a representative fleet including CRDs and hooks. Rolling replicas does not make schema incompatibilities reversible; retain a recovery plan compatible with the upgraded stored resources.</p>
-</section><section class="chapter" aria-labelledby="9-performance--scalability"><h2 id="9-performance--scalability">9. Performance &amp; Scalability</h2><h3 id="measure-latency-by-stage">Measure latency by stage</h3>
+</section><section aria-labelledby="9-performance--scalability" class="chapter"><h2 id="9-performance--scalability">Performance &amp; Scalability</h2><h3 id="measure-latency-by-stage">Measure latency by stage</h3>
 <p>The useful delivery budget is <strong>source detection → queue wait → generation/comparison → sync execution → workload readiness</strong>. A slow health transition is not necessarily controller queueing, and a fast reconcile duration does not include all time waiting to start.</p>
 <p><code>timeout.reconciliation</code> and its jitter control periodic source checks; the versioned documentation describes a default of 120 seconds plus up to 60 seconds of jitter. Shorter periods increase Git and rendering load. Webhooks improve detection latency but can create bursts; retain bounded periodic recovery. Do not infer a universal reconciliation deadline from the configured polling interval.</p>
 <h3 id="queues-processors-and-sharding">Queues, processors, and sharding</h3>
@@ -458,43 +737,43 @@ g, sre-payments, role:payments-operator
 <h3 id="kubernetes-api-memory-and-fleet-sizing">Kubernetes API, memory, and fleet sizing</h3>
 <p>Client QPS/burst settings and API Priority and Fairness affect list/watch and write capacity. Increase client limits only after checking destination API latency, throttling, watch cardinality, and server capacity. More concurrency can harm unrelated controllers sharing the API.</p>
 <p>Large Applications create large resource trees, status payloads, diff work, and controller memory requirements. Split by ownership and lifecycle where that creates meaningful operational boundaries. For thousands of Applications across hundreds of clusters, load-test realistic resource counts and churn, then size each shard, Repository Server pool, Redis tier, and management cluster. There is no reliable capacity rule based only on Application count.</p>
-</section><section class="chapter" aria-labelledby="10-observability--troubleshooting"><h2 id="10-observability--troubleshooting">10. Observability &amp; Troubleshooting</h2><h3 id="signals-and-alerting">Signals and alerting</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="10-observability--troubleshooting" class="chapter"><h2 id="10-observability--troubleshooting">Observability &amp; Troubleshooting</h2><h3 id="signals-and-alerting">Signals and alerting</h3>
+<div aria-label="Signals and alerting — Layer / Signals to collect / Operational question" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Signals and alerting — Layer / Signals to collect / Operational question</caption>
 <thead>
 <tr>
-<th>Layer</th>
-<th>Signals to collect</th>
-<th>Operational question</th>
+<th scope="col">Layer</th>
+<th scope="col">Signals to collect</th>
+<th scope="col">Operational question</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Applications</td>
+<th scope="row">Applications</th>
 <td><code>argocd_app_info</code>, <code>argocd_app_sync_total</code>, <code>argocd_app_reconcile</code></td>
 <td>Which desired changes fail or take too long?</td>
 </tr>
 <tr>
-<td>Controller</td>
+<th scope="row">Controller</th>
 <td>Workqueue depth/wait, processing rates, errors, memory, Kubernetes request metrics</td>
 <td>Is work arriving faster than it completes?</td>
 </tr>
 <tr>
-<td>Repository Server</td>
+<th scope="row">Repository Server</th>
 <td>Git request and manifest-generation latency/errors, pending work, cache behavior, disk</td>
 <td>Is source access or rendering the bottleneck?</td>
 </tr>
 <tr>
-<td>Redis</td>
+<th scope="row">Redis</th>
 <td>Memory, evictions, connections, failures, latency from Redis monitoring</td>
 <td>Are caches available and effective?</td>
 </tr>
 <tr>
-<td>API Server</td>
+<th scope="row">API Server</th>
 <td>Request rate/latency/errors, authentication and authorization failures</td>
 <td>Can operators access the control plane reliably?</td>
 </tr>
 <tr>
-<td>Workloads</td>
+<th scope="row">Workloads</th>
 <td>Rollout events, readiness, service error rate and latency</td>
 <td>Did deployment deliver healthy service?</td>
 </tr>
@@ -504,7 +783,7 @@ g, sre-payments, role:payments-operator
 <p>Grafana should correlate desired revision, sync result, reconciliation latency, controller saturation, and destination health. Alert on sustained degradation, failed syncs, stale observation, or delivery latency outside an agreed objective. Give normal rollouts time before paging on <code>Progressing</code> or <code>OutOfSync</code>, and cap labels to avoid cardinality growth. See <a href="https://argo-cd.readthedocs.io/en/stable/operator-manual/metrics/">Argo CD metrics</a>.</p>
 <h3 id="cli-investigation">CLI investigation</h3>
 <p>These commands inspect an illustrative Application; they do not deploy changes:</p>
-<pre><code class="language-bash">argocd app get payments-prod --refresh
+<div class="obj-code" data-object="code" data-source="code-migration-16"><p class="obj-label">Shell · CLI investigation</p><pre aria-label="Shell · CLI investigation" tabindex="0"><code class="language-bash">argocd app get payments-prod --refresh
 argocd app diff payments-prod
 argocd app manifests payments-prod
 argocd app resources payments-prod
@@ -514,44 +793,44 @@ argocd app wait payments-prod --sync --health --timeout 180
 kubectl -n argocd get application payments-prod -o yaml
 kubectl -n payments get pods,events
 kubectl -n payments describe deployment payments
-</code></pre>
+</code></pre></div>
 <p>Manifest output can contain Secrets; handle it as sensitive data. <code>argocd app diff</code> commonly uses a nonzero exit status to signal differences, so interpret its output before treating it as a tool failure. Check the <a href="https://argo-cd.readthedocs.io/en/stable/user-guide/commands/argocd_app/">CLI reference</a> for flags supported by the installed CLI.</p>
 <p>The following commands change deployment state and require an operational decision after reviewing the diff:</p>
-<pre><code class="language-bash">argocd app sync payments-prod
+<div class="obj-code" data-object="code" data-source="code-migration-17"><p class="obj-label">Shell · CLI investigation</p><pre aria-label="Shell · CLI investigation" tabindex="0"><code class="language-bash">argocd app sync payments-prod
 argocd app rollback payments-prod 12
-</code></pre>
+</code></pre></div>
 <p>The rollback identifier is an entry from Application history, not a Git commit. Argo CD documents that rollback cannot be performed with automated sync enabled. For GitOps recovery, prefer a reviewed Git change restoring the desired immutable version. A direct rollback does not update Git.</p>
 <h3 id="classify-the-failure-before-acting">Classify the failure before acting</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Classify the failure before acting — Observation / First evidence and likely directions" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>Classify the failure before acting — Observation / First evidence and likely directions</caption>
 <thead>
 <tr>
-<th>Observation</th>
-<th>First evidence and likely directions</th>
+<th scope="col">Observation</th>
+<th scope="col">First evidence and likely directions</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>OutOfSync</code></td>
+<th scope="row"><code>OutOfSync</code></th>
 <td>Exact diff; pending prune, dropped fields, ownership conflict, mutation, unstable output</td>
 </tr>
 <tr>
-<td>Sync <code>Unknown</code></td>
+<th scope="row">Sync <code>Unknown</code></th>
 <td>Application conditions; unavailable source, render error, inaccessible destination</td>
 </tr>
 <tr>
-<td><code>Missing</code></td>
+<th scope="row"><code>Missing</code></th>
 <td>Object existence, previous apply errors, namespace, resource identity</td>
 </tr>
 <tr>
-<td><code>Progressing</code></td>
+<th scope="row"><code>Progressing</code></th>
 <td>Updated/ready replicas, scheduling, image pulls, PVCs, readiness probes, pending hook</td>
 </tr>
 <tr>
-<td><code>Degraded</code></td>
+<th scope="row"><code>Degraded</code></th>
 <td>Resource status and events; rollout deadline, failed Job, controller-specific health</td>
 </tr>
 <tr>
-<td>Health <code>Unknown</code></td>
+<th scope="row">Health <code>Unknown</code></th>
 <td>Unsupported/custom kind, missing health assessment, unavailable observations</td>
 </tr>
 </tbody>
@@ -564,7 +843,7 @@ argocd app rollback payments-prod 12
 <p>When deletion stalls, inspect the Application's deletion timestamp/finalizers, operation status, destination reachability, and child resource finalizers. <code>resources-finalizer.argocd.argoproj.io</code> enables cascading resource cleanup; its <code>/background</code> variant selects background behavior. Recover the controller's ability to delete, or fix the blocked child according to its owning controller's procedure.</p>
 <p>Removing a finalizer abandons that cleanup obligation and can leave resources running. Use it only with explicit understanding of orphaned resources, their credentials, storage, and future ownership. Never recommend blanket finalizer removal as the first response.</p>
 <p>For shared resources, identify all Applications and all Argo CD installations targeting the same group/kind/namespace/name, then inspect tracking metadata and managed fields. Select one owner and migrate without allowing either old owner to prune the retained resource. A repeated diff can be two controllers taking turns overwriting the object.</p>
-</section><section class="chapter" aria-labelledby="11-deployment-strategies--production-operations"><h2 id="11-deployment-strategies--production-operations">11. Deployment Strategies &amp; Production Operations</h2><h3 id="workload-strategies-and-progressive-delivery">Workload strategies and progressive delivery</h3>
+</section><section aria-labelledby="11-deployment-strategies--production-operations" class="chapter"><h2 id="11-deployment-strategies--production-operations">Deployment Strategies &amp; Production Operations</h2><h3 id="workload-strategies-and-progressive-delivery">Workload strategies and progressive delivery</h3>
 <p>A standard Kubernetes Deployment implements rolling updates. Blue-green retains separate versions and switches traffic; canary gradually exposes a candidate to users or requests. Argo CD applies the objects expressing these strategies; it does not infer traffic policy from a pair of Deployments.</p>
 <p>Argo Rollouts adds a Rollout controller and related resources. An <code>AnalysisTemplate</code> defines measurements and success/failure rules; an <code>AnalysisRun</code> executes them during delivery. Failed analysis can abort progression and return traffic toward the stable version according to strategy. That does not necessarily revert the desired manifest in Git. Avoid a reconciliation policy that keeps promoting the same known-bad candidate. See <a href="https://argo-rollouts.readthedocs.io/en/stable/features/analysis/">Rollouts analysis</a>.</p>
 <h3 id="promotion-immutable-artifacts-and-approvals">Promotion, immutable artifacts, and approvals</h3>
@@ -579,7 +858,7 @@ argocd app rollback payments-prod 12
 <h3 id="cluster-add-ons-and-self-management">Cluster add-ons and self-management</h3>
 <p>CNI, CSI, DNS, ingress, certificate controllers, and policy engines have dependencies outside manifest ordering. Bring up API connectivity and foundational networking before installing components that need them. Ensure an admission webhook does not block installation or recovery of its own controller.</p>
 <p>Self-managing Argo CD creates a bootstrap dependency: GitOps cannot repair itself if its network, credentials, CRDs, or controller are unavailable. Keep a versioned minimal bootstrap and documented independent access path. Restrict review for changes to the root application and Argo CD configuration, and test recovery from a broken self-upgrade.</p>
-</section><section class="chapter" aria-labelledby="12-expert-interview-scenarios"><h2 id="12-expert-interview-scenarios">12. Expert Interview Scenarios</h2><p>A strong answer states the failure boundary, names the evidence that distinguishes plausible causes, proposes a narrow recovery, and explains how to prevent recurrence. The scenarios below build on the mechanisms above.</p>
+</section><section aria-labelledby="12-expert-interview-scenarios" class="chapter"><h2 id="12-expert-interview-scenarios">Expert Interview Scenarios</h2><p>A strong answer states the failure boundary, names the evidence that distinguishes plausible causes, proposes a narrow recovery, and explains how to prevent recurrence. The scenarios below build on the mechanisms above.</p>
 <h3 id="1-explain-the-lifecycle-from-git-commit-to-deployment">1. Explain the lifecycle from Git commit to deployment</h3>
 <p>CI publishes an immutable image and merges its reference into approved configuration. A webhook or polling discovers the source change; Repository Server resolves revisions and renders objects. Application Controller compares them with observed cluster state, checks policy, and runs an eligible sync in phase/wave order. Kubernetes workload controllers perform the rollout; watches update health and notifications. Finish by separating desired-state convergence from readiness and user-facing success.</p>
 <h3 id="2-synchronization-succeeds-but-the-application-remains-outofsync">2. Synchronization succeeds but the Application remains OutOfSync</h3>
@@ -616,4 +895,96 @@ argocd app rollback payments-prod 12
 <p>Find every desired definition of the resource, including other Argo CD installations. Inspect resource identity, tracking annotations/labels, installation IDs, warnings, and managed fields. Choose a single owner and plan a transfer that prevents the old owner from deleting the object. Add shared-resource failure policy and repository checks where appropriate. Do not confuse multi-source last-source-wins inside one Application with independent Applications fighting over an object.</p>
 <h3 id="18-optimize-a-busy-monorepo">18. Optimize a busy monorepo</h3>
 <p>Measure which commits refresh which Applications and where time is spent. Narrow generation paths while including shared dependencies, reduce expensive render contexts, pin inputs, and distribute webhook/polling work with supported controls. Tune rendering concurrency, cache capacity, and controller workers against measured bottlenecks. Validate with both unrelated commits and shared-base changes so optimization reduces load without missing deployments.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

@@ -1,10 +1,289 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="AWS — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>AWS — SRE Expert Checklist</title><script src="../assets/theme.js"></script><link rel="stylesheet" href="../assets/design-system.css"><script src="../assets/design-system.js" defer></script><link rel="stylesheet" href="../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-aws-fundamentals--architecture"><span>02</span>1. AWS Fundamentals &amp; Architecture</a></li><li><a href="#2-iam-identity-center--authentication"><span>03</span>2. IAM, Identity Center &amp; Authentication</a></li><li><a href="#3-aws-networking--vpc"><span>04</span>3. AWS Networking &amp; VPC</a></li><li><a href="#4-load-balancing--traffic-management"><span>05</span>4. Load Balancing &amp; Traffic Management</a></li><li><a href="#5-compute--ec2--auto-scaling"><span>06</span>5. Compute — EC2 &amp; Auto Scaling</a></li><li><a href="#6-containers--ecs-eks--fargate"><span>07</span>6. Containers — ECS, EKS &amp; Fargate</a></li><li><a href="#7-storage--s3-ebs-efs--fsx"><span>08</span>7. Storage — S3, EBS, EFS &amp; FSx</a></li><li><a href="#8-databases--caching"><span>09</span>8. Databases &amp; Caching</a></li><li><a href="#9-messaging--event-driven-services"><span>10</span>9. Messaging &amp; Event-Driven Services</a></li><li><a href="#10-serverless--application-services"><span>11</span>10. Serverless &amp; Application Services</a></li><li><a href="#11-monitoring--observability"><span>12</span>11. Monitoring &amp; Observability</a></li><li><a href="#12-security--governance"><span>13</span>12. Security &amp; Governance</a></li><li><a href="#13-infrastructure-as-code--automation"><span>14</span>13. Infrastructure as Code &amp; Automation</a></li><li><a href="#14-reliability--disaster-recovery"><span>15</span>14. Reliability &amp; Disaster Recovery</a></li><li><a href="#15-cost-optimization--capacity-planning"><span>16</span>15. Cost Optimization &amp; Capacity Planning</a></li><li><a href="#16-troubleshooting--production-operations"><span>17</span>16. Troubleshooting &amp; Production Operations</a></li><li><a href="#17-expert-interview-scenarios"><span>18</span>17. Expert Interview Scenarios</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="aws--sre-expert-checklist">AWS — SRE Expert Checklist</h1></header><p>An application can run in three Availability Zones and still go down because all replicas depend on one NAT gateway, one exhausted database connection pool, or one deployment role. Preparing for an expert AWS interview means tracing those dependencies and explaining what happens when they fail.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="AWS — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>AWS — SRE Expert Checklist</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-aws-fundamentals--architecture"><span>02</span>AWS Fundamentals &amp; Architecture</a></li><li><a href="#2-iam-identity-center--authentication"><span>03</span>IAM, Identity Center &amp; Authentication</a></li><li><a href="#3-aws-networking--vpc"><span>04</span>AWS Networking &amp; VPC</a></li><li><a href="#4-load-balancing--traffic-management"><span>05</span>Load Balancing &amp; Traffic Management</a></li><li><a href="#5-compute--ec2--auto-scaling"><span>06</span>Compute — EC2 &amp; Auto Scaling</a></li><li><a href="#6-containers--ecs-eks--fargate"><span>07</span>Containers — ECS, EKS &amp; Fargate</a></li><li><a href="#7-storage--s3-ebs-efs--fsx"><span>08</span>Storage — S3, EBS, EFS &amp; FSx</a></li><li><a href="#8-databases--caching"><span>09</span>Databases &amp; Caching</a></li><li><a href="#9-messaging--event-driven-services"><span>10</span>Messaging &amp; Event-Driven Services</a></li><li><a href="#10-serverless--application-services"><span>11</span>Serverless &amp; Application Services</a></li><li><a href="#11-monitoring--observability"><span>12</span>Monitoring &amp; Observability</a></li><li><a href="#12-security--governance"><span>13</span>Security &amp; Governance</a></li><li><a href="#13-infrastructure-as-code--automation"><span>14</span>Infrastructure as Code &amp; Automation</a></li><li><a href="#14-reliability--disaster-recovery"><span>15</span>Reliability &amp; Disaster Recovery</a></li><li><a href="#15-cost-optimization--capacity-planning"><span>16</span>Cost Optimization &amp; Capacity Planning</a></li><li><a href="#16-troubleshooting--production-operations"><span>17</span>Troubleshooting &amp; Production Operations</a></li><li><a href="#17-expert-interview-scenarios"><span>18</span>Expert Interview Scenarios</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="aws--sre-expert-checklist">AWS — SRE Expert Checklist</h1></header><p>An application can run in three Availability Zones and still go down because all replicas depend on one NAT gateway, one exhausted database connection pool, or one deployment role. Preparing for an expert AWS interview means tracing those dependencies and explaining what happens when they fail.</p>
 <p>This guide follows the supplied checklist and assumes basic Linux, networking, and Kubernetes knowledge. Each section connects service behavior to operational decisions; the final section applies those ideas to interview scenarios. Treat a topic as understood when you can explain its mechanism, failure modes, evidence, and recovery trade-offs without relying on a service name alone.</p>
 <p>Documentation reviewed: <strong>2026-10-31</strong>. Features, quotas, supported versions, regional availability, and prices change. Check the linked documentation for the account, Region, engine, and deployment model under discussion. Numerical architecture examples are hypothetical; commands are read-only examples and have not been run against an AWS account.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-24">
 <li><a href="#1-aws-fundamentals--architecture">AWS Fundamentals &amp; Architecture</a></li>
 <li><a href="#2-iam-identity-center--authentication">IAM, Identity Center &amp; Authentication</a></li>
 <li><a href="#3-aws-networking--vpc">AWS Networking &amp; VPC</a></li>
@@ -23,30 +302,30 @@
 <li><a href="#16-troubleshooting--production-operations">Troubleshooting &amp; Production Operations</a></li>
 <li><a href="#17-expert-interview-scenarios">Expert Interview Scenarios</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-aws-fundamentals--architecture"><h2 id="1-aws-fundamentals--architecture">1. AWS Fundamentals &amp; Architecture</h2><h3 id="infrastructure-and-failure-domains">Infrastructure and failure domains</h3>
+</section><section aria-labelledby="1-aws-fundamentals--architecture" class="chapter"><h2 id="1-aws-fundamentals--architecture">AWS Fundamentals &amp; Architecture</h2><h3 id="infrastructure-and-failure-domains">Infrastructure and failure domains</h3>
 <p>A <strong>Region</strong> is a geographic deployment boundary containing multiple <strong>Availability Zones (AZs)</strong>. An AZ consists of one or more data centers with infrastructure isolated from other AZs. A <strong>Local Zone</strong> places selected services near a metropolitan area and remains associated with a parent Region. <strong>Edge locations</strong> bring services such as CloudFront caching and Route 53 DNS closer to users; they are not general-purpose AZs. <a href="https://docs.aws.amazon.com/whitepapers/latest/aws-overview/global-infrastructure.html">AWS global infrastructure</a>, <a href="https://aws.amazon.com/about-aws/global-infrastructure/">AWS infrastructure</a></p>
 <p>Distinguish resource scope from dependency scope:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Infrastructure and failure domains — Scope / Examples / Operational consequence" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Infrastructure and failure domains — Scope / Examples / Operational consequence</caption>
 <thead>
 <tr>
-<th>Scope</th>
-<th>Examples</th>
-<th>Operational consequence</th>
+<th scope="col">Scope</th>
+<th scope="col">Examples</th>
+<th scope="col">Operational consequence</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Global</td>
+<th scope="row">Global</th>
 <td>IAM, Route 53 public DNS, CloudFront distributions</td>
 <td>A configuration mistake can affect workloads in several Regions</td>
 </tr>
 <tr>
-<td>Regional</td>
+<th scope="row">Regional</th>
 <td>VPCs, Lambda functions, EKS clusters, S3 buckets</td>
 <td>Deploy and validate regional dependencies separately</td>
 </tr>
 <tr>
-<td>Zonal</td>
+<th scope="row">Zonal</th>
 <td>Subnets, EC2 instances, EBS volumes</td>
 <td>Placement and recovery must account for AZ loss</td>
 </tr>
@@ -57,36 +336,36 @@
 <p>AWS secures the infrastructure of the cloud. Customers secure their identities, data, application code, and configuration, with the boundary changing by service. On EC2, the customer patches the guest OS; with managed databases, AWS performs more infrastructure maintenance, while customers still own schema choices, access, and application recovery. <a href="https://aws.amazon.com/compliance/shared-responsibility-model/">Shared Responsibility Model</a></p>
 <p>A service-level agreement (SLA) defines a service-specific commitment, measurement method, exclusions, and possible credits. It does not guarantee that your application will meet its service-level objective (SLO). Check deployment requirements in the actual SLA; do not quote one availability percentage for all configurations. Durability measures preservation of data, while availability measures whether it can be accessed. <a href="https://aws.amazon.com/legal/service-level-agreements/">AWS SLAs</a></p>
 <p>The <strong>Well-Architected Framework</strong> has six pillars:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Responsibility, SLAs, and architecture quality — Pillar / Evidence in an SRE design" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Responsibility, SLAs, and architecture quality — Pillar / Evidence in an SRE design</caption>
 <thead>
 <tr>
-<th>Pillar</th>
-<th>Evidence in an SRE design</th>
+<th scope="col">Pillar</th>
+<th scope="col">Evidence in an SRE design</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Operational excellence</td>
+<th scope="row">Operational excellence</th>
 <td>Versioned changes, runbooks, owners, learning from incidents</td>
 </tr>
 <tr>
-<td>Security</td>
+<th scope="row">Security</th>
 <td>Least privilege, isolation, audit, protected credentials</td>
 </tr>
 <tr>
-<td>Reliability</td>
+<th scope="row">Reliability</th>
 <td>Failure containment, recovery tests, bounded retries</td>
 </tr>
 <tr>
-<td>Performance efficiency</td>
+<th scope="row">Performance efficiency</th>
 <td>Measured bottlenecks and appropriate resource types</td>
 </tr>
 <tr>
-<td>Cost optimization</td>
+<th scope="row">Cost optimization</th>
 <td>Cost per useful request and removal of waste</td>
 </tr>
 <tr>
-<td>Sustainability</td>
+<th scope="row">Sustainability</th>
 <td>Efficient utilization and avoidance of unnecessary processing</td>
 </tr>
 </tbody>
@@ -100,27 +379,27 @@
 <h3 id="organizations-and-landing-zones">Organizations and landing zones</h3>
 <p><strong>AWS Organizations</strong> groups accounts into <strong>Organizational Units (OUs)</strong> for governance and consolidated billing. Accounts provide strong administrative and quota boundaries; OUs group accounts by policy needs. An OU does not supply network isolation. <strong>Control Tower</strong> orchestrates a governed multi-account <strong>landing zone</strong>, account provisioning, and controls built on other AWS services. <a href="https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html">Control Tower</a></p>
 <p>A practical design separates production, development, security tooling, log archives, and shared services. Keep application workloads out of the management account. Automate account creation, identity, baseline logging, network allocation, budgets, and ownership. Separate accounts limit the impact of compromised credentials and accidental changes, but centralized identity, DNS, networking, and deployment systems remain dependencies to examine.</p>
-</section><section class="chapter" aria-labelledby="2-iam-identity-center--authentication"><h2 id="2-iam-identity-center--authentication">2. IAM, Identity Center &amp; Authentication</h2><h3 id="identities-and-policy-types">Identities and policy types</h3>
+</section><section aria-labelledby="2-iam-identity-center--authentication" class="chapter"><h2 id="2-iam-identity-center--authentication">IAM, Identity Center &amp; Authentication</h2><h3 id="identities-and-policy-types">Identities and policy types</h3>
 <p>An <strong>IAM user</strong> is an identity that can have long-lived credentials. A <strong>group</strong> assigns permissions to users; it cannot be assumed like a role. A <strong>role</strong> supplies permissions through temporary sessions and has a trust policy defining who may assume it. A <strong>service principal</strong>, such as <code>ec2.amazonaws.com</code>, identifies an AWS service in a policy.</p>
 <p><strong>Identity-based policies</strong> attach to users, groups, or roles. <strong>Resource-based policies</strong> attach to supported resources and specify principals, as with an S3 bucket policy. A role trust policy is a resource-based policy controlling role assumption; it does not grant access to the application's data.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Identities and policy types — Policy packaging / Ownership and operational trade-off" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Identities and policy types — Policy packaging / Ownership and operational trade-off</caption>
 <thead>
 <tr>
-<th>Policy packaging</th>
-<th>Ownership and operational trade-off</th>
+<th scope="col">Policy packaging</th>
+<th scope="col">Ownership and operational trade-off</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>AWS-managed</td>
+<th scope="row">AWS-managed</th>
 <td>AWS maintains it; convenient, but its permissions can change</td>
 </tr>
 <tr>
-<td>Customer-managed</td>
+<th scope="row">Customer-managed</th>
 <td>Reusable, versioned policy controlled by your team</td>
 </tr>
 <tr>
-<td>Inline</td>
+<th scope="row">Inline</th>
 <td>Embedded in one identity; useful for tightly coupled permissions, harder to reuse</td>
 </tr>
 </tbody>
@@ -128,28 +407,28 @@
 <p>Policy statements match actions, resources, principals where applicable, and conditions. <code>Allow</code> on the wrong ARN, missing dependent actions, or an unmatched condition does not authorize a request. <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html">IAM policies</a></p>
 <h3 id="authorization-evaluation-and-its-exceptions">Authorization evaluation and its exceptions</h3>
 <p>For an ordinary IAM request, start with implicit deny, build the authenticated request context, and evaluate all applicable controls. Any applicable explicit deny wins. Without one, a valid grant must survive the relevant permission ceilings. Root has special permissions, but member-account root activity is still subject to applicable organization controls; it is not a universal escape route.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Authorization evaluation and its exceptions — Control / What it constrains" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Authorization evaluation and its exceptions — Control / What it constrains</caption>
 <thead>
 <tr>
-<th>Control</th>
-<th>What it constrains</th>
+<th scope="col">Control</th>
+<th scope="col">What it constrains</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Permissions boundary</td>
+<th scope="row">Permissions boundary</th>
 <td>Maximum permissions available through identity policies for a user or role</td>
 </tr>
 <tr>
-<td>Session policy</td>
+<th scope="row">Session policy</th>
 <td>Further restriction on a temporary session</td>
 </tr>
 <tr>
-<td>Service control policy (SCP)</td>
+<th scope="row">Service control policy (SCP)</th>
 <td>Maximum permissions of covered principals in member accounts</td>
 </tr>
 <tr>
-<td>Resource control policy (RCP)</td>
+<th scope="row">Resource control policy (RCP)</th>
 <td>Maximum access to supported resources in covered member accounts, including access by external principals</td>
 </tr>
 </tbody>
@@ -165,28 +444,28 @@
 <p>An <strong>external ID</strong> helps a third-party role distinguish customers and prevent the confused deputy problem. It is not a password or a replacement for a restricted trusted principal. For supported service-to-service integrations, constrain <code>aws:SourceArn</code> and <code>aws:SourceAccount</code> as appropriate to prevent another customer's resource from using the service's authority against yours.</p>
 <p><strong>IAM Identity Center</strong> manages workforce access through permission sets and account assignments. A permission set becomes an IAM role configuration in assigned accounts. Connect an external identity provider with SAML for sign-in and SCIM for provisioning users and groups; authentication and provisioning are separate flows. Design group ownership, deprovisioning, MFA, session duration, audit, and emergency access. Removing an assignment should not be assumed to invalidate every existing credential immediately. <a href="https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html">Identity Center</a></p>
 <p><strong>OIDC federation</strong> exchanges a workload token for temporary AWS credentials. Restrict issuer, audience, and subject so an unrelated CI repository or service account cannot assume the role. <strong>IAM Roles Anywhere</strong> lets external workloads use trusted X.509 certificates to obtain temporary credentials; the certificate authority, certificate rotation, and private key protection become part of the trust boundary. <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_oidc.html">OIDC federation</a>, <a href="https://docs.aws.amazon.com/rolesanywhere/latest/userguide/introduction.html">Roles Anywhere</a></p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="STS, federation, and credential delivery — Workload / Credential mechanism and distinction" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>STS, federation, and credential delivery — Workload / Credential mechanism and distinction</caption>
 <thead>
 <tr>
-<th>Workload</th>
-<th>Credential mechanism and distinction</th>
+<th scope="col">Workload</th>
+<th scope="col">Credential mechanism and distinction</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>EC2</td>
+<th scope="row">EC2</th>
 <td>Instance profile contains a role; temporary credentials are delivered through IMDS</td>
 </tr>
 <tr>
-<td>ECS</td>
+<th scope="row">ECS</th>
 <td>Task role grants application permissions; task execution role serves agent actions such as supported image/log operations</td>
 </tr>
 <tr>
-<td>EKS IRSA</td>
+<th scope="row">EKS IRSA</th>
 <td>Projected service-account OIDC token is exchanged with STS; trust scopes the cluster issuer and service account</td>
 </tr>
 <tr>
-<td>EKS Pod Identity</td>
+<th scope="row">EKS Pod Identity</th>
 <td>EKS association maps cluster/namespace/service account to a role; an agent and EKS Auth supply credentials</td>
 </tr>
 </tbody>
@@ -195,35 +474,35 @@
 <h3 id="debugging-authorization">Debugging authorization</h3>
 <p>First prove the actual caller with <code>aws sts get-caller-identity</code>. Then identify the exact action, resource, account, Region, and conditions in the failed request. Inspect identity policy, resource/trust policy, boundary, session policy, SCP/RCP, endpoint policy, and any KMS dependency. CloudTrail can identify the caller and denied operation when that event category is logged; it is not a complete execution trace of every policy evaluation.</p>
 <p>Use <strong>IAM Access Analyzer</strong> to validate policies and find unintended access. Use the <strong>policy simulator</strong> to test a hypothesis, while checking its support and limitations; a simulation is not proof that every real request context or cross-account control has been modeled.</p>
-</section><section class="chapter" aria-labelledby="3-aws-networking--vpc"><h2 id="3-aws-networking--vpc">3. AWS Networking &amp; VPC</h2><h3 id="subnets-routes-and-filtering">Subnets, routes, and filtering</h3>
+</section><section aria-labelledby="3-aws-networking--vpc" class="chapter"><h2 id="3-aws-networking--vpc">AWS Networking &amp; VPC</h2><h3 id="subnets-routes-and-filtering">Subnets, routes, and filtering</h3>
 <p>A VPC is regional; each subnet occupies one AZ. Allocate non-overlapping CIDRs with room for nodes, Pods, endpoints, load balancers, and failover expansion. A public subnet has a route to an Internet Gateway (IGW); an IPv4 instance also needs a public address and permitted traffic to use that path. A private subnet can have outbound internet access through NAT. An isolated subnet has no general internet route. <a href="https://docs.aws.amazon.com/vpc/latest/userguide/what-is-amazon-vpc.html">VPC concepts</a></p>
 <p>Route lookup chooses the most specific matching destination. An IGW supplies internet connectivity; a public NAT gateway translates outbound IPv4 traffic for private sources and does not accept arbitrary inbound internet connections. The conventional zonal NAT design uses one gateway per AZ and routes local workloads to it, avoiding a shared zonal dependency. An <strong>egress-only IGW</strong> supports outbound IPv6 sessions without unsolicited inbound initiation. IPv6 still requires deliberate firewall policy.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Subnets, routes, and filtering — Property / Security Group / Network ACL" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Subnets, routes, and filtering — Property / Security Group / Network ACL</caption>
 <thead>
 <tr>
-<th>Property</th>
-<th>Security Group</th>
-<th>Network ACL</th>
+<th scope="col">Property</th>
+<th scope="col">Security Group</th>
+<th scope="col">Network ACL</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Attachment</td>
+<th scope="row">Attachment</th>
 <td>Network interface/resource</td>
 <td>Subnet</td>
 </tr>
 <tr>
-<td>State</td>
+<th scope="row">State</th>
 <td>Stateful</td>
 <td>Stateless</td>
 </tr>
 <tr>
-<td>Rules</td>
+<th scope="row">Rules</th>
 <td>Allow rules</td>
 <td>Ordered allow and deny rules</td>
 </tr>
 <tr>
-<td>Return traffic</td>
+<th scope="row">Return traffic</th>
 <td>Allowed for tracked connections</td>
 <td>Must be permitted explicitly, including ephemeral ports</td>
 </tr>
@@ -235,37 +514,37 @@
 <p>Resolver <strong>inbound endpoints</strong> let external networks query through AWS resolvers; <strong>outbound endpoints and forwarding rules</strong> send selected queries to other DNS servers. Hybrid resolution requires routes, UDP/TCP 53 access, endpoint redundancy, and rules without forwarding loops. Cross-account zone associations and shared rules must be managed explicitly. <a href="https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver.html">Route 53 Resolver</a></p>
 <p><strong>Gateway endpoints</strong> for S3 and DynamoDB use route table entries. <strong>Interface endpoints</strong> use private ENIs and security groups, typically with private DNS, to reach supported services through PrivateLink. Endpoint policies add a permission boundary for that path; they do not replace IAM or resource policies. Include endpoints for bootstrap dependencies such as ECR, S3 image layers, STS, logs, and secrets when eliminating internet egress. <a href="https://docs.aws.amazon.com/vpc/latest/privatelink/what-is-privatelink.html">PrivateLink</a></p>
 <h3 id="connecting-networks">Connecting networks</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Connecting networks — Option / Appropriate use / Constraint to explain" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Connecting networks — Option / Appropriate use / Constraint to explain</caption>
 <thead>
 <tr>
-<th>Option</th>
-<th>Appropriate use</th>
-<th>Constraint to explain</th>
+<th scope="col">Option</th>
+<th scope="col">Appropriate use</th>
+<th scope="col">Constraint to explain</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>VPC Peering</td>
+<th scope="row">VPC Peering</th>
 <td>Small numbers of directly connected VPCs</td>
 <td>Non-transitive; overlapping CIDRs and route management complicate growth</td>
 </tr>
 <tr>
-<td>Transit Gateway (TGW)</td>
+<th scope="row">Transit Gateway (TGW)</th>
 <td>Regional hub connecting many VPCs and hybrid links</td>
 <td>Attachment route tables, costs, and inspection symmetry need design</td>
 </tr>
 <tr>
-<td>Cloud WAN</td>
+<th scope="row">Cloud WAN</th>
 <td>Policy-driven global network across Regions and sites</td>
 <td>Central policy and segmentation add their own operational responsibilities</td>
 </tr>
 <tr>
-<td>Site-to-Site VPN</td>
+<th scope="row">Site-to-Site VPN</th>
 <td>Encrypted IPsec connectivity over internet or supported private paths</td>
 <td>Tunnel redundancy, BGP, throughput, and MTU matter</td>
 </tr>
 <tr>
-<td>Direct Connect</td>
+<th scope="row">Direct Connect</th>
 <td>Dedicated connectivity with predictable network characteristics</td>
 <td>A single circuit/location is a failure domain; encryption is not automatic at the application level</td>
 </tr>
@@ -275,28 +554,28 @@
 <h3 id="address-capacity-and-troubleshooting">Address capacity and troubleshooting</h3>
 <p>IPv4 exhaustion can stop Pods, load balancers, or endpoint creation before CPU runs out. Track available subnet addresses, ENI/IP limits, overlapping ranges, and reserved capacity. Dual-stack requires supported service endpoints, DNS answers, routes, filters, and working application behavior for both families; IPv6 adoption is not just changing a subnet setting.</p>
 <p><strong>VPC Flow Logs</strong> reveal supported flow metadata and ACCEPT/REJECT decisions, not payloads or every possible traffic category. <strong>Reachability Analyzer</strong> evaluates supported configuration paths rather than actively sending application traffic. <strong>Network Firewall</strong> provides managed filtering/inspection, but requires traffic steering, symmetric routes, logs, and capacity planning. For a failed connection, walk DNS → source address → route → filters → intermediary → listener → return path.</p>
-</section><section class="chapter" aria-labelledby="4-load-balancing--traffic-management"><h2 id="4-load-balancing--traffic-management">4. Load Balancing &amp; Traffic Management</h2><h3 id="choose-the-protocol-and-distribution-unit">Choose the protocol and distribution unit</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="4-load-balancing--traffic-management" class="chapter"><h2 id="4-load-balancing--traffic-management">Load Balancing &amp; Traffic Management</h2><h3 id="choose-the-protocol-and-distribution-unit">Choose the protocol and distribution unit</h3>
+<div aria-label="Choose the protocol and distribution unit — Service / Main behavior / Typical use" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Choose the protocol and distribution unit — Service / Main behavior / Typical use</caption>
 <thead>
 <tr>
-<th>Service</th>
-<th>Main behavior</th>
-<th>Typical use</th>
+<th scope="col">Service</th>
+<th scope="col">Main behavior</th>
+<th scope="col">Typical use</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>ALB</td>
+<th scope="row">ALB</th>
 <td>Layer 7 HTTP/HTTPS request routing, host/path/header rules</td>
 <td>Web services, APIs, container ingress</td>
 </tr>
 <tr>
-<td>NLB</td>
+<th scope="row">NLB</th>
 <td>Layer 4 flow distribution and supported transport/TLS listeners</td>
 <td>Transport services, stable entry addresses, PrivateLink integrations</td>
 </tr>
 <tr>
-<td>Gateway Load Balancer</td>
+<th scope="row">Gateway Load Balancer</th>
 <td>Distributes encapsulated traffic to virtual appliances</td>
 <td>Transparent firewall and inspection fleets</td>
 </tr>
@@ -314,43 +593,43 @@
 <p><strong>CloudFront</strong> is an edge CDN and reverse proxy with caching and origin behavior. <strong>Global Accelerator</strong> supplies static anycast entry addresses and routes supported traffic over AWS's network to healthy regional endpoints; it does not cache application objects. Anycast announces the same address from multiple network locations. These tools solve different latency and failover problems.</p>
 <p><strong>WAF</strong> filters application requests and can enforce rate-based rules on supported services. <strong>Shield</strong> provides DDoS protection, with additional capabilities under Shield Advanced. Combine edge protection, origin restrictions, bounded request cost, and backend admission control; an accepted expensive request can still overwhelm an application.</p>
 <p>For ALB errors, distinguish the load balancer's status from the target's status in access logs. <strong>502</strong> often indicates resets, malformed responses, or backend TLS/connectivity issues; <strong>503</strong> can indicate no usable registered targets; <strong>504</strong> indicates a connection or response timeout. Correlate target health reasons, processing timings, connection counts, target saturation, and downstream latency before changing timeouts. <a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-troubleshooting.html">ALB troubleshooting</a></p>
-</section><section class="chapter" aria-labelledby="5-compute--ec2--auto-scaling"><h2 id="5-compute--ec2--auto-scaling">5. Compute — EC2 &amp; Auto Scaling</h2><h3 id="instance-architecture-and-boot">Instance architecture and boot</h3>
+</section><section aria-labelledby="5-compute--ec2--auto-scaling" class="chapter"><h2 id="5-compute--ec2--auto-scaling">Compute — EC2 &amp; Auto Scaling</h2><h3 id="instance-architecture-and-boot">Instance architecture and boot</h3>
 <p>Choose instance families by the limiting resource: general-purpose, compute, memory, storage, accelerated compute, or network needs. Compare CPU architecture, sustained versus burst performance, memory bandwidth, EBS bandwidth, packet rate, and supported features. A smaller burstable instance may look cheap until sustained load exhausts its CPU credits. Graviton uses Arm, so validate binaries and dependencies.</p>
 <p>The <strong>Nitro System</strong> offloads virtualization, networking, and storage functions to dedicated components and uses a lightweight hypervisor for virtualized instances. That improves isolation and efficiency, while instance-specific network and storage ceilings still apply. Bare-metal instances and older virtualization generations have different operational characteristics.</p>
 <p>An <strong>AMI</strong> defines the starting image, architecture, and block device configuration. <strong>User data</strong> supplies boot instructions, commonly executed by <strong>cloud-init</strong> on Linux. Many cloud-init actions run once per instance; rebooting does not necessarily repeat bootstrap. Check cloud-init status and logs when a running instance never becomes ready. Bake stable dependencies into a golden image and keep boot-time work small and repeatable.</p>
 <p>Require <strong>IMDSv2</strong> where compatible. It uses a session token for metadata requests, reducing some SSRF attack paths, but applications still need protection from SSRF and excessive metadata access. Instance profiles deliver temporary role credentials through IMDS; do not place permanent keys or secrets in user data. <a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-metadata.html">EC2 metadata</a></p>
 <h3 id="purchasing-placement-and-capacity">Purchasing, placement, and capacity</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Purchasing, placement, and capacity — Option / What it buys / Reliability implication" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>Purchasing, placement, and capacity — Option / What it buys / Reliability implication</caption>
 <thead>
 <tr>
-<th>Option</th>
-<th>What it buys</th>
-<th>Reliability implication</th>
+<th scope="col">Option</th>
+<th scope="col">What it buys</th>
+<th scope="col">Reliability implication</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>On-Demand</td>
+<th scope="row">On-Demand</th>
 <td>Usage without a long-term compute commitment</td>
 <td>Availability still depends on capacity and quotas</td>
 </tr>
 <tr>
-<td>Reserved Instances</td>
+<th scope="row">Reserved Instances</th>
 <td>Billing discount for a commitment; some zonal reservations also reserve capacity</td>
 <td>Regional discount alone does not reserve an instance</td>
 </tr>
 <tr>
-<td>Savings Plans</td>
+<th scope="row">Savings Plans</th>
 <td>Discount for committed eligible hourly spend</td>
 <td>Does not reserve capacity</td>
 </tr>
 <tr>
-<td>Spot</td>
+<th scope="row">Spot</th>
 <td>Discounted spare capacity that can be interrupted</td>
 <td>Requires replaceable work, diversification, and interruption handling</td>
 </tr>
 <tr>
-<td>On-Demand Capacity Reservation</td>
+<th scope="row">On-Demand Capacity Reservation</th>
 <td>Capacity for matching instances in a selected AZ</td>
 <td>Reserved unused capacity can still be charged</td>
 </tr>
@@ -360,32 +639,32 @@
 <p>Spot interruption notices and rebalance recommendations help trigger draining or checkpointing, but recovery must tolerate sudden loss too. Keep essential baseline capacity available, diversify eligible instance types/AZs, and bound recovery by queue retention and useful checkpoints.</p>
 <h3 id="scaling-and-safe-replacement">Scaling and safe replacement</h3>
 <p>An <strong>Auto Scaling Group (ASG)</strong> maintains desired capacity between configured minimum and maximum sizes. A <strong>launch template</strong> versions the image, instance configuration, networking, and role. A <strong>mixed instances policy</strong> combines types and purchasing options; ensure every eligible type can run the workload and meets its memory, architecture, and network requirements.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Scaling and safe replacement — Scaling policy / Mechanism / Appropriate signal" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-10" role="region" tabindex="0"><table><caption>Scaling and safe replacement — Scaling policy / Mechanism / Appropriate signal</caption>
 <thead>
 <tr>
-<th>Scaling policy</th>
-<th>Mechanism</th>
-<th>Appropriate signal</th>
+<th scope="col">Scaling policy</th>
+<th scope="col">Mechanism</th>
+<th scope="col">Appropriate signal</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Target tracking</td>
+<th scope="row">Target tracking</th>
 <td>Adjusts capacity toward a target metric</td>
 <td>CPU or request load that changes predictably with capacity</td>
 </tr>
 <tr>
-<td>Step scaling</td>
+<th scope="row">Step scaling</th>
 <td>Applies configured adjustments at alarm thresholds</td>
 <td>Explicitly sized responses to different overload levels</td>
 </tr>
 <tr>
-<td>Scheduled</td>
+<th scope="row">Scheduled</th>
 <td>Changes capacity at known times</td>
 <td>Business opening hours or planned events</td>
 </tr>
 <tr>
-<td>Predictive</td>
+<th scope="row">Predictive</th>
 <td>Forecasts recurring demand</td>
 <td>Stable historical patterns, supplemented by reactive scaling</td>
 </tr>
@@ -398,32 +677,32 @@
 <p><strong>Instance store</strong> is host-local ephemeral storage suitable for rebuildable caches and scratch work. It is lost on events such as stop/start or host loss. <strong>EBS</strong> persists independently of a running guest, but termination behavior depends on <code>DeleteOnTermination</code>. Stopped instances can still incur EBS and other resource charges. <a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-lifecycle.html">EC2 lifecycle</a></p>
 <p>Separate <strong>system status checks</strong> for underlying infrastructure, <strong>instance status checks</strong> for guest reachability, and <strong>attached EBS status checks</strong> where supported. Eligible automatic recovery addresses infrastructure failures and is not application failover. Capture console output, guest logs, disk fullness, memory pressure, and recent changes before repeatedly rebooting. <a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-recover.html">Automatic recovery</a></p>
 <p><strong>Systems Manager Session Manager</strong> provides controlled administration without opening inbound SSH; <strong>Run Command</strong> executes managed commands; <strong>Patch Manager</strong> coordinates patch baselines and maintenance. They need a working agent, permissions, and service connectivity. Record administrative activity using supported logging; encrypted SSH/port-forwarding sessions do not expose their payloads to Session Manager session logging. <a href="https://docs.aws.amazon.com/systems-manager/latest/userguide/what-is-systems-manager.html">Systems Manager</a></p>
-</section><section class="chapter" aria-labelledby="6-containers--ecs-eks--fargate"><h2 id="6-containers--ecs-eks--fargate">6. Containers — ECS, EKS &amp; Fargate</h2><h3 id="separate-orchestration-from-compute">Separate orchestration from compute</h3>
+</section><section aria-labelledby="6-containers--ecs-eks--fargate" class="chapter"><h2 id="6-containers--ecs-eks--fargate">Containers — ECS, EKS &amp; Fargate</h2><h3 id="separate-orchestration-from-compute">Separate orchestration from compute</h3>
 <p><strong>ECS</strong> supplies AWS-native container orchestration. <strong>EKS</strong> supplies a managed Kubernetes control plane and the Kubernetes ecosystem. <strong>Fargate</strong> is a managed compute option for supported ECS tasks and EKS Pods, rather than a competing orchestrator. Choose by required platform behavior, operational skills, isolation, scheduling controls, and total cost.</p>
 <p>In ECS, a <strong>cluster</strong> groups resources, a <strong>task definition</strong> versions container configuration, a <strong>task</strong> is a running instance of that definition, and a <strong>service</strong> maintains tasks and deploys revisions. <strong>Capacity providers</strong> connect scheduling with capacity strategies, such as an ASG or Fargate/Fargate Spot. <code>awsvpc</code> networking gives tasks ENIs and security groups; service discovery can publish destinations through Cloud Map. Keep application task permissions separate from execution permissions. <a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/Welcome.html">ECS architecture</a></p>
 <p>EKS manages control plane availability, but application reliability depends on worker placement, scheduling, DNS, networking, storage, and correct workload configuration. <strong>Managed node groups</strong> automate parts of EC2 node lifecycle; self-managed nodes give more control and maintenance responsibility. Neither removes the need to plan disruptive upgrades.</p>
 <h3 id="node-provisioning-and-pod-networking">Node provisioning and Pod networking</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Node provisioning and Pod networking — Mechanism / Capacity decision / Operational boundary" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-11" role="region" tabindex="0"><table><caption>Node provisioning and Pod networking — Mechanism / Capacity decision / Operational boundary</caption>
 <thead>
 <tr>
-<th>Mechanism</th>
-<th>Capacity decision</th>
-<th>Operational boundary</th>
+<th scope="col">Mechanism</th>
+<th scope="col">Capacity decision</th>
+<th scope="col">Operational boundary</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Cluster Autoscaler</td>
+<th scope="row">Cluster Autoscaler</th>
 <td>Adjusts existing node groups for unschedulable Pods</td>
 <td>Requires groups whose templates match workload constraints</td>
 </tr>
 <tr>
-<td>Karpenter</td>
+<th scope="row">Karpenter</th>
 <td>Provisions suitable nodes from workload and NodePool constraints</td>
 <td>Customer operates its installation/configuration in a conventional EKS setup</td>
 </tr>
 <tr>
-<td>EKS Auto Mode</td>
+<th scope="row">EKS Auto Mode</th>
 <td>AWS operates integrated node provisioning and supported infrastructure capabilities</td>
 <td>Managed components, immutable nodes, compatibility constraints, and additional charges</td>
 </tr>
@@ -441,28 +720,28 @@
 <p>For upgrades, check deprecated APIs, admission webhooks, controllers, CSI/CNI compatibility, and version skew. Upgrade a nonproduction environment, then roll nodes with spare capacity. Draining respects supported eviction behavior and disruption budgets, but a PDB cannot prevent involuntary node failure. Stateful workloads need recovery-aware shutdown and placement, not just a larger PDB.</p>
 <p><strong>ECR</strong> stores images and provides temporary authentication, repository policies, replication, and scanning options. Pin production deployments to digests, check replication completion before failover, and distinguish vulnerability scanning from image signature verification. Pull failures may be caused by missing S3/ECR endpoints, expired credentials, repository policy, or architecture mismatch.</p>
 <p>Compare Fargate's resource combinations, storage, networking, privileged/host-access restrictions, and platform-specific features with EC2 flexibility. EKS Fargate has specific restrictions on DaemonSets, storage, and workload identities. <a href="https://docs.aws.amazon.com/eks/latest/userguide/fargate.html">EKS Fargate constraints</a> Include node idle capacity, control plane fees, managed features, NAT, IP addresses, load balancers, logs, and persistent storage in a cost comparison.</p>
-</section><section class="chapter" aria-labelledby="7-storage--s3-ebs-efs--fsx"><h2 id="7-storage--s3-ebs-efs--fsx">7. Storage — S3, EBS, EFS &amp; FSx</h2><h3 id="choose-the-access-model-first">Choose the access model first</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="7-storage--s3-ebs-efs--fsx" class="chapter"><h2 id="7-storage--s3-ebs-efs--fsx">Storage — S3, EBS, EFS &amp; FSx</h2><h3 id="choose-the-access-model-first">Choose the access model first</h3>
+<div aria-label="Choose the access model first — Model / AWS examples / Application contract" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-12" role="region" tabindex="0"><table><caption>Choose the access model first — Model / AWS examples / Application contract</caption>
 <thead>
 <tr>
-<th>Model</th>
-<th>AWS examples</th>
-<th>Application contract</th>
+<th scope="col">Model</th>
+<th scope="col">AWS examples</th>
+<th scope="col">Application contract</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Object</td>
+<th scope="row">Object</th>
 <td>S3</td>
 <td>API operations on objects; no general POSIX filesystem semantics</td>
 </tr>
 <tr>
-<td>Block</td>
+<th scope="row">Block</th>
 <td>EBS</td>
 <td>Raw block device; filesystem and database consistency belong above it</td>
 </tr>
 <tr>
-<td>File</td>
+<th scope="row">File</th>
 <td>EFS, FSx</td>
 <td>Shared file protocols and filesystem semantics, varying by service</td>
 </tr>
@@ -483,57 +762,57 @@
 <h3 id="efs-and-fsx">EFS and FSx</h3>
 <p><strong>EFS Regional</strong> stores data across AZs; <strong>EFS One Zone</strong> has a single-AZ failure boundary. Clients use NFS and mount targets, normally placed for AZ-local access. <strong>Access points</strong> define an application entry directory and POSIX identity constraints; IAM authorization, network security, and filesystem permissions still matter. <a href="https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html">EFS architecture</a></p>
 <p>General Purpose and Max I/O are performance modes, with compatibility differences; General Purpose offers lower per-operation latency. Elastic, Provisioned, and Bursting are throughput modes. Metadata-heavy small-file work can behave very differently from large sequential transfers. Compare permitted throughput, client behavior, mount options, and storage class latency before assuming file count or total capacity predicts performance. <a href="https://docs.aws.amazon.com/efs/latest/ug/performance.html">EFS performance</a></p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="EFS and FSx — FSx variant / Typical workload" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-13" role="region" tabindex="0"><table><caption>EFS and FSx — FSx variant / Typical workload</caption>
 <thead>
 <tr>
-<th>FSx variant</th>
-<th>Typical workload</th>
+<th scope="col">FSx variant</th>
+<th scope="col">Typical workload</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Windows File Server</td>
+<th scope="row">Windows File Server</th>
 <td>Windows SMB shares and Active Directory integration</td>
 </tr>
 <tr>
-<td>Lustre</td>
+<th scope="row">Lustre</th>
 <td>Parallel HPC/analytics filesystems, often connected to S3 datasets</td>
 </tr>
 <tr>
-<td>NetApp ONTAP</td>
+<th scope="row">NetApp ONTAP</th>
 <td>ONTAP features, multiprotocol storage, enterprise migration</td>
 </tr>
 <tr>
-<td>OpenZFS</td>
+<th scope="row">OpenZFS</th>
 <td>NFS workloads benefiting from ZFS capabilities</td>
 </tr>
 </tbody>
 </table></div>
 <p>Each FSx variant has its own deployment, backup, throughput, and failover options; do not apply one variant's Multi-AZ behavior to all of them. <a href="https://aws.amazon.com/fsx/">FSx family</a></p>
 <p>Persistence, availability, and backup answer different questions. A persistent volume can remain intact while its AZ is unreachable; replication can copy an accidental deletion; a backup can exist but be unusable because the recovery account lacks its key. Test the complete restore path and its elapsed time.</p>
-</section><section class="chapter" aria-labelledby="8-databases--caching"><h2 id="8-databases--caching">8. Databases &amp; Caching</h2><h3 id="rds-availability-and-read-scaling">RDS availability and read scaling</h3>
+</section><section aria-labelledby="8-databases--caching" class="chapter"><h2 id="8-databases--caching">Databases &amp; Caching</h2><h3 id="rds-availability-and-read-scaling">RDS availability and read scaling</h3>
 <p>RDS manages infrastructure operations such as backups and maintenance, while the team owns workload behavior, parameter choices, connection management, and recovery validation. Automated backups support point-in-time recovery within configured retention; manual snapshots follow a separate lifecycle. Restores generally produce a new database endpoint, requiring a controlled application cutover.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="RDS availability and read scaling — Deployment / Replication and serving behavior / Primary purpose" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-14" role="region" tabindex="0"><table><caption>RDS availability and read scaling — Deployment / Replication and serving behavior / Primary purpose</caption>
 <thead>
 <tr>
-<th>Deployment</th>
-<th>Replication and serving behavior</th>
-<th>Primary purpose</th>
+<th scope="col">Deployment</th>
+<th scope="col">Replication and serving behavior</th>
+<th scope="col">Primary purpose</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>RDS Multi-AZ DB instance</td>
+<th scope="row">RDS Multi-AZ DB instance</th>
 <td>Synchronous standby in another AZ; standby does not serve reads</td>
 <td>Failover availability</td>
 </tr>
 <tr>
-<td>RDS Multi-AZ DB cluster</td>
+<th scope="row">RDS Multi-AZ DB cluster</th>
 <td>Writer plus two readable instances in three AZs; semisynchronous behavior for supported engines</td>
 <td>Availability with read capacity</td>
 </tr>
 <tr>
-<td>RDS read replica</td>
+<th scope="row">RDS read replica</th>
 <td>Usually asynchronous, engine-dependent replication; may be promoted</td>
 <td>Read scaling or a recovery option with possible lag</td>
 </tr>
@@ -552,7 +831,7 @@
 <p>ElastiCache supports engines including Redis OSS and Valkey, with node-based and serverless options. In node-based replication groups, replicas and automatic failover can improve availability; cluster mode distributes hash slots across shards and requires a compatible client. Replica reads may be stale, hot keys remain possible, and asynchronous replication can lose recent cache writes on failover. <a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html">ElastiCache</a></p>
 <p><strong>MemoryDB</strong> combines in-memory access with a durable Multi-AZ transactional log for database use cases. Choose it when the in-memory store must be a durable system of record, rather than assuming cache replication has the same contract. Backups, client compatibility, recovery, and cost still require evaluation. <a href="https://docs.aws.amazon.com/memorydb/latest/devguide/what-is-memorydb.html">MemoryDB</a></p>
 <p>Monitor database load and wait events alongside CPU, I/O latency, locks, connections, cache hit rate, eviction, replication lag, and query plans. Validate backups by restoring and checking application-level invariants. For cache failures, use bounded fallbacks, jittered TTLs, and request coalescing to avoid sending a stampede to the database.</p>
-</section><section class="chapter" aria-labelledby="9-messaging--event-driven-services"><h2 id="9-messaging--event-driven-services">9. Messaging &amp; Event-Driven Services</h2><h3 id="queues-and-fan-out">Queues and fan-out</h3>
+</section><section aria-labelledby="9-messaging--event-driven-services" class="chapter"><h2 id="9-messaging--event-driven-services">Messaging &amp; Event-Driven Services</h2><h3 id="queues-and-fan-out">Queues and fan-out</h3>
 <p><strong>SQS Standard</strong> offers at-least-once delivery and best-effort ordering. <strong>SQS FIFO</strong> preserves ordering within a message group and suppresses duplicate sends within its deduplication contract. FIFO does not make a consumer's external side effects exactly once: a worker can commit a database write and crash before deleting the message. Build idempotency around a durable business operation identifier. <a href="https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html">SQS</a></p>
 <p>The <strong>visibility timeout</strong> hides a received message while a consumer works; it is not a transaction lock. Set it to cover processing and deletion, extend it for supported long-running work, and expect redelivery after failure. Excessively short visibility causes concurrent duplicates; excessive visibility delays recovery. <strong>Long polling</strong> reduces empty receives. A <strong>dead-letter queue (DLQ)</strong> isolates repeatedly failing messages after the configured receive count; alert on arrivals, diagnose the cause, and redrive at a safe rate after repair. Moving a FIFO message to a DLQ can affect business ordering.</p>
 <p><strong>SNS</strong> publishes to subscribers and supports fan-out and subscription filtering. An SNS-to-SQS design gives each consumer its own durable queue, scaling, retention, and failure handling. Check both topic/queue policies and KMS permissions, and distinguish failure to deliver a notification from failure to process it after queue delivery.</p>
@@ -565,7 +844,7 @@
 <p>For stream sources, a poison record can block progress in its shard. Use supported retry limits, maximum record age, batch splitting, and failure destinations intentionally. Queue DLQs, event source mapping failure handling, and Lambda asynchronous invocation destinations are different mechanisms.</p>
 <p><strong>Step Functions</strong> makes orchestration state, retries, timeouts, and error transitions explicit. A compensating action reverses a business effect where possible, such as releasing reserved inventory; it is not a distributed database rollback. Compensations must also tolerate retries and partial failure.</p>
 <p>A reliable asynchronous design follows a measurable contract:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-25">
 <li>Accept work only after durable persistence; use an outbox or equivalent pattern when a database update and event publication must stay consistent.</li>
 <li>Validate schema and operation identity before expensive processing.</li>
 <li>Apply idempotency at the side-effect boundary, ideally atomically with the side effect.</li>
@@ -574,26 +853,26 @@
 <li>Alert on oldest message age and completion rate, not queue depth alone.</li>
 </ol>
 <p>If arrivals exceed completed useful work, the backlog grows. Increasing consumers helps only until the next bottleneck; after that it can amplify errors, retries, and cost.</p>
-</section><section class="chapter" aria-labelledby="10-serverless--application-services"><h2 id="10-serverless--application-services">10. Serverless &amp; Application Services</h2><h3 id="lambda-execution-and-concurrency">Lambda execution and concurrency</h3>
+</section><section aria-labelledby="10-serverless--application-services" class="chapter"><h2 id="10-serverless--application-services">Serverless &amp; Application Services</h2><h3 id="lambda-execution-and-concurrency">Lambda execution and concurrency</h3>
 <p>Lambda initializes an execution environment, runs the handler, and may reuse the environment. <strong>Cold starts</strong> include runtime and application initialization. Reuse SDK clients and connections where safe, but do not depend on process reuse or local temporary files for durable state. Memory selection also affects available compute and cost per execution.</p>
 <p>Approximate concurrency as <code>arrival rate × average duration</code>. For a hypothetical 400 requests/s lasting 0.25 seconds, steady concurrency is about 100 before accounting for variability and headroom. <strong>Reserved concurrency</strong> reserves part of the regional pool for a function and caps its concurrency; it does not preinitialize environments. <strong>Provisioned concurrency</strong> prepares environments for a configured version/alias and incurs additional cost; requests beyond it can still cold-start or throttle depending on limits. <a href="https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html">Lambda concurrency</a></p>
 <p>VPC-enabled functions use managed networking to access VPC resources. Placement in a public subnet does not give the function a public IP or internet path; use the appropriate NAT or endpoints. The execution role controls AWS access, while security groups and routes control networking. The standard function timeout limit is 15 minutes; supported asynchronous/event-source invocations on Lambda Managed Instances can allow up to 90 minutes. Check the compute and invocation model, and budget against upstream gateway/client deadlines too. <a href="https://docs.aws.amazon.com/lambda/latest/dg/configuration-timeout.html">Lambda timeout</a></p>
 <h3 id="invocation-and-api-contracts">Invocation and API contracts</h3>
 <p>With a <strong>synchronous invocation</strong>, the caller receives the result and owns application-level retry decisions; a client or intermediary may retry. With <strong>asynchronous invocation</strong>, Lambda accepts the event into an internal queue and applies its configured retry/age behavior, with supported destinations for outcomes. <strong>Poll-based event source mappings</strong> have source-specific semantics. State who owns retries at every hop so multiple layers do not multiply load.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Invocation and API contracts — API Gateway choice / Useful distinction" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-15" role="region" tabindex="0"><table><caption>Invocation and API contracts — API Gateway choice / Useful distinction</caption>
 <thead>
 <tr>
-<th>API Gateway choice</th>
-<th>Useful distinction</th>
+<th scope="col">API Gateway choice</th>
+<th scope="col">Useful distinction</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>REST API</td>
+<th scope="row">REST API</th>
 <td>Richer API management, including usage plans/API keys, request validation, caching, and supported private API/WAF features</td>
 </tr>
 <tr>
-<td>HTTP API</td>
+<th scope="row">HTTP API</th>
 <td>Lower-overhead HTTP API product with features such as JWT authorizers and selected integrations</td>
 </tr>
 </tbody>
@@ -604,15 +883,15 @@
 <p><strong>Secrets Manager</strong> emphasizes secret lifecycle, retrieval, and rotation. <strong>SSM Parameter Store</strong> provides hierarchical configuration and SecureString values, with tier-specific limits and features. Choose based on rotation needs, integrations, access patterns, throughput, and cost. Cache secret retrieval within bounded freshness, and test how clients reconnect after rotation; replacing a stored password is only one step of credential rotation. <a href="https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html">Secrets Manager</a></p>
 <p><strong>Cloud Map</strong> registers service instances for supported DNS/API discovery. <strong>AppConfig</strong> distributes validated application configuration and feature flags with controlled rollout and monitoring. Configuration can trigger an outage as easily as a binary release; validate it, roll it out gradually, and define fallback behavior when retrieval fails.</p>
 <p>Event-driven serverless applications fit bounded units of work and variable traffic. Containers suit workloads needing long-running processes, specialized runtime control, or predictable sustained utilization. Compare latency, concurrency, retries, state, connection behavior, deployment complexity, and cost per completed operation. A useful hybrid keeps durable events between independently scalable compute components.</p>
-</section><section class="chapter" aria-labelledby="11-monitoring--observability"><h2 id="11-monitoring--observability">11. Monitoring &amp; Observability</h2><h3 id="metrics-logs-alarms-and-collection">Metrics, logs, alarms, and collection</h3>
+</section><section aria-labelledby="11-monitoring--observability" class="chapter"><h2 id="11-monitoring--observability">Monitoring &amp; Observability</h2><h3 id="metrics-logs-alarms-and-collection">Metrics, logs, alarms, and collection</h3>
 <p><strong>CloudWatch Metrics</strong> stores numerical time series identified by namespace, name, and dimensions. <strong>Logs</strong> stores event records; <strong>Alarms</strong> evaluate conditions and trigger supported actions; <strong>Dashboards</strong> present shared views. Start with user-visible availability, latency, and correctness, then add saturation and dependency signals that explain them. <a href="https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html">CloudWatch</a></p>
 <p>Standard-resolution custom metrics have one-minute resolution; high-resolution custom metrics support one-second resolution, with supported alarm periods and additional cost considerations. Resolution is distinct from publication frequency and aggregation period. Average latency hides tails; a count or rate interpreted with the wrong statistic can mislead. Dimensions create separate time series, so request IDs and unbounded user IDs can produce costly cardinality. <a href="https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/publishingMetrics.html">Custom metrics</a></p>
 <p><strong>Logs Insights</strong> queries records within selected groups and time windows. Subscription filters stream supported logs to destinations for central processing; delivery, destination permissions, retry behavior, and downstream backpressure require monitoring. Set retention deliberately, redact sensitive values before ingestion, and avoid scanning months of logs for a five-minute incident. <a href="https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/AnalyzingLogData.html">Logs Insights</a></p>
 <p>Example Logs Insights QL for application logs that provide these fields:</p>
-<pre><code class="language-text">fields @timestamp, service, status, duration_ms
-| filter service = &quot;checkout&quot; and status &gt;= 500
+<div class="obj-code" data-object="code" data-source="code-migration-21"><p class="obj-label">Example · Metrics, logs, alarms, and collection</p><pre aria-label="Example · Metrics, logs, alarms, and collection" tabindex="0"><code class="language-text">fields @timestamp, service, status, duration_ms
+| filter service = "checkout" and status &gt;= 500
 | stats count(*) as failures, pct(duration_ms, 95) as p95_ms by bin(5m)
-</code></pre>
+</code></pre></div>
 <p>The <strong>CloudWatch Agent</strong> collects configured host logs and additional system metrics, including memory and disk signals absent from basic EC2 monitoring. <strong>Container Insights</strong> adds container/platform telemetry. <strong>Application Signals</strong> supplies supported application performance and service-level views. Instrumentation still needs permissions, connectivity, cardinality limits, and a check that exported telemetry actually arrives.</p>
 <h3 id="audit-configuration-and-tracing">Audit, configuration, and tracing</h3>
 <p><strong>CloudTrail management events</strong> record control-plane actions such as modifying a policy. <strong>Data events</strong> record supported resource operations such as S3 object access and require explicit configuration for coverage. Event history is not a complete permanent account audit archive. Organization trails centralize covered activity across accounts; protect destination policies, retention, and KMS access. <a href="https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-management-events-with-cloudtrail.html">CloudTrail event categories</a></p>
@@ -623,42 +902,42 @@
 <p>VPC Flow Logs help inspect network metadata. ELB access logs show supported traffic and timing details. S3 access logs offer additional request evidence with delivery limitations; select CloudTrail data events where the audit requirement needs that mechanism. Confirm that the requested record type was enabled before interpreting missing logs.</p>
 <p>Use EventBridge operational events to trigger alerts or bounded automation, such as collecting diagnostics after a failure. Automations need idempotency, restricted roles, stop conditions, and observable outcomes. Centralize logs in a protected account and use supported cross-account observability links for metrics/logs/traces; cross-account viewing and copying data are distinct designs.</p>
 <p>Page on actionable SLO threats, using multiwindow burn-rate alerts where appropriate. Route capacity forecasts and low-urgency hygiene issues to nonpaging channels. Track alert usefulness, missing-data behavior, and telemetry pipeline health. Control cost with retention, sampling, bounded dimensions, appropriate metric resolution, and scoped queries, while preserving incident and audit requirements.</p>
-</section><section class="chapter" aria-labelledby="12-security--governance"><h2 id="12-security--governance">12. Security &amp; Governance</h2><h3 id="encryption-and-credential-lifecycle">Encryption and credential lifecycle</h3>
+</section><section aria-labelledby="12-security--governance" class="chapter"><h2 id="12-security--governance">Security &amp; Governance</h2><h3 id="encryption-and-credential-lifecycle">Encryption and credential lifecycle</h3>
 <p><strong>KMS key policies</strong> establish authorization for a key; IAM permissions work through the key's policy/delegation model. <strong>Grants</strong> provide scoped delegated use, often for AWS service integrations. Cross-account use generally requires both key-side and caller-side permission. A disabled key, restrictive policy, or scheduled deletion can make otherwise healthy storage inaccessible.</p>
 <p>With <strong>envelope encryption</strong>, a data key encrypts the payload and a KMS key protects the data key. Store the encrypted data key with the ciphertext; protect plaintext data keys in memory and use supported encryption context constraints where appropriate. Automatic key rotation does not mean rewriting every old object or rotating an application password. <a href="https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html">KMS concepts</a></p>
 <p>Use Secrets Manager for managed secret lifecycle where appropriate, prefer temporary role credentials for AWS APIs, and rotate/revoke remaining long-lived credentials through a tested workflow. Encrypt data at rest and use TLS in transit; one does not replace the other. Manage certificate issuance, renewal, trust stores, expiry alerts, and deployment across every termination point.</p>
 <h3 id="detection-and-governance-services">Detection and governance services</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Detection and governance services — Service/control / Main role / Follow-up responsibility" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-16" role="region" tabindex="0"><table><caption>Detection and governance services — Service/control / Main role / Follow-up responsibility</caption>
 <thead>
 <tr>
-<th>Service/control</th>
-<th>Main role</th>
-<th>Follow-up responsibility</th>
+<th scope="col">Service/control</th>
+<th scope="col">Main role</th>
+<th scope="col">Follow-up responsibility</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>GuardDuty</td>
+<th scope="row">GuardDuty</th>
 <td>Detects suspicious activity from supported telemetry and protection plans</td>
 <td>Triage findings and contain compromised resources</td>
 </tr>
 <tr>
-<td>Security Hub</td>
+<th scope="row">Security Hub</th>
 <td>Centralizes supported security posture/findings workflows</td>
 <td>Assign owners, prioritize, and verify remediation</td>
 </tr>
 <tr>
-<td>Inspector</td>
+<th scope="row">Inspector</th>
 <td>Finds supported workload vulnerabilities and exposure</td>
 <td>Patch/rebuild and verify deployment of repaired artifacts</td>
 </tr>
 <tr>
-<td>Detective</td>
+<th scope="row">Detective</th>
 <td>Supports investigation of related security activity</td>
 <td>Build and test an incident hypothesis</td>
 </tr>
 <tr>
-<td>Access Analyzer</td>
+<th scope="row">Access Analyzer</th>
 <td>Identifies supported unintended access and policy issues</td>
 <td>Reduce permissions without breaking required integrations</td>
 </tr>
@@ -671,29 +950,29 @@
 <p>WAF protects supported application entry points, Shield mitigates DDoS threats, and Network Firewall inspects steered network traffic. Their scope differs; none makes application authorization optional. Maintain root account security with strong MFA, protected recovery channels, no unnecessary root access keys, and the supported centralized root management model where adopted. Emergency access should be restricted, monitored, tested, and usable when the primary IdP fails.</p>
 <p>For a compromised credential, record the identity and scope, contain access, revoke or expire relevant sessions using supported mechanisms, rotate remaining secrets, and preserve evidence. Disabling one access key does not invalidate every already-issued STS session. <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_control-access_disable-perms.html">Restricting existing temporary credentials</a> Quarantine hosts with a reviewed access path, capture relevant volatile/disk evidence as appropriate, and avoid destroying the only forensic copy during cleanup.</p>
 <p>Supply-chain security includes trusted build inputs, dependency control, ECR scanning, image digest pinning, signing, and admission/deployment verification. A signature establishes provenance under a trust policy; a vulnerability scan reports known findings. Neither proves the code is harmless. Keep build and deployment roles separate and prevent an untrusted CI change from obtaining a production signing/deployment identity.</p>
-</section><section class="chapter" aria-labelledby="13-infrastructure-as-code--automation"><h2 id="13-infrastructure-as-code--automation">13. Infrastructure as Code &amp; Automation</h2><h3 id="ownership-state-and-tool-selection">Ownership, state, and tool selection</h3>
+</section><section aria-labelledby="13-infrastructure-as-code--automation" class="chapter"><h2 id="13-infrastructure-as-code--automation">Infrastructure as Code &amp; Automation</h2><h3 id="ownership-state-and-tool-selection">Ownership, state, and tool selection</h3>
 <p>Infrastructure as code (IaC) makes desired configuration reviewable and repeatable. It does not establish that a deployment is safe: a valid plan can replace a database, remove connectivity, or grant excessive permissions. Trace resource ownership and state before applying changes.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Ownership, state, and tool selection — Tool / Operating model / Trade-off" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-17" role="region" tabindex="0"><table><caption>Ownership, state, and tool selection — Tool / Operating model / Trade-off</caption>
 <thead>
 <tr>
-<th>Tool</th>
-<th>Operating model</th>
-<th>Trade-off</th>
+<th scope="col">Tool</th>
+<th scope="col">Operating model</th>
+<th scope="col">Trade-off</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Terraform AWS provider</td>
+<th scope="row">Terraform AWS provider</th>
 <td>Terraform computes changes using configuration, provider APIs, and state</td>
 <td>Broad ecosystem and explicit plans; team protects state and manages provider/version behavior</td>
 </tr>
 <tr>
-<td>CloudFormation</td>
+<th scope="row">CloudFormation</th>
 <td>AWS manages stack state and resource operations</td>
 <td>Native integration and stack lifecycle; updates can enter failed/rollback states</td>
 </tr>
 <tr>
-<td>CDK</td>
+<th scope="row">CDK</th>
 <td>Constructs in programming languages synthesize infrastructure templates</td>
 <td>Reuse and abstractions; generated CloudFormation must still be understood</td>
 </tr>
@@ -711,40 +990,40 @@
 <p>With <strong>GitOps</strong>, Argo CD reconciles Kubernetes resources from declared sources; Helm packages parameterized manifests. Protect repository access and controller permissions, test chart upgrades, and define how emergency changes are reconciled afterward. AWS infrastructure provisioning and Kubernetes application reconciliation have different state and failure boundaries.</p>
 <p>GitHub Actions, GitLab CI, or CodePipeline should build immutable artifacts, validate infrastructure/application changes, deploy progressively, and report health. Use <strong>OIDC-based CI authentication</strong> where supported, binding role trust to exact project/repository and approved branch/environment claims. A cross-account deployment role limits target permissions and keeps temporary credentials separate from build identities. <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_oidc.html">OIDC workloads</a></p>
 <p>Golden AMIs and immutable node replacement improve repeatability. Automate image builds, patch validation, rollout, and retirement of vulnerable images. After a failed deployment, establish actual resource state, protect data, restore service with a known artifact where safe, then reconcile IaC. Repeated blind applies or manual state edits can deepen the failure.</p>
-</section><section class="chapter" aria-labelledby="14-reliability--disaster-recovery"><h2 id="14-reliability--disaster-recovery">14. Reliability &amp; Disaster Recovery</h2><h3 id="define-the-recovery-contract">Define the recovery contract</h3>
+</section><section aria-labelledby="14-reliability--disaster-recovery" class="chapter"><h2 id="14-reliability--disaster-recovery">Reliability &amp; Disaster Recovery</h2><h3 id="define-the-recovery-contract">Define the recovery contract</h3>
 <p>The Well-Architected Reliability Pillar emphasizes sound foundations, controlled change, and recovery from failures. Begin with a user-facing SLO and named failure scenarios. <strong>Multi-AZ</strong> addresses zonal failures; <strong>multi-Region</strong> addresses a broader geographic and service boundary while adding replication, routing, and operational complexity.</p>
 <p><strong>RTO</strong> is the target maximum recovery time; <strong>RPO</strong> is the target maximum tolerable data loss expressed in time. In a hypothetical system with RTO 30 minutes and RPO 5 minutes, demonstrate that detection, decision, promotion/restore, capacity readiness, routing, and validation fit within 30 minutes, and that recoverable data is never more than 5 minutes behind. Observed replication lag is evidence, not an unconditional promise.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Define the recovery contract — Strategy / Recovery environment / Main compromise" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-18" role="region" tabindex="0"><table><caption>Define the recovery contract — Strategy / Recovery environment / Main compromise</caption>
 <thead>
 <tr>
-<th>Strategy</th>
-<th>Recovery environment</th>
-<th>Main compromise</th>
+<th scope="col">Strategy</th>
+<th scope="col">Recovery environment</th>
+<th scope="col">Main compromise</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Backup and restore</td>
+<th scope="row">Backup and restore</th>
 <td>Restore data and build required infrastructure</td>
 <td>Low steady cost, more recovery work</td>
 </tr>
 <tr>
-<td>Pilot light</td>
+<th scope="row">Pilot light</th>
 <td>Essential state/services maintained; additional capacity started during recovery</td>
 <td>More readiness work than warm standby</td>
 </tr>
 <tr>
-<td>Warm standby</td>
+<th scope="row">Warm standby</th>
 <td>Functional reduced-capacity environment</td>
 <td>Must scale and validate under recovery demand</td>
 </tr>
 <tr>
-<td>Active-passive</td>
+<th scope="row">Active-passive</th>
 <td>One serving environment, another prepared for takeover</td>
 <td>Readiness varies from pilot light to full capacity</td>
 </tr>
 <tr>
-<td>Active-active</td>
+<th scope="row">Active-active</th>
 <td>Multiple environments serve traffic</td>
 <td>Conflict handling, consistency, and failover capacity remain difficult</td>
 </tr>
@@ -762,7 +1041,7 @@
 <h3 id="prove-recovery">Prove recovery</h3>
 <p>Use <strong>Fault Injection Service</strong> and controlled game days to test explicit hypotheses, such as whether losing a node causes less than a chosen error-budget impact. Define steady-state measurements, a bounded blast radius, stop conditions, ownership, and rollback before injection. A successful node-kill experiment is not proof of regional disaster recovery.</p>
 <p>A runbook must identify decision authority, prerequisites, fencing of old writers, data recovery/promotion, capacity activation, traffic changes, validation, and failback. Test it with application integrity checks and realistic traffic. Record actual RTO/RPO, unexpected dependencies, and corrective actions; repeat after meaningful architectural changes.</p>
-</section><section class="chapter" aria-labelledby="15-cost-optimization--capacity-planning"><h2 id="15-cost-optimization--capacity-planning">15. Cost Optimization &amp; Capacity Planning</h2><h3 id="understand-the-bill-and-useful-output">Understand the bill and useful output</h3>
+</section><section aria-labelledby="15-cost-optimization--capacity-planning" class="chapter"><h2 id="15-cost-optimization--capacity-planning">Cost Optimization &amp; Capacity Planning</h2><h3 id="understand-the-bill-and-useful-output">Understand the bill and useful output</h3>
 <p>AWS costs combine resource duration, allocated capacity, requests, storage, provisioned performance, and data transfer, with service/Region-specific rules. Track cost per successful request, tenant, job, or stored useful TB alongside reliability. Lower spend caused by failed work is not an efficiency improvement.</p>
 <p><strong>Cost Explorer</strong> analyzes spend and usage. <strong>Budgets</strong> monitors configured thresholds and can trigger supported actions; ordinary budget alerts do not create an immediate hard spending cap. <strong>Cost Anomaly Detection</strong> identifies unusual spend patterns but has detection/data latency. Use allocation tags and cost categories for ownership, then <strong>showback</strong> to report consumption or <strong>chargeback</strong> to allocate actual costs. Account for shared platform costs. <a href="https://docs.aws.amazon.com/cost-management/latest/userguide/what-is-costmanagement.html">AWS Cost Management</a></p>
 <h3 id="optimize-resources-before-commitments">Optimize resources before commitments</h3>
@@ -777,11 +1056,11 @@
 <h3 id="capacity-is-an-operational-dependency">Capacity is an operational dependency</h3>
 <p>Track Service Quotas, subnet addresses, ENIs, database connections, broker capacity, load balancer scale, and available instance types. Quotas authorize resource quantity; Capacity Reservations address matching EC2 capacity. Neither solves application bottlenecks. Forecast expected demand and the extra demand after failover, and request increases before the incident.</p>
 <p>For a cost-reduction target, propose measured changes in waves, verify each against latency/error SLOs, and retain a rollback path. Separate one-time cleanup savings from recurring savings, and normalize against traffic so a quiet month does not look like a successful optimization.</p>
-</section><section class="chapter" aria-labelledby="16-troubleshooting--production-operations"><h2 id="16-troubleshooting--production-operations">16. Troubleshooting &amp; Production Operations</h2><h3 id="a-repeatable-investigation-sequence">A repeatable investigation sequence</h3>
+</section><section aria-labelledby="16-troubleshooting--production-operations" class="chapter"><h2 id="16-troubleshooting--production-operations">Troubleshooting &amp; Production Operations</h2><h3 id="a-repeatable-investigation-sequence">A repeatable investigation sequence</h3>
 <p>Establish affected users, start time, failing operations, accounts/Regions/AZs, recent changes, and the current SLO impact. Stabilize the system with a bounded mitigation, then follow evidence from the client through dependencies. Preserve timestamps and request IDs so application, network, and AWS records can be correlated.</p>
 <p>The CLI can prove identity, query configuration, and inspect health. Specify a profile and Region where relevant. <code>--debug</code> reveals request construction, retries, and API responses, but can expose sensitive headers or payloads; redact before sharing. Classify API errors into authentication/authorization, validation, throttling, capacity, and service failure instead of retrying every error.</p>
 <p>Read-only examples with illustrative identifiers:</p>
-<pre><code class="language-bash">aws sts get-caller-identity --profile sre
+<div class="obj-code" data-object="code" data-source="code-migration-22"><p class="obj-label">Shell · A repeatable investigation sequence</p><pre aria-label="Shell · A repeatable investigation sequence" tabindex="0"><code class="language-bash">aws sts get-caller-identity --profile sre
 aws ec2 describe-instance-status --include-all-instances --region us-east-1 --profile sre
 aws ec2 describe-subnets --region us-east-1 --profile sre \
   --query 'Subnets[].{Subnet:SubnetId,AZ:AvailabilityZone,FreeIPv4:AvailableIpAddressCount}'
@@ -790,90 +1069,90 @@ aws elbv2 describe-target-health --region us-east-1 --profile sre \
 aws sqs get-queue-attributes --region us-east-1 --profile sre \
   --queue-url https://sqs.us-east-1.amazonaws.com/123456789012/example \
   --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible ApproximateNumberOfMessagesDelayed
-</code></pre>
+</code></pre></div>
 <p>Keep pagination enabled for inventory unless deliberately testing a page. A <code>--query</code> expression filters returned data; it does not necessarily reduce the server-side scan or API calls. Do not perform destructive cleanup from an unverified partial response.</p>
 <h3 id="symptom--evidence--next-hypothesis">Symptom → evidence → next hypothesis</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Symptom → evidence → next hypothesis — Symptom / Evidence to collect / What it can distinguish" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-19" role="region" tabindex="0"><table><caption>Symptom → evidence → next hypothesis — Symptom / Evidence to collect / What it can distinguish</caption>
 <thead>
 <tr>
-<th>Symptom</th>
-<th>Evidence to collect</th>
-<th>What it can distinguish</th>
+<th scope="col">Symptom</th>
+<th scope="col">Evidence to collect</th>
+<th scope="col">What it can distinguish</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>AccessDenied despite an Allow</td>
+<th scope="row">AccessDenied despite an Allow</th>
 <td>Caller ARN, exact action/resource, request context, applicable policies, CloudTrail event</td>
 <td>Wrong session, condition mismatch, explicit deny, boundary/session restriction, SCP/RCP, endpoint or KMS policy</td>
 </tr>
 <tr>
-<td>AssumeRole fails</td>
+<th scope="row">AssumeRole fails</th>
 <td>Source permissions, destination trust, external ID, MFA, OIDC audience/subject, session duration</td>
 <td>Trust failure versus permission ceiling or malformed federation context</td>
 </tr>
 <tr>
-<td>EC2 launch fails</td>
+<th scope="row">EC2 launch fails</th>
 <td>Exact API/ASG activity error, quota usage, subnet addresses, AMI/type architecture, KMS access</td>
 <td>Insufficient capacity versus quota, networking, or encrypted-volume permission failure</td>
 </tr>
 <tr>
-<td>EC2 running but unavailable</td>
+<th scope="row">EC2 running but unavailable</th>
 <td>System/instance/EBS status, serial/console output, guest logs, memory/disk, routes</td>
 <td>Host failure versus guest exhaustion or network path failure</td>
 </tr>
 <tr>
-<td>TCP connection times out</td>
+<th scope="row">TCP connection times out</th>
 <td>Source/destination, route tables, SGs, both NACL directions, flow logs, listener</td>
 <td>Missing route/filter/listener versus unresponsive application; no single timeout proves the cause</td>
 </tr>
 <tr>
-<td>DNS lookup fails</td>
+<th scope="row">DNS lookup fails</th>
 <td>Resolver used, answer/rcode, private zone associations, forwarding rules, endpoint health</td>
 <td>NXDOMAIN/shadowing versus forwarding, network, or cache problem</td>
 </tr>
 <tr>
-<td>ALB unhealthy or 502/503/504</td>
+<th scope="row">ALB unhealthy or 502/503/504</th>
 <td>Target reason codes, access/connection logs, ELB versus target status, backend latency</td>
 <td>Health matcher, reset, no target, backend TLS, connect timeout, or slow response</td>
 </tr>
 <tr>
-<td>EKS Pod Pending</td>
+<th scope="row">EKS Pod Pending</th>
 <td>Scheduler events, requests, taints, affinity, node pool limits, PVC topology</td>
 <td>No suitable compute versus policy/topology constraints</td>
 </tr>
 <tr>
-<td>EKS Pod stuck creating its sandbox</td>
+<th scope="row">EKS Pod stuck creating its sandbox</th>
 <td>CNI logs/events, ENI limits, free subnet IPs, contiguous prefixes, EC2 API errors</td>
 <td>IP exhaustion, fragmentation, CNI IAM/throttling, or node configuration</td>
 </tr>
 <tr>
-<td>EBS attach fails</td>
+<th scope="row">EBS attach fails</th>
 <td>Pod/node AZ, volume AZ, attachment state, CSI logs/role, KMS key</td>
 <td>Zonal mismatch, stale attachment, permission, or node volume limit</td>
 </tr>
 <tr>
-<td>EFS mount times out</td>
+<th scope="row">EFS mount times out</th>
 <td>DNS result, mount targets, NFS TCP 2049 path, SG/NACL, client mount logs</td>
 <td>Missing AZ target/DNS/network versus IAM/POSIX/access-point rejection</td>
 </tr>
 <tr>
-<td>S3 403/404</td>
+<th scope="row">S3 403/404</th>
 <td>Exact key/version, bucket Region, caller policies, KMS, endpoint policy, request ID</td>
 <td>Access denial versus missing object; without ListBucket permission a missing key may produce 403</td>
 </tr>
 <tr>
-<td>RDS failover or connection storm</td>
+<th scope="row">RDS failover or connection storm</th>
 <td>RDS events, writer/endpoint DNS, pool state, connections, waits, lag</td>
 <td>Promotion/reconnect issue versus slow queries, locks, saturation, or stale reads</td>
 </tr>
 <tr>
-<td>SQS backlog or DLQ growth</td>
+<th scope="row">SQS backlog or DLQ growth</th>
 <td>Oldest age, arrivals/completions, receive counts, visible/in-flight counts, consumer errors</td>
 <td>Insufficient throughput versus poison messages, visibility churn, or blocked FIFO group</td>
 </tr>
 <tr>
-<td>Missing CloudWatch metric/log</td>
+<th scope="row">Missing CloudWatch metric/log</th>
 <td>Account/Region, namespace/dimensions, timestamps, agent/exporter, IAM/network, delivery errors</td>
 <td>No publication versus wrong query identity, delivery failure, or ingestion delay</td>
 </tr>
@@ -883,7 +1162,7 @@ aws sqs get-queue-attributes --region us-east-1 --profile sre \
 <h3 id="aws-incidents-and-operational-control">AWS incidents and operational control</h3>
 <p>Consult <strong>AWS Health</strong> for account-specific events and the public service status for broader context, while comparing independent application telemetry. A green status page does not disprove a localized fault. Check quota utilization and recent control-plane errors before attributing every failure to AWS.</p>
 <p>During a service degradation, stop unnecessary changes, cap retries, shed optional traffic, protect durable work, and use tested failover criteria. Record mitigation decisions and update stakeholders through the incident process. After recovery, reconcile temporary changes, validate data integrity, and turn the timeline into concrete reliability improvements.</p>
-</section><section class="chapter" aria-labelledby="17-expert-interview-scenarios"><h2 id="17-expert-interview-scenarios">17. Expert Interview Scenarios</h2><p>These are worked design approaches, not AWS service guarantees. Begin each answer with requirements and assumptions, draw the dependency path, explain failure behavior, then name the measurements and tests that would establish success.</p>
+</section><section aria-labelledby="17-expert-interview-scenarios" class="chapter"><h2 id="17-expert-interview-scenarios">Expert Interview Scenarios</h2><p>These are worked design approaches, not AWS service guarantees. Begin each answer with requirements and assumptions, draw the dependency path, explain failure behavior, then name the measurements and tests that would establish success.</p>
 <h3 id="1-design-a-highly-available-application-across-three-azs">1. Design a highly available application across three AZs</h3>
 <p>Clarify traffic, latency SLO, state, and acceptable degradation. Put an ALB in subnets across three AZs, distribute stateless ECS tasks or EKS Pods across those AZs, and use the appropriate Multi-AZ database deployment. Keep data subnets isolated from general internet routing and application permissions scoped to workload roles.</p>
 <p>Provide local egress or required endpoints without one shared zonal dependency. Spread replicas with topology rules and ensure the remaining two AZs can sustain demand after one fails. Test AZ isolation, dependency health, reconnect behavior, rollout under reduced capacity, and user-visible error-budget impact. Three copies alone do not establish usable failover capacity.</p>
@@ -904,14 +1183,14 @@ aws sqs get-queue-attributes --region us-east-1 --profile sre \
 <p>Alternatively, use direct resource-policy access where the service supports the desired contract. Account for both sides of authorization and cross-account KMS access. Verify automatic refresh, session expiration, audit identity, and a test where an unrelated principal is denied. For CI, start with constrained OIDC federation rather than stored AWS keys.</p>
 <h3 id="7-explain-internet--alb--eks-pod--rds">7. Explain Internet → ALB → EKS Pod → RDS</h3>
 <p>Assume an internet-facing ALB with HTTPS and IP targets:</p>
-<pre><code class="language-text">Client → DNS answer → ALB public endpoint:443
+<div class="obj-code" data-object="code" data-source="code-migration-23"><p class="obj-label">Example · Explain Internet → ALB → EKS Pod → RDS</p><pre aria-label="Example · Explain Internet → ALB → EKS Pod → RDS" tabindex="0"><code class="language-text">Client → DNS answer → ALB public endpoint:443
                        │ TLS termination and listener rule
                        ↓
                  target group → Pod private IP:application-port
                                       │ database DNS + TLS
                                       ↓
                               RDS private endpoint:DB-port
-</code></pre>
+</code></pre></div>
 <p>The ALB accepts one connection and opens another to the target. Trace subnet routes, ALB egress, target ingress, health checks, NACL return ports, CNI routing, and any Pod security groups. The application resolves RDS and opens a separate connection permitted by the database security group. No NAT gateway is required for this ordinary private VPC path. In instance target mode, include NodePort and node-to-Pod forwarding. IAM permissions and database authentication remain separate from packet delivery.</p>
 <h3 id="8-diagnose-eks-startup-failures-from-vpc-ip-exhaustion">8. Diagnose EKS startup failures from VPC IP exhaustion</h3>
 <p>Distinguish scheduler <code>Pending</code> from a scheduled Pod stuck in <code>ContainerCreating</code> with sandbox/CNI errors. Inspect events, CNI logs, free subnet addresses, node ENI/IP limits, warm-pool settings, and EC2 API permissions/throttling. With prefix delegation, total free address count can hide lack of a sufficiently contiguous range.</p>
@@ -956,41 +1235,133 @@ aws sqs get-queue-attributes --region us-east-1 --profile sre \
 <p>Organize OUs by governance requirements, with separate management, security, log archive, infrastructure, and workload accounts. Automate account vending through Control Tower/Account Factory or a deliberately owned alternative. Baseline identity, controls, logging, network allocation, budgets, tags, and lifecycle ownership.</p>
 <p>Use versioned policies and deployment waves, delegated administrators, central inventory, and drift detection. Manage exceptions with owners and expiry, and test account closure/offboarding as well as creation. Avoid an unsegmented shared network or a globally privileged deployment role that lets one compromised workload affect the fleet. Validate a newly created account before declaring it production-ready.</p>
 <h3 id="22-compare-ec2-ecs-eks-fargate-and-lambda">22. Compare EC2, ECS, EKS, Fargate, and Lambda</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Compare EC2, ECS, EKS, Fargate, and Lambda — Choice / Favor it when / Responsibility/trade-off to discuss" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-20" role="region" tabindex="0"><table><caption>Compare EC2, ECS, EKS, Fargate, and Lambda — Choice / Favor it when / Responsibility/trade-off to discuss</caption>
 <thead>
 <tr>
-<th>Choice</th>
-<th>Favor it when</th>
-<th>Responsibility/trade-off to discuss</th>
+<th scope="col">Choice</th>
+<th scope="col">Favor it when</th>
+<th scope="col">Responsibility/trade-off to discuss</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>EC2</td>
+<th scope="row">EC2</th>
 <td>Need host control, specialized configuration, or predictable sustained resource use</td>
 <td>OS lifecycle, placement, capacity, and application scheduling</td>
 </tr>
 <tr>
-<td>ECS</td>
+<th scope="row">ECS</th>
 <td>Want AWS-native container orchestration</td>
 <td>Task/service design and compute choice, without Kubernetes API operations</td>
 </tr>
 <tr>
-<td>EKS</td>
+<th scope="row">EKS</th>
 <td>Need Kubernetes APIs, ecosystem, and platform controls</td>
 <td>Kubernetes compatibility and add-on/workload operations; management scope depends on mode</td>
 </tr>
 <tr>
-<td>Fargate</td>
+<th scope="row">Fargate</th>
 <td>Supported containers benefit from managed compute</td>
 <td>Resource/feature constraints, startup behavior, networking, and per-task/Pod economics</td>
 </tr>
 <tr>
-<td>Lambda</td>
+<th scope="row">Lambda</th>
 <td>Work fits its invocation, duration, and integration contracts</td>
 <td>Cold starts, concurrency, retries, runtime limits, and downstream load</td>
 </tr>
 </tbody>
 </table></div>
 <p>Compare them for the same workload and SLO. ECS/EKS select orchestration; EC2/Fargate select container compute options; Lambda offers a function execution model. Include team operational capacity, portability requirements, security boundaries, and total cost, then justify the simplest option that meets the stated requirements.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

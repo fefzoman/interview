@@ -1,10 +1,289 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Data Contracts &amp; Schema Management: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Data Contracts &amp; Schema Management: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-producer-consumer-contracts--schema-ownership"><span>02</span>1. Producer-Consumer Contracts &amp; Schema Ownership</a></li><li><a href="#2-avro-protobuf--json-schema"><span>03</span>2. Avro, Protobuf &amp; JSON Schema</a></li><li><a href="#3-schema-registry-schema-ids--serialization"><span>04</span>3. Schema Registry, Schema IDs &amp; Serialization</a></li><li><a href="#4-backward-forward--full-compatibility"><span>05</span>4. Backward, Forward &amp; Full Compatibility</a></li><li><a href="#5-schema-evolution-breaking-changes--versioning"><span>06</span>5. Schema Evolution, Breaking Changes &amp; Versioning</a></li><li><a href="#6-structural-vs-semantic-contracts"><span>07</span>6. Structural vs. Semantic Contracts</a></li><li><a href="#7-contract-validation--cicd-enforcement"><span>08</span>7. Contract Validation &amp; CI/CD Enforcement</a></li><li><a href="#8-contract-testing--consumer-driven-contracts"><span>09</span>8. Contract Testing &amp; Consumer-Driven Contracts</a></li><li><a href="#9-interview-scenarios--quick-reference"><span>10</span>9. Interview Scenarios &amp; Quick Reference</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="data-contracts--schema-management-data-engineer-interview-guide">Data Contracts &amp; Schema Management: Data Engineer Interview Guide</h1></header><p>An order event can still parse after its amount changes from cents to dollars—and silently inflate every report. A reliable interface must therefore promise more than field names and types. A <strong>data contract</strong> defines what a producer delivers and what consumers can rely on: structure, meaning, ownership, quality, delivery expectations, and the process for introducing changes.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Data Contracts &amp; Schema Management: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Data Contracts &amp; Schema Management: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-producer-consumer-contracts--schema-ownership"><span>02</span>Producer-Consumer Contracts &amp; Schema Ownership</a></li><li><a href="#2-avro-protobuf--json-schema"><span>03</span>Avro, Protobuf &amp; JSON Schema</a></li><li><a href="#3-schema-registry-schema-ids--serialization"><span>04</span>Schema Registry, Schema IDs &amp; Serialization</a></li><li><a href="#4-backward-forward--full-compatibility"><span>05</span>Backward, Forward &amp; Full Compatibility</a></li><li><a href="#5-schema-evolution-breaking-changes--versioning"><span>06</span>Schema Evolution, Breaking Changes &amp; Versioning</a></li><li><a href="#6-structural-vs-semantic-contracts"><span>07</span>Structural vs. Semantic Contracts</a></li><li><a href="#7-contract-validation--cicd-enforcement"><span>08</span>Contract Validation &amp; CI/CD Enforcement</a></li><li><a href="#8-contract-testing--consumer-driven-contracts"><span>09</span>Contract Testing &amp; Consumer-Driven Contracts</a></li><li><a href="#9-interview-scenarios--quick-reference"><span>10</span>Interview Scenarios &amp; Quick Reference</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="data-contracts--schema-management-data-engineer-interview-guide">Data Contracts &amp; Schema Management: Data Engineer Interview Guide</h1></header><p>An order event can still parse after its amount changes from cents to dollars—and silently inflate every report. A reliable interface must therefore promise more than field names and types. A <strong>data contract</strong> defines what a producer delivers and what consumers can rely on: structure, meaning, ownership, quality, delivery expectations, and the process for introducing changes.</p>
 <p>For interviews, connect every compatibility rule to a reader, a writer, and a deployment order. Use an order-events pipeline as a running example: an order service publishes events, and billing, analytics, and fraud detection consume them independently.</p>
 <p>Examples are illustrative. Schema Registry details below refer to Confluent where named; other registries and serializer versions can behave differently.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-16">
 <li><a href="#1-producer-consumer-contracts--schema-ownership">Producer-Consumer Contracts &amp; Schema Ownership</a></li>
 <li><a href="#2-avro-protobuf--json-schema">Avro, Protobuf &amp; JSON Schema</a></li>
 <li><a href="#3-schema-registry-schema-ids--serialization">Schema Registry, Schema IDs &amp; Serialization</a></li>
@@ -15,54 +294,54 @@
 <li><a href="#8-contract-testing--consumer-driven-contracts">Contract Testing &amp; Consumer-Driven Contracts</a></li>
 <li><a href="#9-interview-scenarios--quick-reference">Interview Scenarios &amp; Quick Reference</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-producer-consumer-contracts--schema-ownership"><h2 id="1-producer-consumer-contracts--schema-ownership">1. Producer-Consumer Contracts &amp; Schema Ownership</h2><h3 id="what-belongs-in-a-data-contract">What belongs in a data contract?</h3>
+</section><section aria-labelledby="1-producer-consumer-contracts--schema-ownership" class="chapter"><h2 id="1-producer-consumer-contracts--schema-ownership">Producer-Consumer Contracts &amp; Schema Ownership</h2><h3 id="what-belongs-in-a-data-contract">What belongs in a data contract?</h3>
 <p>Suppose billing and analytics both consume the same order event. They need to agree not only on how to decode it, but also on what its amount means, how to recognize a retry, and who responds when delivery stops. The contract should capture the promises that make those independent uses safe.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="What belongs in a data contract? — Contract element / Example for order events / Failure it helps prevent" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>What belongs in a data contract? — Contract element / Example for order events / Failure it helps prevent</caption>
 <thead>
 <tr>
-<th>Contract element</th>
-<th>Example for order events</th>
-<th>Failure it helps prevent</th>
+<th scope="col">Contract element</th>
+<th scope="col">Example for order events</th>
+<th scope="col">Failure it helps prevent</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Identity and scope</td>
+<th scope="row">Identity and scope</th>
 <td><code>OrderPlaced</code>, one event per accepted order</td>
 <td>Confusing an order snapshot with a line item or status update</td>
 </tr>
 <tr>
-<td>Structure</td>
+<th scope="row">Structure</th>
 <td><code>order_id</code> is a string; <code>amount_minor</code> is an integer</td>
 <td>Parsing errors and incompatible field types</td>
 </tr>
 <tr>
-<td>Meaning</td>
+<th scope="row">Meaning</th>
 <td>Amount is the total charged, including tax, in the currency's minor unit</td>
 <td>Incorrect revenue despite valid types</td>
 </tr>
 <tr>
-<td>Keys and delivery</td>
+<th scope="row">Keys and delivery</th>
 <td><code>event_id</code> identifies an event; delivery can contain duplicates</td>
 <td>Double counting after retries</td>
 </tr>
 <tr>
-<td>Time</td>
+<th scope="row">Time</th>
 <td><code>occurred_at</code> is business event time in UTC; ingestion time is separate</td>
 <td>Incorrect windows and freshness calculations</td>
 </tr>
 <tr>
-<td>Quality and service levels</td>
+<th scope="row">Quality and service levels</th>
 <td>Required IDs; documented freshness and completeness targets</td>
 <td>Silent missing or late data</td>
 </tr>
 <tr>
-<td>Ownership and access</td>
+<th scope="row">Ownership and access</th>
 <td>Orders team owns production; billing consumes; access is restricted</td>
 <td>Unowned failures and unintended disclosure</td>
 </tr>
 <tr>
-<td>Change process</td>
+<th scope="row">Change process</th>
 <td>Compatibility policy, notice period, deprecation owner</td>
 <td>Uncoordinated deployments</td>
 </tr>
@@ -75,72 +354,72 @@
 <p>The <strong>consumer</strong> owns its processing assumptions: handling documented nulls, defaults, duplicates, unknown values, and delivery behavior. It declares which fields and guarantees it needs rather than silently depending on everything the producer happens to emit.</p>
 <p>A pipeline that reads one dataset and publishes another is both a consumer and a producer. Its transformation must preserve the upstream guarantees it relies on and establish the downstream guarantees it advertises.</p>
 <h3 id="who-owns-the-schema">Who owns the schema?</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Who owns the schema? — Role / Responsibility" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Who owns the schema? — Role / Responsibility</caption>
 <thead>
 <tr>
-<th>Role</th>
-<th>Responsibility</th>
+<th scope="col">Role</th>
+<th scope="col">Responsibility</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Domain or producer team</td>
+<th scope="row">Domain or producer team</th>
 <td>Own schema meaning, implementation, release, and deprecation</td>
 </tr>
 <tr>
-<td>Consumer teams</td>
+<th scope="row">Consumer teams</th>
 <td>Publish requirements, test compatibility, and migrate usage</td>
 </tr>
 <tr>
-<td>Platform team</td>
+<th scope="row">Platform team</th>
 <td>Operate registry, access controls, tooling, and shared enforcement</td>
 </tr>
 <tr>
-<td>Governance or security owners</td>
+<th scope="row">Governance or security owners</th>
 <td>Define classification, retention, and access requirements</td>
 </tr>
 </tbody>
 </table></div>
 <p>Ownership needs an accountable team and an escalation path. Consumers influence the contract; that does not require every consumer to approve every additive change. Define when review is required, particularly for breaking or semantic changes.</p>
 <p><strong>Interview question:</strong> Who should own a Kafka event schema? The producing domain usually owns the public interface and its meaning. Platform tooling enforces shared rules, while consumers make their dependencies visible and verify changes against them.</p>
-</section><section class="chapter" aria-labelledby="2-avro-protobuf--json-schema"><h2 id="2-avro-protobuf--json-schema">2. Avro, Protobuf &amp; JSON Schema</h2><h3 id="comparing-the-formats">Comparing the formats</h3>
+</section><section aria-labelledby="2-avro-protobuf--json-schema" class="chapter"><h2 id="2-avro-protobuf--json-schema">Avro, Protobuf &amp; JSON Schema</h2><h3 id="comparing-the-formats">Comparing the formats</h3>
 <p>A schema format shapes how producers describe data and how consumers read it, but each format organizes that agreement differently. Avro emphasizes writer-reader resolution, Protobuf uses stable numeric field tags, and JSON Schema describes acceptable JSON documents. Compare them against the clients and evolution requirements you actually have.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Comparing the formats — Aspect / Avro / Protobuf / JSON Schema" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Comparing the formats — Aspect / Avro / Protobuf / JSON Schema</caption>
 <thead>
 <tr>
-<th>Aspect</th>
-<th>Avro</th>
-<th>Protobuf</th>
-<th>JSON Schema</th>
+<th scope="col">Aspect</th>
+<th scope="col">Avro</th>
+<th scope="col">Protobuf</th>
+<th scope="col">JSON Schema</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Schema representation</td>
+<th scope="row">Schema representation</th>
 <td>JSON schema document</td>
 <td><code>.proto</code> definitions</td>
 <td>JSON document describing valid JSON instances</td>
 </tr>
 <tr>
-<td>Typical payload</td>
+<th scope="row">Typical payload</th>
 <td>Compact binary records</td>
 <td>Compact binary messages with numeric field tags</td>
 <td>JSON text; JSON Schema itself is not a serialization encoding</td>
 </tr>
 <tr>
-<td>Application integration</td>
+<th scope="row">Application integration</th>
 <td>Generic records or generated types</td>
 <td>Commonly generated types</td>
 <td>JSON objects plus a validator</td>
 </tr>
 <tr>
-<td>Evolution focus</td>
+<th scope="row">Evolution focus</th>
 <td>Writer-reader schema resolution</td>
 <td>Stable field numbers and wire types</td>
 <td>Changes to the set of accepted documents</td>
 </tr>
 <tr>
-<td>Common use</td>
+<th scope="row">Common use</th>
 <td>Data pipelines and event interchange</td>
 <td>Service messages and typed APIs</td>
 <td>JSON events, APIs, and configuration validation</td>
@@ -150,19 +429,19 @@
 <p>Choose based on existing clients, ecosystem support, debugging needs, and evolution requirements. Payload size and speed depend on actual data, encoding, compression, and implementation; a format name alone does not determine performance.</p>
 <h3 id="avro-writer-schema-reader-schema-and-defaults">Avro: writer schema, reader schema, and defaults</h3>
 <p>An example Avro v2 record adds a nullable field with a default to a v1 record that contained only <code>order_id</code>:</p>
-<pre><code class="language-json">{
-  &quot;type&quot;: &quot;record&quot;,
-  &quot;name&quot;: &quot;OrderPlaced&quot;,
-  &quot;namespace&quot;: &quot;interview.orders&quot;,
-  &quot;fields&quot;: [
-    {&quot;name&quot;: &quot;order_id&quot;, &quot;type&quot;: &quot;string&quot;},
-    {&quot;name&quot;: &quot;coupon_code&quot;, &quot;type&quot;: [&quot;null&quot;, &quot;string&quot;], &quot;default&quot;: null}
+<div class="obj-code" data-object="code" data-source="code-migration-11"><p class="obj-label">JSON · Avro: writer schema, reader schema, and defaults</p><pre aria-label="JSON · Avro: writer schema, reader schema, and defaults" tabindex="0"><code class="language-json">{
+  "type": "record",
+  "name": "OrderPlaced",
+  "namespace": "interview.orders",
+  "fields": [
+    {"name": "order_id", "type": "string"},
+    {"name": "coupon_code", "type": ["null", "string"], "default": null}
   ]
 }
-</code></pre>
+</code></pre></div>
 <p>When a v2 reader reads v1 data, it supplies <code>null</code> for the missing <code>coupon_code</code>. A v1 reader ignores that extra field in v2 data. Nullability alone does not provide a missing-field default. Defaults support reading older records; they do not make a field optional in the Avro encoding. Libraries may populate defaults during object construction, so distinguish library convenience from the format rule. <a href="https://avro.apache.org/docs/1.12.0/specification/">Avro specification</a>.</p>
 <h3 id="protobuf-field-numbers-are-part-of-the-contract">Protobuf: field numbers are part of the contract</h3>
-<pre><code class="language-proto">syntax = &quot;proto3&quot;;
+<div class="obj-code" data-object="code" data-source="code-migration-12"><p class="obj-label">proto · Protobuf: field numbers are part of the contract</p><pre aria-label="proto · Protobuf: field numbers are part of the contract" tabindex="0"><code class="language-proto">syntax = "proto3";
 package interview.orders;
 
 message OrderPlaced {
@@ -171,43 +450,43 @@ message OrderPlaced {
   string currency = 3;
   optional string coupon_code = 4;
   reserved 5;
-  reserved &quot;legacy_customer_code&quot;;
+  reserved "legacy_customer_code";
 }
-</code></pre>
+</code></pre></div>
 <p>Binary Protobuf identifies fields by number. Preserve those numbers and reserve deleted ones; reserving names also protects future schema edits. <code>optional</code> provides explicit presence, allowing code to distinguish an absent coupon from a present empty string. An ordinary proto3 scalar with implicit presence returns its type default when absent.</p>
 <p>Adding a field is generally binary wire safe, but application assumptions can still break. For example, adding an enum value can invalidate an exhaustive switch. Binary unknown-field behavior and ProtoJSON behavior differ; do not transfer binary compatibility guarantees to JSON. <a href="https://protobuf.dev/programming-guides/proto3/">Protobuf language guide</a>, <a href="https://protobuf.dev/programming-guides/json/">ProtoJSON compatibility</a>.</p>
 <h3 id="json-schema-presence-null-and-additional-properties">JSON Schema: presence, null, and additional properties</h3>
-<pre><code class="language-json">{
-  &quot;$schema&quot;: &quot;https://json-schema.org/draft/2020-12/schema&quot;,
-  &quot;type&quot;: &quot;object&quot;,
-  &quot;properties&quot;: {
-    &quot;order_id&quot;: {&quot;type&quot;: &quot;string&quot;, &quot;minLength&quot;: 1},
-    &quot;amount_minor&quot;: {&quot;type&quot;: &quot;integer&quot;, &quot;minimum&quot;: 0},
-    &quot;currency&quot;: {&quot;type&quot;: &quot;string&quot;, &quot;pattern&quot;: &quot;^[A-Z]{3}$&quot;},
-    &quot;coupon_code&quot;: {&quot;type&quot;: [&quot;string&quot;, &quot;null&quot;]}
+<div class="obj-code" data-object="code" data-source="code-migration-13"><p class="obj-label">JSON · JSON Schema: presence, null, and additional properties</p><pre aria-label="JSON · JSON Schema: presence, null, and additional properties" tabindex="0"><code class="language-json">{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "order_id": {"type": "string", "minLength": 1},
+    "amount_minor": {"type": "integer", "minimum": 0},
+    "currency": {"type": "string", "pattern": "^[A-Z]{3}$"},
+    "coupon_code": {"type": ["string", "null"]}
   },
-  &quot;required&quot;: [&quot;order_id&quot;, &quot;amount_minor&quot;, &quot;currency&quot;],
-  &quot;additionalProperties&quot;: false
+  "required": ["order_id", "amount_minor", "currency"],
+  "additionalProperties": false
 }
-</code></pre>
+</code></pre></div>
 <p><code>properties</code> constrains a property when present; <code>required</code> controls presence. Here <code>coupon_code</code> can be absent or explicitly null. <code>additionalProperties: false</code> rejects undeclared fields, so an old validator rejects a new payload containing an added field. An open schema permits extra properties by default, but later constraining a previously unconstrained property can also reject old data. <a href="https://json-schema.org/understanding-json-schema/reference/object">JSON Schema object reference</a>.</p>
 <p><code>default</code> is an annotation, not a standard instruction to insert missing values. A currency pattern checks spelling shape, not whether the currency exists or whether its monetary units are correct. Pin the schema dialect and validator configuration; do not assume every implementation enforces <code>format</code> identically. <a href="https://json-schema.org/understanding-json-schema/reference/annotations">JSON Schema annotations</a>, <a href="https://json-schema.org/understanding-json-schema/reference/type#format">format validation</a>.</p>
 <p><strong>Interview trap:</strong> “Adding an optional field is always safe.” It depends on the format, content model, reader behavior, registry policy, and consumer code.</p>
-</section><section class="chapter" aria-labelledby="3-schema-registry-schema-ids--serialization"><h2 id="3-schema-registry-schema-ids--serialization">3. Schema Registry, Schema IDs &amp; Serialization</h2><h3 id="what-the-registry-stores">What the registry stores</h3>
-<p>A consumer receives a schema ID, while a producer team discusses version 3 of <code>orders-value</code>. Those numbers refer to different things. A registry manages schemas and compatibility policy; in Confluent terminology, a <strong>subject</strong> names a schema lineage, a <strong>version</strong> gives its position within that subject, and a <strong>schema ID</strong> identifies a registered schema within the registry's scope. The same schema can reuse an ID across subjects, so a subject version is not a global ID.</p>
+</section><section aria-labelledby="3-schema-registry-schema-ids--serialization" class="chapter"><h2 id="3-schema-registry-schema-ids--serialization">Schema Registry, Schema IDs &amp; Serialization</h2><h3 id="what-the-registry-stores">What the registry stores</h3>
+<p>A consumer receives a schema ID, while a producer team discusses version 3 of <code>orders-value</code>. Those numbers refer to different things. A registry manages schemas and compatibility policy; in Confluent terminology, a <strong>subject</strong> names a schema lineage, a <strong>version</strong> gives its position within that subject, and a <strong>schema ID</strong> identifies a registered schema within the registry's scope. The same schema can reuse an ID across subjects, so a subject version is not a global ID.</p><figure data-object="flow" data-source="flow-migration-20"><ol class="obj-flow"><li><div class="obj-panel"><strong>Producer and writer schema ID</strong></div><span class="obj-edge">↓ encode the payload and include the writer schema ID</span></li><li><div class="obj-panel"><strong>Serialized record</strong></div><span class="obj-edge">↓ look up the writer schema and decode using the reader schema</span></li><li><div class="obj-panel"><strong>Consumer and reader schema</strong></div></li></ol><figcaption>Follow the schema ID from producer to consumer. Successful decoding does not prove that the producer and consumer agree on business meaning.</figcaption></figure>
 <p>With the common topic naming strategy, <code>orders-value</code> and <code>orders-key</code> are separate subjects. Record-based strategies change which schemas share a compatibility boundary. A subject is therefore not necessarily a topic, and selecting a naming strategy is part of interface design.</p>
 <h3 id="serialization-and-deserialization-path">Serialization and deserialization path</h3>
-<pre><code class="language-text">Producer object + selected schema
+<div class="obj-code" data-object="code" data-source="code-migration-14"><p class="obj-label">Example · Serialization and deserialization path</p><pre aria-label="Example · Serialization and deserialization path" tabindex="0"><code class="language-text">Producer object + selected schema
     -&gt; serializer looks up or registers schema, according to configuration
     -&gt; serializer encodes payload and schema identification
     -&gt; Kafka stores bytes
     -&gt; consumer deserializer resolves schema and decodes payload
     -&gt; consumer applies business rules
-</code></pre>
+</code></pre></div>
 <p>The classic Confluent integer-ID payload prefix is:</p>
-<pre><code class="language-text">Avro / JSON Schema: [magic byte: 0][schema ID: 4 bytes][payload]
+<div class="obj-code" data-object="code" data-source="code-migration-15"><p class="obj-label">Example · Serialization and deserialization path</p><pre aria-label="Example · Serialization and deserialization path" tabindex="0"><code class="language-text">Avro / JSON Schema: [magic byte: 0][schema ID: 4 bytes][payload]
 Protobuf:          [magic byte: 0][schema ID: 4 bytes][message indexes][payload]
-</code></pre>
+</code></pre></div>
 <p>The ID uses big-endian byte order; Protobuf message indexes select a message within its schema. This is a specific framing convention, not a universal property of these formats. Avro container files embed a writer schema rather than using this registry prefix. <a href="https://docs.confluent.io/platform/current/schema-registry/fundamentals/serdes-develop/index.html">Confluent serialization formats</a>, <a href="https://avro.apache.org/docs/1.12.0/specification/#object-container-files">Avro container files</a>.</p>
 <p>The consumer must resolve the schema associated with the message, rather than blindly use the latest subject schema. Avro resolution can then map the writer's representation into the reader's expected schema.</p>
 <h3 id="operational-consequences">Operational consequences</h3>
@@ -219,34 +498,34 @@ Protobuf:          [magic byte: 0][schema ID: 4 bytes][message indexes][payload]
 </ul>
 <p>A registry compatibility check compares schema definitions. It does not prove that every actual record is valid or that a producer used the expected serializer. Broker-side features, where available and enabled, have their own scope; an ID check is not proof of business correctness.</p>
 <p><strong>Interview question:</strong> Is a schema ID the same as an event version? No. An ID locates schema metadata. A subject version tracks registry history. A business event version describes the public interface, including meaning, and may change independently.</p>
-</section><section class="chapter" aria-labelledby="4-backward-forward--full-compatibility"><h2 id="4-backward-forward--full-compatibility">4. Backward, Forward &amp; Full Compatibility</h2><h3 id="start-with-reader-and-writer-direction">Start with reader and writer direction</h3>
+</section><section aria-labelledby="4-backward-forward--full-compatibility" class="chapter"><h2 id="4-backward-forward--full-compatibility">Backward, Forward &amp; Full Compatibility</h2><h3 id="start-with-reader-and-writer-direction">Start with reader and writer direction</h3>
 <p>Compatibility is easier to reason about by asking who reads whose data. Can a new consumer read yesterday's records? Can an old consumer read tomorrow's producer output? Use <code>W1</code> and <code>W2</code> for old and new writers, and <code>R1</code> and <code>R2</code> for old and new readers. The direction of that pairing explains the rollout consequences below.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Start with reader and writer direction — Mode / Required direction / Typical rollout consequence" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Start with reader and writer direction — Mode / Required direction / Typical rollout consequence</caption>
 <thead>
 <tr>
-<th>Mode</th>
-<th>Required direction</th>
-<th>Typical rollout consequence</th>
+<th scope="col">Mode</th>
+<th scope="col">Required direction</th>
+<th scope="col">Typical rollout consequence</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Backward</td>
+<th scope="row">Backward</th>
 <td><code>R2</code> reads <code>W1</code></td>
 <td>Upgrade consumers before producers</td>
 </tr>
 <tr>
-<td>Forward</td>
+<th scope="row">Forward</th>
 <td><code>R1</code> reads <code>W2</code></td>
 <td>Upgrade producers before consumers</td>
 </tr>
 <tr>
-<td>Full</td>
+<th scope="row">Full</th>
 <td>Both directions</td>
 <td>Supports mixed schema versions in either order</td>
 </tr>
 <tr>
-<td>None</td>
+<th scope="row">None</th>
 <td>No compatibility guarantee enforced</td>
 <td>Requires an explicit migration strategy</td>
 </tr>
@@ -256,42 +535,42 @@ Protobuf:          [magic byte: 0][schema ID: 4 bytes][message indexes][payload]
 <p>Backward alone does not guarantee that an old consumer can process new events during a producer-first deployment. Forward alone does not guarantee that a new consumer can replay old data. Full does not guarantee that every historical version works unless the required history is included in the checks.</p>
 <h3 id="avro-change-examples">Avro change examples</h3>
 <p>Assume unchanged record identity and other fields, with normal Avro reader-writer resolution:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Avro change examples — Change from v1 to v2 / Backward? / Forward? / Reason" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Avro change examples — Change from v1 to v2 / Backward? / Forward? / Reason</caption>
 <thead>
 <tr>
-<th>Change from v1 to v2</th>
-<th>Backward?</th>
-<th>Forward?</th>
-<th>Reason</th>
+<th scope="col">Change from v1 to v2</th>
+<th scope="col">Backward?</th>
+<th scope="col">Forward?</th>
+<th scope="col">Reason</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Add a field with a valid default</td>
+<th scope="row">Add a field with a valid default</th>
 <td>Yes</td>
 <td>Yes</td>
 <td>New reader supplies default; old reader ignores extra field</td>
 </tr>
 <tr>
-<td>Add a field without a default</td>
+<th scope="row">Add a field without a default</th>
 <td>No</td>
 <td>Yes</td>
 <td>New reader cannot supply a value for old records</td>
 </tr>
 <tr>
-<td>Remove a field that had no default in v1</td>
+<th scope="row">Remove a field that had no default in v1</th>
 <td>Yes</td>
 <td>No</td>
 <td>Old reader cannot fill its now-missing field</td>
 </tr>
 <tr>
-<td>Remove a field that had a valid default in v1</td>
+<th scope="row">Remove a field that had a valid default in v1</th>
 <td>Yes</td>
 <td>Yes</td>
 <td>Old reader fills the missing field</td>
 </tr>
 <tr>
-<td>Change <code>int</code> to <code>long</code></td>
+<th scope="row">Change <code>int</code> to <code>long</code></th>
 <td>Yes</td>
 <td>No</td>
 <td>Reader can promote <code>int</code> to <code>long</code>, not the reverse</td>
@@ -302,7 +581,7 @@ Protobuf:          [magic byte: 0][schema ID: 4 bytes][message indexes][payload]
 <h3 id="nontransitive-vs-transitive-checks">Nontransitive vs. transitive checks</h3>
 <p>For Confluent compatibility modes, nontransitive checks compare a candidate with the latest registered version. Transitive modes compare it with all earlier versions in the subject.</p>
 <p>An illustrative backward-compatibility chain:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-17">
 <li><strong>v1:</strong> <code>customer_id</code> is a required string without a default.</li>
 <li><strong>v2:</strong> the field is removed. A v2 reader ignores that field in v1 data.</li>
 <li><strong>v3:</strong> the field returns as an integer with a default of <code>0</code>. A v3 reader can read v2 data using the default.</li>
@@ -312,46 +591,46 @@ Protobuf:          [magic byte: 0][schema ID: 4 bytes][message indexes][payload]
 <h3 id="compatibility-is-more-than-decoding">Compatibility is more than decoding</h3>
 <p>Distinguish <strong>wire compatibility</strong>, <strong>source/API compatibility</strong>, and <strong>business compatibility</strong>. A message can decode while generated client code stops compiling, a warehouse cast fails, or a dashboard calculates a different business metric.</p>
 <p><strong>Interview question:</strong> Which mode fits a consumer that must replay years of events? Explain the need for backward compatibility across the retained history, plus historical fixtures and consumer tests. The mode alone does not preserve old schemas, transformations, or business meaning.</p>
-</section><section class="chapter" aria-labelledby="5-schema-evolution-breaking-changes--versioning"><h2 id="5-schema-evolution-breaking-changes--versioning">5. Schema Evolution, Breaking Changes &amp; Versioning</h2><h3 id="what-can-break-a-consumer">What can break a consumer?</h3>
+</section><section aria-labelledby="5-schema-evolution-breaking-changes--versioning" class="chapter"><h2 id="5-schema-evolution-breaking-changes--versioning">Schema Evolution, Breaking Changes &amp; Versioning</h2><h3 id="what-can-break-a-consumer">What can break a consumer?</h3>
 <p>A change can break decoding, alter a business calculation, or expose information to subscribers that previously had no reason to see it. Review the whole interface and its consumers, rather than treating a successful schema check as proof that a release is safe.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="What can break a consumer? — Change / Potential failure" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>What can break a consumer? — Change / Potential failure</caption>
 <thead>
 <tr>
-<th>Change</th>
-<th>Potential failure</th>
+<th scope="col">Change</th>
+<th scope="col">Potential failure</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Rename or remove a used field</td>
+<th scope="row">Rename or remove a used field</th>
 <td>Lookup fails, defaults hide missing data, or generated API changes</td>
 </tr>
 <tr>
-<td>Change type, precision, or scale</td>
+<th scope="row">Change type, precision, or scale</th>
 <td>Decode failure, overflow, rounding, or invalid warehouse mapping</td>
 </tr>
 <tr>
-<td>Add an enum value</td>
+<th scope="row">Add an enum value</th>
 <td>Unknown branch, rejected row, or incorrect fallback</td>
 </tr>
 <tr>
-<td>Change nullability or required fields</td>
+<th scope="row">Change nullability or required fields</th>
 <td>Existing records fail validation or violate consumer assumptions</td>
 </tr>
 <tr>
-<td>Change currency units or timestamp meaning</td>
+<th scope="row">Change currency units or timestamp meaning</th>
 <td>Valid values produce incorrect calculations</td>
 </tr>
 <tr>
-<td>Change key, grain, or event identity</td>
+<th scope="row">Change key, grain, or event identity</th>
 <td>Deduplication, joins, partitioning, and aggregation change</td>
 </tr>
 <tr>
-<td>Stop emitting deletes or change correction behavior</td>
+<th scope="row">Stop emitting deletes or change correction behavior</th>
 <td>Downstream state becomes stale</td>
 </tr>
 <tr>
-<td>Add sensitive fields</td>
+<th scope="row">Add sensitive fields</th>
 <td>Wider exposure through existing subscribers or logs</td>
 </tr>
 </tbody>
@@ -359,7 +638,7 @@ Protobuf:          [magic byte: 0][schema ID: 4 bytes][message indexes][payload]
 <p>Assess the actual interface: serialized keys, headers, envelopes, payload, topic or table identity, and delivery guarantees. Validating only the value schema misses key changes that affect ordering, joins, and compaction.</p>
 <h3 id="expand-migrate-contract">Expand, migrate, contract</h3>
 <p>Suppose <code>customer_id</code> must be renamed to <code>buyer_id</code>:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-18">
 <li><strong>Expand:</strong> add the new field in a compatible way; retain the old field and define consistency between them.</li>
 <li><strong>Publish both:</strong> populate both fields from the same authoritative value. Test that they agree.</li>
 <li><strong>Migrate:</strong> consumers adopt the new field, including a defined fallback for historical records where it is absent.</li>
@@ -374,34 +653,34 @@ Protobuf:          [magic byte: 0][schema ID: 4 bytes][message indexes][payload]
 <h3 id="rollback-and-historical-data">Rollback and historical data</h3>
 <p>Rolling a producer back does not remove the records its newer version already emitted. Verify that the rollback reader and writer combinations still work with data already in the log or table.</p>
 <p>A changed schema does not rewrite stored data or repair historical values. Backfills need their own transformation version, validation, identity rules, and publication strategy. If old data lacks information needed by the new contract, do not fabricate a plausible default and present it as a known fact.</p>
-</section><section class="chapter" aria-labelledby="6-structural-vs-semantic-contracts"><h2 id="6-structural-vs-semantic-contracts">6. Structural vs. Semantic Contracts</h2><h3 id="shape-and-meaning-are-different-guarantees">Shape and meaning are different guarantees</h3>
+</section><section aria-labelledby="6-structural-vs-semantic-contracts" class="chapter"><h2 id="6-structural-vs-semantic-contracts">Structural vs. Semantic Contracts</h2><h3 id="shape-and-meaning-are-different-guarantees">Shape and meaning are different guarantees</h3>
 <p>An integer amount may satisfy its schema while representing the wrong currency unit. A timestamp may be perfectly valid while recording ingestion instead of the business event. Distinguishing structure from meaning makes these failures visible and tells you which additional evidence a check needs.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Shape and meaning are different guarantees — Structural rule / Semantic rule" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Shape and meaning are different guarantees — Structural rule / Semantic rule</caption>
 <thead>
 <tr>
-<th>Structural rule</th>
-<th>Semantic rule</th>
+<th scope="col">Structural rule</th>
+<th scope="col">Semantic rule</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>amount_minor</code> is an integer</td>
+<th scope="row"><code>amount_minor</code> is an integer</th>
 <td>Amount uses the declared currency's minor unit and includes tax</td>
 </tr>
 <tr>
-<td><code>occurred_at</code> is a timestamp</td>
+<th scope="row"><code>occurred_at</code> is a timestamp</th>
 <td>It represents order acceptance, not connector ingestion</td>
 </tr>
 <tr>
-<td><code>order_id</code> is a nonempty string</td>
+<th scope="row"><code>order_id</code> is a nonempty string</th>
 <td>It uniquely identifies an order within a declared scope</td>
 </tr>
 <tr>
-<td><code>status</code> is an allowed string</td>
+<th scope="row"><code>status</code> is an allowed string</th>
 <td>Status transitions follow the business lifecycle</td>
 </tr>
 <tr>
-<td><code>customer_id</code> is nullable</td>
+<th scope="row"><code>customer_id</code> is nullable</th>
 <td>Null means guest checkout, rather than an upstream lookup failure</td>
 </tr>
 </tbody>
@@ -423,44 +702,44 @@ Protobuf:          [magic byte: 0][schema ID: 4 bytes][message indexes][payload]
 <p>Define freshness, completeness, and availability with measurable boundaries. For example, an agreed target could be “99.9% of accepted orders are available in the analytical table within five minutes over a calendar month.” Specify source of truth, measurement clocks, exclusions, and the allowed correction window.</p>
 <p>A contract can classify sensitive fields and define retention and permitted uses, but access controls and deletion workflows must enforce those rules. Inspect invalid-event logging and quarantine paths too; they can contain the same sensitive payload as the main stream.</p>
 <p><strong>Interview question:</strong> Can JSON Schema enforce a data contract? It can enforce expressible per-document rules when validation runs. Cross-record meaning, delivery guarantees, freshness, ownership, and change coordination need additional mechanisms.</p>
-</section><section class="chapter" aria-labelledby="7-contract-validation--cicd-enforcement"><h2 id="7-contract-validation--cicd-enforcement">7. Contract Validation &amp; CI/CD Enforcement</h2><h3 id="validate-at-different-boundaries">Validate at different boundaries</h3>
+</section><section aria-labelledby="7-contract-validation--cicd-enforcement" class="chapter"><h2 id="7-contract-validation--cicd-enforcement">Contract Validation &amp; CI/CD Enforcement</h2><h3 id="validate-at-different-boundaries">Validate at different boundaries</h3>
 <p>Catching an incompatibility in a pull request is cheaper than discovering it after a dashboard refresh. Some failures, however, are visible only in actual records or complete datasets. Place checks along the path from proposed schema change to consumer publication, and give each failure a defined response.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Validate at different boundaries — Boundary / Check / Example response to failure" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Validate at different boundaries — Boundary / Check / Example response to failure</caption>
 <thead>
 <tr>
-<th>Boundary</th>
-<th>Check</th>
-<th>Example response to failure</th>
+<th scope="col">Boundary</th>
+<th scope="col">Check</th>
+<th scope="col">Example response to failure</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Pull request</td>
+<th scope="row">Pull request</th>
 <td>Schema syntax, compatibility, ownership, consumer expectations</td>
 <td>Block merge with a specific incompatibility report</td>
 </tr>
 <tr>
-<td>Producer serialization</td>
+<th scope="row">Producer serialization</th>
 <td>Actual record matches selected schema and required rules</td>
 <td>Reject emission; surface a handled application error</td>
 </tr>
 <tr>
-<td>Ingestion</td>
+<th scope="row">Ingestion</th>
 <td>Decode, schema identity, classification, basic invariants</td>
 <td>Reject or quarantine under a documented policy</td>
 </tr>
 <tr>
-<td>Transformation</td>
+<th scope="row">Transformation</th>
 <td>Mapping, keys, null behavior, units</td>
 <td>Fail the affected stage or isolate invalid records</td>
 </tr>
 <tr>
-<td>Publication</td>
+<th scope="row">Publication</th>
 <td>Dataset completeness and aggregate reconciliation</td>
 <td>Keep the last valid publication; alert the owner</td>
 </tr>
 <tr>
-<td>Runtime monitoring</td>
+<th scope="row">Runtime monitoring</th>
 <td>Freshness, volume, null rates, duplicates, distribution drift</td>
 <td>Alert, pause publication, or trigger an incident response</td>
 </tr>
@@ -468,7 +747,7 @@ Protobuf:          [magic byte: 0][schema ID: 4 bytes][message indexes][payload]
 </table></div>
 <p>Schema compatibility checks are <strong>schema against schema</strong>. Record validation is <strong>data against schema</strong>. Semantic validation is <strong>data against business rules and context</strong>. All three answer different questions.</p>
 <h3 id="a-practical-cicd-flow">A practical CI/CD flow</h3>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-19">
 <li>Change the contract and schema together in version control, including meaning, owner, examples, and deprecation notes.</li>
 <li>Parse the schema with the supported implementation; compile Protobuf definitions or validate the JSON Schema dialect as appropriate.</li>
 <li>Check compatibility against the required deployed and historical versions in the correct subject and policy.</li>
@@ -483,44 +762,44 @@ Protobuf:          [magic byte: 0][schema ID: 4 bytes][message indexes][payload]
 <p>For a stream, advancing progress before durably preserving an invalid record can lose it. Persist the failure and its processing position consistently using the system's transaction or idempotency mechanism. If quarantine publication fails, do not acknowledge the original as successfully handled.</p>
 <p>For a batch, stage data, validate it, and publish through the destination's safe replacement or transaction mechanism. Do not expose a partially validated partition by overwriting good data before checks finish.</p>
 <p>Document whether quarantined records count against completeness, who owns remediation, and how repaired data is replayed without duplicate effects. A pipeline that sends every record to quarantine should not appear healthy.</p>
-</section><section class="chapter" aria-labelledby="8-contract-testing--consumer-driven-contracts"><h2 id="8-contract-testing--consumer-driven-contracts">8. Contract Testing &amp; Consumer-Driven Contracts</h2><h3 id="complementary-test-layers">Complementary test layers</h3>
+</section><section aria-labelledby="8-contract-testing--consumer-driven-contracts" class="chapter"><h2 id="8-contract-testing--consumer-driven-contracts">Contract Testing &amp; Consumer-Driven Contracts</h2><h3 id="complementary-test-layers">Complementary test layers</h3>
 <p>A compatible schema does not prove the producer emits valid payloads, and a valid payload does not prove the consumer computes the right result. Contract assurance comes from complementary checks across those boundaries. Choose each test for the claim it can actually support.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Complementary test layers — Test / What it establishes / What it cannot establish alone" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>Complementary test layers — Test / What it establishes / What it cannot establish alone</caption>
 <thead>
 <tr>
-<th>Test</th>
-<th>What it establishes</th>
-<th>What it cannot establish alone</th>
+<th scope="col">Test</th>
+<th scope="col">What it establishes</th>
+<th scope="col">What it cannot establish alone</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Schema compatibility</td>
+<th scope="row">Schema compatibility</th>
 <td>Definitions satisfy the configured evolution rules</td>
 <td>Actual producer output is valid</td>
 </tr>
 <tr>
-<td>Payload validation</td>
+<th scope="row">Payload validation</th>
 <td>A specific instance satisfies schema constraints</td>
 <td>Every possible production instance will pass</td>
 </tr>
 <tr>
-<td>Serialization round trip</td>
+<th scope="row">Serialization round trip</th>
 <td>Real serializer/deserializer versions agree</td>
 <td>Correct downstream business effects</td>
 </tr>
 <tr>
-<td>Consumer contract test</td>
+<th scope="row">Consumer contract test</th>
 <td>Consumer handles messages satisfying its expectations</td>
 <td>Producer actually emits those messages</td>
 </tr>
 <tr>
-<td>Provider verification</td>
+<th scope="row">Provider verification</th>
 <td>Producer meets published consumer expectations in tested states</td>
 <td>Network, broker, ordering, and operational behavior</td>
 </tr>
 <tr>
-<td>Integration or replay test</td>
+<th scope="row">Integration or replay test</th>
 <td>Selected versions work through the real pipeline path</td>
 <td>Untested volume, failures, and business cases</td>
 </tr>
@@ -532,37 +811,37 @@ Protobuf:          [magic byte: 0][schema ID: 4 bytes][message indexes][payload]
 <p>For example, billing declares that <code>amount_minor</code> is an integer in minor units, <code>currency</code> is present, and the event identity supports deduplication. Its test verifies a known order produces the expected accounting effect. The producer verifies the billing expectation alongside fraud and analytics expectations before release.</p>
 <p>Use flexible matchers for irrelevant values and exact assertions for business-significant ones. Hard-coding an incidental UUID can make tests brittle; allowing any number where a known unit conversion matters can conceal a real bug.</p>
 <h3 id="a-useful-compatibility-test-matrix">A useful compatibility test matrix</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="A useful compatibility test matrix — Writer / Reader / Purpose" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-10" role="region" tabindex="0"><table><caption>A useful compatibility test matrix — Writer / Reader / Purpose</caption>
 <thead>
 <tr>
-<th>Writer</th>
-<th>Reader</th>
-<th>Purpose</th>
+<th scope="col">Writer</th>
+<th scope="col">Reader</th>
+<th scope="col">Purpose</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Old</td>
+<th scope="row">Old</th>
 <td>New</td>
 <td>Backward compatibility and historical replay</td>
 </tr>
 <tr>
-<td>New</td>
+<th scope="row">New</th>
 <td>Old</td>
 <td>Forward compatibility and mixed deployments</td>
 </tr>
 <tr>
-<td>New</td>
+<th scope="row">New</th>
 <td>New</td>
 <td>Normal behavior after migration</td>
 </tr>
 <tr>
-<td>Historical versions</td>
+<th scope="row">Historical versions</th>
 <td>New</td>
 <td>Retained-data compatibility and old defaults</td>
 </tr>
 <tr>
-<td>New</td>
+<th scope="row">New</th>
 <td>Rollback candidate</td>
 <td>Rollback after new records already exist</td>
 </tr>
@@ -573,18 +852,18 @@ Protobuf:          [magic byte: 0][schema ID: 4 bytes][message indexes][payload]
 <h3 id="what-contract-tests-do-not-replace">What contract tests do not replace</h3>
 <p>Contract tests can run quickly and isolate interface failures. They do not replace integration tests for broker configuration, authentication, partitioning, delivery, ordering, retries, and sink behavior. They also do not prove production freshness or correctness across an entire dataset.</p>
 <p><strong>Interview question:</strong> Is a shared schema enough for consumer-driven testing? No. Two applications can share a schema while disagreeing on null handling, units, enum behavior, or mandatory business fields. Test the consumer's behavior and verify the producer against those expectations.</p>
-</section><section class="chapter" aria-labelledby="9-interview-scenarios--quick-reference"><h2 id="9-interview-scenarios--quick-reference">9. Interview Scenarios &amp; Quick Reference</h2><h3 id="scenario-add-an-optional-field">Scenario: add an optional field</h3>
-<p>The orders team wants to add <code>coupon_code</code> while billing and analytics continue deploying independently. Before calling that change safe, establish the format, field-presence rules, existing readers, content model, and compatibility policy. Whether the new field is optional in conversation is less useful than how old and new readers actually handle it.</p>
-<p>Identify the format, field presence rules, existing readers, content model, and policy. For Avro, a nullable field with a valid null default supports old records and old readers under the assumptions above. For closed JSON Schema, old validators reject payloads containing the new field. Run the required version matrix before selecting rollout order.</p>
-<h3 id="scenario-registry-accepts-the-change-but-revenue-is-wrong">Scenario: registry accepts the change, but revenue is wrong</h3>
-<p>“The schema check passed, yet daily revenue doubled.”</p>
-<p>Trace event grain, units, event identity, duplicate delivery, key changes, and transformation logic. Reconcile a known order from source through its serialized event to the aggregate. Schema acceptance proves only the configured structural check; it cannot establish the intended accounting result.</p>
-<h3 id="scenario-new-consumers-fail-on-replay">Scenario: new consumers fail on replay</h3>
-<p>“Live traffic works, but replaying last year's topic fails.”</p>
-<p>Check whether historical schema IDs and references are resolvable, whether the latest reader was tested against all retained versions, and whether transformations still handle earlier meanings and missing fields. Latest-version checks, a warm schema cache, or a recent happy-path fixture can hide historical failures.</p>
-<h3 id="scenario-remove-a-field-with-unknown-consumers">Scenario: remove a field with unknown consumers</h3>
-<p>“Nobody seems to use <code>legacy_customer_code</code>. Can we remove it?”</p>
-<p>Use declared subscriptions, consumer inventories, code search, lineage, contract tests, and owner confirmation to establish usage. Absence of recent traffic does not prove a batch or disaster-recovery consumer is retired. Deprecate first; remove only when the migration and compatibility policy permit it.</p>
+</section><section aria-labelledby="9-interview-scenarios--quick-reference" class="chapter"><h2 id="9-interview-scenarios--quick-reference">Interview Scenarios &amp; Quick Reference</h2><h3 id="scenario-add-an-optional-field">Scenario: add an optional field</h3><details data-object="disclosure" data-source="disclosure-migration-21" id="answer-disclosure-migration-21"><summary>Reveal the worked answer</summary><p>The orders team wants to add <code>coupon_code</code> while billing and analytics continue deploying independently. Before calling that change safe, establish the format, field-presence rules, existing readers, content model, and compatibility policy. Whether the new field is optional in conversation is less useful than how old and new readers actually handle it.</p><p>Identify the format, field presence rules, existing readers, content model, and policy. For Avro, a nullable field with a valid null default supports old records and old readers under the assumptions above. For closed JSON Schema, old validators reject payloads containing the new field. Run the required version matrix before selecting rollout order.</p></details>
+
+
+<h3 id="scenario-registry-accepts-the-change-but-revenue-is-wrong">Scenario: registry accepts the change, but revenue is wrong</h3><details data-object="disclosure" data-source="disclosure-migration-22" id="answer-disclosure-migration-22"><summary>Reveal the worked answer</summary><p>“The schema check passed, yet daily revenue doubled.”</p><p>Trace event grain, units, event identity, duplicate delivery, key changes, and transformation logic. Reconcile a known order from source through its serialized event to the aggregate. Schema acceptance proves only the configured structural check; it cannot establish the intended accounting result.</p></details>
+
+
+<h3 id="scenario-new-consumers-fail-on-replay">Scenario: new consumers fail on replay</h3><details data-object="disclosure" data-source="disclosure-migration-23" id="answer-disclosure-migration-23"><summary>Reveal the worked answer</summary><p>“Live traffic works, but replaying last year's topic fails.”</p><p>Check whether historical schema IDs and references are resolvable, whether the latest reader was tested against all retained versions, and whether transformations still handle earlier meanings and missing fields. Latest-version checks, a warm schema cache, or a recent happy-path fixture can hide historical failures.</p></details>
+
+
+<h3 id="scenario-remove-a-field-with-unknown-consumers">Scenario: remove a field with unknown consumers</h3><details data-object="disclosure" data-source="disclosure-migration-24" id="answer-disclosure-migration-24"><summary>Reveal the worked answer</summary><p>“Nobody seems to use <code>legacy_customer_code</code>. Can we remove it?”</p><p>Use declared subscriptions, consumer inventories, code search, lineage, contract tests, and owner confirmation to establish usage. Absence of recent traffic does not prove a batch or disaster-recovery consumer is retired. Deprecate first; remove only when the migration and compatibility policy permit it.</p></details>
+
+
 <h3 id="short-answers-to-remember">Short answers to remember</h3>
 <ul>
 <li><strong>Schema vs. contract:</strong> schema defines structure; contract also defines meaning, delivery, ownership, quality, and evolution.</li>
@@ -599,4 +878,96 @@ Protobuf:          [magic byte: 0][schema ID: 4 bytes][message indexes][payload]
 <li><strong>Consumer-driven contract:</strong> consumer expectations become executable checks verified against the producer.</li>
 </ul>
 <p><strong>Interview exercise:</strong> Design an order-events contract for billing, fraud detection, and analytics. Explain ownership, schema format, subject strategy, key and event identity, compatibility policy, replay horizon, deployment order, semantic tests, invalid-record handling, and a breaking-change migration. Name the evidence that would allow you to retire the old version.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>
