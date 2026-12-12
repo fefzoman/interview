@@ -1,12 +1,291 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="MongoDB: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>MongoDB: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-document-model--schema-design"><span>02</span>1. Document Model &amp; Schema Design</a></li><li><a href="#2-indexes"><span>03</span>2. Indexes</a></li><li><a href="#3-query-planner-aggregation--explain"><span>04</span>3. Query Planner, Aggregation &amp; Explain</a></li><li><a href="#4-replica-sets-elections--concerns"><span>05</span>4. Replica Sets, Elections &amp; Concerns</a></li><li><a href="#5-sharding-shard-keys--distribution"><span>06</span>5. Sharding, Shard Keys &amp; Distribution</a></li><li><a href="#6-transactions-consistency--concurrency"><span>07</span>6. Transactions, Consistency &amp; Concurrency</a></li><li><a href="#7-change-streams--cdc-integration"><span>08</span>7. Change Streams &amp; CDC Integration</a></li><li><a href="#8-performance-tuning--operational-recovery"><span>09</span>8. Performance Tuning &amp; Operational Recovery</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="mongodb-data-engineer-interview-guide">MongoDB: Data Engineer Interview Guide</h1></header><p>Documentation reviewed: 2026-10-25. This guide focuses on MongoDB 8.x concepts for standard replica sets and sharded clusters using WiredTiger. Examples do not target Atlas Infinite, whose storage architecture differs. Check <code>db.version()</code>, feature compatibility version, driver compatibility, and the matching server documentation before applying version-sensitive advice.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="MongoDB: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>MongoDB: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-document-model--schema-design"><span>02</span>Document Model &amp; Schema Design</a></li><li><a href="#2-indexes"><span>03</span>Indexes</a></li><li><a href="#3-query-planner-aggregation--explain"><span>04</span>Query Planner, Aggregation &amp; Explain</a></li><li><a href="#4-replica-sets-elections--concerns"><span>05</span>Replica Sets, Elections &amp; Concerns</a></li><li><a href="#5-sharding-shard-keys--distribution"><span>06</span>Sharding, Shard Keys &amp; Distribution</a></li><li><a href="#6-transactions-consistency--concurrency"><span>07</span>Transactions, Consistency &amp; Concurrency</a></li><li><a href="#7-change-streams--cdc-integration"><span>08</span>Change Streams &amp; CDC Integration</a></li><li><a href="#8-performance-tuning--operational-recovery"><span>09</span>Performance Tuning &amp; Operational Recovery</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="mongodb-data-engineer-interview-guide">MongoDB: Data Engineer Interview Guide</h1></header><p>Documentation reviewed: 2026-10-25. This guide focuses on MongoDB 8.x concepts for standard replica sets and sharded clusters using WiredTiger. Examples do not target Atlas Infinite, whose storage architecture differs. Check <code>db.version()</code>, feature compatibility version, driver compatibility, and the matching server documentation before applying version-sensitive advice.</p>
 <p>An application may store an order with nested line items, optional delivery details, and evolving event payloads. MongoDB's document model can suit that shape, but flexibility does not remove the need for deliberate access patterns and data contracts. For a data engineer, the challenge extends beyond querying documents: you need to extract changes without losing data or overwhelming the source, and explain which consistency guarantees a consumer receives.</p>
 <p><strong>A useful interview answer:</strong> “MongoDB stores typed BSON documents. I model documents around access patterns, index the queries that matter, and use replica sets for availability. Sharding distributes data and workload according to a shard key. Consistency depends on read concern, write concern, read preference, and sessions. For analytics ingestion, I combine a coordinated initial load with resumable Change Streams and idempotent downstream processing.” <a href="https://www.mongodb.com/docs/manual/data-modeling/">Data modeling</a>, <a href="https://www.mongodb.com/docs/manual/replication/">Replication</a></p>
 <p><strong>Study order:</strong> Document boundaries → indexes → query plans and pipelines → replication and consistency → sharding → transactions → CDC → production troubleshooting.</p>
 <p>Most examples use <code>mongosh</code> and the disposable <code>interview_mongodb</code> database. The transaction example uses PyMongo; the CDC checkpoint example is pseudocode. Replica sets or sharded clusters are required for transactions and Change Streams. Administrative commands require appropriate privileges. Examples are independent where stated and have not been executed against a MongoDB server.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-28">
 <li><a href="#1-document-model--schema-design">Document Model &amp; Schema Design</a></li>
 <li><a href="#2-indexes">Indexes</a></li>
 <li><a href="#3-query-planner-aggregation--explain">Query Planner, Aggregation &amp; Explain</a></li>
@@ -16,60 +295,60 @@
 <li><a href="#7-change-streams--cdc-integration">Change Streams &amp; CDC Integration</a></li>
 <li><a href="#8-performance-tuning--operational-recovery">Performance Tuning &amp; Operational Recovery</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-document-model--schema-design"><h2 id="1-document-model--schema-design">1. Document Model &amp; Schema Design</h2><h3 id="documents-collections-and-bson">Documents, collections, and BSON</h3>
+</section><section aria-labelledby="1-document-model--schema-design" class="chapter"><h2 id="1-document-model--schema-design">Document Model &amp; Schema Design</h2><h3 id="documents-collections-and-bson">Documents, collections, and BSON</h3>
 <p>Start with the information the application reads together. MongoDB stores <strong>documents</strong> in collections, and collections in a database. Each document contains named fields with scalar values, nested documents, or arrays. Collections have a flexible schema by default, so documents can differ in fields and types. That puts schema decisions into application and data-platform contracts; the decisions still have to be made.</p>
 <p>BSON is a binary, typed representation of documents, with types beyond JSON:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Documents, collections, and BSON — Type / Typical purpose / Data Engineering concern" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Documents, collections, and BSON — Type / Typical purpose / Data Engineering concern</caption>
 <thead>
 <tr>
-<th>Type</th>
-<th>Typical purpose</th>
-<th>Data Engineering concern</th>
+<th scope="col">Type</th>
+<th scope="col">Typical purpose</th>
+<th scope="col">Data Engineering concern</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>ObjectId</code></td>
+<th scope="row"><code>ObjectId</code></th>
 <td>Common generated <code>_id</code> value</td>
 <td>Preserve its identity when exporting; it is not an ordinary string</td>
 </tr>
 <tr>
-<td>String</td>
+<th scope="row">String</th>
 <td>Names, codes, external identifiers</td>
-<td>Distinguish <code>&quot;42&quot;</code> from numeric <code>42</code></td>
+<td>Distinguish <code>"42"</code> from numeric <code>42</code></td>
 </tr>
 <tr>
-<td>Int32 / Int64</td>
+<th scope="row">Int32 / Int64</th>
 <td>Counts and integer identifiers</td>
 <td>Avoid precision loss in systems that convert everything to floating point</td>
 </tr>
 <tr>
-<td>Double</td>
+<th scope="row">Double</th>
 <td>Approximate numeric measurements</td>
 <td>Binary floating point is unsuitable for exact decimal accounting</td>
 </tr>
 <tr>
-<td>Decimal128</td>
+<th scope="row">Decimal128</th>
 <td>Exact decimal values within its precision</td>
 <td>Preserve decimal precision and scale through serialization</td>
 </tr>
 <tr>
-<td>Date</td>
+<th scope="row">Date</th>
 <td>Application timestamps</td>
 <td>UTC milliseconds since the Unix epoch; not a timezone name</td>
 </tr>
 <tr>
-<td>Timestamp</td>
+<th scope="row">Timestamp</th>
 <td>Internal logical timestamps, including oplog positions</td>
 <td>Not interchangeable with application Date values</td>
 </tr>
 <tr>
-<td>Binary</td>
+<th scope="row">Binary</th>
 <td>Bytes and UUID representations</td>
 <td>Agree on encoding and UUID representation across clients</td>
 </tr>
 <tr>
-<td>Document / Array</td>
+<th scope="row">Document / Array</th>
 <td>Nested structures and repeated values</td>
 <td>Define how these map to downstream tables</td>
 </tr>
@@ -78,73 +357,73 @@
 <p>An <code>ObjectId</code> contains a timestamp component but is not a reliable global event-order or CDC checkpoint. Client generation and timestamp resolution matter. Use an explicit business/event timestamp and the CDC mechanism's own position. BSON-aware tools or Extended JSON preserve types that plain JSON cannot represent directly. <a href="https://www.mongodb.com/docs/manual/reference/bson-types/">BSON types</a></p>
 <h3 id="a-running-order-example">A running order example</h3>
 <p>Run this setup once in a disposable database. It creates the collection used in later query examples.</p>
-<pre><code class="language-javascript">db = db.getSiblingDB(&quot;interview_mongodb&quot;);
+<div class="obj-code" data-object="code" data-source="code-migration-12"><p class="obj-label">JavaScript · A running order example</p><pre aria-label="JavaScript · A running order example" tabindex="0"><code class="language-javascript">db = db.getSiblingDB("interview_mongodb");
 
-db.createCollection(&quot;orders&quot;, {
+db.createCollection("orders", {
   validator: {
     $jsonSchema: {
-      bsonType: &quot;object&quot;,
-      required: [&quot;tenantId&quot;, &quot;status&quot;, &quot;createdAt&quot;, &quot;items&quot;],
+      bsonType: "object",
+      required: ["tenantId", "status", "createdAt", "items"],
       properties: {
-        tenantId: { bsonType: &quot;string&quot; },
-        status: { enum: [&quot;pending&quot;, &quot;paid&quot;, &quot;cancelled&quot;] },
-        createdAt: { bsonType: &quot;date&quot; },
-        items: { bsonType: &quot;array&quot;, minItems: 1 }
+        tenantId: { bsonType: "string" },
+        status: { enum: ["pending", "paid", "cancelled"] },
+        createdAt: { bsonType: "date" },
+        items: { bsonType: "array", minItems: 1 }
       }
     }
   },
-  validationLevel: &quot;strict&quot;,
-  validationAction: &quot;error&quot;
+  validationLevel: "strict",
+  validationAction: "error"
 });
 
 db.orders.insertOne({
-  _id: &quot;order-1001&quot;,
-  tenantId: &quot;tenant-7&quot;,
-  customerId: &quot;customer-42&quot;,
-  status: &quot;paid&quot;,
-  createdAt: ISODate(&quot;2026-10-24T10:00:00Z&quot;),
-  shippingAddress: { city: &quot;Kyiv&quot;, country: &quot;UA&quot; },
+  _id: "order-1001",
+  tenantId: "tenant-7",
+  customerId: "customer-42",
+  status: "paid",
+  createdAt: ISODate("2026-10-24T10:00:00Z"),
+  shippingAddress: { city: "Kyiv", country: "UA" },
   items: [
-    { sku: &quot;sku-42&quot;, quantity: NumberInt(2), unitPrice: Decimal128(&quot;19.95&quot;) },
-    { sku: &quot;sku-99&quot;, quantity: NumberInt(1), unitPrice: Decimal128(&quot;5.00&quot;) }
+    { sku: "sku-42", quantity: NumberInt(2), unitPrice: Decimal128("19.95") },
+    { sku: "sku-99", quantity: NumberInt(1), unitPrice: Decimal128("5.00") }
   ],
   schemaVersion: NumberInt(1)
 });
-</code></pre>
+</code></pre></div>
 <p>This validator illustrates top-level shape checks; it does not validate every nested item or business invariant. A production contract should also validate item fields, numeric bounds, and relevant identifiers. Validation rules can be introduced gradually, but changing rules does not automatically clean up existing invalid data. <a href="https://www.mongodb.com/docs/manual/core/schema-validation/">Schema validation</a></p>
 <h3 id="embedded-versus-referenced-data">Embedded versus referenced data</h3>
 <p>Choose the document boundary by asking what is read together, updated together, and allowed to grow together.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Embedded versus referenced data — Decision / Embed when / Reference when" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Embedded versus referenced data — Decision / Embed when / Reference when</caption>
 <thead>
 <tr>
-<th>Decision</th>
-<th>Embed when</th>
-<th>Reference when</th>
+<th scope="col">Decision</th>
+<th scope="col">Embed when</th>
+<th scope="col">Reference when</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Read pattern</td>
+<th scope="row">Read pattern</th>
 <td>Related values are usually fetched together</td>
 <td>Entities are often queried independently</td>
 </tr>
 <tr>
-<td>Relationship size</td>
+<th scope="row">Relationship size</th>
 <td>Children are bounded and reasonably small</td>
 <td>Children can grow indefinitely</td>
 </tr>
 <tr>
-<td>Lifecycle</td>
+<th scope="row">Lifecycle</th>
 <td>Values belong to the parent's lifecycle</td>
 <td>Entities have independent lifecycles</td>
 </tr>
 <tr>
-<td>Updates</td>
+<th scope="row">Updates</th>
 <td>One atomic document update fits the operation</td>
 <td>Shared data changes frequently across many parents</td>
 </tr>
 <tr>
-<td>Relationship</td>
+<th scope="row">Relationship</th>
 <td>Ownership or bounded one-to-few</td>
 <td>Large one-to-many or many-to-many</td>
 </tr>
@@ -158,60 +437,60 @@ db.orders.insertOne({
 <p>For schema evolution, an application-level <code>schemaVersion</code> can identify document shapes. Deploy readers that understand old and new shapes, update writers, backfill in bounded batches, and tighten validation after verifying the migration. A downstream contract must distinguish a missing field, explicit <code>null</code>, and a value of the wrong type. This rollout sequence is a design pattern, not automatic database behavior.</p>
 <p><strong>Interview question: Why not normalize everything as in a relational database?</strong></p>
 <p>Normalization reduces duplication but can increase lookups and cross-document coordination. Start with read/write patterns, ownership, and bounded growth. Embed a small order aggregate; reference an independently changing customer. Explain the cost of keeping duplicated values correct and whether they represent current state or an intentional historical snapshot.</p>
-</section><section class="chapter" aria-labelledby="2-indexes"><h2 id="2-indexes">2. Indexes</h2><h3 id="how-indexes-help-and-what-they-cost">How indexes help and what they cost</h3>
+</section><section aria-labelledby="2-indexes" class="chapter"><h2 id="2-indexes">Indexes</h2><h3 id="how-indexes-help-and-what-they-cost">How indexes help and what they cost</h3>
 <p>If an application looks up one order, examining every document is unnecessary work when a suitable index exists. Most ordinary MongoDB indexes use a B-tree structure to store ordered keys and document references. The read benefit has a cost: indexes occupy disk and cache, and inserts, deletes, and indexed-field updates must maintain them. More indexes can therefore improve reads while slowing writes. A normal unsharded collection has a unique default <code>_id</code> index. <a href="https://www.mongodb.com/docs/manual/indexes/">Indexes</a></p>
 <p>Design indexes from actual filters, sorts, projections, and frequency. The fact that a field exists does not justify indexing it. An index on a low-selectivity field can still help a particular sort or partial workload, so “never index booleans” is also too simplistic.</p>
 <h3 id="compound-indexes-and-the-esr-guideline">Compound indexes and the ESR guideline</h3>
-<pre><code class="language-javascript">db.orders.createIndex(
+<div class="obj-code" data-object="code" data-source="code-migration-13"><p class="obj-label">JavaScript · Compound indexes and the ESR guideline</p><pre aria-label="JavaScript · Compound indexes and the ESR guideline" tabindex="0"><code class="language-javascript">db.orders.createIndex(
   { tenantId: 1, status: 1, createdAt: -1, _id: -1 },
-  { name: &quot;tenant_status_recent&quot; }
+  { name: "tenant_status_recent" }
 );
 
 db.orders.find({
-  tenantId: &quot;tenant-7&quot;,
-  status: &quot;paid&quot;,
-  createdAt: { $gte: ISODate(&quot;2026-10-01T00:00:00Z&quot;) }
+  tenantId: "tenant-7",
+  status: "paid",
+  createdAt: { $gte: ISODate("2026-10-01T00:00:00Z") }
 }).sort({ createdAt: -1, _id: -1 }).limit(100);
-</code></pre>
+</code></pre></div>
 <p>The index orders by tenant, then status, then descending timestamp and identifier. With equality on tenant and status, it supports the requested ordering within that slice. Compound indexes support leading prefixes; skipping an intermediate field can make later bounds or sorting less effective. Matching all sort directions in reverse can also support a reverse scan. Arbitrarily reversing only one sort field generally cannot. <a href="https://www.mongodb.com/docs/manual/core/indexes/index-types/index-compound/">Compound indexes</a></p>
 <p><strong>ESR</strong> means Equality → Sort → Range. Equality fields normally lead; sort fields follow when avoiding a blocking sort is important. For a highly selective range, Equality → Range → Sort can examine fewer keys at the cost of sorting. Field ordering among equality predicates need not follow a universal “most selective first” rule. Compare representative plans and workloads. <a href="https://www.mongodb.com/docs/manual/tutorial/equality-sort-range-guideline/">ESR guideline</a></p>
 <h3 id="multikey-indexes-and-array-semantics">Multikey indexes and array semantics</h3>
 <p>An index on an array field automatically becomes multikey. For example:</p>
-<pre><code class="language-javascript">db.orders.createIndex({ tenantId: 1, &quot;items.sku&quot;: 1 });
+<div class="obj-code" data-object="code" data-source="code-migration-14"><p class="obj-label">JavaScript · Multikey indexes and array semantics</p><pre aria-label="JavaScript · Multikey indexes and array semantics" tabindex="0"><code class="language-javascript">db.orders.createIndex({ tenantId: 1, "items.sku": 1 });
 
-db.orders.find({ tenantId: &quot;tenant-7&quot;, &quot;items.sku&quot;: &quot;sku-42&quot; });
-</code></pre>
+db.orders.find({ tenantId: "tenant-7", "items.sku": "sku-42" });
+</code></pre></div>
 <p>One document can produce multiple index entries, so array growth affects index size and write cost. A compound multikey index cannot index two independent array-valued fields in the same document; for example, separate <code>tags</code> and <code>categories</code> arrays. A unique multikey index constrains keys across documents, not repeated values inside one document. <a href="https://www.mongodb.com/docs/manual/core/indexes/index-types/index-multikey/">Multikey indexes</a></p>
 <p>When several conditions must match <strong>the same array element</strong>, use <code>$elemMatch</code>:</p>
-<pre><code class="language-javascript">db.orders.find({
-  tenantId: &quot;tenant-7&quot;,
-  items: { $elemMatch: { sku: &quot;sku-42&quot;, quantity: { $gte: 2 } } }
+<div class="obj-code" data-object="code" data-source="code-migration-15"><p class="obj-label">JavaScript · Multikey indexes and array semantics</p><pre aria-label="JavaScript · Multikey indexes and array semantics" tabindex="0"><code class="language-javascript">db.orders.find({
+  tenantId: "tenant-7",
+  items: { $elemMatch: { sku: "sku-42", quantity: { $gte: 2 } } }
 });
-</code></pre>
-<p>Separate predicates on <code>&quot;items.sku&quot;</code> and <code>&quot;items.quantity&quot;</code> can match different items. <code>$elemMatch</code> expresses the relationship correctly and can allow tighter multikey bounds when the index and path structure support it. <a href="https://www.mongodb.com/docs/manual/reference/operator/query/elemmatch/">Array element matching</a></p>
+</code></pre></div>
+<p>Separate predicates on <code>"items.sku"</code> and <code>"items.quantity"</code> can match different items. <code>$elemMatch</code> expresses the relationship correctly and can allow tighter multikey bounds when the index and path structure support it. <a href="https://www.mongodb.com/docs/manual/reference/operator/query/elemmatch/">Array element matching</a></p>
 <h3 id="partial-indexes">Partial indexes</h3>
 <p>A partial index includes only documents satisfying <code>partialFilterExpression</code>:</p>
-<pre><code class="language-javascript">db.orders.createIndex(
+<div class="obj-code" data-object="code" data-source="code-migration-16"><p class="obj-label">JavaScript · Partial indexes</p><pre aria-label="JavaScript · Partial indexes" tabindex="0"><code class="language-javascript">db.orders.createIndex(
   { tenantId: 1, createdAt: -1 },
   {
-    name: &quot;pending_orders_recent&quot;,
-    partialFilterExpression: { status: &quot;pending&quot; }
+    name: "pending_orders_recent",
+    partialFilterExpression: { status: "pending" }
   }
 );
 
-db.orders.find({ tenantId: &quot;tenant-7&quot;, status: &quot;pending&quot; })
+db.orders.find({ tenantId: "tenant-7", status: "pending" })
   .sort({ createdAt: -1 });
-</code></pre>
+</code></pre></div>
 <p>This is useful when a small active subset receives frequent queries. MongoDB can use it only when the query implies the partial filter, so using it does not omit valid results. A query for every order in a tenant cannot rely on this index alone. A unique partial index enforces uniqueness only among matching documents. Partial and sparse are different: sparse primarily concerns field presence; partial expresses an explicit predicate. <a href="https://www.mongodb.com/docs/manual/core/index-partial/">Partial indexes</a></p>
 <h3 id="ttl-indexes">TTL indexes</h3>
 <p>TTL indexes remove expired documents in the background. Use a separate example collection:</p>
-<pre><code class="language-javascript">db.sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+<div class="obj-code" data-object="code" data-source="code-migration-17"><p class="obj-label">JavaScript · TTL indexes</p><pre aria-label="JavaScript · TTL indexes" tabindex="0"><code class="language-javascript">db.sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 db.sessions.insertOne({
-  _id: &quot;session-1&quot;,
-  expiresAt: ISODate(&quot;2026-10-26T00:00:00Z&quot;)
+  _id: "session-1",
+  expiresAt: ISODate("2026-10-26T00:00:00Z")
 });
-</code></pre>
+</code></pre></div>
 <p>For ordinary collections, TTL is a <strong>single-field index on a BSON Date field</strong>, or an array of dates. <code>expireAfterSeconds: 0</code> means the field contains the expiration time; a positive value expresses an age relative to the indexed date. Compound indexes do not provide TTL behavior, and <code>_id</code> cannot be the TTL field.</p>
 <p>Expiration is asynchronous. The background monitor runs periodically, and deletion can lag further under load. Missing or unsuitable date values do not expire as intended. Authorization must check whether a session has expired rather than waiting for physical deletion. Creating or shortening TTL over old data can trigger substantial delete traffic. <a href="https://www.mongodb.com/docs/manual/core/index-ttl/">TTL indexes</a></p>
 <h3 id="covered-queries-and-index-lifecycle">Covered queries and index lifecycle</h3>
@@ -219,66 +498,66 @@ db.sessions.insertOne({
 <p>Inspect <code>getIndexes()</code> and <code>$indexStats</code>, considering observation duration, restarts, all relevant nodes, and infrequent jobs. A hidden index can test query-planner behavior without dropping the index; it remains maintained and still costs writes. Hidden unique indexes still enforce uniqueness. Do not remove an index merely because one node reports no recent reads. <a href="https://www.mongodb.com/docs/manual/core/index-hidden/">Hidden indexes</a></p>
 <p><strong>Interview question: Why did writes slow down after adding indexes?</strong></p>
 <p>Every affected index adds maintenance, journal/storage work, and cache pressure. Check multikey expansion, document growth, and index-build activity. Keep indexes that support measured workloads or required constraints, and verify query regressions before removing overlapping indexes.</p>
-</section><section class="chapter" aria-labelledby="3-query-planner-aggregation--explain"><h2 id="3-query-planner-aggregation--explain">3. Query Planner, Aggregation &amp; Explain</h2><h3 id="query-planning-and-plan-caching">Query planning and plan caching</h3>
+</section><section aria-labelledby="3-query-planner-aggregation--explain" class="chapter"><h2 id="3-query-planner-aggregation--explain">Query Planner, Aggregation &amp; Explain</h2><h3 id="query-planning-and-plan-caching">Query planning and plan caching</h3>
 <p>A query that was fast for one tenant may behave differently for another with far more documents. To understand the access path, inspect how MongoDB chooses from eligible plans. Classic multi-planning compares candidate work during a trial; newer versions also have cost-based ranking paths for eligible queries. Plan selection is version- and query-dependent, so avoid assuming one mechanism explains every deployment.</p>
 <p>Plans can be cached by query shape, which includes features such as filter, sort, and projection. Parameter skew matters: a shape that is efficient for a tiny tenant may behave differently for a huge tenant. Index changes can invalidate related cache entries. The plan cache stores plans, not result documents. <a href="https://www.mongodb.com/docs/manual/core/query-plans/">Query plans</a></p>
 <h3 id="reading-explain-output">Reading explain output</h3>
-<pre><code class="language-javascript">db.orders.find({ tenantId: &quot;tenant-7&quot;, status: &quot;paid&quot; })
+<div class="obj-code" data-object="code" data-source="code-migration-18"><p class="obj-label">JavaScript · Reading explain output</p><pre aria-label="JavaScript · Reading explain output" tabindex="0"><code class="language-javascript">db.orders.find({ tenantId: "tenant-7", status: "paid" })
   .sort({ createdAt: -1, _id: -1 })
   .limit(100)
-  .explain(&quot;executionStats&quot;);
-</code></pre>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+  .explain("executionStats");
+</code></pre></div>
+<div aria-label="Reading explain output — Field or stage / Meaning / What to investigate" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Reading explain output — Field or stage / Meaning / What to investigate</caption>
 <thead>
 <tr>
-<th>Field or stage</th>
-<th>Meaning</th>
-<th>What to investigate</th>
+<th scope="col">Field or stage</th>
+<th scope="col">Meaning</th>
+<th scope="col">What to investigate</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>queryPlanner.winningPlan</code></td>
+<th scope="row"><code>queryPlanner.winningPlan</code></th>
 <td>Selected plan</td>
 <td>Does it use an appropriate access path?</td>
 </tr>
 <tr>
-<td><code>IXSCAN</code></td>
+<th scope="row"><code>IXSCAN</code></th>
 <td>Index scan</td>
 <td>Are bounds selective, or is most of the index scanned?</td>
 </tr>
 <tr>
-<td><code>COLLSCAN</code></td>
+<th scope="row"><code>COLLSCAN</code></th>
 <td>Collection scan</td>
 <td>Appropriate for a tiny/full scan, expensive for a selective large query</td>
 </tr>
 <tr>
-<td><code>FETCH</code></td>
+<th scope="row"><code>FETCH</code></th>
 <td>Reads documents after index access</td>
 <td>Expected if output or residual filtering needs document fields</td>
 </tr>
 <tr>
-<td><code>SORT</code></td>
+<th scope="row"><code>SORT</code></th>
 <td>Explicit sorting work</td>
 <td>Can an index supply the order? Is sorting spilling?</td>
 </tr>
 <tr>
-<td><code>nReturned</code></td>
+<th scope="row"><code>nReturned</code></th>
 <td>Result count</td>
 <td>Interpret together with limits and aggregation stages</td>
 </tr>
 <tr>
-<td><code>totalKeysExamined</code></td>
+<th scope="row"><code>totalKeysExamined</code></th>
 <td>Index keys visited</td>
 <td>High values can reveal weak bounds or multikey expansion</td>
 </tr>
 <tr>
-<td><code>totalDocsExamined</code></td>
+<th scope="row"><code>totalDocsExamined</code></th>
 <td>Documents inspected</td>
 <td>Compare with useful results and expected selectivity</td>
 </tr>
 <tr>
-<td><code>executionTimeMillis</code></td>
+<th scope="row"><code>executionTimeMillis</code></th>
 <td>Measured server execution time</td>
 <td>Compare under similar load/cache conditions</td>
 </tr>
@@ -289,52 +568,52 @@ db.sessions.insertOne({
 <p>As an interpretation exercise, returning 100 orders after examining 100 documents is usually preferable to examining one million documents for the same result. It is not a universal ratio target: an aggregation may correctly read millions of records to return one total. These figures are hypothetical, not benchmark results.</p>
 <h3 id="aggregation-pipeline-fundamentals">Aggregation pipeline fundamentals</h3>
 <p>A pipeline passes documents through ordered stages:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Aggregation pipeline fundamentals — Stage / Purpose / Common issue" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Aggregation pipeline fundamentals — Stage / Purpose / Common issue</caption>
 <thead>
 <tr>
-<th>Stage</th>
-<th>Purpose</th>
-<th>Common issue</th>
+<th scope="col">Stage</th>
+<th scope="col">Purpose</th>
+<th scope="col">Common issue</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>$match</code></td>
+<th scope="row"><code>$match</code></th>
 <td>Filter documents</td>
 <td>Filtering after expansion does unnecessary work</td>
 </tr>
 <tr>
-<td><code>$project</code> / <code>$set</code></td>
+<th scope="row"><code>$project</code> / <code>$set</code></th>
 <td>Shape or derive fields</td>
 <td>Type conversion and missing-value semantics</td>
 </tr>
 <tr>
-<td><code>$unwind</code></td>
+<th scope="row"><code>$unwind</code></th>
 <td>Emit an output per array element</td>
 <td>Changes the grain and multiplies rows</td>
 </tr>
 <tr>
-<td><code>$group</code></td>
+<th scope="row"><code>$group</code></th>
 <td>Aggregate by a key</td>
 <td>Large intermediate state; output order is unspecified</td>
 </tr>
 <tr>
-<td><code>$sort</code> / <code>$limit</code></td>
+<th scope="row"><code>$sort</code> / <code>$limit</code></th>
 <td>Order and bound results</td>
 <td>Blocking sort without a suitable index</td>
 </tr>
 <tr>
-<td><code>$lookup</code></td>
+<th scope="row"><code>$lookup</code></th>
 <td>Join another collection</td>
 <td>Large join fan-out and missing foreign indexes</td>
 </tr>
 <tr>
-<td><code>$setWindowFields</code></td>
+<th scope="row"><code>$setWindowFields</code></th>
 <td>Window calculations</td>
 <td>Partition/sort work and state size</td>
 </tr>
 <tr>
-<td><code>$merge</code> / <code>$out</code></td>
+<th scope="row"><code>$merge</code> / <code>$out</code></th>
 <td>Write results</td>
 <td>Destination permissions, constraints, and rerun semantics</td>
 </tr>
@@ -342,45 +621,45 @@ db.sessions.insertOne({
 </table></div>
 <p>Each stage has its own semantics and restrictions. <a href="https://www.mongodb.com/docs/manual/reference/mql/aggregation-stages/">Aggregation stages</a></p>
 <p>For example, compute paid revenue by SKU for one tenant and month:</p>
-<pre><code class="language-javascript">db.orders.aggregate([
+<div class="obj-code" data-object="code" data-source="code-migration-19"><p class="obj-label">JavaScript · Aggregation pipeline fundamentals</p><pre aria-label="JavaScript · Aggregation pipeline fundamentals" tabindex="0"><code class="language-javascript">db.orders.aggregate([
   {
     $match: {
-      tenantId: &quot;tenant-7&quot;,
-      status: &quot;paid&quot;,
+      tenantId: "tenant-7",
+      status: "paid",
       createdAt: {
-        $gte: ISODate(&quot;2026-10-01T00:00:00Z&quot;),
-        $lt: ISODate(&quot;2026-11-01T00:00:00Z&quot;)
+        $gte: ISODate("2026-10-01T00:00:00Z"),
+        $lt: ISODate("2026-11-01T00:00:00Z")
       }
     }
   },
-  { $unwind: &quot;$items&quot; },
+  { $unwind: "$items" },
   {
     $group: {
-      _id: &quot;$items.sku&quot;,
-      units: { $sum: &quot;$items.quantity&quot; },
-      revenue: { $sum: { $multiply: [&quot;$items.quantity&quot;, &quot;$items.unitPrice&quot;] } }
+      _id: "$items.sku",
+      units: { $sum: "$items.quantity" },
+      revenue: { $sum: { $multiply: ["$items.quantity", "$items.unitPrice"] } }
     }
   },
   { $sort: { revenue: -1, _id: 1 } },
   { $limit: 10 }
 ], { allowDiskUse: true });
-</code></pre>
+</code></pre></div>
 <p>The initial <code>$match</code> can use the compound index from section 2. <code>$unwind</code> changes the grain from order to line item. With only the sample order, <code>sku-42</code> has 2 units and revenue <code>39.90</code>; <code>sku-99</code> has 1 unit and revenue <code>5.00</code>. Summing an order-level total after unwinding would count it once per item and overstate revenue. <a href="https://www.mongodb.com/docs/manual/core/aggregation-pipeline/">Aggregation pipeline</a></p>
 <h3 id="optimization-joins-and-memory">Optimization, joins, and memory</h3>
 <p>Push selective filters before expensive stages when semantics allow. MongoDB can move independent <code>$match</code> predicates and coalesce stages, but it cannot move a predicate that depends on a computed value before the computation. Early <code>$project</code> solely to reduce field count is often unnecessary because the optimizer already tracks required fields. Index-backed sorting usually needs to occur before stages such as <code>$group</code> or <code>$unwind</code> change the input. <a href="https://www.mongodb.com/docs/manual/core/aggregation-pipeline-optimization/">Pipeline optimization</a></p>
 <p>An equality <code>$lookup</code> benefits from an index on its foreign join field. Validate join cardinality, missing matches, and whether tenant scoping is required on both sides. A join using only a customer identifier that is unique within a tenant can mix tenants unless the query also includes tenant identity. Sharding does not make a large join free. <a href="https://www.mongodb.com/docs/manual/reference/operator/aggregation/lookup/">Lookup</a></p>
 <p>Blocking stages such as <code>$sort</code> and <code>$group</code> may require substantial memory. In MongoDB 8.x, spillable stages that exceed the documented 100 MB threshold may write temporary files according to <code>allowDiskUseByDefault</code> and the operation option. <code>allowDiskUse</code> does not make every stage spillable or remove every memory limit. Result documents must still respect the 16 MiB BSON limit. <a href="https://www.mongodb.com/docs/manual/core/aggregation-pipeline-limits/">Pipeline limits</a></p>
 <p>Inspect the actual aggregation plan:</p>
-<pre><code class="language-javascript">db.orders.explain(&quot;executionStats&quot;).aggregate([
-  { $match: { tenantId: &quot;tenant-7&quot;, status: &quot;paid&quot; } },
-  { $group: { _id: &quot;$customerId&quot;, orders: { $sum: 1 } } }
+<div class="obj-code" data-object="code" data-source="code-migration-20"><p class="obj-label">JavaScript · Optimization, joins, and memory</p><pre aria-label="JavaScript · Optimization, joins, and memory" tabindex="0"><code class="language-javascript">db.orders.explain("executionStats").aggregate([
+  { $match: { tenantId: "tenant-7", status: "paid" } },
+  { $group: { _id: "$customerId", orders: { $sum: 1 } } }
 ]);
-</code></pre>
+</code></pre></div>
 <p><strong>Interview question: A query uses an index but is still slow. Why?</strong></p>
 <p>It may scan too many keys, fetch large documents, perform an unsupported sort, join many rows, scatter across shards, or wait for I/O. Compare examined work, spills, and per-shard behavior. “Uses an index” describes an access path, not sufficient evidence of efficiency.</p>
-</section><section class="chapter" aria-labelledby="4-replica-sets-elections--concerns"><h2 id="4-replica-sets-elections--concerns">4. Replica Sets, Elections &amp; Concerns</h2><h3 id="replica-set-architecture">Replica set architecture</h3>
+</section><section aria-labelledby="4-replica-sets-elections--concerns" class="chapter"><h2 id="4-replica-sets-elections--concerns">Replica Sets, Elections &amp; Concerns</h2><h3 id="replica-set-architecture">Replica set architecture</h3>
 <p>To follow a write through a standard replica set, begin at the <strong>primary</strong>, where clients send writes. Secondary members copy and asynchronously apply oplog entries, maintaining copies of the dataset; they can also serve reads when read preference allows it. A common topology has three data-bearing voting members across suitable failure domains. The read and write concerns determine what the application can conclude about those copies. <a href="https://www.mongodb.com/docs/manual/core/replica-set-members/">Replica set architecture</a></p>
-<figure class="lesson-diagram vector-figure" aria-labelledby="figure-1-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-1-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" width="800" height="560" role="img" aria-labelledby="figure-1-title figure-1-desc"><title id="figure-1-title">Replica set architecture</title><desc id="figure-1-desc">Application → Primary (writes and default reads); Primary → Secondary (oplog replication); Primary → Secondary (oplog replication); Application → Secondary (optional secondary reads); Application → Secondary (optional secondary reads)</desc><defs><marker id="figure-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M400.0,128.0 L400.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><text x="400.0" y="165.0" class="v-small" text-anchor="middle">writes and default</text><text x="400.0" y="183.0" class="v-small" text-anchor="middle">reads</text><path d="M400.0,318.0 L400.0,365.0 L180.0,365.0 L180.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><text x="290.0" y="355.0" class="v-small" text-anchor="middle">oplog replication</text><path d="M400.0,318.0 L400.0,365.0 L620.0,365.0 L620.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><text x="510.0" y="355.0" class="v-small" text-anchor="middle">oplog replication</text><path d="M260.0,80.0 L20,80.0 L20,460.0 L40.0,460.0" class="v-wire" marker-end="url(#figure-1-arrow)" stroke-dasharray="6 5"/><text x="110" y="260.0" class="v-small" text-anchor="middle">optional secondary</text><text x="110" y="278.0" class="v-small" text-anchor="middle">reads</text><path d="M540.0,80.0 L780,80.0 L780,460.0 L760.0,460.0" class="v-wire" marker-end="url(#figure-1-arrow)" stroke-dasharray="6 5"/><text x="690" y="260.0" class="v-small" text-anchor="middle">optional secondary</text><text x="690" y="278.0" class="v-small" text-anchor="middle">reads</text><rect x="260.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="85.0" class="v-small" text-anchor="middle">Application</text><rect x="260.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="275.0" class="v-small" text-anchor="middle">Primary</text><rect x="40.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="465.0" class="v-small" text-anchor="middle">Secondary</text><rect x="480.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="465.0" class="v-small" text-anchor="middle">Secondary</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Application → Primary (writes and default reads); Primary → Secondary (oplog replication); Primary → Secondary (oplog replication); Application → Secondary (optional secondary reads); Application → Secondary (optional secondary reads)</p><figcaption id="figure-1-caption">Replica set architecture</figcaption></figure>
+<figure aria-labelledby="figure-1-caption" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-31"><div aria-labelledby="figure-1-caption" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="figure-1-title figure-1-desc" class="vector-diagram obj-svg" height="560" role="img" viewBox="0 0 800 560" width="800" xmlns="http://www.w3.org/2000/svg"><title id="figure-1-title">Replica set architecture</title><desc id="figure-1-desc">Application → Primary (writes and default reads); Primary → Secondary (oplog replication); Primary → Secondary (oplog replication); Application → Secondary (optional secondary reads); Application → Secondary (optional secondary reads)</desc><defs><marker id="figure-1-arrow" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker></defs><path class="v-wire" d="M400.0,128.0 L400.0,222.0" marker-end="url(#figure-1-arrow)"></path><text class="v-small" text-anchor="middle" x="400.0" y="165.0">writes and default</text><text class="v-small" text-anchor="middle" x="400.0" y="183.0">reads</text><path class="v-wire" d="M400.0,318.0 L400.0,365.0 L180.0,365.0 L180.0,412.0" marker-end="url(#figure-1-arrow)"></path><text class="v-small" text-anchor="middle" x="290.0" y="355.0">oplog replication</text><path class="v-wire" d="M400.0,318.0 L400.0,365.0 L620.0,365.0 L620.0,412.0" marker-end="url(#figure-1-arrow)"></path><text class="v-small" text-anchor="middle" x="510.0" y="355.0">oplog replication</text><path class="v-wire" d="M260.0,80.0 L20,80.0 L20,460.0 L40.0,460.0" marker-end="url(#figure-1-arrow)" stroke-dasharray="6 5"></path><text class="v-small" text-anchor="middle" x="110" y="260.0">optional secondary</text><text class="v-small" text-anchor="middle" x="110" y="278.0">reads</text><path class="v-wire" d="M540.0,80.0 L780,80.0 L780,460.0 L760.0,460.0" marker-end="url(#figure-1-arrow)" stroke-dasharray="6 5"></path><text class="v-small" text-anchor="middle" x="690" y="260.0">optional secondary</text><text class="v-small" text-anchor="middle" x="690" y="278.0">reads</text><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="85.0">Application</text><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="275.0">Primary</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="465.0">Secondary</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="465.0">Secondary</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Application → Primary (writes and default reads); Primary → Secondary (oplog replication); Primary → Secondary (oplog replication); Application → Secondary (optional secondary reads); Application → Secondary (optional secondary reads)</p><figcaption id="figure-1-caption">Replica set architecture</figcaption></figure>
 <p>An arbiter votes but holds no dataset and cannot acknowledge a replicated data write. A primary-secondary-arbiter topology is not equivalent to three data-bearing nodes: losing the secondary prevents majority write acknowledgment in that topology, even if the primary and arbiter can maintain election quorum. Prefer data-bearing redundancy when it meets the availability requirement. <a href="https://www.mongodb.com/docs/manual/core/replica-set-arbiter/">Arbiters</a></p>
 <h3 id="elections-and-failover">Elections and failover</h3>
 <p>Members use heartbeats to detect failures. An eligible secondary must receive a majority of configured votes to become primary. Election eligibility also depends on member configuration and replication state; the highest-priority member is not guaranteed to win immediately.</p>
@@ -390,37 +669,37 @@ db.sessions.insertOne({
 <p>The <strong>oplog window</strong> is the time between its oldest and newest retained entries. The same configured capacity gives a shorter history during heavy writes. The oplog can exceed its configured size to protect the majority commit point, and minimum retention settings can also affect space use. A secondary that falls behind all available replication history needs resynchronization rather than ordinary catch-up. <a href="https://www.mongodb.com/docs/manual/core/replica-set-oplog/">Replica set oplog</a></p>
 <p>An old primary can contain writes that the new primary never received. Those divergent writes may roll back when it rejoins. <code>w: 1</code> acknowledgment alone does not protect a write from that scenario. Rollback handling should include preserving relevant evidence and reconciling external effects; clients must not assume that an observed but insufficiently replicated write is permanent. <a href="https://www.mongodb.com/docs/manual/core/replica-set-rollbacks/">Rollback</a></p>
 <h3 id="write-concern-what-must-acknowledge-the-write">Write concern: what must acknowledge the write?</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Write concern: what must acknowledge the write? — Setting / Requested acknowledgment / Trade-off" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Write concern: what must acknowledge the write? — Setting / Requested acknowledgment / Trade-off</caption>
 <thead>
 <tr>
-<th>Setting</th>
-<th>Requested acknowledgment</th>
-<th>Trade-off</th>
+<th scope="col">Setting</th>
+<th scope="col">Requested acknowledgment</th>
+<th scope="col">Trade-off</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>{ w: 0 }</code></td>
+<th scope="row"><code>{ w: 0 }</code></th>
 <td>No server write acknowledgment</td>
 <td>Cannot use the response to establish success</td>
 </tr>
 <tr>
-<td><code>{ w: 1 }</code></td>
+<th scope="row"><code>{ w: 1 }</code></th>
 <td>Primary acknowledgment</td>
 <td>Lower replication wait; write may roll back after failover</td>
 </tr>
 <tr>
-<td><code>{ w: &quot;majority&quot; }</code></td>
+<th scope="row"><code>{ w: "majority" }</code></th>
 <td>Calculated voting data-bearing majority</td>
 <td>Stronger failover durability; depends on replica availability</td>
 </tr>
 <tr>
-<td><code>{ j: true }</code></td>
+<th scope="row"><code>{ j: true }</code></th>
 <td>Journal persistence on acknowledging members</td>
 <td>Crash durability requirement; alone does not guarantee replication</td>
 </tr>
 <tr>
-<td><code>wtimeout</code></td>
+<th scope="row"><code>wtimeout</code></th>
 <td>Bound the write-concern wait</td>
 <td>Timeout leaves an uncertain outcome; does not undo the write</td>
 </tr>
@@ -431,37 +710,37 @@ db.sessions.insertOne({
 <h3 id="read-preference-versus-read-concern">Read preference versus read concern</h3>
 <p><strong>Read preference chooses where to read.</strong> <code>primary</code> is the default; <code>primaryPreferred</code>, <code>secondary</code>, <code>secondaryPreferred</code>, and <code>nearest</code> allow different routing choices. <code>nearest</code> selects among eligible members within a latency window, not the freshest member. Secondary reads can be stale; <code>maxStalenessSeconds</code> is a routing filter, not a promise of zero lag. Transactions that read must use primary read preference. <a href="https://www.mongodb.com/docs/manual/core/read-preference/">Read preference</a></p>
 <p><strong>Read concern chooses the visibility guarantee.</strong></p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Read preference versus read concern — Read concern / Main guarantee / Important limit" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Read preference versus read concern — Read concern / Main guarantee / Important limit</caption>
 <thead>
 <tr>
-<th>Read concern</th>
-<th>Main guarantee</th>
-<th>Important limit</th>
+<th scope="col">Read concern</th>
+<th scope="col">Main guarantee</th>
+<th scope="col">Important limit</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>local</code></td>
+<th scope="row"><code>local</code></th>
 <td>Returns locally available data</td>
 <td>May include data that later rolls back</td>
 </tr>
 <tr>
-<td><code>available</code></td>
+<th scope="row"><code>available</code></th>
 <td>Prioritizes availability of locally available reads</td>
 <td>Can return orphaned documents in sharded collections</td>
 </tr>
 <tr>
-<td><code>majority</code></td>
+<th scope="row"><code>majority</code></th>
 <td>Reads majority-committed data</td>
 <td>Does not guarantee the newest value or a cross-shard snapshot</td>
 </tr>
 <tr>
-<td><code>snapshot</code></td>
+<th scope="row"><code>snapshot</code></th>
 <td>Reads a consistent point-in-time view</td>
 <td>Availability and history constraints apply</td>
 </tr>
 <tr>
-<td><code>linearizable</code></td>
+<th scope="row"><code>linearizable</code></th>
 <td>Single-document reads reflect prior successful majority writes in real-time order</td>
 <td>Requires primary, a uniquely identifying filter, and stronger coordination</td>
 </tr>
@@ -472,30 +751,30 @@ db.sessions.insertOne({
 <p>For durable causal guarantees, combine a causally consistent session with majority write concern and majority read concern. The session carries ordering information so a later read waits until it can observe the required preceding operation, including when routed to a secondary. The full guarantees include read-your-writes, monotonic reads, monotonic writes, and writes following reads. These guarantees are scoped to ordered session operations; they do not establish a universal serial order across unrelated clients. <a href="https://www.mongodb.com/docs/manual/core/causal-consistency-read-write-concerns/">Causal consistency</a></p>
 <p><strong>Interview scenario: The API saved an order, but the next request cannot find it.</strong></p>
 <p>Check write acknowledgment, read routing, session propagation, and whether the operation actually succeeded. A secondary may not have applied the write. A write-concern timeout may leave an uncertain outcome. Choose a durable causal session when the workflow needs read-your-writes; investigate failover and rollback if the original write used weak acknowledgment.</p>
-</section><section class="chapter" aria-labelledby="5-sharding-shard-keys--distribution"><h2 id="5-sharding-shard-keys--distribution">5. Sharding, Shard Keys &amp; Distribution</h2><h3 id="sharded-cluster-components">Sharded cluster components</h3>
+</section><section aria-labelledby="5-sharding-shard-keys--distribution" class="chapter"><h2 id="5-sharding-shard-keys--distribution">Sharding, Shard Keys &amp; Distribution</h2><h3 id="sharded-cluster-components">Sharded cluster components</h3>
 <p>Replication keeps copies, but copies alone do not divide an oversized dataset. <strong>Sharding</strong> partitions a collection across machines to expand storage and throughput capacity. Each shard holds a subset, and a normal production shard is itself a replica set. The remaining components locate those subsets and route requests to them.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Sharded cluster components — Component / Responsibility" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Sharded cluster components — Component / Responsibility</caption>
 <thead>
 <tr>
-<th>Component</th>
-<th>Responsibility</th>
+<th scope="col">Component</th>
+<th scope="col">Responsibility</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Shards</td>
+<th scope="row">Shards</th>
 <td>Store subsets of collection data and execute local operations</td>
 </tr>
 <tr>
-<td><code>mongos</code> routers</td>
+<th scope="row"><code>mongos</code> routers</th>
 <td>Route requests using cluster metadata and combine distributed results</td>
 </tr>
 <tr>
-<td>Config server replica set</td>
+<th scope="row">Config server replica set</th>
 <td>Stores cluster metadata, including range placement</td>
 </tr>
 <tr>
-<td>Balancer</td>
+<th scope="row">Balancer</th>
 <td>Moves ranges to improve data distribution within configured constraints</td>
 </tr>
 </tbody>
@@ -503,7 +782,7 @@ db.sessions.insertOne({
 <p>Applications normally connect through <code>mongos</code>, allowing it to perform routing and sharding-related checks. Modern configurations can use a config shard that also holds application data; the conceptual distinction between metadata and data responsibilities still matters. Sharding adds routing, coordination, and operational cost. <a href="https://www.mongodb.com/docs/manual/sharding/">Sharding</a></p>
 <h3 id="choosing-a-shard-key">Choosing a shard key</h3>
 <p>A shard key maps documents into ranges of key values, or ranges of hashed values. The key must have a supporting index. Evaluate:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-29">
 <li><strong>Cardinality:</strong> enough distinct full key values to partition usefully.</li>
 <li><strong>Frequency:</strong> avoid one key value holding a disproportionate amount of data.</li>
 <li><strong>Monotonicity:</strong> an increasing range key can concentrate new writes at one end.</li>
@@ -512,27 +791,27 @@ db.sessions.insertOne({
 </ol>
 <p><code>status</code> is usually a poor standalone key because it has few values. A range-sharded <code>createdAt</code> can concentrate new inserts on the newest range. <code>tenantId</code> targets tenant queries, but one enormous or busy tenant can dominate a shard. High cardinality alone does not solve frequency or traffic skew. <code>analyzeShardKey</code>, available from MongoDB 7.0, can use sampled queries and key metrics to support the decision. <a href="https://www.mongodb.com/docs/manual/core/sharding-choose-a-shard-key/">Choosing a shard key</a></p>
 <h3 id="range-versus-hashed-sharding">Range versus hashed sharding</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Range versus hashed sharding — Strategy / Benefit / Cost" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Range versus hashed sharding — Strategy / Benefit / Cost</caption>
 <thead>
 <tr>
-<th>Strategy</th>
-<th>Benefit</th>
-<th>Cost</th>
+<th scope="col">Strategy</th>
+<th scope="col">Benefit</th>
+<th scope="col">Cost</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Range sharding</td>
+<th scope="row">Range sharding</th>
 <td>Keeps nearby key values together; supports range targeting</td>
 <td>Monotonic keys and skew can create hotspots</td>
 </tr>
 <tr>
-<td>Hashed sharding</td>
+<th scope="row">Hashed sharding</th>
 <td>Spreads distinct values, including monotonically generated identifiers</td>
 <td>Range queries on the original value lose useful locality</td>
 </tr>
 <tr>
-<td>Compound key</td>
+<th scope="row">Compound key</th>
 <td>Combines query locality with another distribution dimension</td>
 <td>Leading fields and traffic skew still determine behavior</td>
 </tr>
@@ -540,10 +819,10 @@ db.sessions.insertOne({
 </table></div>
 <p>Hashing distributes <strong>distinct values</strong>, not repeated instances of one value. Hashing <code>tenantId</code> does not split a single huge tenant because every copy of the same tenant identifier hashes identically. A compound key can add a partitioning dimension, but tenant-wide queries may then touch multiple shards. <a href="https://www.mongodb.com/docs/manual/core/hashed-sharding/">Hashed sharding</a></p>
 <p>For illustration, shard an independent, empty telemetry collection from a <code>mongos</code> connection:</p>
-<pre><code class="language-javascript">db = db.getSiblingDB(&quot;interview_mongodb&quot;);
-db.telemetry.createIndex({ deviceId: &quot;hashed&quot; });
-sh.shardCollection(&quot;interview_mongodb.telemetry&quot;, { deviceId: &quot;hashed&quot; });
-</code></pre>
+<div class="obj-code" data-object="code" data-source="code-migration-21"><p class="obj-label">JavaScript · Range versus hashed sharding</p><pre aria-label="JavaScript · Range versus hashed sharding" tabindex="0"><code class="language-javascript">db = db.getSiblingDB("interview_mongodb");
+db.telemetry.createIndex({ deviceId: "hashed" });
+sh.shardCollection("interview_mongodb.telemetry", { deviceId: "hashed" });
+</code></pre></div>
 <p>Equality on <code>deviceId</code> can target the relevant hashed range. A time-only search across all devices usually reaches many shards. This key suits some device-centric workloads; it is not a universal telemetry design.</p>
 <h3 id="chunk-distribution-balancing-and-hotspots">Chunk distribution, balancing, and hotspots</h3>
 <p>A chunk is a contiguous range of shard-key space, not a fixed number of documents or a separate physical file. The balancer monitors data distribution and migrates ranges while respecting constraints such as zones. Balancing is asynchronous and consumes network, disk, and replication resources.</p>
@@ -555,25 +834,25 @@ sh.shardCollection(&quot;interview_mongodb.telemetry&quot;, { deviceId: &quot;ha
 <p>Refining a shard key adds suffix fields; resharding changes the key and redistributes data. These are operational changes that need capacity planning, compatibility checks, and observation under load. Refinement does not automatically redistribute existing data into an ideal layout. <a href="https://www.mongodb.com/docs/manual/core/sharding-refine-a-shard-key/">Refining a shard key</a>, <a href="https://www.mongodb.com/docs/manual/core/sharding-reshard-a-collection/">Resharding</a></p>
 <p><strong>Interview scenario: We doubled the shards, but throughput barely changed.</strong></p>
 <p>Check whether the workload still targets one key/range, whether migrations have redistributed data, whether queries broadcast to every shard, and whether a router, shared resource, or downstream service is the bottleneck. Capacity cannot overcome a key that funnels the important work to one place.</p>
-</section><section class="chapter" aria-labelledby="6-transactions-consistency--concurrency"><h2 id="6-transactions-consistency--concurrency">6. Transactions, Consistency &amp; Concurrency</h2><h3 id="single-document-atomicity-first">Single-document atomicity first</h3>
+</section><section aria-labelledby="6-transactions-consistency--concurrency" class="chapter"><h2 id="6-transactions-consistency--concurrency">Transactions, Consistency &amp; Concurrency</h2><h3 id="single-document-atomicity-first">Single-document atomicity first</h3>
 <p>Suppose an inventory document holds both available stock and reservation state. MongoDB can update those fields atomically because a write to one document is atomic, including its embedded values. That boundary does not automatically extend to a bulk write or <code>updateMany</code>: other operations can interleave between the individual document changes.</p>
 <p>Use a conditional update to reserve stock without an application read-then-write race. This example uses a separate inventory collection; seed it once:</p>
-<pre><code class="language-javascript">db.inventory.insertOne({ _id: &quot;sku-42&quot;, available: NumberInt(5) });
+<div class="obj-code" data-object="code" data-source="code-migration-22"><p class="obj-label">JavaScript · Single-document atomicity first</p><pre aria-label="JavaScript · Single-document atomicity first" tabindex="0"><code class="language-javascript">db.inventory.insertOne({ _id: "sku-42", available: NumberInt(5) });
 
 const result = db.inventory.updateOne(
-  { _id: &quot;sku-42&quot;, available: { $gte: 2 } },
+  { _id: "sku-42", available: { $gte: 2 } },
   { $inc: { available: -2 } }
 );
 
 if (result.matchedCount !== 1) {
-  throw new Error(&quot;Missing product or insufficient stock&quot;);
+  throw new Error("Missing product or insufficient stock");
 }
-</code></pre>
+</code></pre></div>
 <p>The predicate is checked as part of the write. Competing successful reservations cannot each consume stock based on the same stale application read. For general optimistic concurrency, filter on <code>_id</code> plus an expected version, then increment that version atomically. Check the match count and handle conflicts. <a href="https://www.mongodb.com/docs/manual/core/write-operations-atomicity/">Atomicity</a></p>
 <h3 id="when-multi-document-transactions-are-needed">When multi-document transactions are needed</h3>
 <p>Use a transaction when several documents must change together, such as inventory and a reservation record. MongoDB supports transactions across collections and databases on replica sets, and across shards on sharded clusters. Standalone servers do not support multi-document transactions. Every operation must use the same session, and transaction options belong at transaction scope. <a href="https://www.mongodb.com/docs/manual/core/transactions/">Transactions</a></p>
 <p>The following PyMongo example requires the inventory record above, an installed compatible driver, and <code>MONGODB_URI</code> configured for a test replica set or sharded cluster. <code>reservation-1001</code> must be a new business operation identifier.</p>
-<pre><code class="language-python">import os
+<div class="obj-code" data-object="code" data-source="code-migration-23"><p class="obj-label">Python · When multi-document transactions are needed</p><pre aria-label="Python · When multi-document transactions are needed" tabindex="0"><code class="language-python">import os
 
 from pymongo import MongoClient, ReadPreference
 from pymongo.read_concern import ReadConcern
@@ -581,29 +860,29 @@ from pymongo.write_concern import WriteConcern
 
 
 def reserve(session):
-    database = session.client[&quot;interview_mongodb&quot;]
+    database = session.client["interview_mongodb"]
     result = database.inventory.update_one(
-        {&quot;_id&quot;: &quot;sku-42&quot;, &quot;available&quot;: {&quot;$gte&quot;: 2}},
-        {&quot;$inc&quot;: {&quot;available&quot;: -2}},
+        {"_id": "sku-42", "available": {"$gte": 2}},
+        {"$inc": {"available": -2}},
         session=session,
     )
     if result.matched_count != 1:
-        raise ValueError(&quot;Missing product or insufficient stock&quot;)
+        raise ValueError("Missing product or insufficient stock")
     database.reservations.insert_one(
-        {&quot;_id&quot;: &quot;reservation-1001&quot;, &quot;sku&quot;: &quot;sku-42&quot;, &quot;quantity&quot;: 2},
+        {"_id": "reservation-1001", "sku": "sku-42", "quantity": 2},
         session=session,
     )
 
 
-with MongoClient(os.environ[&quot;MONGODB_URI&quot;]) as client:
+with MongoClient(os.environ["MONGODB_URI"]) as client:
     with client.start_session() as session:
         session.with_transaction(
             reserve,
-            read_concern=ReadConcern(&quot;snapshot&quot;),
-            write_concern=WriteConcern(&quot;majority&quot;),
+            read_concern=ReadConcern("snapshot"),
+            write_concern=WriteConcern("majority"),
             read_preference=ReadPreference.PRIMARY,
         )
-</code></pre>
+</code></pre></div>
 <p>If inserting the reservation fails, the stock decrement is aborted with the transaction. The identifier helps detect a repeated business request, but this example does not implement a complete request-idempotency API: a repeated identifier raises a duplicate-key error rather than returning the original result. <a href="https://www.mongodb.com/docs/languages/python/pymongo-driver/current/crud/transactions/">PyMongo transactions</a></p>
 <h3 id="retry-semantics-and-external-effects">Retry semantics and external effects</h3>
 <p>The driver callback API includes retry handling for labeled transaction errors:</p>
@@ -620,74 +899,74 @@ with MongoClient(os.environ[&quot;MONGODB_URI&quot;]) as client:
 <p>Keep transactions short and bounded. Long-lived transactions retain snapshot history, increase cache pressure, and can conflict with writes, DDL, or chunk migrations. The default transaction lifetime limit in standard deployments is under one minute, governed by <code>transactionLifetimeLimitSeconds</code>; deployment policy can differ. Large transactions can fail from cache/resource limits. There is no blanket 16 MiB total transaction limit, though individual BSON documents and oplog entries remain subject to their limits. <a href="https://www.mongodb.com/docs/manual/core/transactions-production-consideration/">Transaction production considerations</a></p>
 <p><strong>Interview question: Does MongoDB provide strong consistency?</strong></p>
 <p>State the required guarantee first. Atomic updates, durable majority writes, causal sessions, snapshot transactions, and single-document linearizable reads solve different requirements. Routing a read to a secondary without causal ordering does not provide the same freshness as an ordered read-your-writes workflow.</p>
-</section><section class="chapter" aria-labelledby="7-change-streams--cdc-integration"><h2 id="7-change-streams--cdc-integration">7. Change Streams &amp; CDC Integration</h2><h3 id="what-change-streams-expose">What Change Streams expose</h3>
+</section><section aria-labelledby="7-change-streams--cdc-integration" class="chapter"><h2 id="7-change-streams--cdc-integration">Change Streams &amp; CDC Integration</h2><h3 id="what-change-streams-expose">What Change Streams expose</h3>
 <p>After copying existing documents, a pipeline needs a way to observe later changes and resume after interruption. <strong>Change Streams</strong> expose changes on replica sets and sharded clusters, with collection, database, or deployment scope subject to permissions and namespace restrictions. They are unavailable on standalone servers. Events become visible after the changes are majority committed, so the stream does not report every uncommitted attempt. <a href="https://www.mongodb.com/docs/manual/changestreams/">Change Streams</a></p>
 <p>Typical event fields include:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="What Change Streams expose — Field / Meaning" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>What Change Streams expose — Field / Meaning</caption>
 <thead>
 <tr>
-<th>Field</th>
-<th>Meaning</th>
+<th scope="col">Field</th>
+<th scope="col">Meaning</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>_id</code></td>
+<th scope="row"><code>_id</code></th>
 <td>Opaque resume token identifying the stream position</td>
 </tr>
 <tr>
-<td><code>operationType</code></td>
+<th scope="row"><code>operationType</code></th>
 <td>Such as <code>insert</code>, <code>update</code>, <code>replace</code>, or <code>delete</code></td>
 </tr>
 <tr>
-<td><code>ns</code></td>
+<th scope="row"><code>ns</code></th>
 <td>Database and collection namespace</td>
 </tr>
 <tr>
-<td><code>documentKey</code></td>
+<th scope="row"><code>documentKey</code></th>
 <td>Document identifier and relevant shard-key fields</td>
 </tr>
 <tr>
-<td><code>clusterTime</code></td>
+<th scope="row"><code>clusterTime</code></th>
 <td>Logical operation time; not a unique event identifier by itself</td>
 </tr>
 <tr>
-<td><code>fullDocument</code></td>
+<th scope="row"><code>fullDocument</code></th>
 <td>Document content when available under the selected mode</td>
 </tr>
 <tr>
-<td><code>updateDescription</code></td>
+<th scope="row"><code>updateDescription</code></th>
 <td>Updated/removed fields and array-change information for updates</td>
 </tr>
 </tbody>
 </table></div>
 <p>A resume token is different from the changed document's <code>_id</code>. Preserve its BSON representation; do not parse it as an application sequence number. Preserve stream order where needed, and remember that repartitioning events into Kafka topics or processing them concurrently can change downstream ordering. Transactions can generate several events; identical logical times do not imply duplicate events. <a href="https://www.mongodb.com/docs/manual/reference/change-events/">Change event fields</a></p>
 <h3 id="update-deltas-versus-document-images">Update deltas versus document images</h3>
-<p>An update event normally describes changes rather than carrying a complete document image. <code>fullDocument: &quot;updateLookup&quot;</code> requests a lookup of the current majority-committed document. Subsequent updates can occur before that lookup, so it can return a later state, and deletion can leave no document to return. It is not an exact event-time post-image. <a href="https://www.mongodb.com/docs/manual/reference/method/db.collection.watch/">Full-document lookup</a></p>
-<p>When event-time state is required, enable collection pre/post images and request the appropriate image mode. <code>&quot;whenAvailable&quot;</code> tolerates unavailable images; <code>&quot;required&quot;</code> fails if the requested image cannot be provided. Images add processing and storage, cannot recover changes from before enablement, and depend on retention. Removing the corresponding oplog history also removes associated images, regardless of a longer image-retention setting. <a href="https://www.mongodb.com/docs/manual/reference/change-events/update/">Update events and images</a></p>
+<p>An update event normally describes changes rather than carrying a complete document image. <code>fullDocument: "updateLookup"</code> requests a lookup of the current majority-committed document. Subsequent updates can occur before that lookup, so it can return a later state, and deletion can leave no document to return. It is not an exact event-time post-image. <a href="https://www.mongodb.com/docs/manual/reference/method/db.collection.watch/">Full-document lookup</a></p>
+<p>When event-time state is required, enable collection pre/post images and request the appropriate image mode. <code>"whenAvailable"</code> tolerates unavailable images; <code>"required"</code> fails if the requested image cannot be provided. Images add processing and storage, cannot recover changes from before enablement, and depend on retention. Removing the corresponding oplog history also removes associated images, regardless of a longer image-retention setting. <a href="https://www.mongodb.com/docs/manual/reference/change-events/update/">Update events and images</a></p>
 <p>Illustrative <code>mongosh</code> inspection, in a replica set or sharded cluster:</p>
-<pre><code class="language-javascript">const changes = db.orders.watch([], { fullDocument: &quot;updateLookup&quot; });
+<div class="obj-code" data-object="code" data-source="code-migration-24"><p class="obj-label">JavaScript · Update deltas versus document images</p><pre aria-label="JavaScript · Update deltas versus document images" tabindex="0"><code class="language-javascript">const changes = db.orders.watch([], { fullDocument: "updateLookup" });
 const event = changes.tryNext();
 if (event !== null) {
   printjson(event);
 }
 changes.close();
-</code></pre>
+</code></pre></div>
 <p>This opens from the current position, does not load existing orders, and performs one poll. It is not a production CDC loop.</p>
 <h3 id="resume-tokens-checkpoints-and-delivery-guarantees">Resume tokens, checkpoints, and delivery guarantees</h3>
 <p>Resume a stream using its opaque token and the same pipeline/options that produced it. <code>resumeAfter</code> continues after a processed position; <code>startAfter</code> can start after an invalidating event such as a collection drop. A rename or recreation still needs explicit semantic handling: resuming an API cursor does not preserve a dropped collection's data contract.</p>
 <p>The required oplog history must still exist. Tokens are not permanent recovery points. The server can also provide a post-batch token reflecting progress through a batch, including an empty batch. Advance that checkpoint only after all preceding emitted events have been durably handled. <a href="https://github.com/mongodb/specifications/blob/master/source/change-streams/change-streams.md">Change Stream specification</a></p>
 <p>For a simple consumer, the safe sequence is:</p>
-<pre><code class="language-text">for each event in stream:
+<div class="obj-code" data-object="code" data-source="code-migration-25"><p class="obj-label">Example · Resume tokens, checkpoints, and delivery guarantees</p><pre aria-label="Example · Resume tokens, checkpoints, and delivery guarantees" tabindex="0"><code class="language-text">for each event in stream:
     apply event idempotently to the sink
     wait for durable sink success
     persist the event's resume token
-</code></pre>
+</code></pre></div>
 <p>This sequence is an architectural rule, not executable code. A crash after sink success but before checkpoint persistence replays an event; the sink must tolerate that replay. Saving the token before the sink commits can lose a change. Atomic sink-and-checkpoint commits can close this gap only when the chosen system supports the required atomicity.</p>
 <p>Do not claim end-to-end exactly-once behavior merely because a source is resumable or Kafka has idempotent producers. Specify the failure boundary, offset storage, sink commit behavior, and deduplication strategy. An upsert keyed by namespace plus document identity can converge to current state when ordered correctly; append-only event history needs an event identity and replay handling.</p>
 <h3 id="initial-snapshot-plus-streaming-changes">Initial snapshot plus streaming changes</h3>
 <p>A change stream does not emit every pre-existing document when opened. A reliable initial load needs a coordinated boundary between the snapshot and the stream:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-30">
 <li>Establish a resumable change boundary and retain or buffer changes from that point.</li>
 <li>Read existing documents using the connector's supported snapshot protocol.</li>
 <li>Reconcile changes that overlap the scan using that protocol's ordering/watermarks.</li>
@@ -697,7 +976,7 @@ changes.close();
 <p>“Export everything, then open a stream” loses writes made during the export. “Open a stream, scan, then blindly replay” can also corrupt results if a scan sees a newer value and an older overlapping change is applied afterward. Snapshot coordination, deletes, and order preservation are part of correctness. Prefer an established connector protocol over inventing a snapshot algorithm.</p>
 <p>The MongoDB Kafka source connector reads Change Streams and emits to Kafka Connect. Its startup/snapshot options, offsets, and output format require configuration. Debezium is another integration option with its own snapshot and event semantics; the two connectors' configuration properties are not interchangeable. <a href="https://www.mongodb.com/docs/kafka-connector/current/source-connector/">MongoDB Kafka source connector</a>, <a href="https://debezium.io/documentation/reference/stable/connectors/mongodb.html">Debezium MongoDB connector</a></p>
 <h3 id="mapping-cdc-into-analytical-storage">Mapping CDC into analytical storage</h3>
-<figure class="lesson-diagram vector-figure" aria-labelledby="figure-2-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-2-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 940" width="800" height="940" role="img" aria-labelledby="figure-2-title figure-2-desc"><title id="figure-2-title">Mapping CDC into analytical storage</title><desc id="figure-2-desc">MongoDB replica set or sharded cluster → CDC connector; CDC connector → Kafka or durable event log; Kafka or durable event log → Raw change history; Kafka or durable event log → Ordered state application; Ordered state application → Current-state tables; Raw change history → Reconciliation and rebuild</desc><defs><marker id="figure-2-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M400.0,128.0 L400.0,222.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M400.0,318.0 L400.0,412.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M400.0,508.0 L400.0,555.0 L180.0,555.0 L180.0,602.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M400.0,508.0 L400.0,555.0 L620.0,555.0 L620.0,602.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M620.0,698.0 L620.0,792.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M180.0,698.0 L180.0,792.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><rect x="260.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="75.0" class="v-small" text-anchor="middle">MongoDB replica set or sharded</text><text x="400.0" y="95.0" class="v-small" text-anchor="middle">cluster</text><rect x="260.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="275.0" class="v-small" text-anchor="middle">CDC connector</text><rect x="260.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="465.0" class="v-small" text-anchor="middle">Kafka or durable event log</text><rect x="40.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="655.0" class="v-small" text-anchor="middle">Raw change history</text><rect x="480.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="655.0" class="v-small" text-anchor="middle">Ordered state application</text><rect x="480.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="845.0" class="v-small" text-anchor="middle">Current-state tables</text><rect x="40.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="845.0" class="v-small" text-anchor="middle">Reconciliation and rebuild</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">MongoDB replica set or sharded cluster → CDC connector; CDC connector → Kafka or durable event log; Kafka or durable event log → Raw change history; Kafka or durable event log → Ordered state application; Ordered state application → Current-state tables; Raw change history → Reconciliation and rebuild</p><figcaption id="figure-2-caption">Mapping CDC into analytical storage</figcaption></figure>
+<figure aria-labelledby="figure-2-caption" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-32"><div aria-labelledby="figure-2-caption" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="figure-2-title figure-2-desc" class="vector-diagram obj-svg" height="940" role="img" viewBox="0 0 800 940" width="800" xmlns="http://www.w3.org/2000/svg"><title id="figure-2-title">Mapping CDC into analytical storage</title><desc id="figure-2-desc">MongoDB replica set or sharded cluster → CDC connector; CDC connector → Kafka or durable event log; Kafka or durable event log → Raw change history; Kafka or durable event log → Ordered state application; Ordered state application → Current-state tables; Raw change history → Reconciliation and rebuild</desc><defs><marker id="figure-2-arrow" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker></defs><path class="v-wire" d="M400.0,128.0 L400.0,222.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M400.0,318.0 L400.0,412.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M400.0,508.0 L400.0,555.0 L180.0,555.0 L180.0,602.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M400.0,508.0 L400.0,555.0 L620.0,555.0 L620.0,602.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M620.0,698.0 L620.0,792.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M180.0,698.0 L180.0,792.0" marker-end="url(#figure-2-arrow)"></path><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="75.0">MongoDB replica set or sharded</text><text class="v-small" text-anchor="middle" x="400.0" y="95.0">cluster</text><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="275.0">CDC connector</text><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="465.0">Kafka or durable event log</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="655.0">Raw change history</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="655.0">Ordered state application</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="792.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="845.0">Current-state tables</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="792.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="845.0">Reconciliation and rebuild</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">MongoDB replica set or sharded cluster → CDC connector; CDC connector → Kafka or durable event log; Kafka or durable event log → Raw change history; Kafka or durable event log → Ordered state application; Ordered state application → Current-state tables; Raw change history → Reconciliation and rebuild</p><figcaption id="figure-2-caption">Mapping CDC into analytical storage</figcaption></figure>
 <p>This is an example architecture. Define the sink behavior explicitly:</p>
 <ul>
 <li><strong>Identity:</strong> include namespace and tenant/shard identity where necessary; document <code>_id</code> alone may be insufficient across collections or shards.</li>
@@ -710,54 +989,54 @@ changes.close();
 </ul>
 <p><strong>Interview scenario: The connector was down longer than the oplog window.</strong></p>
 <p>Confirm whether the required history exists on every relevant shard and whether the token can resume. If history is lost, do not restart at “now” and call the sink complete. Run a supported resnapshot/reconciliation procedure, rebuild affected state, and correct retention, alerting, or recovery capacity. Preserving the old sink until verification avoids turning a recoverable gap into destructive replacement.</p>
-</section><section class="chapter" aria-labelledby="8-performance-tuning--operational-recovery"><h2 id="8-performance-tuning--operational-recovery">8. Performance Tuning &amp; Operational Recovery</h2><h3 id="diagnose-from-a-representative-workload">Diagnose from a representative workload</h3>
+</section><section aria-labelledby="8-performance-tuning--operational-recovery" class="chapter"><h2 id="8-performance-tuning--operational-recovery">Performance Tuning &amp; Operational Recovery</h2><h3 id="diagnose-from-a-representative-workload">Diagnose from a representative workload</h3>
 <p>When an application slows down, first separate time spent waiting for a connection from database execution and network time. Then identify the affected query shape, data volume, tenant skew, throughput, and latency percentiles. Comparing the slow period with a stable baseline is more useful than a warm-cache toy query, which cannot establish production capacity.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Diagnose from a representative workload — Symptom / Investigate first / Possible response after evidence" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-10" role="region" tabindex="0"><table><caption>Diagnose from a representative workload — Symptom / Investigate first / Possible response after evidence</caption>
 <thead>
 <tr>
-<th>Symptom</th>
-<th>Investigate first</th>
-<th>Possible response after evidence</th>
+<th scope="col">Symptom</th>
+<th scope="col">Investigate first</th>
+<th scope="col">Possible response after evidence</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Many examined documents for a selective lookup</td>
+<th scope="row">Many examined documents for a selective lookup</th>
 <td>Bounds, predicate types, index choice</td>
 <td>Change the query or create an appropriate index</td>
 </tr>
 <tr>
-<td>High disk reads and cache eviction</td>
+<th scope="row">High disk reads and cache eviction</th>
 <td>Active working set and index footprint</td>
 <td>Reduce unnecessary indexes/data access or add suitable memory/storage</td>
 </tr>
 <tr>
-<td>High CPU during aggregation</td>
+<th scope="row">High CPU during aggregation</th>
 <td>Fan-out, expressions, joins, grouping</td>
 <td>Reduce input, precompute selected results, or move heavy analytics</td>
 </tr>
 <tr>
-<td>Slow writes</td>
+<th scope="row">Slow writes</th>
 <td>Index maintenance, hot documents, durability waits</td>
 <td>Reduce avoidable write work or remove contention</td>
 </tr>
 <tr>
-<td>Secondary lag</td>
+<th scope="row">Secondary lag</th>
 <td>Apply throughput, I/O, network, heavy reads</td>
 <td>Remove the bottleneck and preserve enough oplog history</td>
 </tr>
 <tr>
-<td>One shard hot</td>
+<th scope="row">One shard hot</th>
 <td>Key/range workload and targeting</td>
 <td>Revisit distribution or the shard key</td>
 </tr>
 <tr>
-<td>Slow app with short server execution</td>
+<th scope="row">Slow app with short server execution</th>
 <td>Pool saturation, network, result size</td>
 <td>Reuse bounded pools and reduce round trips/payloads</td>
 </tr>
 <tr>
-<td>Large sort/group spills</td>
+<th scope="row">Large sort/group spills</th>
 <td>Stage order and intermediate size</td>
 <td>Improve filtering/indexing or allocate justified resources</td>
 </tr>
@@ -770,29 +1049,29 @@ changes.close();
 <p>Read-heavy reporting on secondaries still consumes CPU, disk, cache, and apply capacity. It can increase lag and reduce failover readiness. Large analytical scans often belong in an analytical system fed through CDC when they compete with operational traffic; this is a workload-design choice, not a requirement that every MongoDB aggregation be externalized.</p>
 <h3 id="pagination-and-bounded-reads">Pagination and bounded reads</h3>
 <p>Large <code>skip()</code> offsets require walking past skipped results. Prefer keyset pagination for deep traversal. Use a stable total sort with a unique tie-breaker within the query's scope:</p>
-<pre><code class="language-javascript">db.orders.createIndex({ tenantId: 1, createdAt: -1, _id: -1 });
+<div class="obj-code" data-object="code" data-source="code-migration-26"><p class="obj-label">JavaScript · Pagination and bounded reads</p><pre aria-label="JavaScript · Pagination and bounded reads" tabindex="0"><code class="language-javascript">db.orders.createIndex({ tenantId: 1, createdAt: -1, _id: -1 });
 
-const lastCreatedAt = ISODate(&quot;2026-10-24T10:00:00Z&quot;);
-const lastId = &quot;order-1001&quot;;
+const lastCreatedAt = ISODate("2026-10-24T10:00:00Z");
+const lastId = "order-1001";
 
 db.orders.find({
-  tenantId: &quot;tenant-7&quot;,
+  tenantId: "tenant-7",
   $or: [
     { createdAt: { $lt: lastCreatedAt } },
     { createdAt: lastCreatedAt, _id: { $lt: lastId } }
   ]
 }).sort({ createdAt: -1, _id: -1 }).limit(100);
-</code></pre>
+</code></pre></div>
 <p>The cursor contains the last record's timestamp and identifier; do not hard-code the sample values in an application. Keyset pagination avoids deep offsets but is not a frozen snapshot: concurrent inserts or changes to sort fields can affect traversal. Use an appropriate snapshot protocol for a consistent export. Return only needed fields and bound result sizes. <a href="https://www.mongodb.com/docs/manual/reference/method/cursor.skip/">Skip and range pagination</a></p>
 <h3 id="observability-and-safe-diagnostics">Observability and safe diagnostics</h3>
 <p>Useful read-only inspection commands include:</p>
-<pre><code class="language-javascript">db.orders.getIndexes();
+<div class="obj-code" data-object="code" data-source="code-migration-27"><p class="obj-label">JavaScript · Observability and safe diagnostics</p><pre aria-label="JavaScript · Observability and safe diagnostics" tabindex="0"><code class="language-javascript">db.orders.getIndexes();
 db.orders.aggregate([{ $indexStats: {} }]);
 db.getProfilingStatus();
 rs.status();
 rs.printReplicationInfo();
 sh.status();
-</code></pre>
+</code></pre></div>
 <p>These commands have different topology and privilege requirements: <code>rs.*</code> methods apply to replica sets and <code>sh.status()</code> to sharded clusters. Atlas exposes many metrics through its monitoring interfaces. Observe replication lag, oplog window, connection/pool pressure, CPU, disk latency/free space, cache eviction, transaction aborts, and shard skew together.</p>
 <p>Profiling is useful but has overhead and can record sensitive query values. Prefer existing slow-query logs or managed query diagnostics first; if profiling is needed, bound its duration, sampling, access, and retention. The profiler writes to <code>system.profile</code> on <code>mongod</code>; <code>mongos</code> has different diagnostic capabilities. <a href="https://www.mongodb.com/docs/manual/tutorial/manage-the-database-profiler/">Database profiler</a></p>
 <h3 id="backups-restore-rpo-and-rto">Backups, restore, RPO, and RTO</h3>
@@ -812,55 +1091,147 @@ sh.status();
 <p><strong>Someone suggests <code>mongod --repair</code>.</strong> Treat repair as a last resort for specified corruption cases, not routine failover or a general recovery strategy. It can discard corrupt data. Prefer restoring or resynchronizing from an intact source, and follow the exact version's documented procedure after preserving a copy of the damaged files. <a href="https://www.mongodb.com/docs/manual/tutorial/recover-data-following-unexpected-shutdown/">Recovering from unexpected shutdown</a></p>
 <p>For a restore drill, validate collections and required indexes, sample business invariants, exercise reads and writes, verify permissions, and measure end-to-end recovery time. Re-establish CDC from a compatible boundary and reconcile downstream state; a token from before restore is not automatically valid for a reconstructed deployment. These are recovery design checks rather than guarantees supplied by a successful restore command.</p>
 <h3 id="interview-practice-connect-mechanisms-to-outcomes">Interview practice: connect mechanisms to outcomes</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Interview practice: connect mechanisms to outcomes — Question / What a strong answer should demonstrate" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-11" role="region" tabindex="0"><table><caption>Interview practice: connect mechanisms to outcomes — Question / What a strong answer should demonstrate</caption>
 <thead>
 <tr>
-<th>Question</th>
-<th>What a strong answer should demonstrate</th>
+<th scope="col">Question</th>
+<th scope="col">What a strong answer should demonstrate</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Embed order items or reference them?</td>
+<th scope="row">Embed order items or reference them?</th>
 <td>Bounded growth, shared lifecycle, atomicity, and query patterns</td>
 </tr>
 <tr>
-<td>Which index serves tenant-specific recent paid orders?</td>
+<th scope="row">Which index serves tenant-specific recent paid orders?</th>
 <td>Compound prefixes, equality predicates, and sort order</td>
 </tr>
 <tr>
-<td>How do two predicates on an item array differ from <code>$elemMatch</code>?</td>
+<th scope="row">How do two predicates on an item array differ from <code>$elemMatch</code>?</th>
 <td>Different-element matches versus one-element semantics</td>
 </tr>
 <tr>
-<td>Why can a majority write be absent on a secondary?</td>
+<th scope="row">Why can a majority write be absent on a secondary?</th>
 <td>Durability, asynchronous apply, and causal ordering are separate</td>
 </tr>
 <tr>
-<td>Why does an arbiter not replace a data-bearing replica?</td>
+<th scope="row">Why does an arbiter not replace a data-bearing replica?</th>
 <td>Election votes do not store or acknowledge replicated data</td>
 </tr>
 <tr>
-<td>Will hashing a tenant key fix one huge tenant?</td>
+<th scope="row">Will hashing a tenant key fix one huge tenant?</th>
 <td>Repeated key values remain colocated</td>
 </tr>
 <tr>
-<td>Does a transaction prevent every business race?</td>
+<th scope="row">Does a transaction prevent every business race?</th>
 <td>Snapshot isolation, write skew, constraints, and conflict design</td>
 </tr>
 <tr>
-<td>Does <code>updateLookup</code> reconstruct the exact update-time state?</td>
+<th scope="row">Does <code>updateLookup</code> reconstruct the exact update-time state?</th>
 <td>Lookup timing versus retained event images</td>
 </tr>
 <tr>
-<td>When is a CDC checkpoint safe to advance?</td>
+<th scope="row">When is a CDC checkpoint safe to advance?</th>
 <td>Durable sink success and replay-safe recovery</td>
 </tr>
 <tr>
-<td>How do you recover an accidental delete?</td>
+<th scope="row">How do you recover an accidental delete?</th>
 <td>Independent backups, isolated restore, reconciliation, and CDC restart</td>
 </tr>
 </tbody>
 </table></div>
 <p>Practice answering each question with the mechanism, its guarantee, a concrete failure case, and the operational trade-off. Explain what evidence you would inspect before changing indexes, concerns, shard keys, or retention.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

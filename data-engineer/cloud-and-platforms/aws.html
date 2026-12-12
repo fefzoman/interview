@@ -1,11 +1,290 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="AWS: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>AWS: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-cloud-architecture--fundamentals"><span>02</span>1. Cloud Architecture &amp; Fundamentals</a></li><li><a href="#2-storage--data-lake"><span>03</span>2. Storage &amp; Data Lake</a></li><li><a href="#3-batch-processing--etl"><span>04</span>3. Batch Processing &amp; ETL</a></li><li><a href="#4-streaming--event-driven-architecture"><span>05</span>4. Streaming &amp; Event-Driven Architecture</a></li><li><a href="#5-data-warehousing--analytics"><span>06</span>5. Data Warehousing &amp; Analytics</a></li><li><a href="#6-data-integration--cdc"><span>07</span>6. Data Integration &amp; CDC</a></li><li><a href="#7-orchestration--compute"><span>08</span>7. Orchestration &amp; Compute</a></li><li><a href="#8-databases--caching"><span>09</span>8. Databases &amp; Caching</a></li><li><a href="#9-monitoring--cost-optimization"><span>10</span>9. Monitoring &amp; Cost Optimization</a></li><li><a href="#10-infrastructure--production"><span>11</span>10. Infrastructure &amp; Production</a></li><li><a href="#11-advanced-architecture--design"><span>12</span>11. Advanced Architecture &amp; Design</a></li><li><a href="#12-interview-practice"><span>13</span>12. Interview Practice</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="aws-data-engineer-interview-guide">AWS: Data Engineer Interview Guide</h1></header><p>Documentation reviewed: 2026-10-25. Service capabilities, quotas, supported engine versions, regional availability, and pricing can change. Verify them for the deployment you discuss.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="AWS: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>AWS: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-cloud-architecture--fundamentals"><span>02</span>Cloud Architecture &amp; Fundamentals</a></li><li><a href="#2-storage--data-lake"><span>03</span>Storage &amp; Data Lake</a></li><li><a href="#3-batch-processing--etl"><span>04</span>Batch Processing &amp; ETL</a></li><li><a href="#4-streaming--event-driven-architecture"><span>05</span>Streaming &amp; Event-Driven Architecture</a></li><li><a href="#5-data-warehousing--analytics"><span>06</span>Data Warehousing &amp; Analytics</a></li><li><a href="#6-data-integration--cdc"><span>07</span>Data Integration &amp; CDC</a></li><li><a href="#7-orchestration--compute"><span>08</span>Orchestration &amp; Compute</a></li><li><a href="#8-databases--caching"><span>09</span>Databases &amp; Caching</a></li><li><a href="#9-monitoring--cost-optimization"><span>10</span>Monitoring &amp; Cost Optimization</a></li><li><a href="#10-infrastructure--production"><span>11</span>Infrastructure &amp; Production</a></li><li><a href="#11-advanced-architecture--design"><span>12</span>Advanced Architecture &amp; Design</a></li><li><a href="#12-interview-practice"><span>13</span>Interview Practice</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="aws-data-engineer-interview-guide">AWS: Data Engineer Interview Guide</h1></header><p>Documentation reviewed: 2026-10-25. Service capabilities, quotas, supported engine versions, regional availability, and pricing can change. Verify them for the deployment you discuss.</p>
 <p>A store needs yesterday's revenue ready every morning and order changes available within minutes. Which parts belong in S3, which need a processing engine, and how will the system recover a failed run? An AWS design becomes convincing when the services form an answer to those questions. This guide connects data flow, ownership, correctness, security, and cost to the choices behind a working platform.</p>
 <p><strong>A useful interview answer:</strong> “I start with volume, freshness, access patterns, retention, and recovery requirements. Then I separate ingestion, durable storage, processing, orchestration, serving, and governance. I design retries and replay before choosing the final compute service.”</p>
 <p>The examples below are teaching examples, not a deployment recipe. SQL dialects are labeled; SQL has not been executed against AWS. Bucket names, account IDs, schemas, and roles are illustrative. Architecture recommendations are worked design examples, rather than AWS service guarantees. This guide uses public documentation and contains no organization-specific access conventions.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-29">
 <li><a href="#1-cloud-architecture--fundamentals">Cloud Architecture &amp; Fundamentals</a></li>
 <li><a href="#2-storage--data-lake">Storage &amp; Data Lake</a></li>
 <li><a href="#3-batch-processing--etl">Batch Processing &amp; ETL</a></li>
@@ -19,28 +298,28 @@
 <li><a href="#11-advanced-architecture--design">Advanced Architecture &amp; Design</a></li>
 <li><a href="#12-interview-practice">Interview Practice</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-cloud-architecture--fundamentals"><h2 id="1-cloud-architecture--fundamentals">1. Cloud Architecture &amp; Fundamentals</h2><h3 id="regions-availability-zones-and-vpcs">Regions, Availability Zones, and VPCs</h3>
+</section><section aria-labelledby="1-cloud-architecture--fundamentals" class="chapter"><h2 id="1-cloud-architecture--fundamentals">Cloud Architecture &amp; Fundamentals</h2><h3 id="regions-availability-zones-and-vpcs">Regions, Availability Zones, and VPCs</h3>
 <p>Before choosing a service, decide what kind of infrastructure failure the design should survive. An <strong>Availability Zone (AZ)</strong> is an isolated location within a geographic <strong>Region</strong>, comprising one or more data centers. Using multiple AZs can protect against a local infrastructure failure; another Region establishes a separate geographic recovery boundary. Those placement choices shape the rest of the architecture.</p>
 <p>A <strong>VPC</strong> is a regional virtual network. A <strong>subnet</strong> occupies exactly one AZ. Putting resources in two subnets in the same AZ does not provide AZ redundancy. Choose Regions based on data residency, service availability, latency, disaster recovery, and cost. <a href="https://docs.aws.amazon.com/vpc/latest/userguide/what-is-amazon-vpc.html">Amazon VPC concepts</a></p>
 <p>Distinguish three questions in an architecture discussion:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Regions, Availability Zones, and VPCs — Question / What it establishes" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Regions, Availability Zones, and VPCs — Question / What it establishes</caption>
 <thead>
 <tr>
-<th>Question</th>
-<th>What it establishes</th>
+<th scope="col">Question</th>
+<th scope="col">What it establishes</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Where is the resource deployed?</td>
+<th scope="row">Where is the resource deployed?</th>
 <td>Region, AZ, account, and network placement</td>
 </tr>
 <tr>
-<td>What failure can it survive?</td>
+<th scope="row">What failure can it survive?</th>
 <td>Instance, AZ, or regional failure</td>
 </tr>
 <tr>
-<td>What must the application do?</td>
+<th scope="row">What must the application do?</th>
 <td>Retry, reconnect, replay, fail over, or restore</td>
 </tr>
 </tbody>
@@ -51,36 +330,36 @@
 <p><strong>Interview example:</strong> An encrypted S3 bucket exposed through an overly broad bucket policy is still a customer configuration problem. Encryption does not compensate for granting an unauthorized principal permission to read and decrypt data.</p>
 <h3 id="well-architected-framework">Well-Architected Framework</h3>
 <p>The framework has six pillars. Connect each one to a data platform decision:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Well-Architected Framework — Pillar / Data engineering application" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Well-Architected Framework — Pillar / Data engineering application</caption>
 <thead>
 <tr>
-<th>Pillar</th>
-<th>Data engineering application</th>
+<th scope="col">Pillar</th>
+<th scope="col">Data engineering application</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Operational excellence</td>
+<th scope="row">Operational excellence</th>
 <td>Versioned deployments, runbooks, clear ownership, safe replay</td>
 </tr>
 <tr>
-<td>Security</td>
+<th scope="row">Security</th>
 <td>Least privilege, encryption, private connectivity, audit trails</td>
 </tr>
 <tr>
-<td>Reliability</td>
+<th scope="row">Reliability</th>
 <td>Durable landing data, checkpoints, tested recovery, bounded retries</td>
 </tr>
 <tr>
-<td>Performance efficiency</td>
+<th scope="row">Performance efficiency</th>
 <td>Appropriate engines, pruning, balanced partitions, measured sizing</td>
 </tr>
 <tr>
-<td>Cost optimization</td>
+<th scope="row">Cost optimization</th>
 <td>Cost per useful output, lifecycle policies, idle-capacity reduction</td>
 </tr>
 <tr>
-<td>Sustainability</td>
+<th scope="row">Sustainability</th>
 <td>Avoiding unnecessary scans, copies, and permanently idle compute</td>
 </tr>
 </tbody>
@@ -88,36 +367,36 @@
 <p>The pillars expose trade-offs. A second active Region can improve recovery while adding cost, replication work, and operational complexity. <a href="https://docs.aws.amazon.com/wellarchitected/latest/framework/the-pillars-of-the-framework.html">AWS Well-Architected Framework</a></p>
 <h3 id="iam-roles-policies-and-sts">IAM roles, policies, and STS</h3>
 <p>An <strong>IAM role</strong> is an identity that a trusted principal can assume. Its <strong>trust policy</strong> controls who can assume it. Its <strong>permissions policies</strong> control what the resulting session can do. <strong>AWS Security Token Service (STS)</strong> supplies temporary credentials, including an expiration and session token.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="IAM roles, policies, and STS — Policy or control / Main purpose" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>IAM roles, policies, and STS — Policy or control / Main purpose</caption>
 <thead>
 <tr>
-<th>Policy or control</th>
-<th>Main purpose</th>
+<th scope="col">Policy or control</th>
+<th scope="col">Main purpose</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Identity policy</td>
+<th scope="row">Identity policy</th>
 <td>Allow or deny actions for an identity</td>
 </tr>
 <tr>
-<td>Resource policy</td>
+<th scope="row">Resource policy</th>
 <td>Control access to a resource, such as a bucket</td>
 </tr>
 <tr>
-<td>Role trust policy</td>
+<th scope="row">Role trust policy</th>
 <td>Define which principals may assume the role</td>
 </tr>
 <tr>
-<td>Permissions boundary</td>
+<th scope="row">Permissions boundary</th>
 <td>Limit permissions an identity can receive</td>
 </tr>
 <tr>
-<td>Session policy</td>
+<th scope="row">Session policy</th>
 <td>Restrict a particular temporary session</td>
 </tr>
 <tr>
-<td>Organizations SCP</td>
+<th scope="row">Organizations SCP</th>
 <td>Limit permissions available within member accounts</td>
 </tr>
 </tbody>
@@ -126,7 +405,7 @@
 <p>Use workload roles for Glue, ECS tasks, EC2, and Lambda. Use federation and temporary sessions for people. Keeping an access key in a notebook or pipeline configuration creates credential rotation and exposure problems.</p>
 <h3 id="cross-account-access">Cross-account access</h3>
 <p>For the common assume-role pattern, a job in account A accesses data in account B as follows:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-30">
 <li>The job runs with a workload role in A.</li>
 <li>That role is allowed to call <code>sts:AssumeRole</code> on a specific role in B.</li>
 <li>The target role's trust policy accepts the caller, with appropriate conditions.</li>
@@ -136,42 +415,42 @@
 <p>The target role's trust policy alone does not grant permission to read data. A different pattern grants a role in A direct access through a resource policy in B. Keep these two patterns distinct. For third-party role assumption, an external ID can address the confused deputy problem; it is not a substitute for a narrow trusted principal. <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/tutorial_cross-account-with-roles.html">Cross-account role tutorial</a>, <a href="https://aws.amazon.com/blogs/security/how-to-use-trust-policies-with-iam-roles/">Role trust policies</a></p>
 <p>For an SSE-KMS object, S3 authorization and KMS authorization both matter. For a governed table, catalog and Lake Formation permissions may also matter.</p>
 <h3 id="networking-subnets-routing-nat-and-endpoints">Networking: subnets, routing, NAT, and endpoints</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Networking: subnets, routing, NAT, and endpoints — Component / What it does / Common mistake" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Networking: subnets, routing, NAT, and endpoints — Component / What it does / Common mistake</caption>
 <thead>
 <tr>
-<th>Component</th>
-<th>What it does</th>
-<th>Common mistake</th>
+<th scope="col">Component</th>
+<th scope="col">What it does</th>
+<th scope="col">Common mistake</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Route table</td>
+<th scope="row">Route table</th>
 <td>Selects the next hop for a destination</td>
 <td>Assuming a security group creates a route</td>
 </tr>
 <tr>
-<td>Internet gateway</td>
+<th scope="row">Internet gateway</th>
 <td>Enables internet routing for appropriate public resources</td>
 <td>Assuming an IPv4 instance can use it without a public address</td>
 </tr>
 <tr>
-<td>Public NAT gateway</td>
+<th scope="row">Public NAT gateway</th>
 <td>Allows private IPv4 workloads to initiate internet connections</td>
 <td>Treating it as an inbound connection path</td>
 </tr>
 <tr>
-<td>Security group</td>
+<th scope="row">Security group</th>
 <td>Stateful traffic filtering on supported resources/interfaces</td>
 <td>Forgetting the database must accept the caller's traffic</td>
 </tr>
 <tr>
-<td>Network ACL</td>
+<th scope="row">Network ACL</th>
 <td>Stateless subnet-level traffic filtering</td>
 <td>Blocking return traffic or ephemeral ports</td>
 </tr>
 <tr>
-<td>DNS</td>
+<th scope="row">DNS</th>
 <td>Resolves service and database names</td>
 <td>Debugging IAM when the hostname cannot resolve</td>
 </tr>
@@ -186,56 +465,56 @@
 <p>Secrets Manager stores and retrieves credentials or tokens and supports rotation. A job role should retrieve only the secrets it needs. Rotation must coordinate the stored secret with the target database or service; updating a secret value alone does not necessarily update the target credential. Cache secrets appropriately and handle refresh after rotation. <a href="https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html">Secrets Manager</a></p>
 <p><strong>Interview question:</strong> “The Glue job can list a bucket but cannot read its data. What do you check?”</p>
 <p><strong>Answer:</strong> Identify the actual role session, then check object-level S3 permission and policy conditions, explicit denies, KMS decrypt access, and the network endpoint path. If access uses a governed table, also inspect Glue and Lake Formation authorization. Bucket listing and object reading are different actions.</p>
-</section><section class="chapter" aria-labelledby="2-storage--data-lake"><h2 id="2-storage--data-lake">2. Storage &amp; Data Lake</h2><h3 id="s3-objects-consistency-versioning-and-lifecycle">S3 objects, consistency, versioning, and lifecycle</h3>
+</section><section aria-labelledby="2-storage--data-lake" class="chapter"><h2 id="2-storage--data-lake">Storage &amp; Data Lake</h2><h3 id="s3-objects-consistency-versioning-and-lifecycle">S3 objects, consistency, versioning, and lifecycle</h3>
 <p>An S3 key may look like a file path, but S3 addresses an object by its bucket and key; the prefix is part of that key. For general purpose buckets, successful writes, overwrites, and deletes are strongly consistent with subsequent reads and listing. That makes an individual object's state easier to reason about, but it does not turn several object writes into one transaction or make a partially written dataset safe to publish. <a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html#ConsistencyModel">S3 consistency model</a></p>
 <p><strong>Versioning</strong> preserves separate object versions. An ordinary delete in a versioned bucket generally adds a delete marker; permanently deleting a specific version removes that version. <strong>Lifecycle rules</strong> transition or expire eligible objects and can manage noncurrent versions and incomplete multipart uploads. Retained versions consume storage. Versioning supports recovery, but permissions and retention still determine whether destructive actions are possible. <a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html">S3 Versioning</a>, <a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lifecycle-mgmt.html">S3 Lifecycle</a></p>
 <h3 id="storage-classes">Storage classes</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Storage classes — Class / Typical use / Trade-off" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Storage classes — Class / Typical use / Trade-off</caption>
 <thead>
 <tr>
-<th>Class</th>
-<th>Typical use</th>
-<th>Trade-off</th>
+<th scope="col">Class</th>
+<th scope="col">Typical use</th>
+<th scope="col">Trade-off</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>S3 Standard</td>
+<th scope="row">S3 Standard</th>
 <td>Active landing and frequently queried data</td>
 <td>Higher storage cost than colder tiers</td>
 </tr>
 <tr>
-<td>Intelligent-Tiering</td>
+<th scope="row">Intelligent-Tiering</th>
 <td>Uncertain or changing access patterns</td>
 <td>Object monitoring charges and tier-specific behavior</td>
 </tr>
 <tr>
-<td>Standard-IA</td>
+<th scope="row">Standard-IA</th>
 <td>Infrequently accessed data needing immediate reads</td>
 <td>Retrieval charges and minimum billing rules</td>
 </tr>
 <tr>
-<td>One Zone-IA</td>
+<th scope="row">One Zone-IA</th>
 <td>Re-creatable infrequent data</td>
 <td>Data is stored in one AZ</td>
 </tr>
 <tr>
-<td>Glacier Instant Retrieval</td>
+<th scope="row">Glacier Instant Retrieval</th>
 <td>Rare reads that still require immediate access</td>
 <td>Retrieval and retention economics</td>
 </tr>
 <tr>
-<td>Glacier Flexible Retrieval</td>
+<th scope="row">Glacier Flexible Retrieval</th>
 <td>Archives that tolerate a restore step</td>
 <td>Retrieval delay and charges</td>
 </tr>
 <tr>
-<td>Glacier Deep Archive</td>
+<th scope="row">Glacier Deep Archive</th>
 <td>Long-term archives with a long recovery window</td>
 <td>Longer restore times and minimum storage duration</td>
 </tr>
 <tr>
-<td>Express One Zone</td>
+<th scope="row">Express One Zone</th>
 <td>Latency-sensitive access in one AZ</td>
 <td>Different bucket capabilities and one-AZ placement</td>
 </tr>
@@ -245,9 +524,9 @@
 <h3 id="s3-performance-partitioning-and-small-files">S3 performance, partitioning, and small files</h3>
 <p>S3 scales request throughput by prefix. AWS documents at least 3,500 write-class requests and 5,500 read-class requests per second per partitioned prefix; scaling is gradual and bursts can encounter <code>503 Slow Down</code>. These are request-rate figures, not a fixed bucket-wide throughput ceiling. Modern S3 does not require random characters at the start of every key. Use parallel requests, retries with backoff, and measurements of network and KMS constraints. <a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html">S3 performance guidelines</a></p>
 <p>A common Hive-style layout is:</p>
-<pre><code class="language-text">s3://example-interview-lake/raw/orders/ingest_date=2026-10-25/...
+<div class="obj-code" data-object="code" data-source="code-migration-24"><p class="obj-label">Example · S3 performance, partitioning, and small files</p><pre aria-label="Example · S3 performance, partitioning, and small files" tabindex="0"><code class="language-text">s3://example-interview-lake/raw/orders/ingest_date=2026-10-25/...
 s3://example-interview-lake/curated/orders/order_date=2026-10-25/...
-</code></pre>
+</code></pre></div>
 <p>The dates have different meanings: arrival date supports ingestion and replay; business date supports analytical filtering. Late events may arrive today for an older business partition.</p>
 <p><strong>Partitioning</strong> reduces the data considered for a query when predicates align with the layout. Avoid high-cardinality keys that create huge numbers of tiny partitions. <strong>Columnar formats</strong> such as Parquet reduce reads of unused columns. Compression and row-group statistics can reduce I/O further.</p>
 <p>Small files increase listing, planning, request, and task-scheduling overhead. A million tiny files can be expensive even if their total bytes are modest. Compact files, batch writes, and control writer parallelism. A few hundred MiB per compressed output file can be a starting experiment, not a universal target: balance parallelism, partition volume, latency, and engine behavior. For detailed layout reasoning, see <a href="../processing/spark.html">the Spark guide</a> and <a href="../storage-and-modeling/iceberg.html">the Iceberg guide</a>.</p>
@@ -273,7 +552,7 @@ s3://example-interview-lake/curated/orders/order_date=2026-10-25/...
 <p>Snapshot expiration and orphan removal can permanently remove recovery data. Never delete files solely because they look old in S3, and never let a generic lifecycle rule remove files still referenced by retained snapshots. Use engine/table-aware maintenance. <a href="https://iceberg.apache.org/docs/latest/maintenance/">Iceberg maintenance</a></p>
 <p><strong>Interview question:</strong> “Why use Iceberg instead of only partitioned Parquet?”</p>
 <p><strong>Answer:</strong> Parquet specifies file encoding. Iceberg adds committed table state, snapshots, concurrent-write coordination, and schema/partition evolution. The benefit is reliable table operations across compatible engines; the cost is metadata, compatibility, and maintenance work.</p>
-</section><section class="chapter" aria-labelledby="3-batch-processing--etl"><h2 id="3-batch-processing--etl">3. Batch Processing &amp; ETL</h2><h3 id="aws-glue-spark-jobs-and-workers">AWS Glue Spark jobs and workers</h3>
+</section><section aria-labelledby="3-batch-processing--etl" class="chapter"><h2 id="3-batch-processing--etl">Batch Processing &amp; ETL</h2><h3 id="aws-glue-spark-jobs-and-workers">AWS Glue Spark jobs and workers</h3>
 <p>When a transformation needs distributed Spark processing, Glue can provide managed data integration compute alongside the Data Catalog. The driver plans the work and executors run its tasks. The selected Glue version sets the Spark/Python environment and bundled integrations, so pin that environment: a runtime upgrade is a change to the job's behavior, not just an infrastructure detail.</p>
 <p>General-purpose <strong>G workers</strong> and memory-oriented <strong>R workers</strong> address different resource needs. Standard DPUs represent compute and memory capacity; memory-optimized workers have a different memory allocation. Worker count, per-worker resources, and available task parallelism jointly determine useful capacity. <a href="https://docs.aws.amazon.com/glue/latest/dg/worker-types.html">Glue worker types</a></p>
 <p>Adding workers cannot fix a single hot partition, a driver collecting all rows, or a database that permits only a few connections. Inspect Spark execution plans, task duration, shuffle, spill, executor utilization, and driver memory first.</p>
@@ -285,30 +564,30 @@ s3://example-interview-lake/curated/orders/order_date=2026-10-25/...
 <p>For a controlled curated table, an explicit schema and writer-managed metadata often make changes easier to review. Validate types, required columns, nullability expectations, and malformed records before publishing data. Keep rejected records and diagnostic context without exposing sensitive payloads in logs.</p>
 <h3 id="emr-ec2-serverless-and-eks">EMR: EC2, Serverless, and EKS</h3>
 <p>EMR packages big-data engines and their AWS integrations. The deployment options change who manages capacity and how much control the team retains. <a href="https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-what-is-emr.html">Amazon EMR</a></p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="EMR: EC2, Serverless, and EKS — Option / Capacity model / Appropriate when / Main operational consideration" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>EMR: EC2, Serverless, and EKS — Option / Capacity model / Appropriate when / Main operational consideration</caption>
 <thead>
 <tr>
-<th>Option</th>
-<th>Capacity model</th>
-<th>Appropriate when</th>
-<th>Main operational consideration</th>
+<th scope="col">Option</th>
+<th scope="col">Capacity model</th>
+<th scope="col">Appropriate when</th>
+<th scope="col">Main operational consideration</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>EMR on EC2</td>
+<th scope="row">EMR on EC2</th>
 <td>Clusters on selected instances</td>
 <td>You need instance, storage, engine, or cluster control</td>
 <td>Cluster lifecycle, scaling, patches/configuration, interruptions</td>
 </tr>
 <tr>
-<td>EMR Serverless</td>
+<th scope="row">EMR Serverless</th>
 <td>Managed capacity for submitted applications/jobs</td>
 <td>You want Spark/Hive processing without managing clusters</td>
 <td>Application limits, startup/pre-initialized capacity, job tuning</td>
 </tr>
 <tr>
-<td>EMR on EKS</td>
+<th scope="row">EMR on EKS</th>
 <td>EMR jobs on Kubernetes capacity</td>
 <td>Your platform already operates EKS and needs shared conventions</td>
 <td>Kubernetes capacity, isolation, networking, scheduling</td>
@@ -317,32 +596,32 @@ s3://example-interview-lake/curated/orders/order_date=2026-10-25/...
 </table></div>
 <p>Serverless removes cluster management, not resource sizing, skew, dependency compatibility, or IAM work. EKS adds little value if the only requirement is to run one periodic Spark job. <a href="https://docs.aws.amazon.com/emr/latest/EMR-Serverless-UserGuide/emr-serverless.html">EMR Serverless</a>, <a href="https://docs.aws.amazon.com/emr/latest/EMR-on-EKS-DevelopmentGuide/emr-eks.html">EMR on EKS</a></p>
 <h3 id="ecsfargate-vs-lambda-vs-glue-vs-emr">ECS/Fargate vs. Lambda vs. Glue vs. EMR</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="ECS/Fargate vs. Lambda vs. Glue vs. EMR — Service / Useful starting point / What to justify" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>ECS/Fargate vs. Lambda vs. Glue vs. EMR — Service / Useful starting point / What to justify</caption>
 <thead>
 <tr>
-<th>Service</th>
-<th>Useful starting point</th>
-<th>What to justify</th>
+<th scope="col">Service</th>
+<th scope="col">Useful starting point</th>
+<th scope="col">What to justify</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Lambda</td>
+<th scope="row">Lambda</th>
 <td>Small event handlers, lightweight validation, API calls</td>
 <td>Runtime mode/limits, payload size, concurrency, downstream capacity</td>
 </tr>
 <tr>
-<td>ECS on Fargate</td>
+<th scope="row">ECS on Fargate</th>
 <td>Containerized extraction or processing that fits task resources</td>
 <td>Task sizing, dependency packaging, retries, output publication</td>
 </tr>
 <tr>
-<td>Glue</td>
+<th scope="row">Glue</th>
 <td>Managed Spark ETL with AWS catalog integration</td>
 <td>Runtime compatibility, startup overhead, worker sizing, bookmark semantics</td>
 </tr>
 <tr>
-<td>EMR</td>
+<th scope="row">EMR</th>
 <td>Distributed processing needing EMR engines or more control</td>
 <td>Deployment mode, operational burden, utilization, customization</td>
 </tr>
@@ -351,32 +630,32 @@ s3://example-interview-lake/curated/orders/order_date=2026-10-25/...
 <p>Fargate supplies container compute; it does not turn one Python process into a distributed engine. Glue and EMR are often appropriate when processing needs distributed joins or shuffles. A modest file transformation may be simpler in one container. <a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/AWS_Fargate.html">Fargate task model</a></p>
 <h3 id="distributed-processing-resource-sizing-and-autoscaling">Distributed processing, resource sizing, and autoscaling</h3>
 <p>Size based on the workload's bottleneck, not input bytes alone. A compressed input may expand substantially; a join may create much more shuffle than the source size suggests.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Distributed processing, resource sizing, and autoscaling — Symptom / Investigate before adding capacity" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Distributed processing, resource sizing, and autoscaling — Symptom / Investigate before adding capacity</caption>
 <thead>
 <tr>
-<th>Symptom</th>
-<th>Investigate before adding capacity</th>
+<th scope="col">Symptom</th>
+<th scope="col">Investigate before adding capacity</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>One task runs far longer than the rest</td>
+<th scope="row">One task runs far longer than the rest</th>
 <td>Skewed join/partition keys, unsplittable inputs</td>
 </tr>
 <tr>
-<td>Executors spill heavily</td>
+<th scope="row">Executors spill heavily</th>
 <td>Partition size, join strategy, memory pressure</td>
 </tr>
 <tr>
-<td>Driver runs out of memory</td>
+<th scope="row">Driver runs out of memory</th>
 <td>Large collect operations, file/partition metadata, oversized plans</td>
 </tr>
 <tr>
-<td>Low CPU with long runtime</td>
+<th scope="row">Low CPU with long runtime</th>
 <td>Network, source throttling, too few tasks, storage latency</td>
 </tr>
 <tr>
-<td>Too many output files</td>
+<th scope="row">Too many output files</th>
 <td>Writer parallelism and output partition cardinality</td>
 </tr>
 </tbody>
@@ -385,7 +664,7 @@ s3://example-interview-lake/curated/orders/order_date=2026-10-25/...
 <h3 id="orchestration-retries-and-idempotency">Orchestration, retries, and idempotency</h3>
 <p>Treat a run as a logical unit such as <code>orders / business_date=2026-10-24 / input_version=7</code>. Keep its input range and output identity stable across retries.</p>
 <p>A robust batch publication pattern is:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-31">
 <li>Resolve the input range and schema version.</li>
 <li>Write output to an isolated attempt location or uncommitted table files.</li>
 <li>Validate counts, required fields, uniqueness, and business checks.</li>
@@ -396,7 +675,7 @@ s3://example-interview-lake/curated/orders/order_date=2026-10-25/...
 <p>Retry transient throttling and connectivity errors with backoff and jitter. Bound retries and total elapsed time. Quarantine invalid data; repeated execution cannot repair an incompatible schema or a permanently denied permission.</p>
 <p><strong>Interview question:</strong> “A Spark job failed after writing half its files. Can you just retry?”</p>
 <p><strong>Answer:</strong> Only after identifying how readers distinguish committed output from partial attempts. A retry must neither duplicate previously published rows nor expose mixed old/new data. Use the table's transaction mechanism or an agreed publication protocol, and clean abandoned attempts safely.</p>
-</section><section class="chapter" aria-labelledby="4-streaming--event-driven-architecture"><h2 id="4-streaming--event-driven-architecture">4. Streaming &amp; Event-Driven Architecture</h2><h3 id="kinesis-data-streams">Kinesis Data Streams</h3>
+</section><section aria-labelledby="4-streaming--event-driven-architecture" class="chapter"><h2 id="4-streaming--event-driven-architecture">Streaming &amp; Event-Driven Architecture</h2><h3 id="kinesis-data-streams">Kinesis Data Streams</h3>
 <p>If order events must remain available while consumers fall behind, a retained stream gives them a recovery boundary. <strong>Kinesis Data Streams</strong> organizes records into shards, using partition keys for placement and sequence numbers for positions. Retention enables replay and checkpoints track consumer progress. Provisioned and on-demand modes change capacity management, but neither removes the throughput constraint of a badly skewed key. <a href="https://docs.aws.amazon.com/streams/latest/dev/key-concepts.html">Kinesis concepts</a></p>
 <p>Ordering is scoped to a shard's record sequence, not the entire stream or arbitrary business-event time. Producer concurrency, batching, and retries affect observed ordering. A retry after an uncertain acknowledgment can create duplicate records with different sequence numbers. Carry a stable business event ID when duplicates matter. <a href="https://docs.aws.amazon.com/streams/latest/dev/kinesis-record-processor-duplicates.html">Kinesis duplicate handling</a></p>
 <p>Use a key such as customer or device ID when that entity's order matters. One constant key creates a hotspot; a random key spreads load but loses entity affinity. This is a throughput/correctness trade-off, not simply a naming decision.</p>
@@ -408,32 +687,32 @@ s3://example-interview-lake/curated/orders/order_date=2026-10-25/...
 <p>Kafka Connect uses <strong>source connectors</strong> to bring data into Kafka and <strong>sink connectors</strong> to deliver it elsewhere. MSK Connect manages compatible connector workers and scaling. Connector support, error handling, offsets, schema conversion, and destination behavior remain part of the design. <a href="https://docs.aws.amazon.com/msk/latest/developerguide/msk-connect.html">MSK Connect</a></p>
 <p>Kafka's idempotent producers and transactions address particular Kafka boundaries. They do not automatically make a write to an external database or S3 happen exactly once. Choose MSK when Kafka compatibility, its connector ecosystem, or existing Kafka operations matter; compare that value with the operational and cost model. See <a href="../ingestion/kafka.html">the Kafka guide</a> for partitioning and transaction details.</p>
 <h3 id="sqs-sns-and-eventbridge">SQS, SNS, and EventBridge</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="SQS, SNS, and EventBridge — Service / Core abstraction / Typical data engineering use" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>SQS, SNS, and EventBridge — Service / Core abstraction / Typical data engineering use</caption>
 <thead>
 <tr>
-<th>Service</th>
-<th>Core abstraction</th>
-<th>Typical data engineering use</th>
+<th scope="col">Service</th>
+<th scope="col">Core abstraction</th>
+<th scope="col">Typical data engineering use</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>SQS</td>
+<th scope="row">SQS</th>
 <td>Queue with acknowledgment/deletion</td>
 <td>Buffer work and absorb downstream outages</td>
 </tr>
 <tr>
-<td>SNS</td>
+<th scope="row">SNS</th>
 <td>Publish/subscribe topic</td>
 <td>Fan out a notification to independent subscribers</td>
 </tr>
 <tr>
-<td>EventBridge</td>
+<th scope="row">EventBridge</th>
 <td>Event routing and integrations</td>
 <td>Route service/business events to workflows or targets</td>
 </tr>
 <tr>
-<td>Kinesis/MSK</td>
+<th scope="row">Kinesis/MSK</th>
 <td>Retained partitioned log</td>
 <td>Replay events and support independent stream consumers</td>
 </tr>
@@ -444,37 +723,37 @@ s3://example-interview-lake/curated/orders/order_date=2026-10-25/...
 <p>EventBridge routes events using the selected bus and integration model. For classic rule/target event buses, do not assume ordering. Retention, replay, and ordering capabilities depend on the bus type and configuration; verify these rather than treating every EventBridge mode as identical. <a href="https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html">Amazon EventBridge</a></p>
 <h3 id="lambda-event-sources-batching-retries-and-dlqs">Lambda event sources, batching, retries, and DLQs</h3>
 <p>The invocation model determines retry behavior:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Lambda event sources, batching, retries, and DLQs — Invocation path / Who drives retries? / Failure destination to understand" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-10" role="region" tabindex="0"><table><caption>Lambda event sources, batching, retries, and DLQs — Invocation path / Who drives retries? / Failure destination to understand</caption>
 <thead>
 <tr>
-<th>Invocation path</th>
-<th>Who drives retries?</th>
-<th>Failure destination to understand</th>
+<th scope="col">Invocation path</th>
+<th scope="col">Who drives retries?</th>
+<th scope="col">Failure destination to understand</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Synchronous caller</td>
+<th scope="row">Synchronous caller</th>
 <td>Caller/client integration</td>
 <td>Caller-specific recovery</td>
 </tr>
 <tr>
-<td>Asynchronous invocation</td>
+<th scope="row">Asynchronous invocation</th>
 <td>Lambda's asynchronous queue</td>
 <td>Configured on-failure destination or async DLQ</td>
 </tr>
 <tr>
-<td>SQS event source mapping</td>
+<th scope="row">SQS event source mapping</th>
 <td>Lambda polling plus queue visibility/redrive</td>
 <td>Source queue's redrive DLQ</td>
 </tr>
 <tr>
-<td>Kinesis/DynamoDB Streams mapping</td>
+<th scope="row">Kinesis/DynamoDB Streams mapping</th>
 <td>Stream polling/checkpoint behavior</td>
 <td>Mapping retry/age limits and supported failure destination</td>
 </tr>
 <tr>
-<td>Kafka/MSK mapping</td>
+<th scope="row">Kafka/MSK mapping</th>
 <td>Mapping and consumer offset behavior</td>
 <td>Kafka mapping-specific failure settings</td>
 </tr>
@@ -490,37 +769,37 @@ s3://example-interview-lake/curated/orders/order_date=2026-10-25/...
 <p>Monitor consumer lag/iterator age, throttling, oldest-message age, sink latency, and poison records. Increasing consumers helps only when stream partitions, ordering requirements, and destination capacity permit more parallelism.</p>
 <p><strong>Interview question:</strong> “Why is queue age rising while Lambda errors stay low?”</p>
 <p><strong>Answer:</strong> Successful invocations may still process more slowly than events arrive. Check concurrency limits, batching, average duration, source parallelism, and downstream throttling. A zero error count does not demonstrate adequate throughput.</p>
-</section><section class="chapter" aria-labelledby="5-data-warehousing--analytics"><h2 id="5-data-warehousing--analytics">5. Data Warehousing &amp; Analytics</h2><h3 id="redshift-architecture-ra3-and-serverless">Redshift architecture, RA3, and Serverless</h3>
+</section><section aria-labelledby="5-data-warehousing--analytics" class="chapter"><h2 id="5-data-warehousing--analytics">Data Warehousing &amp; Analytics</h2><h3 id="redshift-architecture-ra3-and-serverless">Redshift architecture, RA3, and Serverless</h3>
 <p>A warehouse query may need to scan and join far more rows than an operational lookup. Redshift tackles that work with columnar storage and massively parallel execution. In a provisioned cluster, the leader plans and coordinates queries while compute nodes execute work across slices. Parallelism helps large scans and joins, but skew and redistribution can dominate runtime. PostgreSQL ancestry does not make Redshift's SQL, storage, or operations identical to PostgreSQL. <a href="https://docs.aws.amazon.com/redshift/latest/dg/c_high_level_system_architecture.html">Redshift architecture</a></p>
 <p><strong>RA3</strong> nodes use managed storage, separating compute sizing from durable storage growth. Local SSDs cache data while managed storage uses S3. RA3 is an important interview topic, but it is not the only current node family; discuss the selected generation explicitly. <a href="https://docs.aws.amazon.com/redshift/latest/mgmt/working-with-clusters.html">Provisioned node and storage options</a></p>
 <p><strong>Redshift Serverless</strong> manages capacity using workgroups and namespaces. It reduces cluster administration, but queries, data layout, storage, workload limits, and cost controls still need design. Compute is billed differently from provisioned clusters, and persisted storage has its own cost. <a href="https://docs.aws.amazon.com/redshift/latest/mgmt/serverless-whatis.html">Redshift Serverless</a></p>
 <h3 id="distribution-styles">Distribution styles</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Distribution styles — Style / Behavior / Typical trade-off" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-11" role="region" tabindex="0"><table><caption>Distribution styles — Style / Behavior / Typical trade-off</caption>
 <thead>
 <tr>
-<th>Style</th>
-<th>Behavior</th>
-<th>Typical trade-off</th>
+<th scope="col">Style</th>
+<th scope="col">Behavior</th>
+<th scope="col">Typical trade-off</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>EVEN</td>
+<th scope="row">EVEN</th>
 <td>Spreads rows without a distribution key</td>
 <td>Balanced storage, but joins can move data</td>
 </tr>
 <tr>
-<td>KEY</td>
+<th scope="row">KEY</th>
 <td>Hashes rows by a column</td>
 <td>Collocates compatible joins, but skew can overload slices</td>
 </tr>
 <tr>
-<td>ALL</td>
+<th scope="row">ALL</th>
 <td>Replicates the table across compute nodes</td>
 <td>Useful for small dimensions, at a storage/load cost</td>
 </tr>
 <tr>
-<td>AUTO</td>
+<th scope="row">AUTO</th>
 <td>Lets Redshift select and adjust the strategy</td>
 <td>A strong default; still inspect workload behavior</td>
 </tr>
@@ -535,51 +814,51 @@ s3://example-interview-lake/curated/orders/order_date=2026-10-25/...
 <p><strong>Spectrum</strong> queries supported external data in S3 through external metadata, and can join it with internal Redshift tables. It avoids loading every byte into internal tables, but file format, partition pruning, and external scan behavior still matter. An external table reference is not a copy of its data. <a href="https://docs.aws.amazon.com/redshift/latest/dg/c-spectrum-external-tables.html">Spectrum external tables</a></p>
 <p><strong>COPY</strong> loads data into Redshift tables in parallel. Prefer it to individual client inserts for bulk ingestion. It appends rows; rerunning a load is not inherently idempotent. A controlled file manifest, staging table, validation, and transactional merge can support safe retries. <a href="https://docs.aws.amazon.com/redshift/latest/dg/r_COPY.html">Redshift COPY</a></p>
 <p>Redshift SQL, assuming <code>staging.orders</code> exists and the warehouse has an appropriate default IAM role:</p>
-<pre><code class="language-sql">COPY staging.orders
+<div class="obj-code" data-object="code" data-source="code-migration-25"><p class="obj-label">SQL · Spectrum, COPY, and UNLOAD</p><pre aria-label="SQL · Spectrum, COPY, and UNLOAD" tabindex="0"><code class="language-sql">COPY staging.orders
 FROM 's3://example-interview-lake/load/orders/batch-0042/'
 IAM_ROLE default
 FORMAT AS PARQUET;
-</code></pre>
+</code></pre></div>
 <p><strong>UNLOAD</strong> exports query results to S3, including Parquet output. Multiple files support parallel output; consumers must use the intended run's files rather than repeatedly ingesting all historical export prefixes. <a href="https://docs.aws.amazon.com/redshift/latest/dg/r_UNLOAD.html">Redshift UNLOAD</a></p>
 <h3 id="athena-sql-engines-and-partition-pruning">Athena, SQL engines, and partition pruning</h3>
 <p>Athena provides serverless SQL over supported data sources, commonly files in S3 with Glue metadata. Its SQL engine has Presto/Trino lineage; engine version 3 incorporates Trino improvements. Athena is an AWS-managed engine, not a promise of feature parity with an arbitrary upstream Trino release. <a href="https://docs.aws.amazon.com/athena/latest/ug/engine-versions-reference-0003.html">Athena engine version 3</a></p>
 <p>For a Hive-style external table, filter the actual partition columns. Filtering only a timestamp column does not necessarily prune a separate date partition. Iceberg can derive pruning through supported partition transforms. Inspect bytes scanned and the plan instead of inferring pruning from a short result set.</p>
 <p>Athena SQL, assuming <code>order_date</code> is a string partition column:</p>
-<pre><code class="language-sql">SELECT customer_id, SUM(amount) AS total_amount
+<div class="obj-code" data-object="code" data-source="code-migration-26"><p class="obj-label">SQL · Athena, SQL engines, and partition pruning</p><pre aria-label="SQL · Athena, SQL engines, and partition pruning" tabindex="0"><code class="language-sql">SELECT customer_id, SUM(amount) AS total_amount
 FROM curated.orders
 WHERE order_date = '2026-10-24'
   AND event_time &gt;= TIMESTAMP '2026-10-24 00:00:00'
   AND event_time &lt; TIMESTAMP '2026-10-25 00:00:00'
 GROUP BY customer_id;
-</code></pre>
+</code></pre></div>
 <p><code>LIMIT 10</code> limits returned rows; it does not guarantee a small scan. Column selection, compression, columnar formats, partitions, and file statistics determine much of the I/O. Use workgroups to isolate workloads and enforce appropriate query controls. <a href="https://docs.aws.amazon.com/athena/latest/ug/partitions.html">Athena partitioning</a></p>
 <h3 id="athena-vs-redshift-vs-emr-vs-glue">Athena vs. Redshift vs. EMR vs. Glue</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Athena vs. Redshift vs. EMR vs. Glue — Workload / Candidate / Reason to consider another option" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-12" role="region" tabindex="0"><table><caption>Athena vs. Redshift vs. EMR vs. Glue — Workload / Candidate / Reason to consider another option</caption>
 <thead>
 <tr>
-<th>Workload</th>
-<th>Candidate</th>
-<th>Reason to consider another option</th>
+<th scope="col">Workload</th>
+<th scope="col">Candidate</th>
+<th scope="col">Reason to consider another option</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Occasional exploration of S3 data</td>
+<th scope="row">Occasional exploration of S3 data</th>
 <td>Athena</td>
 <td>Frequent repeated scans or strict BI latency</td>
 </tr>
 <tr>
-<td>Repeated BI joins with controlled performance</td>
+<th scope="row">Repeated BI joins with controlled performance</th>
 <td>Redshift</td>
 <td>Low utilization or predominantly raw lake exploration</td>
 </tr>
 <tr>
-<td>Managed Spark transformation pipeline</td>
+<th scope="row">Managed Spark transformation pipeline</th>
 <td>Glue</td>
 <td>Specialized engine/configuration requirements</td>
 </tr>
 <tr>
-<td>Custom distributed processing and engine control</td>
+<th scope="row">Custom distributed processing and engine control</th>
 <td>EMR</td>
 <td>Team does not need the added control/operations</td>
 </tr>
@@ -588,29 +867,29 @@ GROUP BY customer_id;
 <p>This is a starting hypothesis, not a size-based rule. Redshift can query lake data, Athena can perform supported table writes, and both Glue and EMR can run Spark. Benchmark the actual joins, concurrency, freshness, and operating model.</p>
 <p><strong>Interview question:</strong> “Athena is serverless. Why pay for Redshift?”</p>
 <p><strong>Answer:</strong> Repeated queries may benefit from warehouse storage layout, reusable results, materialized views, and workload management. Compare total cost and measured latency under concurrency, including ingestion and maintenance, rather than comparing only the infrastructure label.</p>
-</section><section class="chapter" aria-labelledby="6-data-integration--cdc"><h2 id="6-data-integration--cdc">6. Data Integration &amp; CDC</h2><h3 id="dms-full-load-cdc-and-replication-tasks">DMS full load, CDC, and replication tasks</h3>
+</section><section aria-labelledby="6-data-integration--cdc" class="chapter"><h2 id="6-data-integration--cdc">Data Integration &amp; CDC</h2><h3 id="dms-full-load-cdc-and-replication-tasks">DMS full load, CDC, and replication tasks</h3>
 <p>Moving existing rows and then keeping up with changes are related but separate tasks. AWS Database Migration Service supports transfers between supported sources and targets. In the conventional replication-instance model, endpoints describe source and target connections, while a replication task selects tables and defines transformations and execution behavior. DMS also offers a serverless model, so establish which deployment you mean before describing its components.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="DMS full load, CDC, and replication tasks — Mode / What it does / What to plan" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-13" role="region" tabindex="0"><table><caption>DMS full load, CDC, and replication tasks — Mode / What it does / What to plan</caption>
 <thead>
 <tr>
-<th>Mode</th>
-<th>What it does</th>
-<th>What to plan</th>
+<th scope="col">Mode</th>
+<th scope="col">What it does</th>
+<th scope="col">What to plan</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Full load</td>
+<th scope="row">Full load</th>
 <td>Copies existing rows</td>
 <td>Source impact, parallelism, LOB handling, consistency boundary</td>
 </tr>
 <tr>
-<td>CDC only</td>
+<th scope="row">CDC only</th>
 <td>Reads changes from a valid source position</td>
 <td>Log availability, starting position, compatible initial state</td>
 </tr>
 <tr>
-<td>Full load plus CDC</td>
+<th scope="row">Full load plus CDC</th>
 <td>Loads existing rows, applies captured changes, continues replication</td>
 <td>Initial synchronization, retained logs, table readiness</td>
 </tr>
@@ -622,27 +901,27 @@ GROUP BY customer_id;
 <p>Selection rules choose tables. Transformation rules can rename schemas/tables/columns and make supported structural changes. DMS transformations are not a general replacement for arbitrary business joins or Spark ETL. <a href="https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Tasks.CustomizingTasks.TableMapping.html">DMS table mappings</a></p>
 <p>Monitor <code>CDCLatencySource</code>, <code>CDCLatencyTarget</code>, table statistics, task logs, throughput, and replication resource pressure. Both latency values high suggest investigating source capture first; target latency high while source latency is low points toward apply/destination work. Large open transactions and idle-source behavior affect interpretation. Neither metric proves downstream curated tables are fresh. <a href="https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Monitoring.html">DMS monitoring</a></p>
 <h3 id="dms-to-s3-kinesis-and-msk">DMS to S3, Kinesis, and MSK</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="DMS to S3, Kinesis, and MSK — Target / Output model / Downstream responsibility" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-14" role="region" tabindex="0"><table><caption>DMS to S3, Kinesis, and MSK — Target / Output model / Downstream responsibility</caption>
 <thead>
 <tr>
-<th>Target</th>
-<th>Output model</th>
-<th>Downstream responsibility</th>
+<th scope="col">Target</th>
+<th scope="col">Output model</th>
+<th scope="col">Downstream responsibility</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>S3</td>
+<th scope="row">S3</th>
 <td>Full-load/CDC files using configured formats and layout</td>
 <td>Interpret operations, order, duplicates, and table state</td>
 </tr>
 <tr>
-<td>Kinesis Data Streams</td>
+<th scope="row">Kinesis Data Streams</th>
 <td>Change records mapped into a stream</td>
 <td>Key design, consumer checkpoints, deduplication, sink updates</td>
 </tr>
 <tr>
-<td>Kafka/MSK</td>
+<th scope="row">Kafka/MSK</th>
 <td>Change records mapped into topics/partitions</td>
 <td>Topic/key design, offsets, schema contracts, sink behavior</td>
 </tr>
@@ -657,7 +936,7 @@ GROUP BY customer_id;
 <p><strong>Reconciliation</strong> compares source and target at a meaningful shared boundary: row counts, key coverage, totals, checksums, and sampled records. For a changing source, compare an aligned snapshot or source position; comparing two live counts at different times can report false discrepancies. DMS validation support varies by endpoint and task. <a href="https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Validating.html">DMS validation</a></p>
 <h3 id="migration-backfills-and-exactly-once-effects">Migration, backfills, and exactly-once effects</h3>
 <p>A migration needs an explicit cutover procedure:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-32">
 <li>Establish initial load and ongoing replication.</li>
 <li>Monitor catch-up and reconcile data.</li>
 <li>Coordinate a final write boundary or controlled source pause if required.</li>
@@ -668,31 +947,31 @@ GROUP BY customer_id;
 <p>At-least-once transport can produce exactly-once effects when the target atomically deduplicates and mutates state. A DMS task, stream checkpoint, or Glue bookmark alone cannot guarantee that end-to-end property.</p>
 <p><strong>Interview question:</strong> “How would you maintain an Iceberg table from database CDC?”</p>
 <p><strong>Answer:</strong> Preserve raw changes, validate schema and keys, order/deduplicate by a valid source version, merge into the table transactionally, and retain delete/version information against stale replay. Track applied source progress, reconcile against the source, and operate compaction and snapshot retention separately from ingestion.</p>
-</section><section class="chapter" aria-labelledby="7-orchestration--compute"><h2 id="7-orchestration--compute">7. Orchestration &amp; Compute</h2><h3 id="mwaa-and-step-functions">MWAA and Step Functions</h3>
+</section><section aria-labelledby="7-orchestration--compute" class="chapter"><h2 id="7-orchestration--compute">Orchestration &amp; Compute</h2><h3 id="mwaa-and-step-functions">MWAA and Step Functions</h3>
 <p>A workflow may need to load one data interval, wait for a processing job, validate output, and publish only after success. MWAA provides managed Apache Airflow for Python DAGs, dependencies, and workflows spanning systems. Keep large datasets on the appropriate processing engines rather than in the scheduler or task metadata store, and derive a task's input from its data interval so a later retry processes the intended data. <a href="https://docs.aws.amazon.com/mwaa/latest/userguide/what-is-mwaa.html">Amazon MWAA</a></p>
 <p>Step Functions defines state-machine workflows with service integrations, branching, retries, catches, and supported wait/callback patterns. It is useful when the workflow naturally coordinates AWS APIs and jobs.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="MWAA and Step Functions — Choice / Useful distinction" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-15" role="region" tabindex="0"><table><caption>MWAA and Step Functions — Choice / Useful distinction</caption>
 <thead>
 <tr>
-<th>Choice</th>
-<th>Useful distinction</th>
+<th scope="col">Choice</th>
+<th scope="col">Useful distinction</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Step Functions Standard</td>
+<th scope="row">Step Functions Standard</th>
 <td>Durable, auditable workflows; up to one year; supports documented job-wait/callback integrations</td>
 </tr>
 <tr>
-<td>Asynchronous Express</td>
+<th scope="row">Asynchronous Express</th>
 <td>Short, high-volume workflows; up to five minutes; at-least-once execution</td>
 </tr>
 <tr>
-<td>Synchronous Express</td>
+<th scope="row">Synchronous Express</th>
 <td>Request/response execution; at-most-once workflow execution semantics</td>
 </tr>
 <tr>
-<td>MWAA</td>
+<th scope="row">MWAA</th>
 <td>Airflow ecosystem, Python DAGs, data scheduling/backfill workflows</td>
 </tr>
 </tbody>
@@ -703,8 +982,8 @@ GROUP BY customer_id;
 <p>Event-driven workflows reduce polling latency but must tolerate duplicate, delayed, or reordered notifications as applicable to the source. A file-arrival event says that a file exists; it does not prove all files for a dataset have arrived. Use a manifest, completeness condition, or producer-owned completion event before publishing a multi-file batch.</p>
 <h3 id="lambda-concurrency-timeouts-and-cold-starts">Lambda concurrency, timeouts, and cold starts</h3>
 <p>Concurrency is the number of executions running at once. As a planning approximation:</p>
-<pre><code class="language-text">required concurrency ≈ requests per second × average execution seconds
-</code></pre>
+<div class="obj-code" data-object="code" data-source="code-migration-27"><p class="obj-label">Example · Lambda concurrency, timeouts, and cold starts</p><pre aria-label="Example · Lambda concurrency, timeouts, and cold starts" tabindex="0"><code class="language-text">required concurrency ≈ requests per second × average execution seconds
+</code></pre></div>
 <p>At 200 requests/s and 0.5 seconds per request, steady-state demand is about 100 executions. This approximation excludes bursts, retries, batching, and source-specific scheduling.</p>
 <p><strong>Reserved concurrency</strong> reserves capacity for a function and caps its concurrency; it does not pre-initialize execution environments. <strong>Provisioned concurrency</strong> maintains initialized environments to reduce initialization latency, with an additional cost. Cold starts involve preparing a new execution environment; dependency size and initialization work affect their impact. <a href="https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html">Lambda concurrency</a></p>
 <p>For conventional Lambda functions, the per-invocation timeout is up to 15 minutes and memory can reach 10,240 MB; account limits and other execution modes differ. Current documentation includes Lambda Managed Instances with different duration rules, so identify the mode instead of calling 15 minutes a universal limit for every Lambda product. Increasing conventional Lambda memory also changes available CPU. <a href="https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html">Lambda quotas</a></p>
@@ -718,7 +997,7 @@ GROUP BY customer_id;
 <p>Define per-task timeouts, total workflow deadlines, retryable errors, cleanup behavior, and ownership of cancellation. A failed orchestrator task does not necessarily terminate the remote job. A timed-out caller does not prove a remote transaction failed.</p>
 <p><strong>Interview question:</strong> “When would you choose MWAA over Step Functions?”</p>
 <p><strong>Answer:</strong> When Airflow's DAG ecosystem, Python workflow development, data intervals, and cross-system scheduling/backfills fit the team's needs. For an AWS-focused state machine with explicit API/job integrations, Step Functions may be simpler. Compare dependencies, execution duration, operations, and cost, not just syntax.</p>
-</section><section class="chapter" aria-labelledby="8-databases--caching"><h2 id="8-databases--caching">8. Databases &amp; Caching</h2><h3 id="rds-and-aurora-replication-backups-and-performance">RDS and Aurora: replication, backups, and performance</h3>
+</section><section aria-labelledby="8-databases--caching" class="chapter"><h2 id="8-databases--caching">Databases &amp; Caching</h2><h3 id="rds-and-aurora-replication-backups-and-performance">RDS and Aurora: replication, backups, and performance</h3>
 <p>A managed database still shares capacity with the work you send to it. RDS operates relational database infrastructure, while customers remain responsible for schemas, indexes, queries, connection usage, and recovery design. A large extraction can harm the operational workload through long scans, locks, replica lag, or retained transaction logs, so source impact belongs in the ingestion plan.</p>
 <p>In a conventional <strong>RDS Multi-AZ DB instance deployment</strong>, a synchronous standby supports failover and does not serve read traffic. Read replicas generally provide asynchronous read scaling. <strong>Multi-AZ DB clusters</strong> are a different architecture and can have readable instances; do not generalize the single-standby limitation to every RDS deployment. <a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html">RDS Multi-AZ instance deployments</a></p>
 <p>Aurora separates compute from a distributed storage layer replicated across AZs. Reader instances can support reads and failover, but applications still need retry/reconnection behavior. Multi-AZ storage durability does not mean a query always has an immediately available replacement compute instance. <a href="https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Concepts.AuroraHighAvailability.html">Aurora high availability</a></p>
@@ -733,32 +1012,32 @@ GROUP BY customer_id;
 <p><strong>On-demand</strong> capacity reduces throughput provisioning work. <strong>Provisioned</strong> capacity sets read/write units and can use autoscaling. Request cost depends on operation, item size, and consistency; transactions have separate consumption rules. Neither mode removes hot-key or service-limit concerns. Conditional writes can implement optimistic concurrency and deduplication; transactions can atomically coordinate supported item mutations. <a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/capacity-mode.html">DynamoDB capacity modes</a></p>
 <h3 id="elasticache-and-caching-patterns">ElastiCache and caching patterns</h3>
 <p>ElastiCache offers managed in-memory caching with Valkey, Redis OSS, and Memcached options. Know which engine and deployment mode are in use rather than referring to every cache as Redis. <a href="https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html">Amazon ElastiCache</a></p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="ElastiCache and caching patterns — Pattern / Flow / Main failure/correctness concern" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-16" role="region" tabindex="0"><table><caption>ElastiCache and caching patterns — Pattern / Flow / Main failure/correctness concern</caption>
 <thead>
 <tr>
-<th>Pattern</th>
-<th>Flow</th>
-<th>Main failure/correctness concern</th>
+<th scope="col">Pattern</th>
+<th scope="col">Flow</th>
+<th scope="col">Main failure/correctness concern</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Cache-aside</td>
+<th scope="row">Cache-aside</th>
 <td>Read cache; on miss read source and populate</td>
 <td>Staleness and many simultaneous misses</td>
 </tr>
 <tr>
-<td>Write-through</td>
+<th scope="row">Write-through</th>
 <td>Update authoritative storage and cache in the write path</td>
 <td>Coordinating failures and write latency</td>
 </tr>
 <tr>
-<td>Write-behind</td>
+<th scope="row">Write-behind</th>
 <td>Buffer writes and apply them later</td>
 <td>Loss/reordering if the buffer or flush fails</td>
 </tr>
 <tr>
-<td>TTL-based caching</td>
+<th scope="row">TTL-based caching</th>
 <td>Expire values after a chosen interval</td>
 <td>Staleness window and synchronized expiry</td>
 </tr>
@@ -770,39 +1049,39 @@ GROUP BY customer_id;
 <p>Use bounded connection pools, connection reuse, and a supported proxy where useful. RDS Proxy can pool connections, but transaction/session behavior can reduce reuse. Refresh credentials correctly after rotation and reconnect after failover. Keep extraction concurrency within the source's capacity. <a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.html">RDS Proxy</a></p>
 <p><strong>Interview question:</strong> “A Lambda deployment caused database connection failures. Why?”</p>
 <p><strong>Answer:</strong> Scaling application concurrency may have multiplied connections beyond the database limit. Inspect active connections, function concurrency, connection reuse, idle sessions, and proxy/pool behavior. Cap demand and repair the connection lifecycle before simply raising limits.</p>
-</section><section class="chapter" aria-labelledby="9-monitoring--cost-optimization"><h2 id="9-monitoring--cost-optimization">9. Monitoring &amp; Cost Optimization</h2><h3 id="cloudwatch-metrics-logs-and-alarms">CloudWatch metrics, logs, and alarms</h3>
+</section><section aria-labelledby="9-monitoring--cost-optimization" class="chapter"><h2 id="9-monitoring--cost-optimization">Monitoring &amp; Cost Optimization</h2><h3 id="cloudwatch-metrics-logs-and-alarms">CloudWatch metrics, logs, and alarms</h3>
 <p>When a pipeline misses its deadline, you need both a trend that reveals the delay and detailed events that explain it. <strong>Metrics</strong> are time-series measurements, <strong>logs</strong> preserve event detail, and <strong>alarms</strong> evaluate conditions to notify or trigger action. Metric dimensions identify distinct series, so request IDs usually belong in logs instead. Choose periods, percentiles, and missing-data behavior around the failure you intend to detect. <a href="https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/cloudwatch_concepts.html">CloudWatch metric concepts</a></p>
 <p>Monitor platform health and data outcomes together:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="CloudWatch metrics, logs, and alarms — Layer / Useful signals" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-17" role="region" tabindex="0"><table><caption>CloudWatch metrics, logs, and alarms — Layer / Useful signals</caption>
 <thead>
 <tr>
-<th>Layer</th>
-<th>Useful signals</th>
+<th scope="col">Layer</th>
+<th scope="col">Useful signals</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Ingestion</td>
+<th scope="row">Ingestion</th>
 <td>Source lag, input volume, missing partitions, oldest event</td>
 </tr>
 <tr>
-<td>Processing</td>
+<th scope="row">Processing</th>
 <td>Duration, retries, skew, spill, executor failures</td>
 </tr>
 <tr>
-<td>Streaming</td>
+<th scope="row">Streaming</th>
 <td>Consumer lag, iterator age, throttling, backlog growth</td>
 </tr>
 <tr>
-<td>Serving</td>
+<th scope="row">Serving</th>
 <td>Query latency, queue time, errors, concurrency</td>
 </tr>
 <tr>
-<td>Data quality</td>
+<th scope="row">Data quality</th>
 <td>Uniqueness, null rates, reconciliation, rejected rows</td>
 </tr>
 <tr>
-<td>Business freshness</td>
+<th scope="row">Business freshness</th>
 <td>Time since the latest successfully published data interval</td>
 </tr>
 </tbody>
@@ -816,27 +1095,27 @@ GROUP BY customer_id;
 <p>Budgets tracks actual/forecast costs or usage and can notify or run configured actions. Cost data and alerts have processing delays. A budget is not an instantaneous hard spending cap. <a href="https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html">AWS Budgets</a></p>
 <p>Tag resources with owner, environment, workload, and cost center where supported. Use workload metadata or allocation rules for shared costs that resource tags cannot separate. Measure cost per processed GiB, successful run, useful query, or fresh dataset interval; a low monthly bill can simply reflect missing work.</p>
 <h3 id="spot-on-demand-and-savings-plans">Spot, On-Demand, and Savings Plans</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Spot, On-Demand, and Savings Plans — Option / Economic model / Suitable workload" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-18" role="region" tabindex="0"><table><caption>Spot, On-Demand, and Savings Plans — Option / Economic model / Suitable workload</caption>
 <thead>
 <tr>
-<th>Option</th>
-<th>Economic model</th>
-<th>Suitable workload</th>
+<th scope="col">Option</th>
+<th scope="col">Economic model</th>
+<th scope="col">Suitable workload</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>On-Demand</td>
+<th scope="row">On-Demand</th>
 <td>Pay for selected capacity without a long commitment</td>
 <td>New, variable, or noninterruptible demand</td>
 </tr>
 <tr>
-<td>Spot</td>
+<th scope="row">Spot</th>
 <td>Discounted spare capacity that may be interrupted</td>
 <td>Replayable, checkpointed, flexible compute</td>
 </tr>
 <tr>
-<td>Savings Plans</td>
+<th scope="row">Savings Plans</th>
 <td>Discount in exchange for a one- or three-year hourly spend commitment</td>
 <td>Predictable baseline of eligible usage</td>
 </tr>
@@ -847,39 +1126,39 @@ GROUP BY customer_id;
 <h3 id="serverless-vs-provisioned-economics">Serverless vs. provisioned economics</h3>
 <p>Serverless often helps intermittent work by reducing idle capacity and administration. Consistently busy workloads may favor provisioned resources with high utilization and suitable commitments. Include startup/pre-initialization, minimum billing units, managed-service charges, and engineering time.</p>
 <p>A useful cost model is:</p>
-<pre><code class="language-text">total cost = compute + storage + requests + network transfer
+<div class="obj-code" data-object="code" data-source="code-migration-28"><p class="obj-label">Example · Serverless vs. provisioned economics</p><pre aria-label="Example · Serverless vs. provisioned economics" tabindex="0"><code class="language-text">total cost = compute + storage + requests + network transfer
            + orchestration + observability + governance/metadata
            + retries/reprocessing + operational effort
-</code></pre>
+</code></pre></div>
 <p>NAT processing, cross-AZ/Region traffic, excessive logs, KMS calls, tiny S3 objects, and repeated scans can dominate costs that a compute-only comparison misses.</p>
 <h3 id="performance-capacity-and-cost-trade-offs">Performance, capacity, and cost trade-offs</h3>
 <p>Optimize the full pipeline. A larger worker may finish quickly enough to cost less; more concurrent jobs may overload a source and increase total runtime. Better pruning may save more than cheaper instances. Compaction costs compute now but can reduce many future reads.</p>
 <p>Use a representative benchmark with fixed inputs and report duration, resource use, bytes scanned, output correctness, and total cost. Retain enough headroom for bursts and recovery; a system operating at sustained maximum capacity has little ability to drain a backlog.</p>
 <p><strong>Interview question:</strong> “The AWS bill doubled. What do you do first?”</p>
 <p><strong>Answer:</strong> Identify the account/service/usage category that changed, correlate it with workload volume and deployments, and check the unit cost. Then investigate the specific driver: scans, idle compute, retries, transfer, storage versions, or logs. Confirm the improvement without weakening correctness or recovery.</p>
-</section><section class="chapter" aria-labelledby="10-infrastructure--production"><h2 id="10-infrastructure--production">10. Infrastructure &amp; Production</h2><h3 id="terraform-cloudformation-and-cdk">Terraform, CloudFormation, and CDK</h3>
+</section><section aria-labelledby="10-infrastructure--production" class="chapter"><h2 id="10-infrastructure--production">Infrastructure &amp; Production</h2><h3 id="terraform-cloudformation-and-cdk">Terraform, CloudFormation, and CDK</h3>
 <p>A data platform needs a reproducible way to create resources and review later changes. Terraform, CloudFormation, and CDK express that intent at different levels, but each still needs careful handling of state, replacements, and retained data. Choose with those operational responsibilities in view.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Terraform, CloudFormation, and CDK — Tool / Model / Operational concern" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-19" role="region" tabindex="0"><table><caption>Terraform, CloudFormation, and CDK — Tool / Model / Operational concern</caption>
 <thead>
 <tr>
-<th>Tool</th>
-<th>Model</th>
-<th>Operational concern</th>
+<th scope="col">Tool</th>
+<th scope="col">Model</th>
+<th scope="col">Operational concern</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Terraform</td>
+<th scope="row">Terraform</th>
 <td>Provider-based declarative configuration with state</td>
 <td>Secure state, locking, drift, provider/version compatibility</td>
 </tr>
 <tr>
-<td>CloudFormation</td>
+<th scope="row">CloudFormation</th>
 <td>AWS-managed template stacks</td>
 <td>Change sets, replacement behavior, rollback, retention policies</td>
 </tr>
 <tr>
-<td>AWS CDK</td>
+<th scope="row">AWS CDK</th>
 <td>Code constructs synthesized into CloudFormation</td>
 <td>Review generated changes as well as application code</td>
 </tr>
@@ -890,7 +1169,7 @@ GROUP BY customer_id;
 <p>Review plans/change sets for destructive replacement of buckets, databases, keys, and catalog resources. Infrastructure rollback does not necessarily reverse a destructive data migration or restore deleted records.</p>
 <h3 id="cicd-and-multi-account-deployment">CI/CD and multi-account deployment</h3>
 <p>A practical deployment path is:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-33">
 <li>Validate configuration, code, and data contracts in source control.</li>
 <li>Build an immutable, versioned job artifact or container image.</li>
 <li>Run targeted tests and a small integration workload in a nonproduction account.</li>
@@ -903,32 +1182,32 @@ GROUP BY customer_id;
 <h3 id="high-availability-backups-and-disaster-recovery">High availability, backups, and disaster recovery</h3>
 <p><strong>High availability</strong> keeps a service running through expected component failures. <strong>Backups</strong> preserve recoverable historical data. <strong>Disaster recovery (DR)</strong> restores service after a broader outage or destructive incident.</p>
 <p><strong>RPO (Recovery Point Objective)</strong> is the maximum acceptable data-loss window. <strong>RTO (Recovery Time Objective)</strong> is the maximum acceptable recovery duration. RPO of 15 minutes and RTO of two hours mean recovery may lose at most 15 minutes of data and must restore the required service within two hours. They are targets requiring evidence, not automatic properties of replication.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="High availability, backups, and disaster recovery — DR approach / Recovery preparation / Relative trade-off" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-20" role="region" tabindex="0"><table><caption>High availability, backups, and disaster recovery — DR approach / Recovery preparation / Relative trade-off</caption>
 <thead>
 <tr>
-<th>DR approach</th>
-<th>Recovery preparation</th>
-<th>Relative trade-off</th>
+<th scope="col">DR approach</th>
+<th scope="col">Recovery preparation</th>
+<th scope="col">Relative trade-off</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Backup and restore</td>
+<th scope="row">Backup and restore</th>
 <td>Backups plus infrastructure recreation</td>
 <td>Lower standing cost, longer restoration</td>
 </tr>
 <tr>
-<td>Pilot light</td>
+<th scope="row">Pilot light</th>
 <td>Essential data/core components remain ready</td>
 <td>Less capacity ready at failover</td>
 </tr>
 <tr>
-<td>Warm standby</td>
+<th scope="row">Warm standby</th>
 <td>Reduced but functioning environment</td>
 <td>Faster recovery, ongoing cost</td>
 </tr>
 <tr>
-<td>Multi-site active/active</td>
+<th scope="row">Multi-site active/active</th>
 <td>Several sites serve traffic</td>
 <td>Complex consistency, routing, and conflict handling</td>
 </tr>
@@ -940,7 +1219,7 @@ GROUP BY customer_id;
 <p>A replicated bucket is only one part of data platform recovery. Recreate or restore catalog metadata, table pointers, encryption-key access, secrets, networking, compute definitions, stream positions, and workflow state. For Iceberg, ensure metadata and all referenced files form a usable snapshot before directing readers to it. A bucket full of files can still be an unusable table.</p>
 <h3 id="observability-troubleshooting-and-incident-response">Observability, troubleshooting, and incident response</h3>
 <p>Start with the user-visible failure and trace upstream:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-34">
 <li>Which dataset or query is stale, wrong, unavailable, or slow?</li>
 <li>What is the last known good publication/run/source position?</li>
 <li>Did ingestion stop, processing fail, or serving become unavailable?</li>
@@ -954,7 +1233,7 @@ GROUP BY customer_id;
 <p>Private networking reduces exposure but does not replace authorization. Encryption protects data but does not establish who should read it. Separate raw sensitive data from broadly shared curated outputs, and test both allowed access and denied access for representative consumer roles.</p>
 <p><strong>Interview question:</strong> “S3 is replicated to another Region. Is the lake disaster-recovery ready?”</p>
 <p><strong>Answer:</strong> Only if a tested recovery can reconstruct a consistent dataset, its metadata and permissions, required keys and secrets, processing/serving infrastructure, and source progress within the agreed RPO/RTO. Replicated objects alone do not prove that.</p>
-</section><section class="chapter" aria-labelledby="11-advanced-architecture--design"><h2 id="11-advanced-architecture--design">11. Advanced Architecture &amp; Design</h2><h3 id="a-repeatable-interview-method">A repeatable interview method</h3>
+</section><section aria-labelledby="11-advanced-architecture--design" class="chapter"><h2 id="11-advanced-architecture--design">Advanced Architecture &amp; Design</h2><h3 id="a-repeatable-interview-method">A repeatable interview method</h3>
 <p>Before drawing the service boxes, establish what must travel through them and what the finished system must guarantee. A batch report and a low-latency change stream can share components while needing different recovery and publication rules. Begin with these requirements:</p>
 <ul>
 <li>Sources, formats, daily volume, peak event rate, and growth.</li>
@@ -965,37 +1244,37 @@ GROUP BY customer_id;
 </ul>
 <p>Then describe the happy path, the commit boundary, and one failure/recovery path. Explain why the simplest viable design meets the requirements. The following are example designs, not universally preferred architectures.</p>
 <h3 id="batch-vs-streaming-platforms">Batch vs. streaming platforms</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Batch vs. streaming platforms — Dimension / Batch / Streaming" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-21" role="region" tabindex="0"><table><caption>Batch vs. streaming platforms — Dimension / Batch / Streaming</caption>
 <thead>
 <tr>
-<th>Dimension</th>
-<th>Batch</th>
-<th>Streaming</th>
+<th scope="col">Dimension</th>
+<th scope="col">Batch</th>
+<th scope="col">Streaming</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Processing unit</td>
+<th scope="row">Processing unit</th>
 <td>Bounded dataset/interval</td>
 <td>Continuing event flow, often micro-batches internally</td>
 </tr>
 <tr>
-<td>Latency</td>
+<th scope="row">Latency</th>
 <td>Typically tied to schedule and job duration</td>
 <td>Lower freshness delay when capacity keeps up</td>
 </tr>
 <tr>
-<td>Recovery</td>
+<th scope="row">Recovery</th>
 <td>Rerun a known input range</td>
 <td>Replay retained events and restore state/checkpoints</td>
 </tr>
 <tr>
-<td>Main challenges</td>
+<th scope="row">Main challenges</th>
 <td>Long jobs, overlapping runs, late inputs</td>
 <td>Ordering, state, lag, late events, continuous operations</td>
 </tr>
 <tr>
-<td>Cost shape</td>
+<th scope="row">Cost shape</th>
 <td>Intermittent compute can shut down</td>
 <td>Always-on components or continuing consumption</td>
 </tr>
@@ -1003,27 +1282,27 @@ GROUP BY customer_id;
 </table></div>
 <p>Streaming does not remove the need for backfills or reconciliation. Batch does not mean unreliable or obsolete. A five-minute micro-batch may meet a five-minute freshness requirement with less operating complexity than a continuously stateful system.</p>
 <h3 id="data-lake-vs-lakehouse-vs-data-warehouse">Data lake vs. lakehouse vs. data warehouse</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Data lake vs. lakehouse vs. data warehouse — Architecture / Core idea / Main responsibility" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-22" role="region" tabindex="0"><table><caption>Data lake vs. lakehouse vs. data warehouse — Architecture / Core idea / Main responsibility</caption>
 <thead>
 <tr>
-<th>Architecture</th>
-<th>Core idea</th>
-<th>Main responsibility</th>
+<th scope="col">Architecture</th>
+<th scope="col">Core idea</th>
+<th scope="col">Main responsibility</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Data lake</td>
+<th scope="row">Data lake</th>
 <td>Store diverse data in object storage for multiple engines</td>
 <td>Layout, discoverability, contracts, governance</td>
 </tr>
 <tr>
-<td>Lakehouse</td>
+<th scope="row">Lakehouse</th>
 <td>Add transactional table management to lake storage</td>
 <td>Table metadata, compatibility, maintenance, concurrent writes</td>
 </tr>
 <tr>
-<td>Data warehouse</td>
+<th scope="row">Data warehouse</th>
 <td>Manage analytical tables in a SQL serving system</td>
 <td>Modeling, workload management, ingestion, query performance</td>
 </tr>
@@ -1032,17 +1311,17 @@ GROUP BY customer_id;
 <p>A lakehouse can use S3, Iceberg, Glue metadata, Lake Formation, and compatible engines. A warehouse can use Redshift while retaining raw history in S3. These approaches often coexist: open lake storage for replay/exploration, warehouse marts for repeated BI. See <a href="../storage-and-modeling/dwh.html">the warehouse guide</a> for dimensional modeling.</p>
 <h3 id="example-a-daily-batch-reporting">Example A: daily batch reporting</h3>
 <p><strong>Requirements:</strong> Daily source extracts, hourly freshness sufficient, moderate SQL transformations, and business dashboards. Assume the team already uses Redshift.</p>
-<figure class="lesson-diagram vector-figure" aria-labelledby="figure-1-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-1-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1130" width="800" height="1130" role="img" aria-labelledby="figure-1-title figure-1-desc"><title id="figure-1-title">Example A: daily batch reporting</title><desc id="figure-1-desc">Source extracts → S3 immutable landing; S3 immutable landing → Redshift staging via COPY; Redshift staging via COPY → Validate and merge; Validate and merge → Redshift marts; Redshift marts → BI consumers; Scheduler or workflow → Redshift staging via COPY (orchestrates); Scheduler or workflow → Validate and merge (orchestrates)</desc><defs><marker id="figure-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M180.0,128.0 L180.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,318.0 L180.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,508.0 L180.0,602.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,698.0 L180.0,792.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,888.0 L180.0,982.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M480.0,555.0 L320.0,460.0" class="v-wire" marker-end="url(#figure-1-arrow)" stroke-dasharray="6 5"/><text x="400.0" y="497.5" class="v-small" text-anchor="middle">orchestrates</text><path d="M480.0,555.0 L320.0,650.0" class="v-wire" marker-end="url(#figure-1-arrow)" stroke-dasharray="6 5"/><text x="400.0" y="592.5" class="v-small" text-anchor="middle">orchestrates</text><rect x="40.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="85.0" class="v-small" text-anchor="middle">Source extracts</text><rect x="40.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="275.0" class="v-small" text-anchor="middle">S3 immutable landing</text><rect x="40.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="465.0" class="v-small" text-anchor="middle">Redshift staging via COPY</text><rect x="40.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="655.0" class="v-small" text-anchor="middle">Validate and merge</text><rect x="40.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="845.0" class="v-small" text-anchor="middle">Redshift marts</text><rect x="40.0" y="982.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="1035.0" class="v-small" text-anchor="middle">BI consumers</text><rect x="480.0" y="507.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="560.0" class="v-small" text-anchor="middle">Scheduler or workflow</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Source extracts → S3 immutable landing; S3 immutable landing → Redshift staging via COPY; Redshift staging via COPY → Validate and merge; Validate and merge → Redshift marts; Redshift marts → BI consumers; Scheduler or workflow → Redshift staging via COPY (orchestrates); Scheduler or workflow → Validate and merge (orchestrates)</p><figcaption id="figure-1-caption">Example A: daily batch reporting</figcaption></figure>
+<figure aria-labelledby="figure-1-caption" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-37"><div aria-labelledby="figure-1-caption" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="figure-1-title figure-1-desc" class="vector-diagram obj-svg" height="1130" role="img" viewBox="0 0 800 1130" width="800" xmlns="http://www.w3.org/2000/svg"><title id="figure-1-title">Example A: daily batch reporting</title><desc id="figure-1-desc">Source extracts → S3 immutable landing; S3 immutable landing → Redshift staging via COPY; Redshift staging via COPY → Validate and merge; Validate and merge → Redshift marts; Redshift marts → BI consumers; Scheduler or workflow → Redshift staging via COPY (orchestrates); Scheduler or workflow → Validate and merge (orchestrates)</desc><defs><marker id="figure-1-arrow" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker></defs><path class="v-wire" d="M180.0,128.0 L180.0,222.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,318.0 L180.0,412.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,508.0 L180.0,602.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,698.0 L180.0,792.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,888.0 L180.0,982.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M480.0,555.0 L320.0,460.0" marker-end="url(#figure-1-arrow)" stroke-dasharray="6 5"></path><text class="v-small" text-anchor="middle" x="400.0" y="497.5">orchestrates</text><path class="v-wire" d="M480.0,555.0 L320.0,650.0" marker-end="url(#figure-1-arrow)" stroke-dasharray="6 5"></path><text class="v-small" text-anchor="middle" x="400.0" y="592.5">orchestrates</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="85.0">Source extracts</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="275.0">S3 immutable landing</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="465.0">Redshift staging via COPY</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="655.0">Validate and merge</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="792.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="845.0">Redshift marts</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="982.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="1035.0">BI consumers</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="507.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="560.0">Scheduler or workflow</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Source extracts → S3 immutable landing; S3 immutable landing → Redshift staging via COPY; Redshift staging via COPY → Validate and merge; Validate and merge → Redshift marts; Redshift marts → BI consumers; Scheduler or workflow → Redshift staging via COPY (orchestrates); Scheduler or workflow → Validate and merge (orchestrates)</p><figcaption id="figure-1-caption">Example A: daily batch reporting</figcaption></figure>
 <p>Use a manifest/run ID to define each input batch. Validate staging before merging. Preserve raw inputs for replay. If transformations fit SQL and the warehouse is already justified, adding Spark may provide no benefit. If input normalization requires distributed processing, add Glue or EMR at that specific stage.</p>
 <p>Failure case: <code>COPY</code> succeeds but the workflow loses its acknowledgment. On retry, identify the logical batch and staging state before loading again. Publication must not append the same business rows twice.</p>
 <h3 id="example-b-cdc-lakehouse">Example B: CDC lakehouse</h3>
 <p><strong>Requirements:</strong> Database inserts/updates/deletes, minute-scale freshness, historical replay, and several analytical engines.</p>
-<figure class="lesson-diagram vector-figure" aria-labelledby="figure-2-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-2-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1130" width="800" height="1130" role="img" aria-labelledby="figure-2-title figure-2-desc"><title id="figure-2-title">Example B: CDC lakehouse</title><desc id="figure-2-desc">Operational database logs → DMS full load and CDC; DMS full load and CDC → S3 raw change records; S3 raw change records → Glue or EMR version-aware apply; Glue or EMR version-aware apply → Iceberg tables on S3; Iceberg tables on S3 → Athena and compatible engines; Glue Catalog and Lake Formation → Iceberg tables on S3 (metadata and governance)</desc><defs><marker id="figure-2-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M180.0,128.0 L180.0,222.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M180.0,318.0 L180.0,412.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M180.0,508.0 L180.0,602.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M180.0,698.0 L180.0,792.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M180.0,888.0 L180.0,982.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M480.0,840.0 L320.0,840.0" class="v-wire" marker-end="url(#figure-2-arrow)" stroke-dasharray="6 5"/><text x="400.0" y="830.0" class="v-small" text-anchor="middle">metadata and</text><text x="400.0" y="848.0" class="v-small" text-anchor="middle">governance</text><rect x="40.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="85.0" class="v-small" text-anchor="middle">Operational database logs</text><rect x="40.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="275.0" class="v-small" text-anchor="middle">DMS full load and CDC</text><rect x="40.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="465.0" class="v-small" text-anchor="middle">S3 raw change records</text><rect x="40.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="655.0" class="v-small" text-anchor="middle">Glue or EMR version-aware apply</text><rect x="40.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="845.0" class="v-small" text-anchor="middle">Iceberg tables on S3</text><rect x="40.0" y="982.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="1035.0" class="v-small" text-anchor="middle">Athena and compatible engines</text><rect x="480.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="845.0" class="v-small" text-anchor="middle">Glue Catalog and Lake Formation</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Operational database logs → DMS full load and CDC; DMS full load and CDC → S3 raw change records; S3 raw change records → Glue or EMR version-aware apply; Glue or EMR version-aware apply → Iceberg tables on S3; Iceberg tables on S3 → Athena and compatible engines; Glue Catalog and Lake Formation → Iceberg tables on S3 (metadata and governance)</p><figcaption id="figure-2-caption">Example B: CDC lakehouse</figcaption></figure>
+<figure aria-labelledby="figure-2-caption" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-38"><div aria-labelledby="figure-2-caption" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="figure-2-title figure-2-desc" class="vector-diagram obj-svg" height="1130" role="img" viewBox="0 0 800 1130" width="800" xmlns="http://www.w3.org/2000/svg"><title id="figure-2-title">Example B: CDC lakehouse</title><desc id="figure-2-desc">Operational database logs → DMS full load and CDC; DMS full load and CDC → S3 raw change records; S3 raw change records → Glue or EMR version-aware apply; Glue or EMR version-aware apply → Iceberg tables on S3; Iceberg tables on S3 → Athena and compatible engines; Glue Catalog and Lake Formation → Iceberg tables on S3 (metadata and governance)</desc><defs><marker id="figure-2-arrow" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker></defs><path class="v-wire" d="M180.0,128.0 L180.0,222.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M180.0,318.0 L180.0,412.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M180.0,508.0 L180.0,602.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M180.0,698.0 L180.0,792.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M180.0,888.0 L180.0,982.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M480.0,840.0 L320.0,840.0" marker-end="url(#figure-2-arrow)" stroke-dasharray="6 5"></path><text class="v-small" text-anchor="middle" x="400.0" y="830.0">metadata and</text><text class="v-small" text-anchor="middle" x="400.0" y="848.0">governance</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="85.0">Operational database logs</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="275.0">DMS full load and CDC</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="465.0">S3 raw change records</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="655.0">Glue or EMR version-aware apply</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="792.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="845.0">Iceberg tables on S3</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="982.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="1035.0">Athena and compatible engines</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="792.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="845.0">Glue Catalog and Lake Formation</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Operational database logs → DMS full load and CDC; DMS full load and CDC → S3 raw change records; S3 raw change records → Glue or EMR version-aware apply; Glue or EMR version-aware apply → Iceberg tables on S3; Iceberg tables on S3 → Athena and compatible engines; Glue Catalog and Lake Formation → Iceberg tables on S3 (metadata and governance)</p><figcaption id="figure-2-caption">Example B: CDC lakehouse</figcaption></figure>
 <p>Carry source identity/version and operation metadata. Define how initial load meets CDC and how deletes survive replay. Transactionally merge changes, compact files, and reconcile at aligned source boundaries. Tune delivery/apply batch sizes to the freshness target rather than creating a tiny file per event.</p>
 <p>Failure case: an older backfill completes after newer CDC. Source-version checks must prevent stale overwrite or deleted-row resurrection.</p>
 <h3 id="example-c-low-latency-event-ingestion">Example C: low-latency event ingestion</h3>
 <p><strong>Requirements:</strong> High event rate, independent consumers, replay, and a low-latency operational output.</p>
-<figure class="lesson-diagram vector-figure" aria-labelledby="figure-3-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-3-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 940" width="800" height="940" role="img" aria-labelledby="figure-3-title figure-3-desc"><title id="figure-3-title">Example C: low-latency event ingestion</title><desc id="figure-3-desc">Producers with stable event IDs → Kinesis Data Streams or MSK; Kinesis Data Streams or MSK → Stream consumers; Kinesis Data Streams or MSK → Delivery consumer; Delivery consumer → S3 replay archive; Stream consumers → Idempotent operational sink; Stream consumers → Observed quarantine path</desc><defs><marker id="figure-3-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M400.0,128.0 L400.0,222.0" class="v-wire" marker-end="url(#figure-3-arrow)"/><path d="M400.0,318.0 L400.0,365.0 L180.0,365.0 L180.0,412.0" class="v-wire" marker-end="url(#figure-3-arrow)"/><path d="M400.0,318.0 L400.0,365.0 L620.0,365.0 L620.0,412.0" class="v-wire" marker-end="url(#figure-3-arrow)"/><path d="M620.0,508.0 L620.0,602.0" class="v-wire" marker-end="url(#figure-3-arrow)"/><path d="M180.0,508.0 L180.0,792.0" class="v-wire" marker-end="url(#figure-3-arrow)"/><path d="M180.0,508.0 L180.0,650.0 L620.0,650.0 L620.0,792.0" class="v-wire" marker-end="url(#figure-3-arrow)"/><rect x="260.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="85.0" class="v-small" text-anchor="middle">Producers with stable event IDs</text><rect x="260.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="275.0" class="v-small" text-anchor="middle">Kinesis Data Streams or MSK</text><rect x="40.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="465.0" class="v-small" text-anchor="middle">Stream consumers</text><rect x="480.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="465.0" class="v-small" text-anchor="middle">Delivery consumer</text><rect x="480.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="655.0" class="v-small" text-anchor="middle">S3 replay archive</text><rect x="40.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="845.0" class="v-small" text-anchor="middle">Idempotent operational sink</text><rect x="480.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="845.0" class="v-small" text-anchor="middle">Observed quarantine path</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Producers with stable event IDs → Kinesis Data Streams or MSK; Kinesis Data Streams or MSK → Stream consumers; Kinesis Data Streams or MSK → Delivery consumer; Delivery consumer → S3 replay archive; Stream consumers → Idempotent operational sink; Stream consumers → Observed quarantine path</p><figcaption id="figure-3-caption">Example C: low-latency event ingestion</figcaption></figure>
+<figure aria-labelledby="figure-3-caption" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-39"><div aria-labelledby="figure-3-caption" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="figure-3-title figure-3-desc" class="vector-diagram obj-svg" height="940" role="img" viewBox="0 0 800 940" width="800" xmlns="http://www.w3.org/2000/svg"><title id="figure-3-title">Example C: low-latency event ingestion</title><desc id="figure-3-desc">Producers with stable event IDs → Kinesis Data Streams or MSK; Kinesis Data Streams or MSK → Stream consumers; Kinesis Data Streams or MSK → Delivery consumer; Delivery consumer → S3 replay archive; Stream consumers → Idempotent operational sink; Stream consumers → Observed quarantine path</desc><defs><marker id="figure-3-arrow" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker></defs><path class="v-wire" d="M400.0,128.0 L400.0,222.0" marker-end="url(#figure-3-arrow)"></path><path class="v-wire" d="M400.0,318.0 L400.0,365.0 L180.0,365.0 L180.0,412.0" marker-end="url(#figure-3-arrow)"></path><path class="v-wire" d="M400.0,318.0 L400.0,365.0 L620.0,365.0 L620.0,412.0" marker-end="url(#figure-3-arrow)"></path><path class="v-wire" d="M620.0,508.0 L620.0,602.0" marker-end="url(#figure-3-arrow)"></path><path class="v-wire" d="M180.0,508.0 L180.0,792.0" marker-end="url(#figure-3-arrow)"></path><path class="v-wire" d="M180.0,508.0 L180.0,650.0 L620.0,650.0 L620.0,792.0" marker-end="url(#figure-3-arrow)"></path><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="85.0">Producers with stable event IDs</text><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="275.0">Kinesis Data Streams or MSK</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="465.0">Stream consumers</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="465.0">Delivery consumer</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="655.0">S3 replay archive</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="792.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="845.0">Idempotent operational sink</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="792.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="845.0">Observed quarantine path</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Producers with stable event IDs → Kinesis Data Streams or MSK; Kinesis Data Streams or MSK → Stream consumers; Kinesis Data Streams or MSK → Delivery consumer; Delivery consumer → S3 replay archive; Stream consumers → Idempotent operational sink; Stream consumers → Observed quarantine path</p><figcaption id="figure-3-caption">Example C: low-latency event ingestion</figcaption></figure>
 <p>Choose partition keys from ordering requirements and expected skew. Size sustained capacity and recovery headroom. Choose a stream-processing engine based on state/window requirements; a Lambda consumer may fit simple transformations, while complex stateful joins require a suitable engine.</p>
 <p>Failure case: the sink is unavailable for one hour. The log must retain enough history, producers must handle admission failures, and consumers need enough spare throughput to catch up after recovery. A retry policy alone does not create that capacity.</p>
 <h3 id="event-driven-vs-scheduled-ingestion">Event-driven vs. scheduled ingestion</h3>
@@ -1051,7 +1330,7 @@ GROUP BY customer_id;
 <h3 id="multi-account-data-platform">Multi-account data platform</h3>
 <p>A possible split uses producer accounts for ingestion/domain ownership, a platform account for shared catalog/governance services, consumer accounts for analytics, and a separate security/logging account. The exact split should match ownership and isolation needs.</p>
 <p>For a shared dataset, describe all boundaries:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-35">
 <li>Who owns the bytes and table definition?</li>
 <li>Which role runs the consumer engine?</li>
 <li>Is access direct, through an assumed role, or through governed sharing?</li>
@@ -1063,9 +1342,9 @@ GROUP BY customer_id;
 <h3 id="scalability-resilience-and-cost-together">Scalability, resilience, and cost together</h3>
 <p>Scale the bottleneck with evidence. More Spark workers cannot fix a single JDBC source connection; more Lambda concurrency cannot increase a database's safe write rate; more consumers cannot bypass partition ordering.</p>
 <p>For each proposed design, answer: what happens at ten times peak traffic, during a poison record, after a partial write, during an AZ outage, and when replaying last month? Then identify the first capacity limit, how it is observed, and the smallest upgrade that addresses it.</p>
-</section><section class="chapter" aria-labelledby="12-interview-practice"><h2 id="12-interview-practice">12. Interview Practice</h2><h3 id="questions-to-answer-aloud">Questions to answer aloud</h3>
+</section><section aria-labelledby="12-interview-practice" class="chapter"><h2 id="12-interview-practice">Interview Practice</h2><h3 id="questions-to-answer-aloud">Questions to answer aloud</h3>
 <p>Use these questions to rehearse a path through a system, rather than a definition for each service. When a read is denied, follow every authorization boundary; when a write is repeated, find the durable effect and acknowledgment. Each answer should identify the evidence that would confirm your explanation.</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-36">
 <li>A role can assume a cross-account role but cannot read an encrypted object. Trace all authorization checks.</li>
 <li>What is the difference between a public subnet, NAT, and a VPC endpoint?</li>
 <li>Why does S3 strong consistency not make a multi-file overwrite transactional?</li>
@@ -1088,52 +1367,52 @@ GROUP BY customer_id;
 <li>What is the atomic boundary that gives your design exactly-once effects?</li>
 </ol>
 <h3 id="common-weak-answers-and-stronger-replacements">Common weak answers and stronger replacements</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Common weak answers and stronger replacements — Weak answer / Stronger answer" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-23" role="region" tabindex="0"><table><caption>Common weak answers and stronger replacements — Weak answer / Stronger answer</caption>
 <thead>
 <tr>
-<th>Weak answer</th>
-<th>Stronger answer</th>
+<th scope="col">Weak answer</th>
+<th scope="col">Stronger answer</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>“Everything is serverless, so it scales automatically.”</td>
+<th scope="row">“Everything is serverless, so it scales automatically.”</th>
 <td>Name the source, key, concurrency, quota, and destination limits.</td>
 </tr>
 <tr>
-<td>“S3 is eventually consistent.”</td>
+<th scope="row">“S3 is eventually consistent.”</th>
 <td>Explain strong object consistency and the lack of multi-object transactions.</td>
 </tr>
 <tr>
-<td>“Bookmarks guarantee exactly once.”</td>
+<th scope="row">“Bookmarks guarantee exactly once.”</th>
 <td>Separate source progress from transactional/idempotent output.</td>
 </tr>
 <tr>
-<td>“A DLQ solves failures.”</td>
+<th scope="row">“A DLQ solves failures.”</th>
 <td>Define ownership, alarm, root-cause repair, safe replay, and retention.</td>
 </tr>
 <tr>
-<td>“Use the timestamp to deduplicate.”</td>
+<th scope="row">“Use the timestamp to deduplicate.”</th>
 <td>Establish stable identity and a valid source ordering/version contract.</td>
 </tr>
 <tr>
-<td>“More workers will fix it.”</td>
+<th scope="row">“More workers will fix it.”</th>
 <td>Identify skew, I/O, memory, parallelism, or source pressure first.</td>
 </tr>
 <tr>
-<td>“Private subnet means secure.”</td>
+<th scope="row">“Private subnet means secure.”</th>
 <td>Explain routing, identity, data permissions, and encryption separately.</td>
 </tr>
 <tr>
-<td>“Replication is our backup.”</td>
+<th scope="row">“Replication is our backup.”</th>
 <td>Explain how historical restore survives replicated mistakes.</td>
 </tr>
 <tr>
-<td>“Athena is always cheaper.”</td>
+<th scope="row">“Athena is always cheaper.”</th>
 <td>Compare workload frequency, bytes scanned, concurrency, and total cost.</td>
 </tr>
 <tr>
-<td>“FIFO means exactly-once business processing.”</td>
+<th scope="row">“FIFO means exactly-once business processing.”</th>
 <td>Explain deduplication scope and atomic sink-side effects.</td>
 </tr>
 </tbody>
@@ -1141,4 +1420,96 @@ GROUP BY customer_id;
 <h3 id="a-concise-system-design-answer-structure">A concise system-design answer structure</h3>
 <p>“The workload has these volume, freshness, security, and recovery requirements. Data enters through this mechanism and lands durably here. Processing publishes through this commit boundary. Consumers access it through these identities and permissions. Duplicate or late inputs are handled this way. On failure we replay this bounded range, monitor these signals, and verify these data checks. The main cost driver is this; the next scaling limit is that.”</p>
 <p>Practice giving that answer for a scheduled extract, database CDC, and an event stream. Service names should support the reasoning, while the correctness and recovery model remain explicit.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

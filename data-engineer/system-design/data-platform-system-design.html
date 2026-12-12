@@ -1,11 +1,295 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Data Platform System Design: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Data Platform System Design: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-how-to-approach-a-system-design-interview"><span>02</span>1. How to Approach a System Design Interview</a></li><li><a href="#2-batch-streaming-lambda-and-kappa"><span>03</span>2. Batch, Streaming, Lambda, and Kappa</a></li><li><a href="#3-data-lake-lakehouse-dwh-and-medallion"><span>04</span>3. Data Lake, Lakehouse, DWH, and Medallion</a></li><li><a href="#4-ingestion-processing-storage-and-serving"><span>05</span>4. Ingestion, Processing, Storage, and Serving</a></li><li><a href="#5-partitioning-scalability-and-capacity-planning"><span>06</span>5. Partitioning, Scalability, and Capacity Planning</a></li><li><a href="#6-consistency-fault-tolerance-recovery-and-idempotency"><span>07</span>6. Consistency, Fault Tolerance, Recovery, and Idempotency</a></li><li><a href="#7-multi-tenancy-workload-isolation-and-resource-management"><span>08</span>7. Multi-tenancy, Workload Isolation, and Resource Management</a></li><li><a href="#8-data-contracts-governance-and-observability"><span>09</span>8. Data Contracts, Governance, and Observability</a></li><li><a href="#9-technology-selection-and-performancecost-trade-offs"><span>10</span>9. Technology Selection and Performance/Cost Trade-offs</a></li><li><a href="#10-worked-design-commerce-analytics-platform"><span>11</span>10. Worked Design: Commerce Analytics Platform</a></li><li><a href="#11-interview-practice"><span>12</span>11. Interview Practice</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="data-platform-system-design-data-engineer-interview-guide">Data Platform System Design: Data Engineer Interview Guide</h1></header><p>Finance wants a reconciled revenue report every morning. Operations wants changes visible within a minute. Both depend on the same orders, yet they need different freshness and publication guarantees. Designing a data platform means connecting operational sources to trustworthy products for analytics, machine learning, and applications while making those requirements explicit. This guide follows the decisions that turn a diagram into a system you can defend.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Data Platform System Design: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Data Platform System Design: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+.calc-fields,.calc-results {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.75rem 1rem;text-align:left}
+.calc-fields label {display:grid;align-content:end;gap:.25rem;font-size:.88rem}
+.calc-fields input {min-width:0;width:100%;padding:.45rem .55rem;border:1px solid var(--muted);border-radius:var(--radius-sm);color:var(--ink);background:var(--paper)}
+.calc button {margin-top:1rem}.calc-results dt {font-size:.85rem;color:var(--muted)}.calc-results dd {margin:.25rem 0;font-weight:650;font-variant-numeric:tabular-nums}.calc [data-calc-error] {color:var(--orange);font-weight:650}.calc [data-calc-error]:empty {display:none}
+@media print {.calc button {display:none!important}.calc-results>div {break-inside:avoid}}
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-how-to-approach-a-system-design-interview"><span>02</span>How to Approach a System Design Interview</a></li><li><a href="#2-batch-streaming-lambda-and-kappa"><span>03</span>Batch, Streaming, Lambda, and Kappa</a></li><li><a href="#3-data-lake-lakehouse-dwh-and-medallion"><span>04</span>Data Lake, Lakehouse, DWH, and Medallion</a></li><li><a href="#4-ingestion-processing-storage-and-serving"><span>05</span>Ingestion, Processing, Storage, and Serving</a></li><li><a href="#5-partitioning-scalability-and-capacity-planning"><span>06</span>Partitioning, Scalability, and Capacity Planning</a></li><li><a href="#6-consistency-fault-tolerance-recovery-and-idempotency"><span>07</span>Consistency, Fault Tolerance, Recovery, and Idempotency</a></li><li><a href="#7-multi-tenancy-workload-isolation-and-resource-management"><span>08</span>Multi-tenancy, Workload Isolation, and Resource Management</a></li><li><a href="#8-data-contracts-governance-and-observability"><span>09</span>Data Contracts, Governance, and Observability</a></li><li><a href="#9-technology-selection-and-performancecost-trade-offs"><span>10</span>Technology Selection and Performance/Cost Trade-offs</a></li><li><a href="#10-worked-design-commerce-analytics-platform"><span>11</span>Worked Design: Commerce Analytics Platform</a></li><li><a href="#11-interview-practice"><span>12</span>Interview Practice</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="data-platform-system-design-data-engineer-interview-guide">Data Platform System Design: Data Engineer Interview Guide</h1></header><p>Finance wants a reconciled revenue report every morning. Operations wants changes visible within a minute. Both depend on the same orders, yet they need different freshness and publication guarantees. Designing a data platform means connecting operational sources to trustworthy products for analytics, machine learning, and applications while making those requirements explicit. This guide follows the decisions that turn a diagram into a system you can defend.</p>
 <p><strong>Scope:</strong> Platform-neutral architecture and interview reasoning. Technologies are examples, not a required stack. Product-specific guarantees depend on the deployed version, connectors, configuration, and transaction boundaries. Selected primary documentation was checked on October 25, 2026.</p>
 <p><strong>Running example:</strong> Design a multi-tenant commerce analytics platform that ingests order changes, payment events, and application events. Operational dashboards need fresh data within one minute; finance needs reconciled daily results. Historical data must support corrections and replay.</p>
 <p><strong>Related guides:</strong> <a href="../foundations/core.html">Core engineering concepts</a>, <a href="../storage-and-modeling/dwh.html">data warehousing</a>, <a href="../ingestion/replication.html">replication</a>, <a href="../ingestion/kafka.html">Kafka</a>, <a href="../processing/spark.html">Spark</a>, and <a href="../storage-and-modeling/iceberg.html">Iceberg</a>.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-26">
 <li><a href="#1-how-to-approach-a-system-design-interview">How to Approach a System Design Interview</a></li>
 <li><a href="#2-batch-streaming-lambda-and-kappa">Batch, Streaming, Lambda, and Kappa</a></li>
 <li><a href="#3-data-lake-lakehouse-dwh-and-medallion">Data Lake, Lakehouse, DWH, and Medallion</a></li>
@@ -18,64 +302,64 @@
 <li><a href="#10-worked-design-commerce-analytics-platform">Worked Design: Commerce Analytics Platform</a></li>
 <li><a href="#11-interview-practice">Interview Practice</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-how-to-approach-a-system-design-interview"><h2 id="1-how-to-approach-a-system-design-interview">1. How to Approach a System Design Interview</h2><h3 id="start-with-the-consumers-and-requirements">Start with the consumers and requirements</h3>
+</section><section aria-labelledby="1-how-to-approach-a-system-design-interview" class="chapter"><h2 id="1-how-to-approach-a-system-design-interview">How to Approach a System Design Interview</h2><h3 id="start-with-the-consumers-and-requirements">Start with the consumers and requirements</h3>
 <p>Begin with the person waiting for the data. What decision will they make, how fresh must the result be, and what would a wrong or missing answer cost them? Those questions establish what the platform must deliver and how it should behave during failure. Product choices become easier to justify once those requirements are clear.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Start with the consumers and requirements — Area / Questions to ask / Design consequence" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Start with the consumers and requirements — Area / Questions to ask / Design consequence</caption>
 <thead>
 <tr>
-<th>Area</th>
-<th>Questions to ask</th>
-<th>Design consequence</th>
+<th scope="col">Area</th>
+<th scope="col">Questions to ask</th>
+<th scope="col">Design consequence</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Consumers</td>
+<th scope="row">Consumers</th>
 <td>BI dashboards, ad hoc SQL, ML training, online APIs?</td>
 <td>Different serving engines, layouts, and latency targets</td>
 </tr>
 <tr>
-<td>Freshness</td>
+<th scope="row">Freshness</th>
 <td>Seconds, minutes, hourly, or next morning?</td>
 <td>Streaming, micro-batch, or scheduled batch</td>
 </tr>
 <tr>
-<td>Correctness</td>
+<th scope="row">Correctness</th>
 <td>Are approximate counts acceptable? Can results change later?</td>
 <td>Provisional results, reconciliation, and publication rules</td>
 </tr>
 <tr>
-<td>Sources</td>
+<th scope="row">Sources</th>
 <td>Databases, events, APIs, files? Do they expose changes and deletes?</td>
 <td>CDC, event ingestion, snapshots, or incremental extraction</td>
 </tr>
 <tr>
-<td>Scale</td>
+<th scope="row">Scale</th>
 <td>Average and peak events/s, bytes/event, growth, tenant distribution?</td>
 <td>Partition count, compute, retention, and headroom</td>
 </tr>
 <tr>
-<td>Queries</td>
+<th scope="row">Queries</th>
 <td>Filters, joins, result size, concurrency, p95/p99 latency?</td>
 <td>Partitioning, clustering, indexing, and precomputation</td>
 </tr>
 <tr>
-<td>History</td>
+<th scope="row">History</th>
 <td>How far back can data arrive or be corrected?</td>
 <td>Retained inputs, state size, and backfill capacity</td>
 </tr>
 <tr>
-<td>Reliability</td>
+<th scope="row">Reliability</th>
 <td>Allowed data loss and recovery time?</td>
 <td>Replication, checkpoints, backups, and disaster recovery</td>
 </tr>
 <tr>
-<td>Security</td>
+<th scope="row">Security</th>
 <td>Sensitive fields, tenant separation, residency requirements?</td>
 <td>Access boundaries, masking, encryption, and placement</td>
 </tr>
 <tr>
-<td>Operations</td>
+<th scope="row">Operations</th>
 <td>Team skills, budget, on-call capacity, existing systems?</td>
 <td>Managed services, reuse, and operational complexity</td>
 </tr>
@@ -94,7 +378,7 @@
 <p>A dashboard can return in 100 ms while showing yesterday's data. A pipeline can process recent events while missing an older source partition. Neither query speed nor the newest timestamp alone proves freshness and completeness.</p>
 <h3 id="a-practical-interview-sequence">A practical interview sequence</h3>
 <p>For a 45-minute interview, a useful allocation is:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-27">
 <li><strong>5 minutes:</strong> Clarify consumers, requirements, assumptions, and exclusions.</li>
 <li><strong>5 minutes:</strong> Estimate throughput, storage, state, and recovery needs.</li>
 <li><strong>10 minutes:</strong> Draw sources, durable boundaries, processing, and serving.</li>
@@ -103,7 +387,7 @@
 <li><strong>5 minutes:</strong> Address follow-ups and explain the main trade-offs.</li>
 </ol>
 <p>State assumptions explicitly and revise them when the interviewer adds information. Spend detail on the hardest requirement instead of giving every component equal attention.</p>
-</section><section class="chapter" aria-labelledby="2-batch-streaming-lambda-and-kappa"><h2 id="2-batch-streaming-lambda-and-kappa">2. Batch, Streaming, Lambda, and Kappa</h2><h3 id="batch-processing">Batch processing</h3>
+</section><section aria-labelledby="2-batch-streaming-lambda-and-kappa" class="chapter"><h2 id="2-batch-streaming-lambda-and-kappa">Batch, Streaming, Lambda, and Kappa</h2><h3 id="batch-processing">Batch processing</h3>
 <p>If finance needs yesterday's reconciled orders by morning, a bounded computation may be enough. <strong>Batch processing</strong> works on a finite dataset, such as a daily export, a partition, or a fixed range of source changes. A scheduler or data-availability signal starts the job; the boundary gives it a defined scope to validate and publish.</p>
 <p><strong>Typical flow:</strong> Extract files or changes → durable landing → transform a bounded range → validate → publish.</p>
 <p>Batch suits daily financial reporting, historical rebuilds, large joins, and workloads where minutes or hours of delay are acceptable. It can use compute only while work runs and makes it easier to validate a complete input range before publication.</p>
@@ -114,42 +398,42 @@
 <p><strong>Typical flow:</strong> Events or CDC → durable log → stateful processing → incremental serving updates.</p>
 <p>Streaming suits operational dashboards, anomaly detection, and applications where the value of data falls quickly with delay. It introduces persistent state, out-of-order records, backpressure, checkpoints, and correction policies.</p>
 <p>Micro-batch handles a stream as a sequence of small bounded batches. A processing engine may offer a streaming interface while executing work in micro-batches. The business requirement determines whether the resulting latency is sufficient.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Streaming and micro-batch processing — Property / Scheduled batch / Micro-batch / Continuous streaming" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Streaming and micro-batch processing — Property / Scheduled batch / Micro-batch / Continuous streaming</caption>
 <thead>
 <tr>
-<th>Property</th>
-<th>Scheduled batch</th>
-<th>Micro-batch</th>
-<th>Continuous streaming</th>
+<th scope="col">Property</th>
+<th scope="col">Scheduled batch</th>
+<th scope="col">Micro-batch</th>
+<th scope="col">Continuous streaming</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Input execution unit</td>
+<th scope="row">Input execution unit</th>
 <td>Bounded dataset or range</td>
 <td>Small bounded range</td>
 <td>Records flowing through operators</td>
 </tr>
 <tr>
-<td>Typical freshness goal</td>
+<th scope="row">Typical freshness goal</th>
 <td>Minutes to days</td>
 <td>Seconds to minutes</td>
 <td>Milliseconds to seconds, workload-dependent</td>
 </tr>
 <tr>
-<td>State</td>
+<th scope="row">State</th>
 <td>Often persisted between jobs</td>
 <td>State across batches when needed</td>
 <td>State across records when needed</td>
 </tr>
 <tr>
-<td>Recovery</td>
+<th scope="row">Recovery</th>
 <td>Retry a batch or affected range</td>
 <td>Replay a batch with consistent progress</td>
 <td>Restore state and replay input</td>
 </tr>
 <tr>
-<td>Common operating challenge</td>
+<th scope="row">Common operating challenge</th>
 <td>Missed deadline or expensive rerun</td>
 <td>Scheduling/commit overhead and batch duration</td>
 <td>State growth, backpressure, and checkpoint health</td>
@@ -169,20 +453,20 @@
 <p>For example, an hourly sales chart can update after a late payment arrives. A closed accounting report may require a separately tracked adjustment. The business decides the policy; the processor implements it.</p>
 <h3 id="lambda-architecture">Lambda architecture</h3>
 <p>Lambda maintains separate paths for low-latency results and historical correctness:</p>
-<pre><code class="language-text">                         +--&gt; batch over retained history --&gt; batch views --+
+<div class="obj-code" data-object="code" data-source="code-migration-18"><p class="obj-label">Example · Lambda architecture</p><pre aria-label="Example · Lambda architecture" tabindex="0"><code class="language-text">                         +--&gt; batch over retained history --&gt; batch views --+
 Source --&gt; durable input |                                                  +--&gt; serving
                          +--&gt; speed processing ------------&gt; recent views -+
-</code></pre>
+</code></pre></div>
 <p>The serving layer combines a historical view with recent results until the batch path incorporates them.</p>
 <p><strong>Benefit:</strong> The platform can deliver quick results while recomputing complete historical views with batch processing.</p>
 <p><strong>Cost:</strong> Two paths must agree on business logic, event identity, corrections, and the boundary between historical and recent data. Combining views without a precise cutover can double count or omit records.</p>
 <p>Choose Lambda when both paths solve a concrete requirement that a simpler design cannot meet. A platform containing both batch and streaming jobs is not automatically Lambda; the defining concern is the two complementary result paths.</p>
 <h3 id="kappa-architecture">Kappa architecture</h3>
 <p>Kappa uses one main stream-processing path. To change logic or repair history, replay retained events through a new processing version, rebuild its outputs, validate them, and switch consumers.</p>
-<pre><code class="language-text">Retained event history --&gt; versioned stream processing --&gt; materialized views
+<div class="obj-code" data-object="code" data-source="code-migration-19"><p class="obj-label">Example · Kappa architecture</p><pre aria-label="Example · Kappa architecture" tabindex="0"><code class="language-text">Retained event history --&gt; versioned stream processing --&gt; materialized views
                                   ^
                                   +-- replay for rebuilds
-</code></pre>
+</code></pre></div>
 <p><strong>Benefit:</strong> One main computation model reduces divergence between live and replay logic.</p>
 <p><strong>Cost:</strong> Replay depends on retained history, reproducible transformations, recoverable state, and sufficient catch-up capacity. A compacted current-state topic cannot reconstruct every historical transition. Historical reference data may also be needed to reproduce past joins.</p>
 <p>Kappa does not require keeping every event forever in a broker. An archive can retain history, but replaying that archive must preserve the semantics required by the processing path. Large historical joins may still be more practical as bounded computations.</p>
@@ -195,32 +479,32 @@ Source --&gt; durable input |                                                  +
 <li>Consider Lambda when separate historical and low-latency paths provide enough value to justify reconciliation complexity.</li>
 </ul>
 <p><strong>Example:</strong> Daily finance reports alone do not justify continuous streaming. Adding a one-minute operational dashboard may justify a streaming serving path while finance still reads reconciled historical data.</p>
-</section><section class="chapter" aria-labelledby="3-data-lake-lakehouse-dwh-and-medallion"><h2 id="3-data-lake-lakehouse-dwh-and-medallion">3. Data Lake, Lakehouse, DWH, and Medallion</h2><h3 id="data-lake-vs-lakehouse-vs-warehouse">Data lake vs. lakehouse vs. warehouse</h3>
+</section><section aria-labelledby="3-data-lake-lakehouse-dwh-and-medallion" class="chapter"><h2 id="3-data-lake-lakehouse-dwh-and-medallion">Data Lake, Lakehouse, DWH, and Medallion</h2><h3 id="data-lake-vs-lakehouse-vs-warehouse">Data lake vs. lakehouse vs. warehouse</h3>
 <p>A design discussion can get stuck on whether the platform is a lake, lakehouse, or warehouse before anyone explains how its tables become reliable. Use the categories to describe capabilities and responsibilities, then check which ones the workload actually needs. File storage, table transactions, and governed analytical serving solve different parts of the problem.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Data lake vs. lakehouse vs. warehouse — Architecture / Main idea / Strengths / Responsibilities and limitations" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Data lake vs. lakehouse vs. warehouse — Architecture / Main idea / Strengths / Responsibilities and limitations</caption>
 <thead>
 <tr>
-<th>Architecture</th>
-<th>Main idea</th>
-<th>Strengths</th>
-<th>Responsibilities and limitations</th>
+<th scope="col">Architecture</th>
+<th scope="col">Main idea</th>
+<th scope="col">Strengths</th>
+<th scope="col">Responsibilities and limitations</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Data lake</td>
+<th scope="row">Data lake</th>
 <td>Store diverse data in scalable file/object storage</td>
 <td>Flexible formats, economical history, broad processing options</td>
 <td>Files alone do not provide table transactions, quality, or discoverability</td>
 </tr>
 <tr>
-<td>Lakehouse</td>
+<th scope="row">Lakehouse</th>
 <td>Add managed table semantics and analytical capabilities over lake storage</td>
 <td>Transactional tables, snapshots, schema management, multiple workloads</td>
 <td>Requires compatible engines, catalogs, maintenance, and access enforcement</td>
 </tr>
 <tr>
-<td>Data warehouse, DWH</td>
+<th scope="row">Data warehouse, DWH</th>
 <td>Provide an integrated analytical database and curated business data</td>
 <td>SQL analytics, workload management, BI integration, governed models</td>
 <td>Loading, modeling, concurrency, portability, and cost still need design</td>
@@ -240,27 +524,27 @@ Source --&gt; durable input |                                                  +
 <p>Catalog permissions also do not protect data if a user can bypass the catalog and read the underlying files directly. Align storage permissions and query access with the intended trust boundary.</p>
 <h3 id="medallion-architecture">Medallion architecture</h3>
 <p>Medallion organizes data by progressive refinement. It is a data-design pattern, independent of whether transformations run in batch or streaming. The common names are bronze, silver, and gold. See <a href="https://docs.databricks.com/aws/en/lakehouse/medallion">Databricks' medallion overview</a>.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Medallion architecture — Layer / Purpose / Commerce example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Medallion architecture — Layer / Purpose / Commerce example</caption>
 <thead>
 <tr>
-<th>Layer</th>
-<th>Purpose</th>
-<th>Commerce example</th>
+<th scope="col">Layer</th>
+<th scope="col">Purpose</th>
+<th scope="col">Commerce example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Bronze</td>
+<th scope="row">Bronze</th>
 <td>Retain source records with provenance for audit and replay</td>
 <td>Original order changes with source position and ingestion time</td>
 </tr>
 <tr>
-<td>Silver</td>
+<th scope="row">Silver</th>
 <td>Produce validated, deduplicated, consistently typed data</td>
 <td>Order versions with normalized timestamps and explicit delete handling</td>
 </tr>
 <tr>
-<td>Gold</td>
+<th scope="row">Gold</th>
 <td>Publish consumer-oriented models and metrics</td>
 <td>Daily net revenue by tenant, currency, and business date</td>
 </tr>
@@ -272,47 +556,47 @@ Source --&gt; durable input |                                                  +
 <h3 id="medallion-vs-platform-layers">Medallion vs. platform layers</h3>
 <p>Medallion describes the quality and purpose of datasets. Ingestion, processing, storage, and serving describe system responsibilities.</p>
 <p>An ingestion service can write bronze tables; a processing job can produce silver and gold tables; storage holds all three; a serving engine can query gold. They are different views of the same platform.</p>
-</section><section class="chapter" aria-labelledby="4-ingestion-processing-storage-and-serving"><h2 id="4-ingestion-processing-storage-and-serving">4. Ingestion, Processing, Storage, and Serving</h2><h3 id="a-reference-flow">A reference flow</h3>
+</section><section aria-labelledby="4-ingestion-processing-storage-and-serving" class="chapter"><h2 id="4-ingestion-processing-storage-and-serving">Ingestion, Processing, Storage, and Serving</h2><h3 id="a-reference-flow">A reference flow</h3>
 <p>Follow an order from the operational source to a dashboard. Along the way, it crosses ingestion, validation, integration, and business modeling boundaries. Each boundary should explain what is durable, what is trusted, and where replay begins. The reference flow below provides a structure for those decisions.</p>
-<figure class="lesson-diagram vector-figure" aria-labelledby="figure-1-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-1-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1130" width="800" height="1130" role="img" aria-labelledby="figure-1-title figure-1-desc"><title id="figure-1-title">A reference flow</title><desc id="figure-1-desc">Databases, applications, APIs, files → Ingestion and durable landing; Ingestion and durable landing → Validated and integrated data; Validated and integrated data → Business models and aggregates; Business models and aggregates → BI, SQL, ML, and serving APIs; Ingestion and durable landing → Retained source history; Retained source history → Validated and integrated data</desc><defs><marker id="figure-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M180.0,128.0 L180.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,318.0 L180.0,602.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,698.0 L180.0,792.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,888.0 L180.0,982.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,318.0 L180.0,365.0 L620.0,365.0 L620.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M620.0,508.0 L620.0,555.0 L180.0,555.0 L180.0,602.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><rect x="40.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="75.0" class="v-small" text-anchor="middle">Databases, applications, APIs,</text><text x="180.0" y="95.0" class="v-small" text-anchor="middle">files</text><rect x="40.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="275.0" class="v-small" text-anchor="middle">Ingestion and durable landing</text><rect x="40.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="655.0" class="v-small" text-anchor="middle">Validated and integrated data</text><rect x="40.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="845.0" class="v-small" text-anchor="middle">Business models and aggregates</text><rect x="40.0" y="982.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="1035.0" class="v-small" text-anchor="middle">BI, SQL, ML, and serving APIs</text><rect x="480.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="465.0" class="v-small" text-anchor="middle">Retained source history</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Databases, applications, APIs, files → Ingestion and durable landing; Ingestion and durable landing → Validated and integrated data; Validated and integrated data → Business models and aggregates; Business models and aggregates → BI, SQL, ML, and serving APIs; Ingestion and durable landing → Retained source history; Retained source history → Validated and integrated data</p><figcaption id="figure-1-caption">A reference flow</figcaption></figure>
+<figure aria-labelledby="figure-1-caption" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-33"><div aria-labelledby="figure-1-caption" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="figure-1-title figure-1-desc" class="vector-diagram obj-svg" height="1130" role="img" viewBox="0 0 800 1130" width="800" xmlns="http://www.w3.org/2000/svg"><title id="figure-1-title">A reference flow</title><desc id="figure-1-desc">Databases, applications, APIs, files → Ingestion and durable landing; Ingestion and durable landing → Validated and integrated data; Validated and integrated data → Business models and aggregates; Business models and aggregates → BI, SQL, ML, and serving APIs; Ingestion and durable landing → Retained source history; Retained source history → Validated and integrated data</desc><defs><marker id="figure-1-arrow" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker></defs><path class="v-wire" d="M180.0,128.0 L180.0,222.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,318.0 L180.0,602.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,698.0 L180.0,792.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,888.0 L180.0,982.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,318.0 L180.0,365.0 L620.0,365.0 L620.0,412.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M620.0,508.0 L620.0,555.0 L180.0,555.0 L180.0,602.0" marker-end="url(#figure-1-arrow)"></path><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="75.0">Databases, applications, APIs,</text><text class="v-small" text-anchor="middle" x="180.0" y="95.0">files</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="275.0">Ingestion and durable landing</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="655.0">Validated and integrated data</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="792.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="845.0">Business models and aggregates</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="982.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="1035.0">BI, SQL, ML, and serving APIs</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="465.0">Retained source history</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Databases, applications, APIs, files → Ingestion and durable landing; Ingestion and durable landing → Validated and integrated data; Validated and integrated data → Business models and aggregates; Business models and aggregates → BI, SQL, ML, and serving APIs; Ingestion and durable landing → Retained source history; Retained source history → Validated and integrated data</p><figcaption id="figure-1-caption">A reference flow</figcaption></figure>
 <p>Processing transforms data between durable storage boundaries. Catalogs, orchestration, access controls, contracts, and observability apply across the flow.</p>
 <h3 id="ingestion-capture-changes-without-gaps">Ingestion: capture changes without gaps</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Ingestion: capture changes without gaps — Source pattern / Useful when / Main correctness questions" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Ingestion: capture changes without gaps — Source pattern / Useful when / Main correctness questions</caption>
 <thead>
 <tr>
-<th>Source pattern</th>
-<th>Useful when</th>
-<th>Main correctness questions</th>
+<th scope="col">Source pattern</th>
+<th scope="col">Useful when</th>
+<th scope="col">Main correctness questions</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Full snapshot</td>
+<th scope="row">Full snapshot</th>
 <td>Small datasets or initial load</td>
 <td>Is it a consistent snapshot? How are deletions detected?</td>
 </tr>
 <tr>
-<td>Incremental query</td>
+<th scope="row">Incremental query</th>
 <td>Reliable modification marker exists</td>
 <td>Can timestamps collide or change late? How are deletes captured?</td>
 </tr>
 <tr>
-<td>Log-based CDC</td>
+<th scope="row">Log-based CDC</th>
 <td>Database changes and delete history matter</td>
 <td>How do snapshot and log positions align? What if logs expire?</td>
 </tr>
 <tr>
-<td>Application events</td>
+<th scope="row">Application events</th>
 <td>Business intent is emitted explicitly</td>
 <td>Can the database commit succeed while event publication fails?</td>
 </tr>
 <tr>
-<td>API polling</td>
+<th scope="row">API polling</th>
 <td>Source exposes only an API</td>
 <td>Pagination consistency, rate limits, cursor expiry, and retries</td>
 </tr>
 <tr>
-<td>File delivery</td>
+<th scope="row">File delivery</th>
 <td>Partners or systems export datasets</td>
 <td>Complete-file detection, manifest, checksum, identity, and replacement policy</td>
 </tr>
@@ -323,48 +607,48 @@ Source --&gt; durable input |                                                  +
 <p>For timestamp-based extraction, a lookback interval plus deduplication can handle some late updates. It cannot recover arbitrary source changes or deletes that the extraction mechanism never exposes.</p>
 <h3 id="record-identity-and-provenance">Record identity and provenance</h3>
 <p>Retain enough metadata to explain and replay a record:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Record identity and provenance — Field / Purpose" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Record identity and provenance — Field / Purpose</caption>
 <thead>
 <tr>
-<th>Field</th>
-<th>Purpose</th>
+<th scope="col">Field</th>
+<th scope="col">Purpose</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Tenant identity</td>
+<th scope="row">Tenant identity</th>
 <td>Ownership and access boundary</td>
 </tr>
 <tr>
-<td>Entity key</td>
+<th scope="row">Entity key</th>
 <td>Which order, customer, or payment changed</td>
 </tr>
 <tr>
-<td>Event/change identity</td>
+<th scope="row">Event/change identity</th>
 <td>Detect the same logical change on retry</td>
 </tr>
 <tr>
-<td>Source position or entity version</td>
+<th scope="row">Source position or entity version</th>
 <td>Apply changes in a defined order</td>
 </tr>
 <tr>
-<td>Operation type</td>
+<th scope="row">Operation type</th>
 <td>Insert, update, delete, or domain event</td>
 </tr>
 <tr>
-<td>Event time</td>
+<th scope="row">Event time</th>
 <td>Business-time calculations</td>
 </tr>
 <tr>
-<td>Ingestion time</td>
+<th scope="row">Ingestion time</th>
 <td>Pipeline delay and incident analysis</td>
 </tr>
 <tr>
-<td>Schema version</td>
+<th scope="row">Schema version</th>
 <td>Decode and validate the payload</td>
 </tr>
 <tr>
-<td>Source and processing version</td>
+<th scope="row">Source and processing version</th>
 <td>Trace provenance and reproduce transformations</td>
 </tr>
 </tbody>
@@ -372,7 +656,7 @@ Source --&gt; durable input |                                                  +
 <p>An entity key is not an event identity: one order can have many legitimate changes. A broker offset identifies a position within a partition, not a universal business version across sources.</p>
 <h3 id="processing-establish-business-meaning">Processing: establish business meaning</h3>
 <p>Separate common responsibilities:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-28">
 <li>Validate structure and required metadata; quarantine invalid records with actionable reasons.</li>
 <li>Deduplicate repeated changes using stable identity and an explicit retention horizon.</li>
 <li>Apply entity updates and deletes using the source's ordering semantics.</li>
@@ -393,42 +677,42 @@ Source --&gt; durable input |                                                  +
 <p>Keep raw inputs, processing checkpoints, table metadata, schemas, and necessary reference history recoverable. Retaining data files while losing the catalog, permissions, or encryption-key access may still prevent recovery.</p>
 <p>Define retention separately for source history, deduplication state, checkpoints, table snapshots, aggregates, and backups. Their horizons must support the promised correction and recovery procedures.</p>
 <h3 id="serving-select-for-the-access-pattern">Serving: select for the access pattern</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Serving: select for the access pattern — Consumer / Suitable pattern / Important requirement" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Serving: select for the access pattern — Consumer / Suitable pattern / Important requirement</caption>
 <thead>
 <tr>
-<th>Consumer</th>
-<th>Suitable pattern</th>
-<th>Important requirement</th>
+<th scope="col">Consumer</th>
+<th scope="col">Suitable pattern</th>
+<th scope="col">Important requirement</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>BI and governed reporting</td>
+<th scope="row">BI and governed reporting</th>
 <td>Warehouse/lakehouse SQL with curated models</td>
 <td>Consistent definitions, concurrency, and predictable freshness</td>
 </tr>
 <tr>
-<td>Exploratory analysis</td>
+<th scope="row">Exploratory analysis</th>
 <td>SQL engine over detailed historical tables</td>
 <td>Scan efficiency, quotas, and discoverability</td>
 </tr>
 <tr>
-<td>Operational dashboard</td>
+<th scope="row">Operational dashboard</th>
 <td>Indexed OLAP store or incremental aggregates</td>
 <td>Frequent updates and low-latency concurrent reads</td>
 </tr>
 <tr>
-<td>Application point lookup</td>
+<th scope="row">Application point lookup</th>
 <td>Key-value or relational serving store</td>
 <td>Key-based access and predictable tail latency</td>
 </tr>
 <tr>
-<td>ML training</td>
+<th scope="row">ML training</th>
 <td>Versioned datasets and reproducible feature computation</td>
 <td>Point-in-time correctness and lineage</td>
 </tr>
 <tr>
-<td>Online inference</td>
+<th scope="row">Online inference</th>
 <td>Online feature/lookup store when required</td>
 <td>Freshness and consistency with training definitions</td>
 </tr>
@@ -436,34 +720,34 @@ Source --&gt; durable input |                                                  +
 </table></div>
 <p>Do not require an analytical lake scan for every interactive point lookup. Equally, do not add a dedicated serving database if an existing engine already meets the measured latency and concurrency requirement.</p>
 <p>When several outputs form one report, publishing tables independently can expose mixed versions. Use an engine-supported transaction, versioned datasets with a release manifest, or another explicit mechanism that pins readers to a coherent release.</p>
-</section><section class="chapter" aria-labelledby="5-partitioning-scalability-and-capacity-planning"><h2 id="5-partitioning-scalability-and-capacity-planning">5. Partitioning, Scalability, and Capacity Planning</h2><h3 id="different-kinds-of-partitioning">Different kinds of partitioning</h3>
+</section><section aria-labelledby="5-partitioning-scalability-and-capacity-planning" class="chapter"><h2 id="5-partitioning-scalability-and-capacity-planning">Partitioning, Scalability, and Capacity Planning</h2><h3 id="different-kinds-of-partitioning">Different kinds of partitioning</h3>
 <p>The key that keeps one order's events in sequence may be a poor choice for pruning a year's analytical history. Partitioning has a different job at each layer. Identify the boundary—broker, processor, storage layout, or database distribution—before choosing a key or estimating useful parallelism.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Different kinds of partitioning — Type / What it controls / Example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Different kinds of partitioning — Type / What it controls / Example</caption>
 <thead>
 <tr>
-<th>Type</th>
-<th>What it controls</th>
-<th>Example</th>
+<th scope="col">Type</th>
+<th scope="col">What it controls</th>
+<th scope="col">Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Broker partition</td>
+<th scope="row">Broker partition</th>
 <td>Ordering and source-consumer parallelism</td>
 <td>Route order changes by a hash of tenant and order ID</td>
 </tr>
 <tr>
-<td>Processing partition</td>
+<th scope="row">Processing partition</th>
 <td>Which worker handles a key or shuffle range</td>
 <td>Group payments by tenant and account</td>
 </tr>
 <tr>
-<td>Storage partition</td>
+<th scope="row">Storage partition</th>
 <td>Which files can be skipped for a filter</td>
 <td>Organize events by event date</td>
 </tr>
 <tr>
-<td>Database shard/distribution</td>
+<th scope="row">Database shard/distribution</th>
 <td>Placement across database nodes</td>
 <td>Distribute entities by a stable hash</td>
 </tr>
@@ -495,63 +779,112 @@ Source --&gt; durable input |                                                  +
 <li>Seven days of broker retention with three replicas.</li>
 <li>One year of raw history; assume measured compression is 3:1.</li>
 </ul>
-<pre><code class="language-text">Average events/s = 100,000,000 / 86,400                 ≈ 1,157
+<div class="obj-code" data-object="code" data-source="code-migration-20"><p class="obj-label">Example · Estimate input rate and storage</p><pre aria-label="Example · Estimate input rate and storage" tabindex="0"><code class="language-text">Average events/s = 100,000,000 / 86,400                 ≈ 1,157
 Peak events/s    = 1,157 × 10                          ≈ 11,574
 Raw bytes/day   = 100,000,000 × 1,000                   = 100 GB
 Peak input rate = 11,574 × 1,000                        ≈ 11.6 MB/s
 Broker storage  = 100 GB/day × 7 days × 3 replicas      = 2.1 TB
 Raw archive     = 100 GB/day × 365 days / 3 compression ≈ 12.2 TB
-</code></pre>
+</code></pre></div>
 <p>Broker storage is an uncompressed baseline. Add measured compression effects, indexes, protocol overhead, growth, disk headroom, and replication/recovery traffic. The archive estimate excludes silver/gold copies, snapshots, checkpoints, temporary data, and any additional replication billed separately by the storage service.</p>
 <p>Do not assume that raw input size equals query scan size or shuffle volume. A wide join can create much more intermediate data than ingestion produces.</p>
 <h3 id="estimate-processing-parallelism-and-state">Estimate processing parallelism and state</h3>
 <p>For a stage with measured sustainable per-worker throughput:</p>
-<pre><code class="language-text">Workers &gt;= ceiling(required throughput / (worker throughput × target utilization))
-</code></pre>
+<div class="obj-code" data-object="code" data-source="code-migration-21"><p class="obj-label">Example · Estimate processing parallelism and state</p><pre aria-label="Example · Estimate processing parallelism and state" tabindex="0"><code class="language-text">Workers &gt;= ceiling(required throughput / (worker throughput × target utilization))
+</code></pre></div>
 <p>If a tested worker handles 2,000 events/s and the design targets 60% utilization, the example peak needs <code>ceil(11,574 / 1,200) = 10</code> workers for that stage. This is a sizing hypothesis, not a product benchmark. CPU cost per event, serialization, state, network, skew, and sink limits determine the real result.</p>
 <p>In a conventional Kafka consumer group, a partition is assigned to one consumer at a time. More active source consumers require enough partitions; downstream operators can have different parallelism. More partitions also add metadata, connections, and recovery overhead. See <a href="https://kafka.apache.org/41/design/design/">Kafka's design documentation</a>.</p>
 <p>State can dominate capacity:</p>
-<pre><code class="language-text">State size ≈ active keys × bytes/key × retained versions/windows + overhead
-</code></pre>
+<div class="obj-code" data-object="code" data-source="code-migration-22"><p class="obj-label">Example · Estimate processing parallelism and state</p><pre aria-label="Example · Estimate processing parallelism and state" tabindex="0"><code class="language-text">State size ≈ active keys × bytes/key × retained versions/windows + overhead
+</code></pre></div>
 <p>Ten million active keys at 200 bytes each already imply 2 GB of logical state before indexes, serialization, allocator overhead, and checkpoints. A state TTL must follow the correction and replay semantics; shrinking it solely to save memory may admit duplicates or lose valid joins.</p>
 <h3 id="recovery-capacity-and-backlog">Recovery capacity and backlog</h3>
 <p>Let arrival rate be <code>λ</code>, available processing rate be <code>μ</code>, and outage duration be <code>T</code>:</p>
-<pre><code class="language-text">Backlog after outage ≈ λ × T
+<div class="obj-code" data-object="code" data-source="code-migration-23"><p class="obj-label">Example · Recovery capacity and backlog</p><pre aria-label="Example · Recovery capacity and backlog" tabindex="0"><code class="language-text">Backlog after outage ≈ λ × T
 Catch-up time        ≈ backlog / (μ - λ), provided μ &gt; λ
-</code></pre>
+</code></pre></div>
 <p>At 1,157 events/s, a four-hour outage creates about 16.7 million events. At 10,000 events/s processing capacity with the average arrival rate continuing, catch-up takes about 31.4 minutes. This excludes failure detection, provisioning, state restore, validation, and publication. Peak arrivals would exceed that processing capacity, so the same design would not catch up during a sustained peak.</p>
 <p>Retention must cover the outage, restore, catch-up, and safety margin. Retaining a day of events while promising recovery from a two-day outage creates a gap unless an archive or source can restore the missing input.</p>
 <h3 id="query-concurrency-and-scaling-limits">Query concurrency and scaling limits</h3>
 <p>Measure query arrival rate, service time, scanned bytes, memory per query, and queue time. Under stable conditions, Little's Law gives <code>average requests in system = arrival rate × average time in system</code>; it does not predict tail latency during overload.</p>
 <p>Scaling helps only when the bottleneck can use the new capacity. A hot key, serialized commit, source API quota, metadata service, or saturated sink may cap throughput regardless of worker count. Autoscaling also needs time for provisioning and state redistribution.</p>
-</section><section class="chapter" aria-labelledby="6-consistency-fault-tolerance-recovery-and-idempotency"><h2 id="6-consistency-fault-tolerance-recovery-and-idempotency">6. Consistency, Fault Tolerance, Recovery, and Idempotency</h2><h3 id="name-the-consistency-boundary">Name the consistency boundary</h3>
+<section class="obj-panel calc" data-object="custom" data-component="calculator" data-source="calc-capacity" id="calc-capacity"><h3>Size an event platform and its recovery window</h3><p id="capacity-assumptions">Illustrative assumptions from this chapter, in decimal units. Broker estimate is uncompressed; archive excludes derived copies. Steady arrivals resume at the daily average during recovery. Unknown measurements stay blank.</p>
+<form hidden aria-describedby="capacity-assumptions" data-calc-form><div class="calc-fields">
+<label for="capacity-daily">Events per day (million events)<input type="number" id="capacity-daily" name="daily" step="any" value="100" min="0" required></label>
+<label for="capacity-size">Serialized event size (KB)<input type="number" id="capacity-size" name="size" step="any" value="1" min="0" required></label>
+<label for="capacity-peak">Peak-to-average ratio (×)<input type="number" id="capacity-peak" name="peak" step="any" value="10" min="1" required></label>
+<label for="capacity-days">Broker retention (days)<input type="number" id="capacity-days" name="days" step="any" value="7" min="0" required></label>
+<label for="capacity-replicas">Broker copies per event (copies)<input type="number" id="capacity-replicas" name="replicas" step="1" value="3" min="1" required></label>
+<label for="capacity-history">Raw archive horizon (days)<input type="number" id="capacity-history" name="history" step="any" value="365" min="0" required></label>
+<label for="capacity-compression">Raw archive compression ratio (×)<input type="number" id="capacity-compression" name="compression" step="any" value="3" min="1"></label>
+<label for="capacity-worker">Sustainable capacity per worker (events/s)<input type="number" id="capacity-worker" name="worker" step="any" value="2000" min="1e-06"></label>
+<label for="capacity-util">Target worker utilization (%)<input type="number" id="capacity-util" name="util" step="any" value="60" min="1e-06" max="100" required></label>
+<label for="capacity-keys">Active state keys (million keys)<input type="number" id="capacity-keys" name="keys" step="any" value="10" min="0" required></label>
+<label for="capacity-bytes_key">Logical state bytes per key (bytes)<input type="number" id="capacity-bytes_key" name="bytes_key" step="any" value="200" min="0" required></label>
+<label for="capacity-versions">Retained state versions (versions)<input type="number" id="capacity-versions" name="versions" step="1" value="1" min="1" required></label>
+<label for="capacity-outage">Outage duration (h)<input type="number" id="capacity-outage" name="outage" step="any" value="4" min="0" required></label>
+<label for="capacity-recovery">Sustainable recovery processing rate (events/s)<input type="number" id="capacity-recovery" name="recovery" step="any" value="10000" min="0"></label>
+<label for="capacity-query_rate">Measured query arrival rate (queries/s)<input type="number" id="capacity-query_rate" name="query_rate" step="any" value="" min="0"></label>
+<label for="capacity-query_time">Measured mean time in the system (s)<input type="number" id="capacity-query_time" name="query_time" step="any" value="" min="0"></label>
+</div><button type="reset">Reset assumptions</button></form><noscript><p>JavaScript is disabled. Default scenario inputs:</p><dl class="calc-results">
+<div><dt>Events per day</dt><dd>100 million events</dd></div>
+<div><dt>Serialized event size</dt><dd>1 KB</dd></div>
+<div><dt>Peak-to-average ratio</dt><dd>10 ×</dd></div>
+<div><dt>Broker retention</dt><dd>7 days</dd></div>
+<div><dt>Broker copies per event</dt><dd>3 copies</dd></div>
+<div><dt>Raw archive horizon</dt><dd>365 days</dd></div>
+<div><dt>Raw archive compression ratio</dt><dd>3 ×</dd></div>
+<div><dt>Sustainable capacity per worker</dt><dd>2,000 events/s</dd></div>
+<div><dt>Target worker utilization</dt><dd>60 %</dd></div>
+<div><dt>Active state keys</dt><dd>10 million keys</dd></div>
+<div><dt>Logical state bytes per key</dt><dd>200 bytes</dd></div>
+<div><dt>Retained state versions</dt><dd>1 versions</dd></div>
+<div><dt>Outage duration</dt><dd>4 h</dd></div>
+<div><dt>Sustainable recovery processing rate</dt><dd>10,000 events/s</dd></div>
+<div><dt>Measured query arrival rate</dt><dd>Unknown</dd></div>
+<div><dt>Measured mean time in the system</dt><dd>Unknown</dd></div>
+</dl></noscript><p data-calc-error role="status"></p><div data-calc-results><dl class="calc-results" aria-live="polite">
+<div><dt>Average arrivals</dt><dd id="capacity-average">1,157.4 events/s</dd></div>
+<div><dt>Peak arrivals</dt><dd id="capacity-peak_events">11,574 events/s</dd></div>
+<div><dt>Uncompressed input per day</dt><dd id="capacity-raw">100 GB</dd></div>
+<div><dt>Peak input bandwidth</dt><dd id="capacity-peak_bw">11.574 MB/s</dd></div>
+<div><dt>Uncompressed broker capacity</dt><dd id="capacity-broker">2.1 TB</dd></div>
+<div><dt>Compressed archive footprint</dt><dd id="capacity-archive">12.167 TB</dd></div>
+<div><dt>Workers for peak arrivals</dt><dd id="capacity-workers">10 workers</dd></div>
+<div><dt>Logical state (before overhead)</dt><dd id="capacity-state">2 GB</dd></div>
+<div><dt>Outage backlog</dt><dd id="capacity-backlog">16.667 million events</dd></div>
+<div><dt>Catch-up at average arrivals</dt><dd id="capacity-minutes">31.414 min</dd></div>
+<div><dt>Catch-up at peak arrivals</dt><dd id="capacity-peak_minutes">No finite estimate</dd></div>
+<div><dt>Mean queries in system (stable load)</dt><dd id="capacity-concurrency">Enter measured query rate and time</dd></div>
+</dl>
+</div><script type="application/json" data-calc-spec>{"id":"capacity","title":"Size an event platform and its recovery window","assumptions":"Illustrative assumptions from this chapter, in decimal units. Broker estimate is uncompressed; archive excludes derived copies. Steady arrivals resume at the daily average during recovery. Unknown measurements stay blank.","inputs":[{"id":"daily","label":"Events per day","unit":"million events","default":100,"optional":false,"integer":false,"min":0},{"id":"size","label":"Serialized event size","unit":"KB","default":1,"optional":false,"integer":false,"min":0},{"id":"peak","label":"Peak-to-average ratio","unit":"\u00d7","default":10,"optional":false,"integer":false,"min":1},{"id":"days","label":"Broker retention","unit":"days","default":7,"optional":false,"integer":false,"min":0},{"id":"replicas","label":"Broker copies per event","unit":"copies","default":3,"optional":false,"integer":true,"min":1},{"id":"history","label":"Raw archive horizon","unit":"days","default":365,"optional":false,"integer":false,"min":0},{"id":"compression","label":"Raw archive compression ratio","unit":"\u00d7","default":3,"optional":true,"integer":false,"min":1},{"id":"worker","label":"Sustainable capacity per worker","unit":"events/s","default":2000,"optional":true,"integer":false,"min":1e-06},{"id":"util","label":"Target worker utilization","unit":"%","default":60,"optional":false,"integer":false,"min":1e-06,"max":100},{"id":"keys","label":"Active state keys","unit":"million keys","default":10,"optional":false,"integer":false,"min":0},{"id":"bytes_key","label":"Logical state bytes per key","unit":"bytes","default":200,"optional":false,"integer":false,"min":0},{"id":"versions","label":"Retained state versions","unit":"versions","default":1,"optional":false,"integer":true,"min":1},{"id":"outage","label":"Outage duration","unit":"h","default":4,"optional":false,"integer":false,"min":0},{"id":"recovery","label":"Sustainable recovery processing rate","unit":"events/s","default":10000,"optional":true,"integer":false,"min":0},{"id":"query_rate","label":"Measured query arrival rate","unit":"queries/s","default":null,"optional":true,"integer":false,"min":0},{"id":"query_time","label":"Measured mean time in the system","unit":"s","default":null,"optional":true,"integer":false,"min":0}],"outputs":[{"id":"average","label":"Average arrivals","unit":"events/s","expr":["/",["*",["ref","daily"],["literal",1000000]],["literal",86400]],"unknown":"Unknown / not applicable"},{"id":"peak_events","label":"Peak arrivals","unit":"events/s","expr":["*",["ref","average"],["ref","peak"]],"unknown":"Unknown / not applicable"},{"id":"raw","label":"Uncompressed input per day","unit":"GB","expr":["*",["ref","daily"],["ref","size"]],"unknown":"Unknown / not applicable"},{"id":"peak_bw","label":"Peak input bandwidth","unit":"MB/s","expr":["/",["*",["ref","peak_events"],["ref","size"]],["literal",1000]],"unknown":"Unknown / not applicable"},{"id":"broker","label":"Uncompressed broker capacity","unit":"TB","expr":["/",["*",["*",["ref","raw"],["ref","days"]],["ref","replicas"]],["literal",1000]],"unknown":"Unknown / not applicable"},{"id":"archive","label":"Compressed archive footprint","unit":"TB","expr":["/",["/",["*",["ref","raw"],["ref","history"]],["ref","compression"]],["literal",1000]],"unknown":"Enter measured compression"},{"id":"workers","label":"Workers for peak arrivals","unit":"workers","expr":["if",["==",["ref","daily"],["literal",0]],["literal",0],["if",["known",["ref","worker"]],["ceil",["/",["ref","peak_events"],["/",["*",["ref","worker"],["ref","util"]],["literal",100]]]],["literal",null]]],"unknown":"Enter sustainable worker throughput"},{"id":"state","label":"Logical state (before overhead)","unit":"GB","expr":["/",["*",["*",["ref","keys"],["ref","bytes_key"]],["ref","versions"]],["literal",1000]],"unknown":"Unknown / not applicable"},{"id":"backlog","label":"Outage backlog","unit":"million events","expr":["/",["*",["*",["ref","average"],["ref","outage"]],["literal",3600]],["literal",1000000]],"unknown":"Unknown / not applicable"},{"id":"minutes","label":"Catch-up at average arrivals","unit":"min","expr":["if",["==",["ref","backlog"],["literal",0]],["literal",0],["if",["and",["known",["ref","recovery"]],[">",["ref","recovery"],["ref","average"]]],["/",["/",["*",["ref","backlog"],["literal",1000000]],["-",["ref","recovery"],["ref","average"]]],["literal",60]],["literal",null]]],"unknown":"No finite estimate"},{"id":"peak_minutes","label":"Catch-up at peak arrivals","unit":"min","expr":["if",["==",["ref","backlog"],["literal",0]],["literal",0],["if",["and",["known",["ref","recovery"]],[">",["ref","recovery"],["ref","peak_events"]]],["/",["/",["*",["ref","backlog"],["literal",1000000]],["-",["ref","recovery"],["ref","peak_events"]]],["literal",60]],["literal",null]]],"unknown":"No finite estimate"},{"id":"concurrency","label":"Mean queries in system (stable load)","unit":"queries","expr":["*",["ref","query_rate"],["ref","query_time"]],"unknown":"Enter measured query rate and time"}],"constraints":[],"bars":[]}</script></section></section><section aria-labelledby="6-consistency-fault-tolerance-recovery-and-idempotency" class="chapter"><h2 id="6-consistency-fault-tolerance-recovery-and-idempotency">Consistency, Fault Tolerance, Recovery, and Idempotency</h2><h3 id="name-the-consistency-boundary">Name the consistency boundary</h3>
 <p>A dashboard may see a coherent version of one table while combining it with an older version of another. Calling the whole platform 'consistent' hides that distinction. Ask which reader sees which state, across which boundary, and under which failures; then give the guarantee a precise scope.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Name the consistency boundary — Boundary / Relevant guarantee" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>Name the consistency boundary — Boundary / Relevant guarantee</caption>
 <thead>
 <tr>
-<th>Boundary</th>
-<th>Relevant guarantee</th>
+<th scope="col">Boundary</th>
+<th scope="col">Relevant guarantee</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>One entity's changes</td>
+<th scope="row">One entity's changes</th>
 <td>Defined ordering and prevention of stale overwrites</td>
 </tr>
 <tr>
-<td>One table commit</td>
+<th scope="row">One table commit</th>
 <td>Readers see an atomic supported table version</td>
 </tr>
 <tr>
-<td>Several related tables</td>
+<th scope="row">Several related tables</th>
 <td>A coherent release or supported multi-table transaction</td>
 </tr>
 <tr>
-<td>Source vs. analytical copy</td>
+<th scope="row">Source vs. analytical copy</th>
 <td>Defined lag and reconciliation, not instant equality by default</td>
 </tr>
 <tr>
-<td>Several serving stores</td>
+<th scope="row">Several serving stores</th>
 <td>Coordinated publication or explicitly eventual convergence</td>
 </tr>
 </tbody>
@@ -568,37 +901,37 @@ Catch-up time        ≈ backlog / (μ - λ), provided μ &gt; λ
 <p><strong>Interview test:</strong> Ask what happens if a worker commits the sink write and crashes before saving progress. If the answer is “the record replays,” the next question is why replay does not duplicate the effect.</p>
 <h3 id="idempotency-make-retries-safe">Idempotency: make retries safe</h3>
 <p>An operation is idempotent when repeating the same logical operation has the same effect as applying it once.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Idempotency: make retries safe — Write pattern / Why replay can be safe / Important condition" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-10" role="region" tabindex="0"><table><caption>Idempotency: make retries safe — Write pattern / Why replay can be safe / Important condition</caption>
 <thead>
 <tr>
-<th>Write pattern</th>
-<th>Why replay can be safe</th>
-<th>Important condition</th>
+<th scope="col">Write pattern</th>
+<th scope="col">Why replay can be safe</th>
+<th scope="col">Important condition</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Insert event by stable identity</td>
+<th scope="row">Insert event by stable identity</th>
 <td>Duplicate insert cannot create another logical event</td>
 <td>Identity uniqueness is enforced atomically</td>
 </tr>
 <tr>
-<td>Upsert latest entity state</td>
+<th scope="row">Upsert latest entity state</th>
 <td>Replay writes the same or an older version</td>
 <td>Conditional version comparison prevents stale overwrites</td>
 </tr>
 <tr>
-<td>Replace a bounded output range</td>
+<th scope="row">Replace a bounded output range</th>
 <td>Retry publishes the same complete range</td>
 <td>Atomic replacement and protection from concurrent writers</td>
 </tr>
 <tr>
-<td>Store aggregate by key and revision</td>
+<th scope="row">Store aggregate by key and revision</th>
 <td>Retry replaces the same aggregate version</td>
 <td>Deterministic calculation and ordered revisions</td>
 </tr>
 <tr>
-<td>Apply increment with operation ledger</td>
+<th scope="row">Apply increment with operation ledger</th>
 <td>Previously applied operation is recognized</td>
 <td>Recording identity and increment are atomic</td>
 </tr>
@@ -619,7 +952,7 @@ Catch-up time        ≈ backlog / (μ - λ), provided μ &gt; λ
 <p>Backpressure occurs when downstream capacity cannot keep up. Buffering absorbs temporary bursts; it does not fix a permanent rate mismatch. Bound buffers, monitor lag, protect source systems, and define admission or load-shedding rules only for workloads where dropping data is acceptable.</p>
 <h3 id="backfills-and-disaster-recovery">Backfills and disaster recovery</h3>
 <p>A safe historical correction is a controlled data release:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-29">
 <li>Identify the affected source range, transformation version, and downstream dependencies.</li>
 <li>Verify that retained input and historical reference data can reproduce the required result.</li>
 <li>Rebuild in an isolated output version with limited resources.</li>
@@ -630,7 +963,7 @@ Catch-up time        ≈ backlog / (μ - λ), provided μ &gt; λ
 </ol>
 <p>An event-time range may depend on earlier state or later corrections. A monthly revenue rebuild may need refund events outside the month and historical exchange rates. Do not assume that reading the target dates alone is sufficient.</p>
 <p>For disaster recovery, test restoring data, metadata, credentials/access, processing state, and serving configuration. Measure recovery through the agreed usable service level, including catch-up and validation. Replication is not an independent backup when it propagates a bad delete or corrupt write.</p>
-</section><section class="chapter" aria-labelledby="7-multi-tenancy-workload-isolation-and-resource-management"><h2 id="7-multi-tenancy-workload-isolation-and-resource-management">7. Multi-tenancy, Workload Isolation, and Resource Management</h2><h3 id="separate-security-isolation-from-performance-isolation">Separate security isolation from performance isolation</h3>
+</section><section aria-labelledby="7-multi-tenancy-workload-isolation-and-resource-management" class="chapter"><h2 id="7-multi-tenancy-workload-isolation-and-resource-management">Multi-tenancy, Workload Isolation, and Resource Management</h2><h3 id="separate-security-isolation-from-performance-isolation">Separate security isolation from performance isolation</h3>
 <p>Two tenants can be unable to read each other's records and still interfere badly when one consumes all the workers. <strong>Multi-tenancy</strong> means customers, teams, or domains share some resources; isolation must therefore cover more than data access. Separate these dimensions when deciding what each tenant can affect:</p>
 <ul>
 <li><strong>Data:</strong> A tenant cannot read or modify another tenant's records.</li>
@@ -641,32 +974,32 @@ Catch-up time        ≈ backlog / (μ - λ), provided μ &gt; λ
 </ul>
 <p>A namespace can organize resources without enforcing any of these boundaries. Separate compute pools may improve performance isolation while still sharing a catalog, broker, storage system, or network bottleneck.</p>
 <h3 id="isolation-models">Isolation models</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Isolation models — Model / Benefits / Costs and risks" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-11" role="region" tabindex="0"><table><caption>Isolation models — Model / Benefits / Costs and risks</caption>
 <thead>
 <tr>
-<th>Model</th>
-<th>Benefits</th>
-<th>Costs and risks</th>
+<th scope="col">Model</th>
+<th scope="col">Benefits</th>
+<th scope="col">Costs and risks</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Shared tables with tenant keys</td>
+<th scope="row">Shared tables with tenant keys</th>
 <td>Efficient storage and common maintenance</td>
 <td>Requires enforced row-level access; shared compute and accidental cross-tenant join risks</td>
 </tr>
 <tr>
-<td>Separate schemas/databases</td>
+<th scope="row">Separate schemas/databases</th>
 <td>Clearer ownership and lifecycle</td>
 <td>Isolation strength depends on permissions and shared infrastructure</td>
 </tr>
 <tr>
-<td>Dedicated compute on shared storage</td>
+<th scope="row">Dedicated compute on shared storage</th>
 <td>More predictable workload capacity</td>
 <td>Shared metadata, storage, and access paths still need protection</td>
 </tr>
 <tr>
-<td>Dedicated deployment/account/project</td>
+<th scope="row">Dedicated deployment/account/project</th>
 <td>Stronger operational and security boundaries</td>
 <td>More provisioning, upgrades, monitoring, and baseline cost</td>
 </tr>
@@ -693,13 +1026,13 @@ Catch-up time        ≈ backlog / (μ - λ), provided μ &gt; λ
 <p>When one tenant causes latency spikes, inspect CPU, memory, spilling, queue time, disk/network throughput, metadata requests, and hot keys. Scaling a shared pool may hide the issue while increasing costs for everyone.</p>
 <p>Track consumption by tenant and workload, using showback or chargeback where useful. Include shared services and maintenance in the model; query compute alone understates platform cost.</p>
 <p>Autoscale on signals that reflect the bottleneck: lag and input rate for ingestion, queue time for interactive queries, or state/memory pressure for stateful processing. Set limits and retain recovery headroom. CPU utilization alone can miss an I/O-bound or sink-bound workload.</p>
-</section><section class="chapter" aria-labelledby="8-data-contracts-governance-and-observability"><h2 id="8-data-contracts-governance-and-observability">8. Data Contracts, Governance, and Observability</h2><h3 id="data-contracts-make-producerconsumer-expectations-explicit">Data contracts: make producer/consumer expectations explicit</h3>
+</section><section aria-labelledby="8-data-contracts-governance-and-observability" class="chapter"><h2 id="8-data-contracts-governance-and-observability">Data Contracts, Governance, and Observability</h2><h3 id="data-contracts-make-producerconsumer-expectations-explicit">Data contracts: make producer/consumer expectations explicit</h3>
 <p>A source box on a diagram should carry enough information to explain what downstream consumers may rely on: dataset grain, tenant-scoped keys, change identity, ordering, deletes, replay horizon, freshness, ownership, and permitted uses. Those are concrete design assumptions. <a href="../quality-and-governance/data-contracts.html">Data contracts and schema management</a> covers the full contract structure and compatibility rules behind them.</p>
 <p>Do not label the source “exactly once” without explaining the boundary. Similarly, “daily delivery” needs a timezone, deadline, completeness signal, and late-delivery policy.</p>
 <h3 id="schema-and-semantic-evolution">Schema and semantic evolution</h3>
 <p>Apply the <a href="../quality-and-governance/data-contracts.html#5-schema-evolution-breaking-changes--versioning">schema migration procedure</a> to the complete path, including historical replay. In the design, identify which consumers move first, where both versions coexist, and how you verify that meanings and units remain consistent.</p>
 <p>Enforce contracts at both development and runtime boundaries:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-30">
 <li>Check proposed schema and semantic changes against supported consumers.</li>
 <li>Validate incoming records and monitor contract violations.</li>
 <li>Roll out additive changes before making consumers depend on them.</li>
@@ -720,47 +1053,47 @@ Catch-up time        ≈ backlog / (μ - λ), provided μ &gt; λ
 <p>Retention and deletion must reach derived tables, serving stores, caches, exports, and backups according to the applicable policy. Append-only raw storage does not remove deletion obligations. Plan how historical replay avoids reintroducing data that should remain deleted.</p>
 <p>Data mesh is an ownership and operating model: domains own data products while shared standards and infrastructure provide interoperability. It is not a storage engine or a synonym for distributing files across buckets. Centralized storage and domain ownership can coexist.</p>
 <h3 id="observability-infrastructure-health-and-data-health">Observability: infrastructure health and data health</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Observability: infrastructure health and data health — Dimension / Signals / What they reveal" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-12" role="region" tabindex="0"><table><caption>Observability: infrastructure health and data health — Dimension / Signals / What they reveal</caption>
 <thead>
 <tr>
-<th>Dimension</th>
-<th>Signals</th>
-<th>What they reveal</th>
+<th scope="col">Dimension</th>
+<th scope="col">Signals</th>
+<th scope="col">What they reveal</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Ingestion</td>
+<th scope="row">Ingestion</th>
 <td>Source progress, oldest unprocessed event, lag, source-log headroom</td>
 <td>Falling behind or approaching unrecoverable input loss</td>
 </tr>
 <tr>
-<td>Processing</td>
+<th scope="row">Processing</th>
 <td>Throughput, errors, restarts, skew, backpressure, state growth</td>
 <td>Bottlenecks and unstable computation</td>
 </tr>
 <tr>
-<td>Recovery</td>
+<th scope="row">Recovery</th>
 <td>Checkpoint age/duration, restore tests, replay rate</td>
 <td>Ability to survive the next failure</td>
 </tr>
 <tr>
-<td>Storage</td>
+<th scope="row">Storage</th>
 <td>File count/size, commit failures, metadata latency, capacity</td>
 <td>Maintenance debt and storage bottlenecks</td>
 </tr>
 <tr>
-<td>Serving</td>
+<th scope="row">Serving</th>
 <td>p95/p99 latency, queue time, concurrency, cache behavior</td>
 <td>User-facing performance and overload</td>
 </tr>
 <tr>
-<td>Data</td>
+<th scope="row">Data</th>
 <td>Missing intervals, duplicates, nulls, freshness, reconciliation</td>
 <td>Semantically incorrect or incomplete output</td>
 </tr>
 <tr>
-<td>Tenants and cost</td>
+<th scope="row">Tenants and cost</th>
 <td>Resource consumption, quota breaches, unit cost</td>
 <td>Noisy neighbors and budget changes</td>
 </tr>
@@ -777,54 +1110,54 @@ Catch-up time        ≈ backlog / (μ - λ), provided μ &gt; λ
 <p>Define eligibility and start/end timestamps so measurements cannot hide source-side delay or exclude difficult events silently. Measure lateness from event time separately if client timestamps are unreliable.</p>
 <p>Reconcile source and target at comparable boundaries: source position, business date, currency, and tenant. Track counts and amounts, missing keys, duplicates, and deletes. A total row count can match while the wrong records are present; aggregate amounts can match while currencies or tenants are mixed.</p>
 <p>Alert on user impact, expected missing deliveries, rapidly consuming freshness budgets, and threats to recoverability. Track quarantine age and unresolved reconciliation differences. Successful job status alone proves neither data correctness nor consumer readiness.</p>
-</section><section class="chapter" aria-labelledby="9-technology-selection-and-performancecost-trade-offs"><h2 id="9-technology-selection-and-performancecost-trade-offs">9. Technology Selection and Performance/Cost Trade-offs</h2><h3 id="choose-capabilities-before-product-names">Choose capabilities before product names</h3>
+</section><section aria-labelledby="9-technology-selection-and-performancecost-trade-offs" class="chapter"><h2 id="9-technology-selection-and-performancecost-trade-offs">Technology Selection and Performance/Cost Trade-offs</h2><h3 id="choose-capabilities-before-product-names">Choose capabilities before product names</h3>
 <p>Once the required behavior is clear, choose the component that can provide it. A retained stream, a batch engine, and a transactional table format belong in a design for different reasons. The examples below connect capabilities to candidates, while leaving room to reuse an existing component that already meets the requirement.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Choose capabilities before product names — Requirement / Capability to evaluate / Illustrative options" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-13" role="region" tabindex="0"><table><caption>Choose capabilities before product names — Requirement / Capability to evaluate / Illustrative options</caption>
 <thead>
 <tr>
-<th>Requirement</th>
-<th>Capability to evaluate</th>
-<th>Illustrative options</th>
+<th scope="col">Requirement</th>
+<th scope="col">Capability to evaluate</th>
+<th scope="col">Illustrative options</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Durable ordered change stream</td>
+<th scope="row">Durable ordered change stream</th>
 <td>Retention, replay, partitioning, producer/consumer guarantees</td>
 <td>Kafka or a managed event-stream service</td>
 </tr>
 <tr>
-<td>Large bounded transformations</td>
+<th scope="row">Large bounded transformations</th>
 <td>Distributed joins, shuffle handling, incremental processing</td>
 <td>Spark, warehouse SQL, or another batch engine</td>
 </tr>
 <tr>
-<td>Low-latency stateful computation</td>
+<th scope="row">Low-latency stateful computation</th>
 <td>Event time, state management, checkpoints, compatible sinks</td>
 <td>Flink or another stream processor</td>
 </tr>
 <tr>
-<td>Historical analytical storage</td>
+<th scope="row">Historical analytical storage</th>
 <td>Columnar scans, table transactions, catalog integration</td>
 <td>Object storage with supported Iceberg/Delta/Hudi tables</td>
 </tr>
 <tr>
-<td>Governed SQL and BI</td>
+<th scope="row">Governed SQL and BI</th>
 <td>Concurrency, modeling, access controls, workload management</td>
 <td>A managed warehouse or lakehouse SQL engine</td>
 </tr>
 <tr>
-<td>Interactive operational analytics</td>
+<th scope="row">Interactive operational analytics</th>
 <td>Fast filtering/aggregation with frequent ingest</td>
 <td>ClickHouse, Pinot, Druid, or an existing engine that meets the SLO</td>
 </tr>
 <tr>
-<td>Dependency management</td>
+<th scope="row">Dependency management</th>
 <td>Scheduling, retries, data-aware dependencies, backfills</td>
 <td>Existing orchestrator or platform-native workflow service</td>
 </tr>
 <tr>
-<td>Transformation modeling</td>
+<th scope="row">Transformation modeling</th>
 <td>Versioned SQL models, tests, lineage, deployment</td>
 <td>dbt or existing transformation tooling</td>
 </tr>
@@ -833,7 +1166,7 @@ Catch-up time        ≈ backlog / (μ - λ), provided μ &gt; λ
 <p>These tools can overlap in capability. An orchestrator does not replace a processing engine; dbt does not replace a database; a table format does not execute queries. Prefer an existing component when it meets the requirement.</p>
 <h3 id="evaluate-the-complete-operating-model">Evaluate the complete operating model</h3>
 <p>Compare candidates on:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-31">
 <li>Required semantics: ordering, transactions, deletes, corrections, and replay.</li>
 <li>Measured throughput and tail latency under realistic data and concurrency.</li>
 <li>Failure behavior, restore time, and compatibility during upgrades.</li>
@@ -844,62 +1177,62 @@ Catch-up time        ≈ backlog / (μ - λ), provided μ &gt; λ
 </ol>
 <p>Open file/table formats can reduce some migration costs, but engine-specific SQL, permissions, catalogs, extensions, and operational procedures can still create coupling.</p>
 <h3 id="common-performance-and-cost-trade-offs">Common performance and cost trade-offs</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Common performance and cost trade-offs — Choice / What improves / What becomes more expensive or difficult" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-14" role="region" tabindex="0"><table><caption>Common performance and cost trade-offs — Choice / What improves / What becomes more expensive or difficult</caption>
 <thead>
 <tr>
-<th>Choice</th>
-<th>What improves</th>
-<th>What becomes more expensive or difficult</th>
+<th scope="col">Choice</th>
+<th scope="col">What improves</th>
+<th scope="col">What becomes more expensive or difficult</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Continuous low-latency processing</td>
+<th scope="row">Continuous low-latency processing</th>
 <td>Freshness</td>
 <td>Always-on compute, state, and operational work</td>
 </tr>
 <tr>
-<td>Larger batches</td>
+<th scope="row">Larger batches</th>
 <td>Amortized scheduling and commit cost</td>
 <td>Freshness and amount of work retried</td>
 </tr>
 <tr>
-<td>More partitions/workers</td>
+<th scope="row">More partitions/workers</th>
 <td>Potential parallelism</td>
 <td>Metadata, shuffle, coordination, and recovery overhead</td>
 </tr>
 <tr>
-<td>More precomputed aggregates</td>
+<th scope="row">More precomputed aggregates</th>
 <td>Repeated query latency</td>
 <td>Storage, refresh cost, and handling corrections</td>
 </tr>
 <tr>
-<td>Stronger compression</td>
+<th scope="row">Stronger compression</th>
 <td>Storage and network volume</td>
 <td>CPU and sometimes read/write latency</td>
 </tr>
 <tr>
-<td>More retained history</td>
+<th scope="row">More retained history</th>
 <td>Replay and audit options</td>
 <td>Storage, governance, and maintenance</td>
 </tr>
 <tr>
-<td>Dedicated tenant resources</td>
+<th scope="row">Dedicated tenant resources</th>
 <td>Predictability and fault isolation</td>
 <td>Idle capacity and operational overhead</td>
 </tr>
 <tr>
-<td>Stronger publication coordination</td>
+<th scope="row">Stronger publication coordination</th>
 <td>Coherent cross-output reads</td>
 <td>Coordination cost and reduced availability during uncertainty</td>
 </tr>
 <tr>
-<td>Managed services</td>
+<th scope="row">Managed services</th>
 <td>Less infrastructure maintenance</td>
 <td>Service constraints, pricing exposure, and vendor coupling</td>
 </tr>
 <tr>
-<td>Separate serving stores</td>
+<th scope="row">Separate serving stores</th>
 <td>Specialized access performance</td>
 <td>Additional copies, lag, reconciliation, and failure paths</td>
 </tr>
@@ -907,14 +1240,14 @@ Catch-up time        ≈ backlog / (μ - λ), provided μ &gt; λ
 </table></div>
 <p>Optimize expensive work before simply buying more capacity: reduce scanned columns, prune partitions, avoid unnecessary shuffles, use appropriate join strategies, fix skew, compact small files, and precompute only repeated expensive queries.</p>
 <p>Keep a cost model such as:</p>
-<pre><code class="language-text">Total cost = ingest + compute + storage + requests + network
+<div class="obj-code" data-object="code" data-source="code-migration-24"><p class="obj-label">Example · Common performance and cost trade-offs</p><pre aria-label="Example · Common performance and cost trade-offs" tabindex="0"><code class="language-text">Total cost = ingest + compute + storage + requests + network
            + serving + maintenance/recovery + operating effort
-</code></pre>
+</code></pre></div>
 <p>Track unit costs such as cost per million events, per successful query, or per tenant at a defined service level. Lower cost per event is misleading if freshness worsens or recovery capacity disappears.</p>
 <h3 id="benchmark-a-representative-workload">Benchmark a representative workload</h3>
 <p>Use actual event sizes and key distributions, realistic tenant skew, representative joins/filters, and the required concurrent workload. Include cold-cache queries, burst traffic, late events, duplicates, sink throttling, checkpoint restore, and replay while live traffic continues.</p>
 <p>A single warm query or a vendor throughput number does not establish platform capacity. Measure the entire path and identify which component limits it before choosing a larger deployment.</p>
-</section><section class="chapter" aria-labelledby="10-worked-design-commerce-analytics-platform"><h2 id="10-worked-design-commerce-analytics-platform">10. Worked Design: Commerce Analytics Platform</h2><h3 id="requirements-and-assumptions">Requirements and assumptions</h3>
+</section><section aria-labelledby="10-worked-design-commerce-analytics-platform" class="chapter"><h2 id="10-worked-design-commerce-analytics-platform">Worked Design: Commerce Analytics Platform</h2><h3 id="requirements-and-assumptions">Requirements and assumptions</h3>
 <p>Now put the pieces together for the commerce platform. Carry forward the capacity assumptions from Section 5, then add the tenant boundaries, consumer deadlines, history, and recovery expectations below. These assumptions define what the worked design must accomplish and which guarantees still require separate agreement.</p>
 <ul>
 <li>200 tenants with uneven traffic; entity IDs are unique only within a tenant.</li>
@@ -927,7 +1260,7 @@ Catch-up time        ≈ backlog / (μ - λ), provided μ &gt; λ
 </ul>
 <p>Order and payment streams do not automatically share an atomic snapshot. Financial publication must use agreed source boundaries and reconcile business state before declaring a day complete.</p>
 <h3 id="proposed-flow">Proposed flow</h3>
-<pre><code class="language-text">Order/payment databases -- CDC --+
+<div class="obj-code" data-object="code" data-source="code-migration-25"><p class="obj-label">Example · Proposed flow</p><pre aria-label="Example · Proposed flow" tabindex="0"><code class="language-text">Order/payment databases -- CDC --+
                                 +--&gt; durable log --&gt; retained bronze history
 Application events -------------+          |
                                            v
@@ -942,57 +1275,57 @@ Application events -------------+          |
                                   |                 |
                                   v                 v
                          dashboard serving    validated daily release
-</code></pre>
+</code></pre></div>
 <p>Use CDC with a coordinated bootstrap for database changes. Use an outbox where application-generated business events must be coupled to a database transaction. Broker retention covers ordinary outages; the archive supports longer historical rebuilds.</p>
 <p>Produce silver records with tenant-scoped identity, source versions, explicit deletes, normalized timestamps, and preserved provenance. Use the simplest processing mode that meets each branch's latency: streaming or short micro-batches for operational data, bounded incremental transformations for finance.</p>
 <p>This is a mixed batch/stream platform. It does not need Lambda's combined batch-and-speed views because operational dashboards and finance publish separate products with explicit semantics.</p>
 <h3 id="important-design-decisions">Important design decisions</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Important design decisions — Decision / Reason / Trade-off" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-15" role="region" tabindex="0"><table><caption>Important design decisions — Decision / Reason / Trade-off</caption>
 <thead>
 <tr>
-<th>Decision</th>
-<th>Reason</th>
-<th>Trade-off</th>
+<th scope="col">Decision</th>
+<th scope="col">Reason</th>
+<th scope="col">Trade-off</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Route changes by tenant and entity</td>
+<th scope="row">Route changes by tenant and entity</th>
 <td>Preserve entity locality while spreading large tenants</td>
 <td>No total tenant-wide order</td>
 </tr>
 <tr>
-<td>Retain original changes and schema context</td>
+<th scope="row">Retain original changes and schema context</th>
 <td>Support repair and explain outputs</td>
 <td>Additional governed storage</td>
 </tr>
 <tr>
-<td>Use version-aware entity writes</td>
+<th scope="row">Use version-aware entity writes</th>
 <td>Prevent duplicates and stale replay overwrites</td>
 <td>Must retain ordering and tombstone information</td>
 </tr>
 <tr>
-<td>Publish operational data as provisional</td>
+<th scope="row">Publish operational data as provisional</th>
 <td>Meet freshness without pretending all corrections have arrived</td>
 <td>Consumers must understand revisions</td>
 </tr>
 <tr>
-<td>Gate finance publication on reconciliation</td>
+<th scope="row">Gate finance publication on reconciliation</th>
 <td>Protect reported totals</td>
 <td>A source incident may delay the release</td>
 </tr>
 <tr>
-<td>Share small-tenant resources with quotas</td>
+<th scope="row">Share small-tenant resources with quotas</th>
 <td>Avoid excessive baseline cost</td>
 <td>Requires enforced access and noisy-neighbor controls</td>
 </tr>
 <tr>
-<td>Isolate backfills from critical workloads</td>
+<th scope="row">Isolate backfills from critical workloads</th>
 <td>Preserve live freshness and query capacity</td>
 <td>Historical rebuilds may take longer</td>
 </tr>
 <tr>
-<td>Use versioned financial releases</td>
+<th scope="row">Use versioned financial releases</th>
 <td>Avoid mixed-table reporting and permit rollback</td>
 <td>Release metadata and reader pinning are required</td>
 </tr>
@@ -1000,44 +1333,44 @@ Application events -------------+          |
 </table></div>
 <p>Start with an existing analytical engine for serving. Add a specialized operational store only if measured query latency, concurrency, or update behavior requires it.</p>
 <h3 id="walk-through-failures">Walk through failures</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Walk through failures — Failure / Expected response" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-16" role="region" tabindex="0"><table><caption>Walk through failures — Failure / Expected response</caption>
 <thead>
 <tr>
-<th>Failure</th>
-<th>Expected response</th>
+<th scope="col">Failure</th>
+<th scope="col">Expected response</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>CDC connector is down for four hours</td>
+<th scope="row">CDC connector is down for four hours</th>
 <td>Retain source changes, resume at stored position, reconcile bootstrap/offset state, and provision catch-up capacity</td>
 </tr>
 <tr>
-<td>Worker crashes after committing output</td>
+<th scope="row">Worker crashes after committing output</th>
 <td>Replay uses stable identity and version-aware writes or coordinated commit semantics</td>
 </tr>
 <tr>
-<td>An old update arrives after an entity delete</td>
+<th scope="row">An old update arrives after an entity delete</th>
 <td>Retained delete version blocks resurrection</td>
 </tr>
 <tr>
-<td>One tenant generates most of the traffic</td>
+<th scope="row">One tenant generates most of the traffic</th>
 <td>Check hot entities and shared bottlenecks; enforce quotas or move that tenant's workload</td>
 </tr>
 <tr>
-<td>A field changes from decimal dollars to integer cents</td>
+<th scope="row">A field changes from decimal dollars to integer cents</th>
 <td>Semantic contract detects a breaking change before downstream totals are accepted</td>
 </tr>
 <tr>
-<td>A month of revenue logic is wrong</td>
+<th scope="row">A month of revenue logic is wrong</th>
 <td>Rebuild a new release from retained inputs and historical references, reconcile, then switch consumers</td>
 </tr>
 <tr>
-<td>Serving store is unavailable</td>
+<th scope="row">Serving store is unavailable</th>
 <td>Buffer within retention, avoid prematurely advancing sink progress, recover idempotently, and expose degraded freshness</td>
 </tr>
 <tr>
-<td>A daily source is missing</td>
+<th scope="row">A daily source is missing</th>
 <td>Alert on expected delivery/completeness and withhold validated finance publication</td>
 </tr>
 </tbody>
@@ -1045,74 +1378,74 @@ Application events -------------+          |
 <p>For the one-hour recovery target, budget failure detection, restore, catch-up, validation, and publication together. The illustrative 31.4-minute catch-up estimate covers average traffic only; test peak and skewed scenarios before claiming the target is met.</p>
 <h3 id="how-to-defend-the-design">How to defend the design</h3>
 <p>“I separated provisional operational analytics from reconciled financial reporting because they have different correctness and latency requirements. Durable input history supports replay, tenant-scoped identity and source versions make recovery safe, and publication gates keep incomplete results out of finance. I would validate partition count, serving-engine choice, and recovery capacity with representative traffic before fixing deployment sizes.”</p>
-</section><section class="chapter" aria-labelledby="11-interview-practice"><h2 id="11-interview-practice">11. Interview Practice</h2><h3 id="questions-to-rehearse">Questions to rehearse</h3>
+</section><section aria-labelledby="11-interview-practice" class="chapter"><h2 id="11-interview-practice">Interview Practice</h2><h3 id="questions-to-rehearse">Questions to rehearse</h3>
 <p>Rehearse by changing one assumption in your design: a consumer needs fresher data, one tenant dominates traffic, or six months must be rebuilt while live ingestion continues. Explain which boundary changes and what it costs. The questions below help test whether the architecture follows from its requirements.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Questions to rehearse — Question / What a strong answer includes" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-17" role="region" tabindex="0"><table><caption>Questions to rehearse — Question / What a strong answer includes</caption>
 <thead>
 <tr>
-<th>Question</th>
-<th>What a strong answer includes</th>
+<th scope="col">Question</th>
+<th scope="col">What a strong answer includes</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>When would you use batch instead of streaming?</td>
+<th scope="row">When would you use batch instead of streaming?</th>
 <td>Freshness requirement, bounded work, cost, operational simplicity, and recovery deadline</td>
 </tr>
 <tr>
-<td>Lambda or Kappa?</td>
+<th scope="row">Lambda or Kappa?</th>
 <td>Separate result paths vs. one replayable processing model, logic duplication, retained history, and replay cost</td>
 </tr>
 <tr>
-<td>Lake, lakehouse, or warehouse?</td>
+<th scope="row">Lake, lakehouse, or warehouse?</th>
 <td>Workloads, transaction boundaries, engines/catalogs, governance, and operating effort</td>
 </tr>
 <tr>
-<td>What does medallion solve?</td>
+<th scope="row">What does medallion solve?</th>
 <td>Progressive refinement, reusable validation, replay boundaries, and business-oriented outputs</td>
 </tr>
 <tr>
-<td>Design ingestion from a production database</td>
+<th scope="row">Design ingestion from a production database</th>
 <td>Coordinated snapshot/CDC, source load, deletes, log retention, and source-position recovery</td>
 </tr>
 <tr>
-<td>How do you choose a partition key?</td>
+<th scope="row">How do you choose a partition key?</th>
 <td>Ordering scope, cardinality, skew, parallelism, query filters, and migration behavior</td>
 </tr>
 <tr>
-<td>How do you calculate capacity?</td>
+<th scope="row">How do you calculate capacity?</th>
 <td>Average/peak rate, bytes, retention/replication, state, query concurrency, and recovery headroom</td>
 </tr>
 <tr>
-<td>Why is adding workers ineffective?</td>
+<th scope="row">Why is adding workers ineffective?</th>
 <td>Hot keys, source/sink limits, serialized operations, shuffle, metadata, and state migration</td>
 </tr>
 <tr>
-<td>What does exactly once mean here?</td>
+<th scope="row">What does exactly once mean here?</th>
 <td>Explicit boundary, crash point, replayable input, progress/state consistency, and sink behavior</td>
 </tr>
 <tr>
-<td>How do you avoid stale updates after replay?</td>
+<th scope="row">How do you avoid stale updates after replay?</th>
 <td>Entity versions, conditional writes, conflicting-version handling, and retained tombstones</td>
 </tr>
 <tr>
-<td>How do you rebuild six months without harming live traffic?</td>
+<th scope="row">How do you rebuild six months without harming live traffic?</th>
 <td>Reproducible inputs, isolated compute/output, dependencies, reconciliation, catch-up, and atomic cutover</td>
 </tr>
 <tr>
-<td>How do you protect tenants?</td>
+<th scope="row">How do you protect tenants?</th>
 <td>Trusted identity, tenant-aware keys, enforced access, quotas, workload pools, and bounded failure impact</td>
 </tr>
 <tr>
-<td>What belongs in a data contract?</td>
+<th scope="row">What belongs in a data contract?</th>
 <td>Schema plus semantics, ownership, service levels, deletes, compatibility, and replay expectations</td>
 </tr>
 <tr>
-<td>How do you know the data is correct?</td>
+<th scope="row">How do you know the data is correct?</th>
 <td>Comparable source boundaries, completeness, key/amount reconciliation, quality checks, and lineage</td>
 </tr>
 <tr>
-<td>How do you reduce cost safely?</td>
+<th scope="row">How do you reduce cost safely?</th>
 <td>Measure bottlenecks, optimize scans/shuffles/layout, right-size isolation, and preserve service/recovery objectives</td>
 </tr>
 </tbody>
@@ -1136,7 +1469,7 @@ Application events -------------+          |
 </ul>
 <h3 id="final-design-checklist">Final design checklist</h3>
 <p>Before finishing an answer, confirm that you can explain:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-32">
 <li>Who consumes the data and which service objectives matter.</li>
 <li>What each record means, how it is identified, and how changes are ordered.</li>
 <li>Where data becomes durable and how long it remains replayable.</li>
@@ -1148,4 +1481,177 @@ Application events -------------+          |
 <li>How throughput, state, query capacity, and recovery time were estimated.</li>
 <li>Which trade-off is most important and what evidence would change the design.</li>
 </ol>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer>
+<script>
+/* Restricted expression tree interpreter. Never evaluates arbitrary source text. */
+(function () {
+  'use strict';
+  const finite = x => typeof x === 'number' && Number.isFinite(x);
+  function evaluate(tree, values) {
+    const [op, ...args] = tree;
+    if (op === 'literal') return args[0];
+    if (op === 'ref') return Object.hasOwn(values,args[0]) ? values[args[0]] : null;
+    const get = i => evaluate(args[i],values);
+    const a = get(0);
+    if (op === 'known') return a !== null;
+    if (op === 'if') return a === null ? null : get(a ? 1 : 2);
+    if (op === 'and' || op === 'or') {
+      for (let i=0;i<args.length;i++) { const v=get(i); if(v===null) return null; if(op==='and'&&!v) return false; if(op==='or'&&v) return true; }
+      return op==='and';
+    }
+    if (a === null) return null;
+    if(op==='not') return !a;
+    if(op==='neg') return -a;
+    if(op==='pos') return +a;
+    if(op==='ceil') return Math.ceil(a);
+    if(op==='floor') return Math.floor(a);
+    if(op==='abs') return Math.abs(a);
+    const b=get(1); if(b===null) return null;
+    switch(op) {
+      case '+': return a+b; case '-': return a-b; case '*': return a*b; case '/': return a/b;
+      case '%': return ((a%b)+b)%b;
+      case '<': return a<b; case '<=': return a<=b; case '>': return a>b; case '>=': return a>=b;
+      case '==': return a===b; case '!=': return a!==b; case 'min': return Math.min(a,b); case 'max': return Math.max(a,b);
+      default: throw new Error('Invalid expression operation');
+    }
+  }
+  const format = (v,unit) => (Math.abs(v)>=1e12 || (v!==0&&Math.abs(v)<0.0001) ? v.toExponential(4) : new Intl.NumberFormat('en',{maximumSignificantDigits:5}).format(v))+(unit?' '+unit:'');
+  function compute(s,input) {
+    const values=Object.create(null), formatted=Object.create(null);
+    for (const f of s.inputs) {
+      const v=input[f.id];
+      if(v===null&&f.optional) { values[f.id]=null; formatted[f.id]='Unknown'; continue; }
+      if(!finite(v)||v<(f.min??-Infinity)||v>(f.max??Infinity)||(f.integer&&!Number.isInteger(v))) return {error:'Invalid input: '+f.label};
+      values[f.id]=v; formatted[f.id]=format(v,f.unit);
+    }
+    for (const c of s.constraints) if(evaluate(c.expr,values)!==true) return {error:c.message};
+    for (const f of s.outputs) {
+      const v=evaluate(f.expr,values);
+      if(v!==null&&!finite(v)) return {error:'Result outside numeric range: '+f.label};
+      values[f.id]=v; formatted[f.id]=v===null?f.unknown:format(v,f.unit);
+    }
+    return {values,formatted};
+  }
+  if(typeof module!=='undefined'&&module.exports) {
+    module.exports={compute,evaluate};
+    if(require.main===module&&process.argv.includes('--defaults')) {
+      const specs=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
+      const results=specs.map(s=>compute(s,Object.fromEntries(s.inputs.map(f=>[f.id,f.default]))));
+      if(results.some(r=>r.error)) { console.error(results.filter(r=>r.error)); process.exitCode=1; }
+      else process.stdout.write(JSON.stringify(results));
+    }
+    return;
+  }
+  for(const root of document.querySelectorAll('[data-component="calculator"]')) {
+    const spec=JSON.parse(root.querySelector('[data-calc-spec]').textContent), form=root.querySelector('[data-calc-form]');
+    const results=root.querySelector('[data-calc-results]'), error=root.querySelector('[data-calc-error]');
+    function update() {
+      const data=Object.fromEntries(spec.inputs.map(f=>{const el=form.elements.namedItem(f.id); return [f.id,el.value===''&&!el.validity.badInput?null:el.valueAsNumber];}));
+      const r=compute(spec,data); error.textContent=r.error??''; results.hidden=!!r.error;
+      if(r.error) return;
+      for(const f of spec.outputs) root.querySelector('#'+spec.id+'-'+f.id).textContent=r.formatted[f.id];
+      spec.bars.forEach((b,i)=>{
+        const fig=root.querySelector('[data-calc-bars="'+i+'"]'), vals=b.fields.map(k=>r.values[k]);
+        fig.hidden=vals.some(v=>!finite(v)||v<0); if(fig.hidden)return;
+        const max=Math.max(1,...vals); fig.querySelector('[data-calc-scale]').textContent=format(max,'');
+        for(const k of b.fields){const m=fig.querySelector('[data-calc-meter="'+k+'"]'); m.max=max; m.value=r.values[k]; fig.querySelector('[data-calc-label="'+k+'"]').textContent=r.formatted[k];}
+      });
+    }
+    form.addEventListener('input',update); form.addEventListener('submit',e=>{e.preventDefault();update();}); form.addEventListener('reset',()=>requestAnimationFrame(update));
+    update(); form.hidden=false;
+  }
+})();
+
+</script></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

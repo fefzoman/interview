@@ -1,10 +1,289 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Semantic Layer &amp; Metrics: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Semantic Layer &amp; Metrics: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-semantic-models-entities-measures--dimensions"><span>02</span>1. Semantic Models, Entities, Measures &amp; Dimensions</a></li><li><a href="#2-metric-definitions--business-logic-centralization"><span>03</span>2. Metric Definitions &amp; Business Logic Centralization</a></li><li><a href="#3-dbt-semantic-layer--metricflow"><span>04</span>3. dbt Semantic Layer &amp; MetricFlow</a></li><li><a href="#4-aggregation-time-dimensions--granularity"><span>05</span>4. Aggregation, Time Dimensions &amp; Granularity</a></li><li><a href="#5-conformed-dimensions--join-paths"><span>06</span>5. Conformed Dimensions &amp; Join Paths</a></li><li><a href="#6-derived--cumulative-metrics"><span>07</span>6. Derived &amp; Cumulative Metrics</a></li><li><a href="#7-consistency-governance--versioning"><span>08</span>7. Consistency, Governance &amp; Versioning</a></li><li><a href="#8-bi-integration-query-optimization--caching"><span>09</span>8. BI Integration, Query Optimization &amp; Caching</a></li><li><a href="#9-interview-practice"><span>10</span>9. Interview Practice</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="semantic-layer--metrics-data-engineer-interview-guide">Semantic Layer &amp; Metrics: Data Engineer Interview Guide</h1></header><p>Two dashboards can both report revenue and disagree because one includes refunds, uses a different date, or multiplies rows in a join. A semantic layer makes those decisions explicit by translating physical data into business concepts and reusable metric definitions. This guide follows a metric from its business meaning to the joins, aggregation rules, and consumer interfaces that keep its answer consistent.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Semantic Layer &amp; Metrics: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Semantic Layer &amp; Metrics: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-semantic-models-entities-measures--dimensions"><span>02</span>Semantic Models, Entities, Measures &amp; Dimensions</a></li><li><a href="#2-metric-definitions--business-logic-centralization"><span>03</span>Metric Definitions &amp; Business Logic Centralization</a></li><li><a href="#3-dbt-semantic-layer--metricflow"><span>04</span>dbt Semantic Layer &amp; MetricFlow</a></li><li><a href="#4-aggregation-time-dimensions--granularity"><span>05</span>Aggregation, Time Dimensions &amp; Granularity</a></li><li><a href="#5-conformed-dimensions--join-paths"><span>06</span>Conformed Dimensions &amp; Join Paths</a></li><li><a href="#6-derived--cumulative-metrics"><span>07</span>Derived &amp; Cumulative Metrics</a></li><li><a href="#7-consistency-governance--versioning"><span>08</span>Consistency, Governance &amp; Versioning</a></li><li><a href="#8-bi-integration-query-optimization--caching"><span>09</span>BI Integration, Query Optimization &amp; Caching</a></li><li><a href="#9-interview-practice"><span>10</span>Interview Practice</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="semantic-layer--metrics-data-engineer-interview-guide">Semantic Layer &amp; Metrics: Data Engineer Interview Guide</h1></header><p>Two dashboards can both report revenue and disagree because one includes refunds, uses a different date, or multiplies rows in a join. A semantic layer makes those decisions explicit by translating physical data into business concepts and reusable metric definitions. This guide follows a metric from its business meaning to the joins, aggregation rules, and consumer interfaces that keep its answer consistent.</p>
 <p><strong>Scope:</strong> Platform-neutral fundamentals with dbt Semantic Layer and MetricFlow examples. Product documentation was checked on October 25, 2026. The YAML uses the newer specification supported by dbt v1.12 and dbt v2; older projects use a different structure. Examples are teaching snippets, not a complete runnable dbt project. Hosted features depend on the plan, engine, adapter, and integration. <a href="https://docs.getdbt.com/docs/build/latest-metrics-spec">Specification compatibility</a>.</p>
 <p><strong>Running example:</strong> An online store has an order fact, order-line fact, payment fact, customer dimension, and calendar. The reporting order fact has one row per eligible paid order, including orders subsequently refunded, and excludes canceled/unpaid orders. Its <code>net_sales_amount</code> is merchandise sales after discounts and refunds, excluding tax and shipping, converted into one reporting currency. Refunds restate the original order date in this example; refund-date reporting would require a different model and metric.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-23">
 <li><a href="#1-semantic-models-entities-measures--dimensions">Semantic Models, Entities, Measures &amp; Dimensions</a></li>
 <li><a href="#2-metric-definitions--business-logic-centralization">Metric Definitions &amp; Business Logic Centralization</a></li>
 <li><a href="#3-dbt-semantic-layer--metricflow">dbt Semantic Layer &amp; MetricFlow</a></li>
@@ -15,9 +294,9 @@
 <li><a href="#8-bi-integration-query-optimization--caching">BI Integration, Query Optimization &amp; Caching</a></li>
 <li><a href="#9-interview-practice">Interview Practice</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-semantic-models-entities-measures--dimensions"><h2 id="1-semantic-models-entities-measures--dimensions">1. Semantic Models, Entities, Measures &amp; Dimensions</h2><h3 id="what-the-layer-does">What the layer does</h3>
+</section><section aria-labelledby="1-semantic-models-entities-measures--dimensions" class="chapter"><h2 id="1-semantic-models-entities-measures--dimensions">Semantic Models, Entities, Measures &amp; Dimensions</h2><h3 id="what-the-layer-does">What the layer does</h3>
 <p>Cleaning an amount column does not yet define revenue. Once transformations produce dependable facts and dimensions, a semantic layer describes what those datasets mean and which queries are valid. Follow that separation through to the dashboard in the flow below.</p>
-<pre><code class="language-text">Operational sources
+<div class="obj-code" data-object="code" data-source="code-migration-14"><p class="obj-label">Example · What the layer does</p><pre aria-label="Example · What the layer does" tabindex="0"><code class="language-text">Operational sources
         |
         v
 Transformations -&gt; tested facts and dimensions
@@ -27,51 +306,51 @@ Semantic definitions -&gt; metric query planning -&gt; warehouse SQL
         |
         v
 Dashboards, spreadsheets, notebooks, applications
-</code></pre>
+</code></pre></div>
 <p>The transformation layer cleans and reshapes data. The semantic layer describes business meaning and legal ways to query that data. It can generate SQL dynamically or serve precomputed results; it does not inherently require copying the entire warehouse.</p>
 <p>A catalog describes what data exists. A semantic layer additionally provides executable rules for calculating and grouping business values. A BI tool can contain its own semantic model, but centralizing definitions outside one dashboard makes reuse across tools easier.</p>
 <h3 id="core-concepts">Core concepts</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Core concepts — Concept / Meaning / Store example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Core concepts — Concept / Meaning / Store example</caption>
 <thead>
 <tr>
-<th>Concept</th>
-<th>Meaning</th>
-<th>Store example</th>
+<th scope="col">Concept</th>
+<th scope="col">Meaning</th>
+<th scope="col">Store example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Physical model</td>
+<th scope="row">Physical model</th>
 <td>A table, view, or transformation output</td>
 <td><code>fct_orders</code></td>
 </tr>
 <tr>
-<td>Semantic model</td>
+<th scope="row">Semantic model</th>
 <td>Metadata describing a dataset's entities, dimensions, and aggregation behavior</td>
 <td>Orders at one row per order</td>
 </tr>
 <tr>
-<td>Entity</td>
+<th scope="row">Entity</th>
 <td>A business object represented by an identifier; also connects models</td>
 <td>Order, customer, product</td>
 </tr>
 <tr>
-<td>Measure</td>
+<th scope="row">Measure</th>
 <td>An aggregatable quantity and its aggregation rule</td>
 <td>Sum of <code>net_sales_amount</code></td>
 </tr>
 <tr>
-<td>Dimension</td>
+<th scope="row">Dimension</th>
 <td>An attribute used to filter, group, or label results</td>
 <td>Customer country, order channel, order date</td>
 </tr>
 <tr>
-<td>Metric</td>
+<th scope="row">Metric</th>
 <td>A named business calculation with defined population and semantics</td>
 <td>Net sales, average order value</td>
 </tr>
 <tr>
-<td>Grain</td>
+<th scope="row">Grain</th>
 <td>What one row or one result represents</td>
 <td>One order; one month and country</td>
 </tr>
@@ -86,58 +365,58 @@ Dashboards, spreadsheets, notebooks, applications
 <p>Categorical dimensions include country, channel, and customer segment. Time dimensions include order time, payment time, and shipment time. Numeric values can also be dimensions: a subscription tier numbered <code>1</code>, <code>2</code>, or <code>3</code> is a category, not necessarily something to sum.</p>
 <p>A dimension is only valid for a metric if a meaningful relationship exists. Order-level sales cannot be grouped accurately by product merely by joining order lines: an order can contain several products. Use line-level sales or an explicitly defined allocation.</p>
 <p><strong>Interview point:</strong> Declare the fact grain before describing keys, measures, or joins. Correct-looking SQL over the wrong grain still produces the wrong metric.</p>
-</section><section class="chapter" aria-labelledby="2-metric-definitions--business-logic-centralization"><h2 id="2-metric-definitions--business-logic-centralization">2. Metric Definitions &amp; Business Logic Centralization</h2><h3 id="a-metric-is-a-contract">A metric is a contract</h3>
+</section><section aria-labelledby="2-metric-definitions--business-logic-centralization" class="chapter"><h2 id="2-metric-definitions--business-logic-centralization">Metric Definitions &amp; Business Logic Centralization</h2><h3 id="a-metric-is-a-contract">A metric is a contract</h3>
 <p>Ask two teams to implement <code>SUM(amount)</code> and they can still produce different revenue numbers. Which orders qualify? When do refunds count? Which currency and date should apply? A metric definition becomes a useful contract when it answers those questions explicitly:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="A metric is a contract — Contract field / Example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>A metric is a contract — Contract field / Example</caption>
 <thead>
 <tr>
-<th>Contract field</th>
-<th>Example</th>
+<th scope="col">Contract field</th>
+<th scope="col">Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Stable name and description</td>
+<th scope="row">Stable name and description</th>
 <td><code>net_sales</code>: eligible order merchandise value after discounts/refunds</td>
 </tr>
 <tr>
-<td>Business owner</td>
+<th scope="row">Business owner</th>
 <td>Finance approves the meaning; analytics engineering maintains implementation</td>
 </tr>
 <tr>
-<td>Input grain and population</td>
+<th scope="row">Input grain and population</th>
 <td>One eligible paid order; canceled/unpaid orders excluded</td>
 </tr>
 <tr>
-<td>Expression and aggregation</td>
+<th scope="row">Expression and aggregation</th>
 <td><code>SUM(net_sales_amount)</code></td>
 </tr>
 <tr>
-<td>Time basis</td>
+<th scope="row">Time basis</th>
 <td>Original order date in the agreed business timezone</td>
 </tr>
 <tr>
-<td>Units and currency</td>
+<th scope="row">Units and currency</th>
 <td>Reporting-currency amount; documented FX source and conversion date</td>
 </tr>
 <tr>
-<td>Dimensions</td>
+<th scope="row">Dimensions</th>
 <td>Order channel; customer country with documented historical/current meaning</td>
 </tr>
 <tr>
-<td>Null and empty-set behavior</td>
+<th scope="row">Null and empty-set behavior</th>
 <td>Missing amount is a quality failure; confirmed no orders can yield zero</td>
 </tr>
 <tr>
-<td>Freshness and completeness</td>
+<th scope="row">Freshness and completeness</th>
 <td>Updated hourly; current day is provisional</td>
 </tr>
 <tr>
-<td>Corrections</td>
+<th scope="row">Corrections</th>
 <td>Refunds revise the original period; closed-period restatement policy documented</td>
 </tr>
 <tr>
-<td>Compatibility</td>
+<th scope="row">Compatibility</th>
 <td>Definition version, effective date, affected consumers</td>
 </tr>
 </tbody>
@@ -151,75 +430,75 @@ Dashboards, spreadsheets, notebooks, applications
 <p>Centralization gives consumers one reviewed implementation, shared documentation, dependency tracking, and a migration path when meaning changes. It does not force every dashboard to use that implementation or make incorrect source data correct.</p>
 <p>Several metrics can be legitimate: gross bookings, net sales, cash collected, and recognized revenue answer different questions. Give them distinct names and owners. The goal is one agreed definition per named concept, not one number for every business purpose.</p>
 <p><strong>Common failure:</strong> Two dashboards both display “revenue,” but one filters by payment date and the other by order date. Compare their contracts before comparing their SQL.</p>
-</section><section class="chapter" aria-labelledby="3-dbt-semantic-layer--metricflow"><h2 id="3-dbt-semantic-layer--metricflow">3. dbt Semantic Layer &amp; MetricFlow</h2><h3 id="responsibilities">Responsibilities</h3>
+</section><section aria-labelledby="3-dbt-semantic-layer--metricflow" class="chapter"><h2 id="3-dbt-semantic-layer--metricflow">dbt Semantic Layer &amp; MetricFlow</h2><h3 id="responsibilities">Responsibilities</h3>
 <p>A metric request crosses several responsibilities before returning a number. Transformations prepare the rows, definitions describe their meaning, MetricFlow plans the metric SQL, and the warehouse executes it. Separating these roles helps you investigate whether a wrong answer came from the input model, semantic rules, generated query, or consumer request.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Responsibilities — Component / Responsibility" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Responsibilities — Component / Responsibility</caption>
 <thead>
 <tr>
-<th>Component</th>
-<th>Responsibility</th>
+<th scope="col">Component</th>
+<th scope="col">Responsibility</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>dbt transformations</td>
+<th scope="row">dbt transformations</th>
 <td>Build and test the physical datasets</td>
 </tr>
 <tr>
-<td>Semantic definitions</td>
+<th scope="row">Semantic definitions</th>
 <td>Describe entities, dimensions, and metrics</td>
 </tr>
 <tr>
-<td>MetricFlow</td>
+<th scope="row">MetricFlow</th>
 <td>Interpret the semantic graph and construct metric SQL</td>
 </tr>
 <tr>
-<td>dbt Semantic Layer service</td>
+<th scope="row">dbt Semantic Layer service</th>
 <td>Expose deployed definitions through supported query interfaces and integrations</td>
 </tr>
 <tr>
-<td>Warehouse</td>
+<th scope="row">Warehouse</th>
 <td>Execute generated SQL and return results</td>
 </tr>
 <tr>
-<td>Consumer</td>
+<th scope="row">Consumer</th>
 <td>Request metrics, grouping, filters, and presentation</td>
 </tr>
 </tbody>
 </table></div>
 <p>MetricFlow uses relationships and aggregation metadata to plan queries. It can combine metric calculations and find valid dimensions across models. It is not a replacement for the warehouse or an upstream deduplication pipeline. <a href="https://docs.getdbt.com/docs/build/about-metricflow">About MetricFlow</a>.</p>
 <h3 id="newer-versus-legacy-yaml">Newer versus legacy YAML</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Newer versus legacy YAML — Concern / Legacy structure / Newer structure" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Newer versus legacy YAML — Concern / Legacy structure / Newer structure</caption>
 <thead>
 <tr>
-<th>Concern</th>
-<th>Legacy structure</th>
-<th>Newer structure</th>
+<th scope="col">Concern</th>
+<th scope="col">Legacy structure</th>
+<th scope="col">Newer structure</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Semantic model</td>
+<th scope="row">Semantic model</th>
 <td>Top-level <code>semantic_models:</code></td>
 <td><code>semantic_model:</code> inside a <code>models:</code> entry</td>
 </tr>
 <tr>
-<td>Entities/dimensions</td>
+<th scope="row">Entities/dimensions</th>
 <td>Semantic-model lists</td>
 <td>Annotations under <code>columns:</code></td>
 </tr>
 <tr>
-<td>Aggregation building block</td>
+<th scope="row">Aggregation building block</th>
 <td><code>measures:</code></td>
 <td>Model-level <code>type: simple</code> metrics</td>
 </tr>
 <tr>
-<td>Metric parameters</td>
+<th scope="row">Metric parameters</th>
 <td>Nested <code>type_params</code></td>
 <td>Direct metric keys</td>
 </tr>
 <tr>
-<td>Derived inputs</td>
+<th scope="row">Derived inputs</th>
 <td><code>type_params.metrics</code></td>
 <td><code>input_metrics</code></td>
 </tr>
@@ -228,7 +507,7 @@ Dashboards, spreadsheets, notebooks, applications
 <p>Use the specification supported by the project's runtime. Cross-model metric definitions go in a top-level <code>metrics:</code> block in the newer specification. Do not combine both structures into one unlabelled example. <a href="https://docs.getdbt.com/docs/build/latest-metrics-spec">Migration reference</a>.</p>
 <h3 id="minimal-example-using-the-newer-specification">Minimal example using the newer specification</h3>
 <p>Assume <code>fct_orders</code> already implements the eligibility, currency, and refund rules described above. <code>order_date</code> is a business-calendar date, and <code>order_channel</code> is a physical column.</p>
-<pre><code class="language-yaml">models:
+<div class="obj-code" data-object="code" data-source="code-migration-15"><p class="obj-label">YAML · Minimal example using the newer specification</p><pre aria-label="YAML · Minimal example using the newer specification" tabindex="0"><code class="language-yaml">models:
   - name: fct_orders
     semantic_model:
       enabled: true
@@ -266,39 +545,39 @@ Dashboards, spreadsheets, notebooks, applications
         type: ratio
         numerator: net_sales
         denominator: eligible_orders
-</code></pre>
+</code></pre></div>
 <p>The primary entity is an order, so a local dimension can be referenced as <code>order__order_channel</code>. A separate customer model with a primary customer entity can expose <code>customer__country</code> through a valid join. <a href="https://docs.getdbt.com/docs/build/semantic-models">Semantic models</a>.</p>
 <p>Simple metrics declare the aggregation and expression. The ratio references metrics, allowing its numerator and denominator to be computed at the requested grouping. <a href="https://docs.getdbt.com/docs/build/simple">Simple metrics</a>, <a href="https://docs.getdbt.com/docs/build/ratio">ratio metrics</a>.</p>
 <h3 id="query-lifecycle">Query lifecycle</h3>
 <p>For “monthly net sales by customer country,” the system resolves the metric and dimensions, identifies the source and join path, applies filters, plans aggregation, generates warehouse SQL, and returns the grouped result.</p>
 <p>The normalized <code>metric_time</code> query dimension represents the chosen aggregation time for a metric. Combining metrics by this dimension aligns their output periods; it does not prove that order time and payment time have the same business meaning.</p>
 <p>When debugging, inspect the generated SQL and its warehouse plan. Correct metadata should produce the same answer as a carefully written reference query at the same grain and filter scope.</p>
-</section><section class="chapter" aria-labelledby="4-aggregation-time-dimensions--granularity"><h2 id="4-aggregation-time-dimensions--granularity">4. Aggregation, Time Dimensions &amp; Granularity</h2><h3 id="additive-semi-additive-and-non-additive-metrics">Additive, semi-additive, and non-additive metrics</h3>
-<p>Daily sales can often be summed into monthly sales, but daily distinct-customer counts cannot be summed into monthly distinct customers. The same person may appear on several days. Before rolling a metric up, identify which dimensions permit addition and which require a different calculation.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="4-aggregation-time-dimensions--granularity" class="chapter"><h2 id="4-aggregation-time-dimensions--granularity">Aggregation, Time Dimensions &amp; Granularity</h2><h3 id="additive-semi-additive-and-non-additive-metrics">Additive, semi-additive, and non-additive metrics</h3>
+<p>Daily sales can often be summed into monthly sales, but daily distinct-customer counts cannot be summed into monthly distinct customers. The same person may appear on several days. Before rolling a metric up, identify which dimensions permit addition and which require a different calculation.</p><figure data-object="flow" data-source="flow-migration-27"><ol class="obj-flow"><li><div class="obj-panel"><strong>Stored fact grain</strong></div><span class="obj-edge">↓ aggregate according to the metric definition</span></li><li><div class="obj-panel"><strong>Metric aggregation grain</strong></div><span class="obj-edge">↓ group for the consumer query</span></li><li><div class="obj-panel"><strong>Requested result grain</strong></div></li></ol><figcaption>Keep three grains separate. A valid join path and aggregation rule are needed before a metric can be exposed at a different grain.</figcaption></figure>
+<div aria-label="Additive, semi-additive, and non-additive metrics — Type / Safe aggregation / Example / Common error" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Additive, semi-additive, and non-additive metrics — Type / Safe aggregation / Example / Common error</caption>
 <thead>
 <tr>
-<th>Type</th>
-<th>Safe aggregation</th>
-<th>Example</th>
-<th>Common error</th>
+<th scope="col">Type</th>
+<th scope="col">Safe aggregation</th>
+<th scope="col">Example</th>
+<th scope="col">Common error</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Additive</td>
+<th scope="row">Additive</th>
 <td>Sum across compatible dimensions and disjoint periods</td>
 <td>Sales in one currency</td>
 <td>Summing amounts in mixed currencies</td>
 </tr>
 <tr>
-<td>Semi-additive</td>
+<th scope="row">Semi-additive</th>
 <td>Aggregate across some dimensions but use another rule across time</td>
 <td>Account balance at a snapshot</td>
 <td>Summing daily closing balances into a monthly balance</td>
 </tr>
 <tr>
-<td>Non-additive</td>
+<th scope="row">Non-additive</th>
 <td>Recompute from underlying data or sufficient intermediate state</td>
 <td>Distinct customers, ratios, percentiles</td>
 <td>Summing daily distinct users into monthly users</td>
@@ -309,24 +588,24 @@ Dashboards, spreadsheets, notebooks, applications
 <p>For a monthly balance, define whether the business needs the last available snapshot, a snapshot exactly at month end, or an average daily balance. These are different calculations. Missing snapshots require an explicit carry-forward or missing-data policy.</p>
 <h3 id="ratios-and-averages">Ratios and averages</h3>
 <p>Consider two days:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Ratios and averages — Day / Sales / Orders / Average order value" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Ratios and averages — Day / Sales / Orders / Average order value</caption>
 <thead>
 <tr>
-<th>Day</th>
-<th style="text-align:right">Sales</th>
-<th style="text-align:right">Orders</th>
-<th style="text-align:right">Average order value</th>
+<th scope="col">Day</th>
+<th scope="col" style="text-align:right">Sales</th>
+<th scope="col" style="text-align:right">Orders</th>
+<th scope="col" style="text-align:right">Average order value</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Monday</td>
+<th scope="row">Monday</th>
 <td style="text-align:right">100</td>
 <td style="text-align:right">1</td>
 <td style="text-align:right">100</td>
 </tr>
 <tr>
-<td>Tuesday</td>
+<th scope="row">Tuesday</th>
 <td style="text-align:right">900</td>
 <td style="text-align:right">90</td>
 <td style="text-align:right">10</td>
@@ -334,14 +613,14 @@ Dashboards, spreadsheets, notebooks, applications
 </tbody>
 </table></div>
 <p>The combined average order value is <code>1000 / 91</code>, about <strong>10.99</strong>. Averaging the two daily averages gives <strong>55</strong>, a different statistic.</p>
-<pre><code class="language-sql">SELECT
+<div class="obj-code" data-object="code" data-source="code-migration-16"><p class="obj-label">SQL · Ratios and averages</p><pre aria-label="SQL · Ratios and averages" tabindex="0"><code class="language-sql">SELECT
     order_channel,
     SUM(net_sales_amount) AS net_sales,
     COUNT(*) AS eligible_orders,
     1.0 * SUM(net_sales_amount) / NULLIF(COUNT(*), 0) AS average_order_value
 FROM fct_orders
 GROUP BY order_channel;
-</code></pre>
+</code></pre></div>
 <p><code>COUNT(*)</code> works because the input has one row per eligible order. On an order-line fact it counts lines. Casting or multiplication avoids integer division where necessary; production money calculations should use appropriate fixed-precision decimal types.</p>
 <p>For conversion rate, establish the counting unit: converted users divided by eligible users, converted sessions divided by eligible sessions, or orders divided by sessions. Event ordering and an attribution window may require matching events before aggregation. Merely dividing purchases this month by signups this month does not establish cohort conversion.</p>
 <h3 id="distinct-counts-and-sufficient-state">Distinct counts and sufficient state</h3>
@@ -363,31 +642,31 @@ GROUP BY order_channel;
 <h3 id="missing-zero-and-incomplete-data">Missing, zero, and incomplete data</h3>
 <p>A time spine supplies a complete sequence of dates. Join aggregate results to it when the output must contain dates with no events. MetricFlow uses configured time spines for cumulative calculations and time offsets. <a href="https://docs.getdbt.com/docs/build/metricflow-time-spine">Time spine configuration</a>.</p>
 <p>Zero means the measurement is known and no qualifying activity occurred. Null can mean unknown, unavailable, or undefined. A failed pipeline should not silently become zero sales. A ratio with zero denominator is normally undefined; document whether consumers receive null or another explicitly agreed result.</p>
-</section><section class="chapter" aria-labelledby="5-conformed-dimensions--join-paths"><h2 id="5-conformed-dimensions--join-paths">5. Conformed Dimensions &amp; Join Paths</h2><h3 id="conformed-dimensions">Conformed dimensions</h3>
+</section><section aria-labelledby="5-conformed-dimensions--join-paths" class="chapter"><h2 id="5-conformed-dimensions--join-paths">Conformed Dimensions &amp; Join Paths</h2><h3 id="conformed-dimensions">Conformed dimensions</h3>
 <p>Sales and returns can be compared by customer only if both facts agree on who the customer is and what the attributes mean. A <strong>conformed dimension</strong> supplies consistent identity, attributes, and business meaning across facts. Sharing customer, product, and calendar dimensions gives those analyses a common basis.</p>
 <p>Conformance requires more than matching column names. Agree on customer identity, country definitions, unknown-member handling, fiscal periods, timezone, and historical interpretation. <code>country</code> might mean billing country in one source and shipping country in another.</p>
 <p>A date dimension can play several roles: order date, ship date, and payment date. These are role-playing dimensions. Name the roles so consumers do not accidentally change the metric's time basis.</p>
 <h3 id="safe-paths-and-fanout">Safe paths and fanout</h3>
-<pre><code class="language-text">fct_orders                     dim_customers
+<div class="obj-code" data-object="code" data-source="code-migration-17"><p class="obj-label">Example · Safe paths and fanout</p><pre aria-label="Example · Safe paths and fanout" tabindex="0"><code class="language-text">fct_orders                     dim_customers
 one row per order   many -&gt; one one row per customer
 customer_id                    customer_id
 net_sales_amount               country
-</code></pre>
+</code></pre></div>
 <p>This join preserves order grain if the customer key is genuinely unique. Declaring the relationship does not enforce uniqueness in the stored data.</p>
 <p>By contrast, one order worth 100 with two payment rows becomes two rows after a raw order-to-payment join. Summing the order amount returns 200. Joining three lines and two payments for that order creates six rows and can inflate both facts.</p>
 <p>Do not fix this with <code>SUM(DISTINCT amount)</code>: two different orders can legitimately have the same amount. Repair the relationship or aggregate the relevant facts before joining.</p>
 <h3 id="combining-facts-safely">Combining facts safely</h3>
 <p>Aggregate sales and payments independently to the agreed result grain, then join the aggregates on every grouping key. This is often called drill-across. For example:</p>
-<pre><code class="language-text">orders   -&gt; aggregate by order_month and customer_country ----+
+<div class="obj-code" data-object="code" data-source="code-migration-18"><p class="obj-label">Example · Combining facts safely</p><pre aria-label="Example · Combining facts safely" tabindex="0"><code class="language-text">orders   -&gt; aggregate by order_month and customer_country ----+
                                                             +-&gt; align grouped results
 payments -&gt; aggregate by payment_month and customer_country --+
-</code></pre>
+</code></pre></div>
 <p>This compares sales booked in a month with payments captured in that month. It does not calculate payment completion for that month's order cohort. For a cohort question, first link and summarize payment events by order with the required time rules.</p>
 <p>Use a full outer join when unmatched groups from either side must survive. Handle null grouping keys consistently; SQL null keys do not match through ordinary equality. Coerce missing values to zero only when absence has the intended business meaning.</p>
 <p>MetricFlow plans joins using entity types and restricts fanout/chasm paths. Correct metadata and underlying cardinalities are essential. Its documented multi-hop limits also constrain which dimensions are reachable; a semantic graph does not permit arbitrary traversal. <a href="https://docs.getdbt.com/docs/build/join-logic">MetricFlow join behavior</a>.</p>
 <h3 id="historical-and-many-to-many-dimensions">Historical and many-to-many dimensions</h3>
 <p>For a Type 2 customer dimension, several rows can share a natural customer ID. An equality join on that ID multiplies facts. Use a stored dimension-version key or a valid temporal join:</p>
-<pre><code class="language-sql">SELECT
+<div class="obj-code" data-object="code" data-source="code-migration-19"><p class="obj-label">SQL · Historical and many-to-many dimensions</p><pre aria-label="SQL · Historical and many-to-many dimensions" tabindex="0"><code class="language-sql">SELECT
     c.country,
     SUM(o.net_sales_amount) AS net_sales
 FROM fct_orders AS o
@@ -396,38 +675,38 @@ JOIN dim_customers_history AS c
    AND o.ordered_at &gt;= c.valid_from
    AND (o.ordered_at &lt; c.valid_to OR c.valid_to IS NULL)
 GROUP BY c.country;
-</code></pre>
+</code></pre></div>
 <p>This requires non-overlapping customer validity intervals and a defined policy for unmatched facts. The inner join intentionally excludes unmatched rows; use a left join and an unknown bucket if totals must retain them. Reporting by current country instead requires a different lookup.</p>
 <p>Many-to-many relationships, such as orders attributed to multiple campaigns, need a bridge and allocation policy or a clearly labelled non-additive result. If an order's sales are allocated across campaigns, its weights should sum to one. Some analyses intentionally give each campaign full credit, in which case campaign totals cannot be summed into overall sales.</p>
 <p><strong>Interview point:</strong> A semantic engine can reject unsafe declared joins. It cannot infer an allocation rule or repair false uniqueness claims.</p>
-</section><section class="chapter" aria-labelledby="6-derived--cumulative-metrics"><h2 id="6-derived--cumulative-metrics">6. Derived &amp; Cumulative Metrics</h2><h3 id="derived-metrics">Derived metrics</h3>
+</section><section aria-labelledby="6-derived--cumulative-metrics" class="chapter"><h2 id="6-derived--cumulative-metrics">Derived &amp; Cumulative Metrics</h2><h3 id="derived-metrics">Derived metrics</h3>
 <p>Average order value sounds like a simple division, but the sales total and order count must describe compatible populations and periods. A <strong>derived metric</strong> applies an expression to other metrics, usually after each input has been aggregated to a compatible result grain. The formula is only as sound as that agreement.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Derived metrics — Metric / Formula / Required agreement" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Derived metrics — Metric / Formula / Required agreement</caption>
 <thead>
 <tr>
-<th>Metric</th>
-<th>Formula</th>
-<th>Required agreement</th>
+<th scope="col">Metric</th>
+<th scope="col">Formula</th>
+<th scope="col">Required agreement</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Gross profit</td>
+<th scope="row">Gross profit</th>
 <td>Net sales − cost of goods sold</td>
 <td>Same currency, scope, and cost attribution</td>
 </tr>
 <tr>
-<td>Gross margin</td>
+<th scope="row">Gross margin</th>
 <td>Gross profit / net sales</td>
 <td>Zero/negative-sales behavior</td>
 </tr>
 <tr>
-<td>Average order value</td>
+<th scope="row">Average order value</th>
 <td>Net sales / eligible orders</td>
 <td>Same eligible order population</td>
 </tr>
 <tr>
-<td>Year-over-year growth</td>
+<th scope="row">Year-over-year growth</th>
 <td>(Current − prior year) / prior year</td>
 <td>Comparable periods, calendar, and completeness</td>
 </tr>
@@ -435,42 +714,42 @@ GROUP BY c.country;
 </table></div>
 <p>Computing row-level margins and averaging them generally differs from dividing total profit by total sales. Apply arithmetic at the level the metric contract requires.</p>
 <p>If <code>cost_of_goods_sold</code> is another simple metric on the same order model, append this entry to its existing <code>metrics:</code> list:</p>
-<pre><code class="language-yaml">- name: gross_profit
+<div class="obj-code" data-object="code" data-source="code-migration-20"><p class="obj-label">YAML · Derived metrics</p><pre aria-label="YAML · Derived metrics" tabindex="0"><code class="language-yaml">- name: gross_profit
   label: Gross profit
   type: derived
   expr: net_sales - cost_of_goods_sold
   input_metrics:
     - name: net_sales
     - name: cost_of_goods_sold
-</code></pre>
+</code></pre></div>
 <p>MetricFlow supports input aliases, filters, and time offsets for derived metrics. Use offsets for a defined comparison period, and validate the calendar alignment and missing prior-period behavior. <a href="https://docs.getdbt.com/docs/build/derived">Derived metric configuration</a>.</p>
 <h3 id="cumulative-rolling-and-period-to-date">Cumulative, rolling, and period-to-date</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Cumulative, rolling, and period-to-date — Calculation / Meaning / Boundary to define" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Cumulative, rolling, and period-to-date — Calculation / Meaning / Boundary to define</caption>
 <thead>
 <tr>
-<th>Calculation</th>
-<th>Meaning</th>
-<th>Boundary to define</th>
+<th scope="col">Calculation</th>
+<th scope="col">Meaning</th>
+<th scope="col">Boundary to define</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Running total</td>
+<th scope="row">Running total</th>
 <td>Accumulate from a fixed beginning through the current point</td>
 <td>Start of history and restatements</td>
 </tr>
 <tr>
-<td>Month-to-date</td>
+<th scope="row">Month-to-date</th>
 <td>Accumulate from the start of the current month</td>
 <td>Calendar and reset point</td>
 </tr>
 <tr>
-<td>Rolling seven days</td>
+<th scope="row">Rolling seven days</th>
 <td>Recompute over a moving seven-day window</td>
 <td>Whether the current partial day is included</td>
 </tr>
 <tr>
-<td>Rolling active users</td>
+<th scope="row">Rolling active users</th>
 <td>Distinct qualifying users within the moving window</td>
 <td>Identity and qualifying event</td>
 </tr>
@@ -478,7 +757,7 @@ GROUP BY c.country;
 </table></div>
 <p>A rolling distinct-user metric must deduplicate across the whole window. Summing seven daily distinct-user values double-counts returning users.</p>
 <p>For additive daily sales, a teaching SQL pattern is:</p>
-<pre><code class="language-sql">SELECT
+<div class="obj-code" data-object="code" data-source="code-migration-21"><p class="obj-label">SQL · Cumulative, rolling, and period-to-date</p><pre aria-label="SQL · Cumulative, rolling, and period-to-date" tabindex="0"><code class="language-sql">SELECT
     metric_date,
     country,
     daily_sales,
@@ -488,12 +767,12 @@ GROUP BY c.country;
         ROWS BETWEEN 6 PRECEDING AND CURRENT ROW
     ) AS rolling_7_day_sales
 FROM daily_sales_dense;
-</code></pre>
+</code></pre></div>
 <p><code>daily_sales_dense</code> must have exactly one row for every date and reporting country, including zero-activity dates. Its dates must be consecutive. <code>ROWS</code> counts rows, so without a dense series this calculates seven available observations rather than seven calendar days.</p>
 <p>Build the series across the whole required history first, calculate the window, and only then filter to the displayed dates. A chart beginning October 10 needs input from October 4 to calculate a complete seven-day value for October 10. A new country may require explicit zero rows before its first event if a full window is expected.</p>
 <h3 id="cumulative-metrics-in-metricflow">Cumulative metrics in MetricFlow</h3>
 <p>Append either of these entries to the order model's <code>metrics:</code> list; configure a time spine separately:</p>
-<pre><code class="language-yaml">- name: net_sales_mtd
+<div class="obj-code" data-object="code" data-source="code-migration-22"><p class="obj-label">YAML · Cumulative metrics in MetricFlow</p><pre aria-label="YAML · Cumulative metrics in MetricFlow" tabindex="0"><code class="language-yaml">- name: net_sales_mtd
   label: Net sales month to date
   type: cumulative
   input_metric: net_sales
@@ -504,52 +783,52 @@ FROM daily_sales_dense;
   type: cumulative
   input_metric: net_sales
   window: 7 days
-</code></pre>
+</code></pre></div>
 <p><code>window</code> and <code>grain_to_date</code> are alternatives. When requesting a coarser output grain, <code>period_agg</code> controls selection/aggregation of cumulative values; choose it deliberately rather than summing overlapping cumulative outputs. MetricFlow documents <code>first</code>, <code>last</code>, and <code>average</code>, with <code>first</code> as the default. <a href="https://docs.getdbt.com/docs/build/cumulative">Cumulative metric configuration</a>.</p>
 <p>A late correction to an additive daily metric can affect subsequent rolling windows that include that date, or the remainder of its month for MTD. An all-history running total can change every subsequent point. Backfills must refresh dependent outputs and caches accordingly.</p>
-</section><section class="chapter" aria-labelledby="7-consistency-governance--versioning"><h2 id="7-consistency-governance--versioning">7. Consistency, Governance &amp; Versioning</h2><h3 id="consistency-has-several-layers">Consistency has several layers</h3>
+</section><section aria-labelledby="7-consistency-governance--versioning" class="chapter"><h2 id="7-consistency-governance--versioning">Consistency, Governance &amp; Versioning</h2><h3 id="consistency-has-several-layers">Consistency has several layers</h3>
 <p>Even a shared metric definition does not guarantee that two dashboards agree. They must also use the same source state, filters, time boundaries, permissions, and refresh state. Consistency therefore needs controls across the definition, data, deployment, and consumption path; a matching metric name is only the beginning.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Consistency has several layers — Layer / Useful control" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>Consistency has several layers — Layer / Useful control</caption>
 <thead>
 <tr>
-<th>Layer</th>
-<th>Useful control</th>
+<th scope="col">Layer</th>
+<th scope="col">Useful control</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Business meaning</td>
+<th scope="row">Business meaning</th>
 <td>Named owner, contract, reviewed definition changes</td>
 </tr>
 <tr>
-<td>Data correctness</td>
+<th scope="row">Data correctness</th>
 <td>Grain/key tests, reconciliation, freshness and completeness checks</td>
 </tr>
 <tr>
-<td>Query semantics</td>
+<th scope="row">Query semantics</th>
 <td>Valid grouping paths, reference queries, aggregation tests</td>
 </tr>
 <tr>
-<td>Deployment</td>
+<th scope="row">Deployment</th>
 <td>Known definition revision and compatible upstream models</td>
 </tr>
 <tr>
-<td>Consumption</td>
+<th scope="row">Consumption</th>
 <td>Certified metrics, documented filters, consistent BI behavior</td>
 </tr>
 <tr>
-<td>Security</td>
+<th scope="row">Security</th>
 <td>Tested row/column restrictions and effective execution identity</td>
 </tr>
 <tr>
-<td>Operations</td>
+<th scope="row">Operations</th>
 <td>Alerting, audit logs, correction procedures, cache refresh</td>
 </tr>
 </tbody>
 </table></div>
 <p>Publishing a definition centrally without retiring competing dashboard formulas leaves multiple implementations in service. Track adoption and downstream dependencies.</p>
 <h3 id="what-to-test">What to test</h3>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-24">
 <li><strong>Structural:</strong> Order IDs are non-null/unique; dimension keys and relationship assumptions hold.</li>
 <li><strong>Temporal:</strong> SCD intervals do not overlap; required calendar dates exist.</li>
 <li><strong>Business:</strong> Eligible populations, refund attribution, FX conversion, and units follow the contract.</li>
@@ -564,7 +843,7 @@ FROM daily_sales_dense;
 <p>Git records definition changes. A consumer-facing metric version communicates that business meaning or compatibility changed. dbt model versioning and a metric's business version are separate concepts.</p>
 <p>Changing a label is usually compatible. Changing refund treatment, time basis, eligible status, currency, or identity resolution can change historical results and must be evaluated as a semantic change even if the output schema stays identical.</p>
 <p>A practical breaking-change process:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-25">
 <li>Describe the new meaning, owner approval, effective date, and historical policy.</li>
 <li>Publish a separate stable name, such as <code>net_sales_v2</code>, when consumers need a migration period.</li>
 <li>Run old and new definitions on the same data and explain differences by period and segment.</li>
@@ -578,34 +857,34 @@ FROM daily_sales_dense;
 <h3 id="access-controls">Access controls</h3>
 <p>Document whether queries run as the end user or a shared service identity. Warehouse row-level policies that depend on user identity may behave differently through a shared account.</p>
 <p>Enforce authorization at the service/data boundary and protect cached/exported copies. A dashboard filter is not an access control. Apply masking, minimum-group-size policies where required, and auditability according to the data's sensitivity; a metric aggregate can still disclose restricted information.</p>
-</section><section class="chapter" aria-labelledby="8-bi-integration-query-optimization--caching"><h2 id="8-bi-integration-query-optimization--caching">8. BI Integration, Query Optimization &amp; Caching</h2><h3 id="integration-patterns">Integration patterns</h3>
+</section><section aria-labelledby="8-bi-integration-query-optimization--caching" class="chapter"><h2 id="8-bi-integration-query-optimization--caching">BI Integration, Query Optimization &amp; Caching</h2><h3 id="integration-patterns">Integration patterns</h3>
 <p>A correct metric still has to reach its users at an acceptable speed and freshness. A live query, a warehouse export, and a BI extract place different responsibilities on the serving path. Compare not only query latency but also who refreshes the copy and enforces its permissions.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Integration patterns — Pattern / Benefits / Tradeoff" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-10" role="region" tabindex="0"><table><caption>Integration patterns — Pattern / Benefits / Tradeoff</caption>
 <thead>
 <tr>
-<th>Pattern</th>
-<th>Benefits</th>
-<th>Tradeoff</th>
+<th scope="col">Pattern</th>
+<th scope="col">Benefits</th>
+<th scope="col">Tradeoff</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Live metric query</td>
+<th scope="row">Live metric query</th>
 <td>Uses deployed definitions and current accessible data</td>
 <td>Query latency, concurrency, and service availability</td>
 </tr>
 <tr>
-<td>Materialized export</td>
+<th scope="row">Materialized export</th>
 <td>Standard table consumption and predictable serving</td>
 <td>Scheduled refresh and another governed copy</td>
 </tr>
 <tr>
-<td>BI extract/import</td>
+<th scope="row">BI extract/import</th>
 <td>Fast local exploration</td>
 <td>Separate refresh and security lifecycle</td>
 </tr>
 <tr>
-<td>Custom API client</td>
+<th scope="row">Custom API client</th>
 <td>Metrics in notebooks or applications</td>
 <td>Client authentication, pagination/polling, and error handling</td>
 </tr>
@@ -616,40 +895,40 @@ FROM daily_sales_dense;
 <p>Check how the BI tool computes grand totals. For average order value, the total should recompute total sales / total orders, not sum or average the visible category ratios. Top-N displays and hidden filters can also make visible rows differ from an overall total.</p>
 <h3 id="optimize-the-actual-query">Optimize the actual query</h3>
 <p>Start with a representative slow request and inspect generated SQL, warehouse execution statistics, and service timing. Separate planning, queueing, execution, result transfer, and rendering latency.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Optimize the actual query — Observation / Likely action" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-11" role="region" tabindex="0"><table><caption>Optimize the actual query — Observation / Likely action</caption>
 <thead>
 <tr>
-<th>Observation</th>
-<th>Likely action</th>
+<th scope="col">Observation</th>
+<th scope="col">Likely action</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Large scan for a small date range</td>
+<th scope="row">Large scan for a small date range</th>
 <td>Check predicate pushdown, partition pruning, and timestamp expressions</td>
 </tr>
 <tr>
-<td>Large intermediate join</td>
+<th scope="row">Large intermediate join</th>
 <td>Check cardinality, deduplicate upstream, remove unnecessary joins</td>
 </tr>
 <tr>
-<td>Expensive repeated aggregation</td>
+<th scope="row">Expensive repeated aggregation</th>
 <td>Consider an aggregate table or supported saved-query cache</td>
 </tr>
 <tr>
-<td>Slow exact distinct counts</td>
+<th scope="row">Slow exact distinct counts</th>
 <td>Reduce input legitimately or consider approved approximate sketches</td>
 </tr>
 <tr>
-<td>Too many groups</td>
+<th scope="row">Too many groups</th>
 <td>Reduce unnecessary dimensions or paginate results</td>
 </tr>
 <tr>
-<td>High concurrency and queueing</td>
+<th scope="row">High concurrency and queueing</th>
 <td>Tune workload capacity, scheduling, refreshes, and reuse</td>
 </tr>
 <tr>
-<td>Fast warehouse query, slow dashboard</td>
+<th scope="row">Fast warehouse query, slow dashboard</th>
 <td>Check transfer size, BI calculations, and rendering</td>
 </tr>
 </tbody>
@@ -660,27 +939,27 @@ FROM daily_sales_dense;
 <p>Daily sales plus order count can roll up into monthly average order value. Daily average order value alone cannot. Distinct users need compatible mergeable state or the underlying identities; daily scalar distinct counts are insufficient.</p>
 <p>Automatic aggregate selection is a product capability to verify, not an assumed property of every semantic layer. Compare rewritten results with base-table results before relying on the optimization.</p>
 <h3 id="cache-layers-and-correctness">Cache layers and correctness</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Cache layers and correctness — Cache / What it reuses / Correctness concern" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-12" role="region" tabindex="0"><table><caption>Cache layers and correctness — Cache / What it reuses / Correctness concern</caption>
 <thead>
 <tr>
-<th>Cache</th>
-<th>What it reuses</th>
-<th>Correctness concern</th>
+<th scope="col">Cache</th>
+<th scope="col">What it reuses</th>
+<th scope="col">Correctness concern</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Warehouse result cache</td>
+<th scope="row">Warehouse result cache</th>
 <td>A previous SQL result under engine rules</td>
 <td>Source changes, execution context, cache eligibility</td>
 </tr>
 <tr>
-<td>Semantic saved-query cache</td>
+<th scope="row">Semantic saved-query cache</th>
 <td>Prepared metric results at a defined grouping</td>
 <td>Definition/data revision, supported filters, permissions</td>
 </tr>
 <tr>
-<td>BI/application cache</td>
+<th scope="row">BI/application cache</th>
 <td>A retrieved result or extract</td>
 <td>Refresh schedule, user scope, downstream calculations</td>
 </tr>
@@ -690,9 +969,9 @@ FROM daily_sales_dense;
 <p>A TTL bounds age; it does not prove that a cached result matches a new metric definition or permission change. Invalidate or rebuild affected results after source corrections, definition changes, access changes, and backfills. Track source freshness and cache age separately.</p>
 <p>dbt's documented declarative caching uses saved queries with exports to create reusable warehouse cache tables. Its result caching relies on warehouse behavior. Declarative-cache availability and refresh behavior have product prerequisites. The current documentation states that underlying-table security context is not applied when serving cached data; cached copies need explicitly reviewed access controls. <a href="https://docs.getdbt.com/docs/use-dbt-semantic-layer/sl-cache">dbt caching and access-control limitations</a>.</p>
 <p>Measure cold/warm latency, cache hit rate, bytes scanned, warehouse cost, error rate, and the age of the served data. A fast stale or unauthorized answer is a failed optimization.</p>
-</section><section class="chapter" aria-labelledby="9-interview-practice"><h2 id="9-interview-practice">9. Interview Practice</h2><h3 id="a-structure-for-design-answers">A structure for design answers</h3>
+</section><section aria-labelledby="9-interview-practice" class="chapter"><h2 id="9-interview-practice">Interview Practice</h2><h3 id="a-structure-for-design-answers">A structure for design answers</h3>
 <p>For practice, take one disputed revenue number and design the agreement that would resolve it. Name the owner, eligible rows, time basis, and legal aggregations before discussing tools. Then follow the metric to a consumer and explain how you would verify the result.</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-26">
 <li>Clarify the business question and name the metric owner.</li>
 <li>State the source grain, identity, population, units, and time basis.</li>
 <li>Define aggregation and valid dimensions, including historical meaning.</li>
@@ -702,64 +981,64 @@ FROM daily_sales_dense;
 <li>Validate against known results, then discuss latency and cost.</li>
 </ol>
 <h3 id="questions-to-rehearse">Questions to rehearse</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Questions to rehearse — Question / What a strong answer includes" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-13" role="region" tabindex="0"><table><caption>Questions to rehearse — Question / What a strong answer includes</caption>
 <thead>
 <tr>
-<th>Question</th>
-<th>What a strong answer includes</th>
+<th scope="col">Question</th>
+<th scope="col">What a strong answer includes</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>What is the difference between a measure and a metric?</td>
+<th scope="row">What is the difference between a measure and a metric?</th>
 <td>Aggregation building block versus a business calculation; terminology varies by tool</td>
 </tr>
 <tr>
-<td>Why do two dashboards disagree on revenue?</td>
+<th scope="row">Why do two dashboards disagree on revenue?</th>
 <td>Compare definitions, populations, dates, timezone, source state, permissions, and caches</td>
 </tr>
 <tr>
-<td>Can monthly active users be calculated by summing DAU?</td>
+<th scope="row">Can monthly active users be calculated by summing DAU?</th>
 <td>No; users overlap across days, so recompute distinct identities or merge valid state</td>
 </tr>
 <tr>
-<td>Why did sales double after adding payments?</td>
+<th scope="row">Why did sales double after adding payments?</th>
 <td>One-to-many join duplicated order amounts; summarize facts at compatible grain</td>
 </tr>
 <tr>
-<td>How would you calculate monthly average order value?</td>
+<th scope="row">How would you calculate monthly average order value?</th>
 <td>Monthly eligible sales divided by monthly eligible orders; no averaging daily ratios</td>
 </tr>
 <tr>
-<td>How would you report customer country historically?</td>
+<th scope="row">How would you report customer country historically?</th>
 <td>Event-time dimension version or valid-time join, tested for overlapping intervals</td>
 </tr>
 <tr>
-<td>How do you support month-to-date sales?</td>
+<th scope="row">How do you support month-to-date sales?</th>
 <td>Chosen calendar/timezone, time spine, monthly reset, missing dates, and corrections</td>
 </tr>
 <tr>
-<td>What is MetricFlow responsible for?</td>
+<th scope="row">What is MetricFlow responsible for?</th>
 <td>Planning metric SQL from semantic metadata and valid relationships</td>
 </tr>
 <tr>
-<td>What changes between older and newer dbt metric YAML?</td>
+<th scope="row">What changes between older and newer dbt metric YAML?</th>
 <td>Separate measures/resources versus model annotations and simple metrics</td>
 </tr>
 <tr>
-<td>How do you introduce a new revenue definition?</td>
+<th scope="row">How do you introduce a new revenue definition?</th>
 <td>Owner review, parallel definitions, quantified differences, consumer migration, deprecation</td>
 </tr>
 <tr>
-<td>How do you optimize a slow metric dashboard?</td>
+<th scope="row">How do you optimize a slow metric dashboard?</th>
 <td>Trace the request, inspect generated SQL, fix scans/joins, then use valid aggregates/caching</td>
 </tr>
 <tr>
-<td>How do you secure a metric cache?</td>
+<th scope="row">How do you secure a metric cache?</th>
 <td>Verify execution identity, cache isolation and grants, copied policies, invalidation, and access tests</td>
 </tr>
 <tr>
-<td>How do you reproduce last quarter's reported number?</td>
+<th scope="row">How do you reproduce last quarter's reported number?</th>
 <td>Retain the definition and data state, historical dimensions, FX rates, and query context</td>
 </tr>
 </tbody>
@@ -782,4 +1061,96 @@ FROM daily_sales_dense;
 <li>“A successful query proves correctness.” Compilation and execution do not validate business semantics.</li>
 <li>“Caching preserves source-table permissions automatically.” Copies and execution identities require verification.</li>
 </ul>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

@@ -1,50 +1,329 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="GCP: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>GCP: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-cloud-architecture--fundamentals"><span>02</span>1. Cloud Architecture &amp; Fundamentals</a></li><li><a href="#2-storage--data-lake"><span>03</span>2. Storage &amp; Data Lake</a></li><li><a href="#3-bigquery-architecture--internals"><span>04</span>3. BigQuery Architecture &amp; Internals</a></li><li><a href="#4-bigquery-data-modeling--optimization"><span>05</span>4. BigQuery Data Modeling &amp; Optimization</a></li><li><a href="#5-data-ingestion--integration"><span>06</span>5. Data Ingestion &amp; Integration</a></li><li><a href="#6-distributed-processing--etl"><span>07</span>6. Distributed Processing &amp; ETL</a></li><li><a href="#7-orchestration--transformation"><span>08</span>7. Orchestration &amp; Transformation</a></li><li><a href="#8-databases--analytics"><span>09</span>8. Databases &amp; Analytics</a></li><li><a href="#9-security--data-governance"><span>10</span>9. Security &amp; Data Governance</a></li><li><a href="#10-monitoring--cost-optimization"><span>11</span>10. Monitoring &amp; Cost Optimization</a></li><li><a href="#11-infrastructure--advanced-architecture"><span>12</span>11. Infrastructure &amp; Advanced Architecture</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="gcp-data-engineer-interview-guide">GCP: Data Engineer Interview Guide</h1></header><p>Documentation reviewed: 2026-10-25. Google Cloud services evolve continuously; check current regional availability, launch stage, quotas, editions, and pricing before applying a design.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="GCP: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>GCP: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-cloud-architecture--fundamentals"><span>02</span>Cloud Architecture &amp; Fundamentals</a></li><li><a href="#2-storage--data-lake"><span>03</span>Storage &amp; Data Lake</a></li><li><a href="#3-bigquery-architecture--internals"><span>04</span>BigQuery Architecture &amp; Internals</a></li><li><a href="#4-bigquery-data-modeling--optimization"><span>05</span>BigQuery Data Modeling &amp; Optimization</a></li><li><a href="#5-data-ingestion--integration"><span>06</span>Data Ingestion &amp; Integration</a></li><li><a href="#6-distributed-processing--etl"><span>07</span>Distributed Processing &amp; ETL</a></li><li><a href="#7-orchestration--transformation"><span>08</span>Orchestration &amp; Transformation</a></li><li><a href="#8-databases--analytics"><span>09</span>Databases &amp; Analytics</a></li><li><a href="#9-security--data-governance"><span>10</span>Security &amp; Data Governance</a></li><li><a href="#10-monitoring--cost-optimization"><span>11</span>Monitoring &amp; Cost Optimization</a></li><li><a href="#11-infrastructure--advanced-architecture"><span>12</span>Infrastructure &amp; Advanced Architecture</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="gcp-data-engineer-interview-guide">GCP: Data Engineer Interview Guide</h1></header><p>Documentation reviewed: 2026-10-25. Google Cloud services evolve continuously; check current regional availability, launch stage, quotas, editions, and pricing before applying a design.</p>
 <p>An order travels from an application to a report through several different kinds of work: durable landing, change transport, transformation, and analytical serving. Google Cloud provides managed services for those stages, but the design starts with what the data and its consumers require. This guide uses volume, freshness, correctness, access, recovery, and cost to explain why a service belongs in the flow.</p>
 <p><strong>A useful interview answer:</strong> “I would use Cloud Storage for durable landing and replay, BigQuery for analytical storage and SQL, Pub/Sub for event transport, and Dataflow when the pipeline needs event-time processing or state. I would choose the simplest combination that meets the freshness and recovery requirements, then design identity, governance, monitoring, and cost controls around it.”</p>
 <p><strong>Study order:</strong> Resource hierarchy and IAM → BigQuery architecture → modeling and query optimization → ingestion and CDC → streaming semantics → orchestration → security, operations, and system design.</p>
 <p>Examples use GoogleSQL unless marked otherwise. They are independent teaching examples, not a deployment script. Replace project, dataset, bucket, identity, and region placeholders. SQL examples have not been executed against a Google Cloud project.</p>
 <h3 id="current-names-and-familiar-interview-terminology">Current names and familiar interview terminology</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Current names and familiar interview terminology — Familiar name / Current documentation terminology / What to remember" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Current names and familiar interview terminology — Familiar name / Current documentation terminology / What to remember</caption>
 <thead>
 <tr>
-<th>Familiar name</th>
-<th>Current documentation terminology</th>
-<th>What to remember</th>
+<th scope="col">Familiar name</th>
+<th scope="col">Current documentation terminology</th>
+<th scope="col">What to remember</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Cloud Composer</td>
+<th scope="row">Cloud Composer</th>
 <td>Managed Service for Apache Airflow</td>
 <td>Managed Airflow orchestration; existing <code>composer</code> API and command names still appear</td>
 </tr>
 <tr>
-<td>Dataproc</td>
+<th scope="row">Dataproc</th>
 <td>Managed Service for Apache Spark</td>
 <td>Managed clusters and serverless Spark; existing <code>dataproc</code> interfaces still appear</td>
 </tr>
 <tr>
-<td>Dataplex Universal Catalog</td>
+<th scope="row">Dataplex Universal Catalog</th>
 <td>Knowledge Catalog</td>
 <td>Discovery, metadata, lineage, and data quality</td>
 </tr>
 <tr>
-<td>Cloud Functions</td>
+<th scope="row">Cloud Functions</th>
 <td>Cloud Run functions</td>
 <td>Function-oriented deployment on Cloud Run; distinguish older generations</td>
 </tr>
 <tr>
-<td>Legacy streaming inserts, <code>tabledata.insertAll</code></td>
+<th scope="row">Legacy streaming inserts, <code>tabledata.insertAll</code></th>
 <td>Storage Write API (REST)</td>
 <td>Distinguish this API from the Storage Write API (gRPC)</td>
 </tr>
 </tbody>
 </table></div>
 <p>The older names remain common in interviews, repositories, and API identifiers. This guide uses both where useful. <a href="https://docs.cloud.google.com/composer/docs">Managed Airflow</a>, <a href="https://docs.cloud.google.com/managed-spark/docs">Managed Spark</a>, <a href="https://docs.cloud.google.com/knowledge-catalog/docs/introduction">Knowledge Catalog</a>, <a href="https://docs.cloud.google.com/run/docs/functions/overview">Cloud Run functions</a>, <a href="https://docs.cloud.google.com/bigquery/docs/write-api-rest">REST streaming</a>.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-34">
 <li><a href="#1-cloud-architecture--fundamentals">Cloud Architecture &amp; Fundamentals</a></li>
 <li><a href="#2-storage--data-lake">Storage &amp; Data Lake</a></li>
 <li><a href="#3-bigquery-architecture--internals">BigQuery Architecture &amp; Internals</a></li>
@@ -57,9 +336,9 @@
 <li><a href="#10-monitoring--cost-optimization">Monitoring &amp; Cost Optimization</a></li>
 <li><a href="#11-infrastructure--advanced-architecture">Infrastructure &amp; Advanced Architecture</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-cloud-architecture--fundamentals"><h2 id="1-cloud-architecture--fundamentals">1. Cloud Architecture &amp; Fundamentals</h2><h3 id="organizations-folders-projects-and-resources">Organizations, folders, projects, and resources</h3>
+</section><section aria-labelledby="1-cloud-architecture--fundamentals" class="chapter"><h2 id="1-cloud-architecture--fundamentals">Cloud Architecture &amp; Fundamentals</h2><h3 id="organizations-folders-projects-and-resources">Organizations, folders, projects, and resources</h3>
 <p>Who owns an ingestion job, where does its policy come from, and which administrative boundary contains it? Google Cloud's resource hierarchy helps answer those questions through ownership, policy inheritance, and administrative scope. The example below separates production and development while keeping their projects within an explicit structure.</p>
-<pre><code class="language-text">Organization: example.com
+<div class="obj-code" data-object="code" data-source="code-migration-26"><p class="obj-label">Example · Organizations, folders, projects, and resources</p><pre aria-label="Example · Organizations, folders, projects, and resources" tabindex="0"><code class="language-text">Organization: example.com
 ├── Folder: production
 │   ├── Project: ingestion-prod
 │   │   └── Pub/Sub topics, Dataflow jobs, service accounts
@@ -69,33 +348,33 @@
 │       └── Query jobs and workload assignments
 └── Folder: development
     └── Project: analytics-dev
-</code></pre>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</code></pre></div>
+<div aria-label="Organizations, folders, projects, and resources — Level / Responsibility / Interview implication" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Organizations, folders, projects, and resources — Level / Responsibility / Interview implication</caption>
 <thead>
 <tr>
-<th>Level</th>
-<th>Responsibility</th>
-<th>Interview implication</th>
+<th scope="col">Level</th>
+<th scope="col">Responsibility</th>
+<th scope="col">Interview implication</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Organization</td>
+<th scope="row">Organization</th>
 <td>Company-level ownership and governance</td>
 <td>Apply shared policies and delegate administration</td>
 </tr>
 <tr>
-<td>Folder</td>
+<th scope="row">Folder</th>
 <td>Group projects or other folders</td>
 <td>Separate environments, departments, or regulated workloads</td>
 </tr>
 <tr>
-<td>Project</td>
+<th scope="row">Project</th>
 <td>API enablement, resource ownership, many quotas, billing attribution</td>
 <td>Useful isolation boundary, but cross-project access is possible</td>
 </tr>
 <tr>
-<td>Resource</td>
+<th scope="row">Resource</th>
 <td>Dataset, table, bucket, VM, topic, and other service objects</td>
 <td>Grant permissions at the narrowest supported scope</td>
 </tr>
@@ -115,32 +394,32 @@
 <p><strong>Example:</strong> Analysts run queries from <code>analytics-prod</code> against tables in <code>data-prod</code>. Grant job execution in the analytics project and dataset access in the data project. Query compute is attributed to the execution project; table storage remains attributed to the data project. Avoid granting project-wide Editor simply to make a query work.</p>
 <h3 id="service-accounts-impersonation-and-workload-identity">Service accounts, impersonation, and Workload Identity</h3>
 <p>A service account is a workload identity and also an IAM resource. These are different relationships: a role granted <strong>to</strong> a service account controls what it can access; a role granted <strong>on</strong> a service account controls who can use or administer that identity.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Service accounts, impersonation, and Workload Identity — Mechanism / Purpose / Main distinction" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Service accounts, impersonation, and Workload Identity — Mechanism / Purpose / Main distinction</caption>
 <thead>
 <tr>
-<th>Mechanism</th>
-<th>Purpose</th>
-<th>Main distinction</th>
+<th scope="col">Mechanism</th>
+<th scope="col">Purpose</th>
+<th scope="col">Main distinction</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Attached service account</td>
+<th scope="row">Attached service account</th>
 <td>Give a runtime its identity</td>
 <td>Libraries can obtain short-lived credentials through the runtime</td>
 </tr>
 <tr>
-<td>Service account impersonation</td>
+<th scope="row">Service account impersonation</th>
 <td>Act as a service account using short-lived credentials</td>
 <td>Requires permission to mint the relevant token</td>
 </tr>
 <tr>
-<td>Workload Identity Federation</td>
+<th scope="row">Workload Identity Federation</th>
 <td>Trust an external workload identity, such as CI OIDC</td>
 <td>Avoid storing a long-lived Google service account key</td>
 </tr>
 <tr>
-<td>Workload Identity Federation for GKE</td>
+<th scope="row">Workload Identity Federation for GKE</th>
 <td>Give Kubernetes workloads Google Cloud access</td>
 <td>Bind access to workload identities rather than sharing node credentials</td>
 </tr>
@@ -156,37 +435,37 @@
 <p>When a pipeline cannot scale, check worker or slot limits, regional CPU and IP capacity, API rate limits, source throughput, and sink throughput. Increasing workers cannot solve a bottleneck in an external database. <a href="https://docs.cloud.google.com/bigquery/docs/locations">BigQuery locations</a>, <a href="https://docs.cloud.google.com/docs/quotas/overview">Cloud quotas</a>.</p>
 <h3 id="vpc-subnets-firewall-rules-cloud-nat-and-private-access">VPC, subnets, firewall rules, Cloud NAT, and private access</h3>
 <p>Google Cloud VPC networks are global; subnets are regional and can serve resources in multiple zones of that region. Shared VPC allows service projects to use networking centrally managed in a host project.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="VPC, subnets, firewall rules, Cloud NAT, and private access — Component / What it provides / What it does not establish by itself" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>VPC, subnets, firewall rules, Cloud NAT, and private access — Component / What it provides / What it does not establish by itself</caption>
 <thead>
 <tr>
-<th>Component</th>
-<th>What it provides</th>
-<th>What it does not establish by itself</th>
+<th scope="col">Component</th>
+<th scope="col">What it provides</th>
+<th scope="col">What it does not establish by itself</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>VPC and subnet</td>
+<th scope="row">VPC and subnet</th>
 <td>Network address space and connectivity</td>
 <td>Authorization to read a BigQuery table</td>
 </tr>
 <tr>
-<td>Firewall rules or policies</td>
+<th scope="row">Firewall rules or policies</th>
 <td>Control allowed traffic to supported network resources</td>
 <td>IAM authorization for Google service APIs</td>
 </tr>
 <tr>
-<td>Cloud NAT</td>
+<th scope="row">Cloud NAT</th>
 <td>Managed address translation; Public NAT commonly gives private workers outbound internet access</td>
 <td>Arbitrary unsolicited inbound access</td>
 </tr>
 <tr>
-<td>Private Google Access</td>
+<th scope="row">Private Google Access</th>
 <td>Reach supported Google APIs from resources without external IPs</td>
 <td>A private endpoint for every external service</td>
 </tr>
 <tr>
-<td>Private Service Connect (PSC)</td>
+<th scope="row">Private Service Connect (PSC)</th>
 <td>Private endpoints or backends for supported services and Google APIs</td>
 <td>Automatic routing, DNS, and IAM configuration</td>
 </tr>
@@ -198,39 +477,39 @@
 <p>Cloud KMS manages cryptographic keys and their lifecycle. Secret Manager stores versioned secret values, such as passwords and API credentials. Put a password in Secret Manager; use KMS when a service needs a customer-managed encryption key (CMEK).</p>
 <p>VPC Service Controls adds service perimeters and context-based ingress/egress restrictions around supported Google-managed services. It reduces exfiltration risk even when a principal has IAM permissions. It complements IAM and network controls; it is not a general packet firewall.</p>
 <p><strong>Practice question:</strong> A service account has BigQuery permissions but a query is denied. Investigate the actual caller, execution project, table permissions, IAM conditions or deny policies, service perimeter rules, and KMS access. More IAM grants will not fix every denial. <a href="https://docs.cloud.google.com/secret-manager/docs/overview">Secret Manager</a>, <a href="https://docs.cloud.google.com/kms/docs/cmek">CMEK</a>, <a href="https://docs.cloud.google.com/vpc-service-controls/docs/overview">VPC Service Controls</a>.</p>
-</section><section class="chapter" aria-labelledby="2-storage--data-lake"><h2 id="2-storage--data-lake">2. Storage &amp; Data Lake</h2><h3 id="cloud-storage-objects-and-storage-classes">Cloud Storage objects and storage classes</h3>
+</section><section aria-labelledby="2-storage--data-lake" class="chapter"><h2 id="2-storage--data-lake">Storage &amp; Data Lake</h2><h3 id="cloud-storage-objects-and-storage-classes">Cloud Storage objects and storage classes</h3>
 <p>A retained source extract gives the pipeline something to replay after a failed transformation. <strong>Cloud Storage (GCS)</strong> is suitable for that landing data, lake tables, backups, and other durable objects. A bucket holds objects addressed by name, and object generations identify versions. That object model is the starting point for reasoning about updates and recovery.</p>
 <p>In a flat-namespace bucket, <code>/</code> in an object name is a naming convention, not a filesystem directory. Hierarchical namespace is a separate bucket capability. Do not assume POSIX append, locking, or rename behavior from filesystem experience.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Cloud Storage objects and storage classes — Common storage class / Typical use / Minimum storage duration / Cost consideration" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Cloud Storage objects and storage classes — Common storage class / Typical use / Minimum storage duration / Cost consideration</caption>
 <thead>
 <tr>
-<th>Common storage class</th>
-<th>Typical use</th>
-<th>Minimum storage duration</th>
-<th>Cost consideration</th>
+<th scope="col">Common storage class</th>
+<th scope="col">Typical use</th>
+<th scope="col">Minimum storage duration</th>
+<th scope="col">Cost consideration</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Standard</td>
+<th scope="row">Standard</th>
 <td>Frequently accessed data and active pipelines</td>
 <td>None</td>
 <td>Higher storage price, no class-specific retrieval charge</td>
 </tr>
 <tr>
-<td>Nearline</td>
+<th scope="row">Nearline</th>
 <td>Infrequent access, roughly monthly</td>
 <td>30 days</td>
 <td>Retrieval and early-deletion charges can matter</td>
 </tr>
 <tr>
-<td>Coldline</td>
+<th scope="row">Coldline</th>
 <td>Infrequent access, roughly quarterly</td>
 <td>90 days</td>
 <td>Lower storage price, higher access cost</td>
 </tr>
 <tr>
-<td>Archive</td>
+<th scope="row">Archive</th>
 <td>Long-term retention, rarely accessed</td>
 <td>365 days</td>
 <td>Retrieval and early-deletion costs matter</td>
@@ -260,32 +539,32 @@
 <h3 id="biglake-and-lakehouse-architecture">BigLake and lakehouse architecture</h3>
 <p>A <strong>data lake</strong> retains data in object storage, often in multiple formats. A <strong>warehouse</strong> provides managed analytical tables and query execution. A <strong>lakehouse</strong> adds table metadata, transactional commits, schema management, and governance to open-format lake data.</p>
 <p>BigLake capabilities connect governed lake data with analytics engines. Distinguish the specific table product rather than saying “BigLake stores everything in BigQuery.”</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="BigLake and lakehouse architecture — Table approach / Data location and management / Main trade-off" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>BigLake and lakehouse architecture — Table approach / Data location and management / Main trade-off</caption>
 <thead>
 <tr>
-<th>Table approach</th>
-<th>Data location and management</th>
-<th>Main trade-off</th>
+<th scope="col">Table approach</th>
+<th scope="col">Data location and management</th>
+<th scope="col">Main trade-off</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Standard BigQuery table</td>
+<th scope="row">Standard BigQuery table</th>
 <td>BigQuery-managed storage</td>
 <td>Deep integration and low table-maintenance effort</td>
 </tr>
 <tr>
-<td>External or BigLake external table</td>
+<th scope="row">External or BigLake external table</th>
 <td>Files in external storage; capabilities depend on table type</td>
 <td>Query data in place, with format, metadata, and performance constraints</td>
 </tr>
 <tr>
-<td>Apache Iceberg managed table in BigQuery</td>
+<th scope="row">Apache Iceberg managed table in BigQuery</th>
 <td>BigQuery manages the table; data is in a customer-owned GCS bucket</td>
 <td>Open-format access with product-specific write and feature rules</td>
 </tr>
 <tr>
-<td>Iceberg table managed by another supported catalog/engine</td>
+<th scope="row">Iceberg table managed by another supported catalog/engine</th>
 <td>GCS files plus authoritative catalog metadata</td>
 <td>More engine flexibility, with compatibility and maintenance responsibilities</td>
 </tr>
@@ -298,42 +577,42 @@
 <p>For BigQuery-managed Iceberg tables, let BigQuery manage the files. Use a unique, empty storage prefix for each new table. Direct file edits, overlapping table prefixes, or unrelated files in a managed prefix can cause unreadable data or garbage-collection data loss. Open-format read access does not imply arbitrary external write access. Exported metadata visibility can also lag recent writes; check the supported freshness path for each engine.</p>
 <p>Catalog names and capabilities are evolving; Google documentation distinguishes the Iceberg REST catalog and older BigLake metastore integrations. Verify the supported catalog, authentication, engine version, and table ownership model before proposing interoperability. <a href="https://docs.cloud.google.com/bigquery/docs/biglake-iceberg-tables-in-bigquery">Managed-table restrictions</a>, <a href="https://docs.cloud.google.com/lakehouse/docs/use-lakehouse-metastore-iceberg-rest-catalog">Iceberg REST catalog</a>, <a href="https://docs.cloud.google.com/bigquery/docs/manage-open-source-metadata">Classic metastore</a>.</p>
 <h3 id="partitioning-file-formats-compaction-and-schema-evolution">Partitioning, file formats, compaction, and schema evolution</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Partitioning, file formats, compaction, and schema evolution — Concern / Good default reasoning / Failure to avoid" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Partitioning, file formats, compaction, and schema evolution — Concern / Good default reasoning / Failure to avoid</caption>
 <thead>
 <tr>
-<th>Concern</th>
-<th>Good default reasoning</th>
-<th>Failure to avoid</th>
+<th scope="col">Concern</th>
+<th scope="col">Good default reasoning</th>
+<th scope="col">Failure to avoid</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Partitioning</td>
+<th scope="row">Partitioning</th>
 <td>Match common selective filters and reasonable partition sizes</td>
 <td>Millions of tiny partitions or a partition key absent from queries</td>
 </tr>
 <tr>
-<td>Parquet / ORC</td>
+<th scope="row">Parquet / ORC</th>
 <td>Columnar analytical scans and compression</td>
 <td>Assuming all readers support identical logical types</td>
 </tr>
 <tr>
-<td>Avro</td>
+<th scope="row">Avro</th>
 <td>Row-oriented interchange with an embedded schema</td>
 <td>Treating it as equivalent to columnar pruning</td>
 </tr>
 <tr>
-<td>JSON / CSV</td>
+<th scope="row">JSON / CSV</th>
 <td>Interoperability and simple exchange</td>
 <td>Weak typing, parsing cost, ambiguous nulls, and schema drift</td>
 </tr>
 <tr>
-<td>Compaction</td>
+<th scope="row">Compaction</th>
 <td>Rewrite many small files into fewer larger files</td>
 <td>Deleting files still referenced by retained snapshots</td>
 </tr>
 <tr>
-<td>Schema evolution</td>
+<th scope="row">Schema evolution</th>
 <td>Add compatible fields and manage type/name changes explicitly</td>
 <td>Assuming a producer change is safe for every downstream reader</td>
 </tr>
@@ -342,34 +621,34 @@
 <p>Iceberg field IDs let supported schema changes preserve column identity. Partition evolution can let old and new layouts coexist in Iceberg generally, but a managed service can support a narrower subset; current BigQuery-managed Iceberg partitioning has its own restrictions.</p>
 <p>Compaction changes physical layout. Snapshot expiration and orphan-file cleanup reclaim old or untracked files under separate rules. Coordinate all three with retention and active readers. For standard BigQuery tables, BigQuery manages physical files; do not propose running Spark compaction on Capacitor storage.</p>
 <p><strong>Practice question:</strong> Why can a lake with only 2 TB perform poorly? Explain small files, weak pruning, excessive partitions, metadata overhead, skew, compression choices, and insufficient reader parallelism before blaming the volume alone.</p>
-</section><section class="chapter" aria-labelledby="3-bigquery-architecture--internals"><h2 id="3-bigquery-architecture--internals">3. BigQuery Architecture &amp; Internals</h2><h3 id="dremel-colossus-jupiter-and-capacitor">Dremel, Colossus, Jupiter, and Capacitor</h3>
+</section><section aria-labelledby="3-bigquery-architecture--internals" class="chapter"><h2 id="3-bigquery-architecture--internals">BigQuery Architecture &amp; Internals</h2><h3 id="dremel-colossus-jupiter-and-capacitor">Dremel, Colossus, Jupiter, and Capacitor</h3>
 <p>A BigQuery query can scan durable data without assigning the query workers ownership of its disks. The separation becomes easier to understand through the systems behind storage, execution, networking, and column layout. Together, the building blocks below support BigQuery's managed distributed analytical engine.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Dremel, Colossus, Jupiter, and Capacitor — Component / Role / Interview relevance" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Dremel, Colossus, Jupiter, and Capacitor — Component / Role / Interview relevance</caption>
 <thead>
 <tr>
-<th>Component</th>
-<th>Role</th>
-<th>Interview relevance</th>
+<th scope="col">Component</th>
+<th scope="col">Role</th>
+<th scope="col">Interview relevance</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Dremel</td>
+<th scope="row">Dremel</th>
 <td>Distributed query execution technology</td>
 <td>Parallel scans, aggregation, and execution across workers</td>
 </tr>
 <tr>
-<td>Colossus</td>
+<th scope="row">Colossus</th>
 <td>Google's distributed durable storage infrastructure</td>
 <td>Table data persists independently of query workers</td>
 </tr>
 <tr>
-<td>Jupiter</td>
+<th scope="row">Jupiter</th>
 <td>High-bandwidth data-center networking</td>
 <td>Moves data between storage, compute, and distributed operators</td>
 </tr>
 <tr>
-<td>Capacitor</td>
+<th scope="row">Capacitor</th>
 <td>BigQuery's native columnar storage format</td>
 <td>Column projection, compression, and efficient analytical reads</td>
 </tr>
@@ -379,44 +658,44 @@
 <h3 id="separation-of-compute-and-storage">Separation of compute and storage</h3>
 <p>BigQuery stores table data independently of the compute allocated to jobs. You do not provision a database server that permanently owns each table's CPU, RAM, and local disk.</p>
 <p>This allows multiple workloads to read shared tables while using separately managed capacity. It does not eliminate contention: jobs can compete for slots, and writes can conflict on shared data. Storage and query compute also have separate billing dimensions.</p>
-<figure class="lesson-diagram vector-figure" aria-labelledby="figure-1-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-1-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 940" width="800" height="940" role="img" aria-labelledby="figure-1-title figure-1-desc"><title id="figure-1-title">Separation of compute and storage</title><desc id="figure-1-desc">SQL clients and pipeline jobs → Authorization, planning, and scheduling; Authorization, planning, and scheduling → Production reservation; Authorization, planning, and scheduling → Development reservation; Production reservation → Parallel execution stages and shuffle; Development reservation → Parallel execution stages and shuffle; Parallel execution stages and shuffle → Shared BigQuery table storage; Parallel execution stages and shuffle → Shared BigQuery table storage</desc><defs><marker id="figure-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M400.0,128.0 L400.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M400.0,318.0 L400.0,365.0 L180.0,365.0 L180.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M400.0,318.0 L400.0,365.0 L620.0,365.0 L620.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,508.0 L180.0,602.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M620.0,508.0 L620.0,602.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,698.0 L180.0,745.0 L400.0,745.0 L400.0,792.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M620.0,698.0 L620.0,745.0 L400.0,745.0 L400.0,792.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><rect x="260.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="85.0" class="v-small" text-anchor="middle">SQL clients and pipeline jobs</text><rect x="260.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="265.0" class="v-small" text-anchor="middle">Authorization, planning, and</text><text x="400.0" y="285.0" class="v-small" text-anchor="middle">scheduling</text><rect x="40.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="465.0" class="v-small" text-anchor="middle">Production reservation</text><rect x="480.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="465.0" class="v-small" text-anchor="middle">Development reservation</text><rect x="40.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="645.0" class="v-small" text-anchor="middle">Parallel execution stages and</text><text x="180.0" y="665.0" class="v-small" text-anchor="middle">shuffle</text><rect x="480.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="645.0" class="v-small" text-anchor="middle">Parallel execution stages and</text><text x="620.0" y="665.0" class="v-small" text-anchor="middle">shuffle</text><rect x="260.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="845.0" class="v-small" text-anchor="middle">Shared BigQuery table storage</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">SQL clients and pipeline jobs → Authorization, planning, and scheduling; Authorization, planning, and scheduling → Production reservation; Authorization, planning, and scheduling → Development reservation; Production reservation → Parallel execution stages and shuffle; Development reservation → Parallel execution stages and shuffle; Parallel execution stages and shuffle → Shared BigQuery table storage; Parallel execution stages and shuffle → Shared BigQuery table storage</p><figcaption id="figure-1-caption">Separation of compute and storage</figcaption></figure>
+<figure aria-labelledby="figure-1-caption" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-38"><div aria-labelledby="figure-1-caption" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="figure-1-title figure-1-desc" class="vector-diagram obj-svg" height="940" role="img" viewBox="0 0 800 940" width="800" xmlns="http://www.w3.org/2000/svg"><title id="figure-1-title">Separation of compute and storage</title><desc id="figure-1-desc">SQL clients and pipeline jobs → Authorization, planning, and scheduling; Authorization, planning, and scheduling → Production reservation; Authorization, planning, and scheduling → Development reservation; Production reservation → Parallel execution stages and shuffle; Development reservation → Parallel execution stages and shuffle; Parallel execution stages and shuffle → Shared BigQuery table storage; Parallel execution stages and shuffle → Shared BigQuery table storage</desc><defs><marker id="figure-1-arrow" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker></defs><path class="v-wire" d="M400.0,128.0 L400.0,222.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M400.0,318.0 L400.0,365.0 L180.0,365.0 L180.0,412.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M400.0,318.0 L400.0,365.0 L620.0,365.0 L620.0,412.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,508.0 L180.0,602.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M620.0,508.0 L620.0,602.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,698.0 L180.0,745.0 L400.0,745.0 L400.0,792.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M620.0,698.0 L620.0,745.0 L400.0,745.0 L400.0,792.0" marker-end="url(#figure-1-arrow)"></path><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="85.0">SQL clients and pipeline jobs</text><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="265.0">Authorization, planning, and</text><text class="v-small" text-anchor="middle" x="400.0" y="285.0">scheduling</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="465.0">Production reservation</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="465.0">Development reservation</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="645.0">Parallel execution stages and</text><text class="v-small" text-anchor="middle" x="180.0" y="665.0">shuffle</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="645.0">Parallel execution stages and</text><text class="v-small" text-anchor="middle" x="620.0" y="665.0">shuffle</text><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="792.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="845.0">Shared BigQuery table storage</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">SQL clients and pipeline jobs → Authorization, planning, and scheduling; Authorization, planning, and scheduling → Production reservation; Authorization, planning, and scheduling → Development reservation; Production reservation → Parallel execution stages and shuffle; Development reservation → Parallel execution stages and shuffle; Parallel execution stages and shuffle → Shared BigQuery table storage; Parallel execution stages and shuffle → Shared BigQuery table storage</p><figcaption id="figure-1-caption">Separation of compute and storage</figcaption></figure>
 <p><strong>Interview answer:</strong> “A dataset owns analytical objects and has a location. A reservation manages compute capacity for assigned work in a location. Assigning a project to a reservation does not move its tables or create another copy of them.”</p>
 <h3 id="slots-reservations-editions-and-autoscaling">Slots, reservations, editions, and autoscaling</h3>
 <p>A <strong>slot</strong> is a virtual unit of query computation, including compute resources used to execute tasks. It is not a customer-managed VM or a guarantee that a query gets one fixed CPU for its entire lifetime.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Slots, reservations, editions, and autoscaling — Concept / Meaning" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>Slots, reservations, editions, and autoscaling — Concept / Meaning</caption>
 <thead>
 <tr>
-<th>Concept</th>
-<th>Meaning</th>
+<th scope="col">Concept</th>
+<th scope="col">Meaning</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Slot</td>
+<th scope="row">Slot</th>
 <td>Unit of execution capacity allocated as a job's stages run</td>
 </tr>
 <tr>
-<td>Reservation</td>
+<th scope="row">Reservation</th>
 <td>Pool of capacity for workload management and isolation</td>
 </tr>
 <tr>
-<td>Assignment</td>
+<th scope="row">Assignment</th>
 <td>Routes supported job types from a project, folder, or organization to a reservation</td>
 </tr>
 <tr>
-<td>Edition</td>
+<th scope="row">Edition</th>
 <td>Capacity feature and pricing tier: Standard, Enterprise, or Enterprise Plus</td>
 </tr>
 <tr>
-<td>Baseline capacity</td>
+<th scope="row">Baseline capacity</th>
 <td>Capacity allocated to a reservation independently of current job activity</td>
 </tr>
 <tr>
-<td>Autoscaling</td>
+<th scope="row">Autoscaling</th>
 <td>Adds and removes capacity under configured limits and service behavior</td>
 </tr>
 <tr>
-<td>Capacity commitment</td>
+<th scope="row">Capacity commitment</th>
 <td>Purchase arrangement for capacity over a term; separate from creating a reservation</td>
 </tr>
 </tbody>
@@ -430,7 +709,7 @@
 <p>The bytes processed by a query are not simply the compressed size of files on disk. BigQuery uses its query billing rules and logical column data sizes; inspect estimates and actual job statistics rather than multiplying bucket storage size by a query rate. <a href="https://docs.cloud.google.com/bigquery/docs/best-practices-costs">Query cost controls</a>.</p>
 <h3 id="distributed-execution-stages-and-shuffle">Distributed execution, stages, and shuffle</h3>
 <p>A typical query path is:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-35">
 <li>Authenticate, authorize access, parse SQL, and resolve metadata.</li>
 <li>Optimize the query and construct execution stages.</li>
 <li>Read required columns and eligible partitions/blocks in parallel.</li>
@@ -440,11 +719,11 @@
 <p><strong>Shuffle</strong> redistributes intermediate rows between workers, commonly by join or grouping key. A large input does not always mean a large shuffle; filtering and partial aggregation can shrink data first. A small input can still produce a huge intermediate result through a many-to-many join.</p>
 <p>Look for stages that emit far more rows than they read, high shuffle volume, spill, large differences between average and maximum worker time, and time spent waiting for resources. Broadcast versus repartitioned joins are optimizer choices; SQL table order is not a universal physical-plan guarantee. <a href="https://docs.cloud.google.com/bigquery/docs/query-plan-explanation">Query plan explanation</a>, <a href="https://docs.cloud.google.com/bigquery/docs/best-practices-performance-compute">Compute optimization</a>.</p>
 <p><strong>Practice question:</strong> Two queries scan the same bytes but have very different runtimes. Discuss joins, intermediate cardinality, shuffle, skew, CPU-intensive expressions, available slots, and caching.</p>
-</section><section class="chapter" aria-labelledby="4-bigquery-data-modeling--optimization"><h2 id="4-bigquery-data-modeling--optimization">4. BigQuery Data Modeling &amp; Optimization</h2><h3 id="grain-keys-partitioning-and-clustering">Grain, keys, partitioning, and clustering</h3>
+</section><section aria-labelledby="4-bigquery-data-modeling--optimization" class="chapter"><h2 id="4-bigquery-data-modeling--optimization">BigQuery Data Modeling &amp; Optimization</h2><h3 id="grain-keys-partitioning-and-clustering">Grain, keys, partitioning, and clustering</h3>
 <p>Before partitioning a BigQuery table, settle what one row means: an order, an order line, an event, or an entity's current state. Record the business key, event identity, source ordering fields, and update/delete behavior alongside that grain. Physical layout can reduce scan work, but it cannot repair a model that already counts a fact twice.</p>
 <p>BigQuery supports primary and foreign key declarations that are <strong>not enforced</strong>. They can inform optimization, so declare them only when the data satisfies them. Validate uniqueness and referential integrity in the pipeline.</p>
 <p><strong>Partitioning</strong> divides a table into segments using supported time-unit columns, ingestion time, or integer ranges. <strong>Clustering</strong> organizes adaptive storage blocks by selected column values, improving block pruning for suitable filters.</p>
-<pre><code class="language-sql">CREATE TABLE `example-project.analytics.orders` (
+<div class="obj-code" data-object="code" data-source="code-migration-27"><p class="obj-label">SQL · Grain, keys, partitioning, and clustering</p><pre aria-label="SQL · Grain, keys, partitioning, and clustering" tabindex="0"><code class="language-sql">CREATE TABLE `example-project.analytics.orders` (
   order_id STRING NOT NULL,
   order_date DATE NOT NULL,
   customer_id STRING,
@@ -461,13 +740,13 @@ WHERE order_date &gt;= DATE '2026-10-01'
   AND order_date &lt; DATE '2026-11-01'
   AND customer_id = 'customer-42'
 GROUP BY customer_id;
-</code></pre>
+</code></pre></div>
 <p>The date predicate enables partition pruning; the customer predicate can reduce blocks within eligible partitions. Clustering column order matters, especially the leading columns. Choose it from real filter patterns, not from a blanket rule to sort by highest cardinality.</p>
 <p>Prefer direct, constant or parameterized bounds on the partition column. Supported expressions can still prune, but dynamic predicates and transformations can prevent it; verify bytes and the plan. <code>require_partition_filter</code> requires an eligible filter, not necessarily a selective one. It does not make a query cheap by itself.</p>
 <p>Avoid date-sharded tables when a partitioned table provides the required behavior. Excessively small partitions add overhead. Clustering is not a B-tree index, does not enforce uniqueness, and does not guarantee ordered query results. <a href="https://docs.cloud.google.com/bigquery/docs/partitioned-tables">Partitioned tables</a>, <a href="https://docs.cloud.google.com/bigquery/docs/clustered-tables">Clustering</a>, <a href="https://docs.cloud.google.com/bigquery/docs/primary-foreign-keys">Key constraints</a>.</p>
 <h3 id="nested-and-repeated-fields-struct-array-and-unnest">Nested and repeated fields: STRUCT, ARRAY, and UNNEST</h3>
 <p>A <code>STRUCT</code> groups named fields. An <code>ARRAY</code> holds repeated values. An <code>ARRAY&lt;STRUCT&lt;...&gt;&gt;</code> models repeated child records, such as items belonging to an order.</p>
-<pre><code class="language-sql">WITH orders AS (
+<div class="obj-code" data-object="code" data-source="code-migration-28"><p class="obj-label">SQL · Nested and repeated fields: STRUCT, ARRAY, and UNNEST</p><pre aria-label="SQL · Nested and repeated fields: STRUCT, ARRAY, and UNNEST" tabindex="0"><code class="language-sql">WITH orders AS (
   SELECT
     'order-1' AS order_id,
     STRUCT('customer-42' AS id, 'DE' AS country) AS customer,
@@ -481,48 +760,48 @@ SELECT
 FROM orders AS o
 CROSS JOIN UNNEST(o.items) AS item
 GROUP BY o.order_id, o.customer.country;
-</code></pre>
+</code></pre></div>
 <p>The result contains one order totaling 25.00. Flattening creates one intermediate row per item. Summing an order-level amount after that flattening would duplicate it unless the query handles the changed grain.</p>
 <p><code>CROSS JOIN UNNEST</code> removes parents with empty or null arrays. A correlated <code>LEFT JOIN UNNEST(...) ... ON TRUE</code> preserves those parents. Flattening two independent arrays can create their Cartesian product; correlate them by a real relationship or offsets only when positional alignment is part of the data contract.</p>
 <p>Nest tightly related, bounded child data frequently read with its parent. Keep reusable dimensions separate when independent updates and many relationships make that model clearer. Denormalization is a choice, not a requirement to turn every dataset into one enormous nested table. <a href="https://docs.cloud.google.com/bigquery/docs/best-practices-performance-nested">Nested-field performance</a>, <a href="https://docs.cloud.google.com/bigquery/docs/arrays">Arrays</a>.</p>
 <h3 id="query-plans-slot-utilization-and-shuffle-optimization">Query plans, slot utilization, and shuffle optimization</h3>
 <p>Use the execution graph and job statistics to identify the bottleneck before rewriting SQL.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Query plans, slot utilization, and shuffle optimization — Symptom / Likely causes / Useful response" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-10" role="region" tabindex="0"><table><caption>Query plans, slot utilization, and shuffle optimization — Symptom / Likely causes / Useful response</caption>
 <thead>
 <tr>
-<th>Symptom</th>
-<th>Likely causes</th>
-<th>Useful response</th>
+<th scope="col">Symptom</th>
+<th scope="col">Likely causes</th>
+<th scope="col">Useful response</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Excessive scanned bytes</td>
+<th scope="row">Excessive scanned bytes</th>
 <td>Broad projection or missing pruning</td>
 <td>Select needed columns and bound partitions</td>
 </tr>
 <tr>
-<td>Large shuffle</td>
+<th scope="row">Large shuffle</th>
 <td>Wide rows, large joins, high-cardinality grouping</td>
 <td>Reduce inputs, pre-aggregate where semantics permit</td>
 </tr>
 <tr>
-<td>Join output explosion</td>
+<th scope="row">Join output explosion</th>
 <td>Duplicate keys or incorrect join grain</td>
 <td>Validate cardinalities and fix the relationship</td>
 </tr>
 <tr>
-<td>One slow worker/stage</td>
+<th scope="row">One slow worker/stage</th>
 <td>Hot key, skew, or uneven work</td>
 <td>Separate hot keys or change aggregation strategy</td>
 </tr>
 <tr>
-<td>Queueing / resource waiting</td>
+<th scope="row">Queueing / resource waiting</th>
 <td>Capacity or concurrency contention</td>
 <td>Inspect reservations and workload overlap</td>
 </tr>
 <tr>
-<td>High CPU with modest bytes</td>
+<th scope="row">High CPU with modest bytes</th>
 <td>Parsing, regex, UDFs, repeated expressions</td>
 <td>Materialize useful intermediate results or simplify computation</td>
 </tr>
@@ -531,36 +810,36 @@ GROUP BY o.order_id, o.customer.country;
 <p>Filter before expensive operations where possible. Aggregate before joining only if doing so preserves the required grain and measures. Prefer set-based SQL to many tiny statements. A common table expression improves readability but does not guarantee the engine materializes and reuses its result.</p>
 <p>Approximate aggregations can be useful when the business accepts bounded approximation; explain the accuracy trade-off. Do not replace exact financial or reconciliation results with approximate functions merely to improve speed. <a href="https://docs.cloud.google.com/bigquery/docs/best-practices-performance-compute">Compute best practices</a>.</p>
 <h3 id="materialized-views-bi-engine-and-result-caching">Materialized views, BI Engine, and result caching</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Materialized views, BI Engine, and result caching — Mechanism / What it reuses / Suitable use / Main limitation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-11" role="region" tabindex="0"><table><caption>Materialized views, BI Engine, and result caching — Mechanism / What it reuses / Suitable use / Main limitation</caption>
 <thead>
 <tr>
-<th>Mechanism</th>
-<th>What it reuses</th>
-<th>Suitable use</th>
-<th>Main limitation</th>
+<th scope="col">Mechanism</th>
+<th scope="col">What it reuses</th>
+<th scope="col">Suitable use</th>
+<th scope="col">Main limitation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Logical view</td>
+<th scope="row">Logical view</th>
 <td>Stored SQL definition</td>
 <td>Reusable semantics and access patterns</td>
 <td>Usually still executes the underlying computation</td>
 </tr>
 <tr>
-<td>Materialized view</td>
+<th scope="row">Materialized view</th>
 <td>Stored derived results</td>
 <td>Repeated supported aggregations or transformations</td>
 <td>Query-shape, source, refresh, and rewrite restrictions</td>
 </tr>
 <tr>
-<td>BI Engine</td>
+<th scope="row">BI Engine</th>
 <td>In-memory acceleration for supported queries</td>
 <td>Interactive dashboards with a suitable working set</td>
 <td>Capacity and SQL/source support determine coverage</td>
 </tr>
 <tr>
-<td>Query result cache</td>
+<th scope="row">Query result cache</th>
 <td>Prior result of an eligible repeated query</td>
 <td>Identical repeated queries over unchanged inputs</td>
 <td>Cache eligibility and invalidation rules</td>
@@ -580,7 +859,7 @@ GROUP BY o.order_id, o.customer.country;
 <li><code>order_changes_batch</code> contains the complete records selected for one replayable batch. Non-delete events carry the full after-image.</li>
 <li>The target starts with at most one row per order and has no partition-filter requirement for this example.</li>
 </ul>
-<pre><code class="language-sql">CREATE TABLE `example-project.analytics.order_state` (
+<div class="obj-code" data-object="code" data-source="code-migration-29"><p class="obj-label">SQL · Incremental MERGE: deduplication, ordering, and deletes</p><pre aria-label="SQL · Incremental MERGE: deduplication, ordering, and deletes" tabindex="0"><code class="language-sql">CREATE TABLE `example-project.analytics.order_state` (
   order_id STRING NOT NULL,
   amount NUMERIC,
   source_version INT64 NOT NULL,
@@ -611,7 +890,7 @@ WHEN NOT MATCHED THEN
     source.source_version,
     source.op = 'D'
   );
-</code></pre>
+</code></pre></div>
 <p>Replaying the batch changes nothing once its versions are applied. An older update cannot overwrite newer state. A delete arriving before an older insert still leaves a tombstone that blocks resurrection. Publish active rows through a view filtering <code>is_deleted = FALSE</code>.</p>
 <p>Physically deleting the row also deletes its remembered version unless that version is retained elsewhere. Tombstones need a retention contract tied to source replay and lateness; keeping them forever is not the only design, but dropping them arbitrarily is unsafe. Partial-update CDC needs field-aware reconstruction before this full-after-image merge.</p>
 <p>For partitioned targets, explicitly constrain source and target partitions when the affected range is proven complete. A recent-date condition added to <code>ON</code> can make an existing older row appear unmatched and create a duplicate. Handle partition-key changes, historical corrections, and unbounded late changes deliberately. Verify pruning; a source-only filter does not guarantee the desired target scan. <a href="https://docs.cloud.google.com/bigquery/docs/reference/standard-sql/dml-syntax">MERGE semantics</a>, <a href="https://docs.cloud.google.com/bigquery/docs/using-dml-with-partitioned-tables">MERGE partition pruning</a>.</p>
@@ -621,24 +900,24 @@ WHEN NOT MATCHED THEN
 <p>Use a multi-statement transaction when several supported operations must commit together, for example updating related analytical tables and a batch checkpoint in BigQuery. Transactions provide a consistent snapshot and atomic commit within their supported scope. They do not make a GCS write, Pub/Sub acknowledgment, or external API call part of the same transaction.</p>
 <p>Recently ingested rows have API-specific DML restrictions. Do not transfer a restriction from legacy REST streaming to gRPC streaming without checking documentation. Keep transactions short and retry the whole transaction when required. <a href="https://docs.cloud.google.com/bigquery/docs/data-manipulation-language">DML behavior</a>, <a href="https://docs.cloud.google.com/bigquery/docs/transactions">Transactions</a>.</p>
 <h3 id="on-demand-versus-capacity-based-pricing">On-demand versus capacity-based pricing</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="On-demand versus capacity-based pricing — Model / Primary query-compute charge / Good fit / Main control" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-12" role="region" tabindex="0"><table><caption>On-demand versus capacity-based pricing — Model / Primary query-compute charge / Good fit / Main control</caption>
 <thead>
 <tr>
-<th>Model</th>
-<th>Primary query-compute charge</th>
-<th>Good fit</th>
-<th>Main control</th>
+<th scope="col">Model</th>
+<th scope="col">Primary query-compute charge</th>
+<th scope="col">Good fit</th>
+<th scope="col">Main control</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>On-demand</td>
+<th scope="row">On-demand</th>
 <td>Billable bytes processed, subject to pricing rules</td>
 <td>Variable or modest query usage</td>
 <td>Projection, pruning, maximum bytes billed, query quotas</td>
 </tr>
 <tr>
-<td>Capacity-based</td>
+<th scope="row">Capacity-based</th>
 <td>Allocated slot capacity over time under edition/reservation rules</td>
 <td>Sustained workloads and explicit workload management</td>
 <td>Capacity sizing, assignments, autoscaling, commitments</td>
@@ -648,39 +927,39 @@ WHEN NOT MATCHED THEN
 <p>Capacity pricing does not make inefficient SQL harmless: it consumes shared capacity, delays other jobs, and may trigger autoscaling. On-demand pricing still uses slots internally; it simply bills query compute differently.</p>
 <p>Storage, streaming, data transfer, BI Engine, and other services can add charges. <code>total_slot_ms</code> measures consumed work and is useful for attribution; it is not a direct invoice for a reservation's allocated capacity. Dry-run estimates are helpful, but clustered block pruning and dynamic execution can make actual bytes differ from estimates. <a href="https://cloud.google.com/bigquery/pricing">Pricing</a>, <a href="https://docs.cloud.google.com/bigquery/docs/best-practices-costs">Cost controls</a>.</p>
 <p><strong>Practice question:</strong> A dashboard query became slower after switching to reservations. Check workload assignment, region, edition, baseline and autoscaling, concurrent jobs, idle-slot assumptions, cache status, and the query plan before concluding that capacity pricing is slower.</p>
-</section><section class="chapter" aria-labelledby="5-data-ingestion--integration"><h2 id="5-data-ingestion--integration">5. Data Ingestion &amp; Integration</h2><h3 id="load-jobs-rest-streaming-and-the-storage-write-api">Load jobs, REST streaming, and the Storage Write API</h3>
+</section><section aria-labelledby="5-data-ingestion--integration" class="chapter"><h2 id="5-data-ingestion--integration">Data Ingestion &amp; Integration</h2><h3 id="load-jobs-rest-streaming-and-the-storage-write-api">Load jobs, REST streaming, and the Storage Write API</h3>
 <p>Loading a bounded set of files and continuously appending events have different visibility and recovery needs. BigQuery's ingestion interfaces expose different units of identity and acknowledgment. Compare those boundaries before promising that a retry cannot duplicate data.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Load jobs, REST streaming, and the Storage Write API — Method / Visibility and usage / Correctness responsibility" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-13" role="region" tabindex="0"><table><caption>Load jobs, REST streaming, and the Storage Write API — Method / Visibility and usage / Correctness responsibility</caption>
 <thead>
 <tr>
-<th>Method</th>
-<th>Visibility and usage</th>
-<th>Correctness responsibility</th>
+<th scope="col">Method</th>
+<th scope="col">Visibility and usage</th>
+<th scope="col">Correctness responsibility</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Batch load job</td>
+<th scope="row">Batch load job</th>
 <td>Load bounded files, commonly from GCS</td>
 <td>Track the batch and immutable inputs; reuse job identity when resolving ambiguous submission</td>
 </tr>
 <tr>
-<td>REST streaming / <code>tabledata.insertAll</code></td>
+<th scope="row">REST streaming / <code>tabledata.insertAll</code></th>
 <td>Low-latency row ingestion through the older interface</td>
 <td>Handle partial row errors; <code>insertId</code> deduplication is best effort</td>
 </tr>
 <tr>
-<td>gRPC default stream</td>
+<th scope="row">gRPC default stream</th>
 <td>Immediately queryable acknowledged writes, at-least-once semantics</td>
 <td>Deduplicate business events when retries or upstream duplicates are possible</td>
 </tr>
 <tr>
-<td>gRPC application-created committed stream</td>
+<th scope="row">gRPC application-created committed stream</th>
 <td>Immediate visibility with optional offset-based exactly-once writes within a stream</td>
 <td>Persist and recover stream identity and offsets correctly</td>
 </tr>
 <tr>
-<td>gRPC pending streams</td>
+<th scope="row">gRPC pending streams</th>
 <td>Buffer data and commit supported streams atomically</td>
 <td>Coordinate stream finalization and commit/retry behavior</td>
 </tr>
@@ -706,32 +985,32 @@ WHEN NOT MATCHED THEN
 <p>Datastream events can arrive more than once and out of order; use source metadata and destination-specific apply behavior. Tables without source primary keys have different replication behavior and can remain append-only rather than becoming a deduplicated current-state table.</p>
 <p>Keys, supported DDL changes, type mapping, source privileges, and destination mode all affect correctness. Monitor capture lag and destination apply freshness separately, then reconcile counts, deletes, and selected aggregates at a comparable source position. <a href="https://docs.cloud.google.com/datastream/docs/behavior-overview">Datastream behavior</a>, <a href="https://docs.cloud.google.com/datastream/docs/faq">Datastream FAQ</a>, <a href="https://docs.cloud.google.com/datastream/docs/destination-bigquery">BigQuery destination</a>, <a href="https://docs.cloud.google.com/bigquery/docs/change-data-capture">BigQuery CDC</a>.</p>
 <h3 id="pubsub-dataflow-and-gcs-ingestion-patterns">Pub/Sub, Dataflow, and GCS ingestion patterns</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Pub/Sub, Dataflow, and GCS ingestion patterns — Pattern / When to choose it / What still needs design" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-14" role="region" tabindex="0"><table><caption>Pub/Sub, Dataflow, and GCS ingestion patterns — Pattern / When to choose it / What still needs design</caption>
 <thead>
 <tr>
-<th>Pattern</th>
-<th>When to choose it</th>
-<th>What still needs design</th>
+<th scope="col">Pattern</th>
+<th scope="col">When to choose it</th>
+<th scope="col">What still needs design</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Files → GCS → BigQuery load</td>
+<th scope="row">Files → GCS → BigQuery load</th>
 <td>Minutes-to-hours freshness and efficient bounded loads</td>
 <td>Completion detection, manifests, schema checks, replay</td>
 </tr>
 <tr>
-<td>Pub/Sub → BigQuery subscription</td>
+<th scope="row">Pub/Sub → BigQuery subscription</th>
 <td>Supported direct event delivery with limited transformation needs</td>
 <td>Schema behavior, delivery errors, duplicates, dead-letter handling</td>
 </tr>
 <tr>
-<td>Pub/Sub → Dataflow → BigQuery</td>
+<th scope="row">Pub/Sub → Dataflow → BigQuery</th>
 <td>Parsing, enrichment, windows, state, or complex routing</td>
 <td>Event-time semantics, sink guarantees, scaling, recovery</td>
 </tr>
 <tr>
-<td>Database → Datastream → BigQuery</td>
+<th scope="row">Database → Datastream → BigQuery</th>
 <td>Supported database replication</td>
 <td>Keys, backfill, log retention, DDL compatibility, apply lag</td>
 </tr>
@@ -746,44 +1025,44 @@ WHEN NOT MATCHED THEN
 <p>Deduplicate at the correct grain: transport message ID, event ID, source key/version, or file generation. A business key alone may collapse legitimate multiple events. Finite streaming deduplication state gives a finite duplicate-detection horizon; longer replays need durable history or a stateful sink.</p>
 <p>Reconciliation compares equivalent source and destination boundaries: source position, snapshot, partition, or completed batch. Compare row counts, distinct keys, null rates, sums, version ranges, and deletion behavior. Counts alone cannot detect offsetting missing and duplicate records.</p>
 <p><strong>Practice question:</strong> A pipeline reports zero errors but revenue is wrong. Investigate duplicated events, out-of-order updates, lost deletes, partial snapshots, type conversion, time-zone boundaries, and join grain before examining infrastructure capacity.</p>
-</section><section class="chapter" aria-labelledby="6-distributed-processing--etl"><h2 id="6-distributed-processing--etl">6. Distributed Processing &amp; ETL</h2><h3 id="dataflow-and-apache-beam">Dataflow and Apache Beam</h3>
+</section><section aria-labelledby="6-distributed-processing--etl" class="chapter"><h2 id="6-distributed-processing--etl">Distributed Processing &amp; ETL</h2><h3 id="dataflow-and-apache-beam">Dataflow and Apache Beam</h3>
 <p>A pipeline that needs event-time aggregation must describe more than a sequence of service calls. <strong>Apache Beam</strong> supplies a portable model for batch and streaming work, and <strong>Dataflow</strong> is Google's managed runner for that model. The Beam pipeline describes the operations; the runner distributes and executes them. The concepts below give names to the pieces of that description.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Dataflow and Apache Beam — Beam concept / Meaning / Example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-15" role="region" tabindex="0"><table><caption>Dataflow and Apache Beam — Beam concept / Meaning / Example</caption>
 <thead>
 <tr>
-<th>Beam concept</th>
-<th>Meaning</th>
-<th>Example</th>
+<th scope="col">Beam concept</th>
+<th scope="col">Meaning</th>
+<th scope="col">Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Pipeline</td>
+<th scope="row">Pipeline</th>
 <td>Graph of processing and I/O</td>
 <td>Read events, validate, aggregate, write</td>
 </tr>
 <tr>
-<td>PCollection</td>
+<th scope="row">PCollection</th>
 <td>Distributed collection of elements</td>
 <td>Bounded files or an unbounded event stream</td>
 </tr>
 <tr>
-<td>PTransform</td>
+<th scope="row">PTransform</th>
 <td>Operation producing another collection</td>
 <td>Parse, filter, group, join, or write</td>
 </tr>
 <tr>
-<td>ParDo / DoFn</td>
+<th scope="row">ParDo / DoFn</th>
 <td>Per-element processing function</td>
 <td>Validate and normalize an event</td>
 </tr>
 <tr>
-<td>Keyed aggregation</td>
+<th scope="row">Keyed aggregation</th>
 <td>Combine values by key and window</td>
 <td>Revenue per customer per hour</td>
 </tr>
 <tr>
-<td>Side input</td>
+<th scope="row">Side input</th>
 <td>Additional input made available to a transform</td>
 <td>Small reference dataset</td>
 </tr>
@@ -793,72 +1072,72 @@ WHEN NOT MATCHED THEN
 <p>Batch input is bounded. Streaming input is unbounded, so aggregations need a policy for grouping events over time and deciding when to publish results. The same Beam model supports both, but operational behavior and connector capabilities differ. <a href="https://beam.apache.org/documentation/programming-guide/">Beam programming guide</a>, <a href="https://docs.cloud.google.com/dataflow/docs/overview">Dataflow</a>.</p>
 <h3 id="windows-event-time-watermarks-and-triggers">Windows, event time, watermarks, and triggers</h3>
 <p><strong>Event time</strong> is when the event occurred according to the data. <strong>Processing time</strong> is when the system processes it. A delayed event can have an old event timestamp even though it arrived just now.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Windows, event time, watermarks, and triggers — Concept / Question it answers" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-16" role="region" tabindex="0"><table><caption>Windows, event time, watermarks, and triggers — Concept / Question it answers</caption>
 <thead>
 <tr>
-<th>Concept</th>
-<th>Question it answers</th>
+<th scope="col">Concept</th>
+<th scope="col">Question it answers</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Fixed / tumbling window</td>
+<th scope="row">Fixed / tumbling window</th>
 <td>Which non-overlapping time interval owns an event?</td>
 </tr>
 <tr>
-<td>Sliding window</td>
+<th scope="row">Sliding window</th>
 <td>Which overlapping intervals include the event?</td>
 </tr>
 <tr>
-<td>Session window</td>
+<th scope="row">Session window</th>
 <td>Which activity session contains the event, based on an inactivity gap?</td>
 </tr>
 <tr>
-<td>Watermark</td>
+<th scope="row">Watermark</th>
 <td>How far does the system estimate event-time progress has advanced?</td>
 </tr>
 <tr>
-<td>Trigger</td>
+<th scope="row">Trigger</th>
 <td>When should a window emit a result or pane?</td>
 </tr>
 <tr>
-<td>Allowed lateness</td>
+<th scope="row">Allowed lateness</th>
 <td>How long can supported late updates be accepted after the watermark passes the window end?</td>
 </tr>
 <tr>
-<td>Accumulation mode</td>
+<th scope="row">Accumulation mode</th>
 <td>Does a later pane contain all accumulated values or only values since a previous firing?</td>
 </tr>
 </tbody>
 </table></div>
 <p>A watermark is an estimate, not proof that no earlier event can arrive. Slow sources and pipeline stages can hold it back. Allowed lateness is relative to event-time/window progress, not simply “wait this many wall-clock minutes after receiving the first event.”</p>
 <p>Example: aggregate the window <code>[10:00, 10:05)</code> with early output, an on-time firing, and accepted late updates.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Windows, event time, watermarks, and triggers — Observation / Meaning / Sink consequence" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-17" role="region" tabindex="0"><table><caption>Windows, event time, watermarks, and triggers — Observation / Meaning / Sink consequence</caption>
 <thead>
 <tr>
-<th>Observation</th>
-<th>Meaning</th>
-<th>Sink consequence</th>
+<th scope="col">Observation</th>
+<th scope="col">Meaning</th>
+<th scope="col">Sink consequence</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>At processing time 10:04, receive an event timestamped 10:02</td>
+<th scope="row">At processing time 10:04, receive an event timestamped 10:02</th>
 <td>In-window event</td>
 <td>May contribute to an early pane</td>
 </tr>
 <tr>
-<td>Watermark passes 10:05</td>
+<th scope="row">Watermark passes 10:05</th>
 <td>Estimated end-of-window progress</td>
 <td>On-time pane can fire</td>
 </tr>
 <tr>
-<td>Receive an event timestamped 10:03 after that firing</td>
+<th scope="row">Receive an event timestamped 10:03 after that firing</th>
 <td>Late event</td>
 <td>May update the window if policy and retained state allow</td>
 </tr>
 <tr>
-<td>Watermark passes the window's lateness horizon</td>
+<th scope="row">Watermark passes the window's lateness horizon</th>
 <td>Window state becomes eligible for cleanup</td>
 <td>Later data needs a correction/replay policy</td>
 </tr>
@@ -875,37 +1154,37 @@ WHEN NOT MATCHED THEN
 <p>Choose Spark when existing Spark code, libraries, open-format lake operations, or complex distributed processing make it a good fit. Separate durable data in GCS or another suitable store from ephemeral compute where the application allows it. Cluster-local storage can serve temporary processing needs without becoming the only copy of important data.</p>
 <p>Spark tuning still matters: shuffle partitions, skew, executor memory, small files, joins, and serialization can dominate runtime. Autoscaling is not a cure for an inefficient plan. Use ephemeral job clusters or serverless execution when they meet the workload's startup, dependency, and runtime requirements; persistent clusters can make sense for sustained shared usage. <a href="https://docs.cloud.google.com/managed-spark/docs">Managed Spark documentation</a>.</p>
 <h3 id="dataflow-versus-dataproc-versus-bigquery-sql">Dataflow versus Dataproc versus BigQuery SQL</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Dataflow versus Dataproc versus BigQuery SQL — Requirement / Usually start with / Why" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-18" role="region" tabindex="0"><table><caption>Dataflow versus Dataproc versus BigQuery SQL — Requirement / Usually start with / Why</caption>
 <thead>
 <tr>
-<th>Requirement</th>
-<th>Usually start with</th>
-<th>Why</th>
+<th scope="col">Requirement</th>
+<th scope="col">Usually start with</th>
+<th scope="col">Why</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Joins, aggregations, and ELT over BigQuery tables</td>
+<th scope="row">Joins, aggregations, and ELT over BigQuery tables</th>
 <td>BigQuery SQL</td>
 <td>Avoid moving analytical data into a separate engine</td>
 </tr>
 <tr>
-<td>Event-time windows, timers, or custom streaming state</td>
+<th scope="row">Event-time windows, timers, or custom streaming state</th>
 <td>Dataflow / Beam</td>
 <td>Explicit streaming semantics with a managed runner</td>
 </tr>
 <tr>
-<td>Existing Spark estate or Spark-specific libraries</td>
+<th scope="row">Existing Spark estate or Spark-specific libraries</th>
 <td>Managed Spark / Dataproc</td>
 <td>Reuse code and ecosystem tools</td>
 </tr>
 <tr>
-<td>Large open-table transformations already built in Spark</td>
+<th scope="row">Large open-table transformations already built in Spark</th>
 <td>Managed Spark</td>
 <td>Suitable connectors and table maintenance capabilities</td>
 </tr>
 <tr>
-<td>Small service call or lightweight event handler</td>
+<th scope="row">Small service call or lightweight event handler</th>
 <td>Cloud Run or functions</td>
 <td>Distributed data engines add unnecessary overhead</td>
 </tr>
@@ -913,7 +1192,7 @@ WHEN NOT MATCHED THEN
 </table></div>
 <p>This is a starting point, not an exclusivity rule. Services overlap and gain capabilities. Compare existing skills, runtime support, latency, data movement, connectors, operability, and total cost. BigQuery can ingest streams without requiring Dataflow, and Dataflow can run batch jobs.</p>
 <p><strong>Practice question:</strong> A streaming job falls behind while CPU is low. Check source/sink limits, hot keys, blocked RPCs, worker concurrency, watermark progress, and state/shuffle pressure. Increasing worker count may be ineffective.</p>
-</section><section class="chapter" aria-labelledby="7-orchestration--transformation"><h2 id="7-orchestration--transformation">7. Orchestration &amp; Transformation</h2><h3 id="managed-service-for-apache-airflow-formerly-cloud-composer">Managed Service for Apache Airflow, formerly Cloud Composer</h3>
+</section><section aria-labelledby="7-orchestration--transformation" class="chapter"><h2 id="7-orchestration--transformation">Orchestration &amp; Transformation</h2><h3 id="managed-service-for-apache-airflow-formerly-cloud-composer">Managed Service for Apache Airflow, formerly Cloud Composer</h3>
 <p>A report may depend on extraction, transformation, validation, and publication jobs across several services. Managed Airflow schedules and monitors the DAG connecting those tasks. Use it to coordinate the work, while leaving heavy computation to the data engines that perform it.</p>
 <ul>
 <li>A DAG defines dependencies; task instances execute for particular runs and data intervals.</li>
@@ -926,44 +1205,44 @@ WHEN NOT MATCHED THEN
 <p>If a task submits a Dataflow or BigQuery job and then loses its worker, the retry should find or reconcile the existing job. A successful submission request is not proof the remote job completed. <a href="https://docs.cloud.google.com/composer/docs">Managed Airflow documentation</a>.</p>
 <h3 id="dataform-sqlx-dependencies-incremental-models-and-assertions">Dataform: SQLX, dependencies, incremental models, and assertions</h3>
 <p>Dataform manages SQL transformation workflows in BigQuery. SQLX combines SQL with configuration and dependency references. Compilation produces executable actions; workflow execution runs them in dependency order.</p>
-<pre><code class="language-sqlx">config {
-  type: &quot;table&quot;,
+<div class="obj-code" data-object="code" data-source="code-migration-30"><p class="obj-label">sqlx · Dataform: SQLX, dependencies, incremental models, and assertions</p><pre aria-label="sqlx · Dataform: SQLX, dependencies, incremental models, and assertions" tabindex="0"><code class="language-sqlx">config {
+  type: "table",
   assertions: {
-    uniqueKey: [&quot;order_id&quot;],
-    nonNull: [&quot;order_id&quot;, &quot;amount&quot;]
+    uniqueKey: ["order_id"],
+    nonNull: ["order_id", "amount"]
   }
 }
 
 SELECT order_id, amount
-FROM ${ref(&quot;order_state&quot;)}
+FROM ${ref("order_state")}
 WHERE is_deleted = FALSE
-</code></pre>
+</code></pre></div>
 <p><code>ref()</code> resolves a relation and records a dependency. Assertions check expectations such as non-null fields and unique keys. An assertion does not automatically turn every dependent publication into an atomic operation; configure downstream dependencies so critical validation gates the intended consumers.</p>
-<p>For an incremental table, <code>type: &quot;incremental&quot;</code> changes build behavior. An incremental <code>uniqueKey</code> config controls merge matching; without an appropriate merge setup, incremental data can append. This is distinct from the similarly named uniqueness assertion, which checks data after construction. Neither fixes duplicated source keys or stale updates by itself.</p>
+<p>For an incremental table, <code>type: "incremental"</code> changes build behavior. An incremental <code>uniqueKey</code> config controls merge matching; without an appropriate merge setup, incremental data can append. This is distinct from the similarly named uniqueness assertion, which checks data after construction. Neither fixes duplicated source keys or stale updates by itself.</p>
 <p>Use <code>incremental()</code>, <code>self()</code>, and explicit source selection to avoid reprocessing unnecessary data. A lookback window handles only lateness within its contract. <code>updatePartitionFilter</code> can restrict target work but can also exclude a real existing row, producing incorrect matches if the bound is unsafe. Require a source-version policy when changes arrive out of order.</p>
 <p>Release configurations and workflow configurations separate compiled code from scheduled execution. Use version-controlled changes and isolated development datasets. <a href="https://docs.cloud.google.com/dataform/docs/overview">Dataform overview</a>, <a href="https://docs.cloud.google.com/dataform/docs/create-tables">Incremental tables</a>, <a href="https://docs.cloud.google.com/dataform/docs/test-data#assertions">Assertions</a>.</p>
 <h3 id="workflows-cloud-scheduler-and-eventarc">Workflows, Cloud Scheduler, and Eventarc</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Workflows, Cloud Scheduler, and Eventarc — Service / Responsibility / Typical use" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-19" role="region" tabindex="0"><table><caption>Workflows, Cloud Scheduler, and Eventarc — Service / Responsibility / Typical use</caption>
 <thead>
 <tr>
-<th>Service</th>
-<th>Responsibility</th>
-<th>Typical use</th>
+<th scope="col">Service</th>
+<th scope="col">Responsibility</th>
+<th scope="col">Typical use</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Workflows</td>
+<th scope="row">Workflows</th>
 <td>Durable orchestration of supported API calls with branching, retries, and state</td>
 <td>Start a job, poll for completion, branch on its result</td>
 </tr>
 <tr>
-<td>Cloud Scheduler</td>
+<th scope="row">Cloud Scheduler</th>
 <td>Time-based invocation</td>
 <td>Start a daily workflow or publish a scheduled message</td>
 </tr>
 <tr>
-<td>Eventarc</td>
+<th scope="row">Eventarc</th>
 <td>Route events from supported providers to targets</td>
 <td>Invoke a service when a relevant event occurs</td>
 </tr>
@@ -981,7 +1260,7 @@ WHERE is_deleted = FALSE
 <p>Idempotency means rerunning the same logical work has the same intended effect. Examples include overwriting a proven-complete partition, merging by stable key and source version, and reusing a remote job ID after a timeout. Appending a batch twice or generating new event IDs during each retry is not idempotent.</p>
 <p>Track the logical interval, source boundary, code revision, input manifest, job IDs, and completion state. Advance a checkpoint only after durable output and required validation. When output and checkpoint cannot commit together, design retries to close that failure gap safely. <a href="https://docs.getdbt.com/docs/local/connect-data-platform/bigquery-setup">dbt BigQuery setup</a>.</p>
 <p><strong>Practice question:</strong> A DAG task failed after its BigQuery job succeeded. Explain how stable job identity, output reconciliation, and idempotent writes prevent a task retry from double-loading data.</p>
-</section><section class="chapter" aria-labelledby="8-databases--analytics"><h2 id="8-databases--analytics">8. Databases &amp; Analytics</h2><h3 id="cloud-sql-and-alloydb">Cloud SQL and AlloyDB</h3>
+</section><section aria-labelledby="8-databases--analytics" class="chapter"><h2 id="8-databases--analytics">Databases &amp; Analytics</h2><h3 id="cloud-sql-and-alloydb">Cloud SQL and AlloyDB</h3>
 <p>If the workload needs ordinary application transactions, relational constraints, and familiar engine behavior, Cloud SQL provides managed databases including PostgreSQL, MySQL, and SQL Server. The service operates the infrastructure, but the workload still has connection limits, query and locking behavior, and storage and CPU capacity to manage.</p>
 <p>AlloyDB is PostgreSQL-compatible and separates compute from distributed storage. Read pools scale read traffic. Its columnar engine can accelerate eligible analytical queries over selected data, supporting mixed transactional and analytical needs without making it identical to BigQuery.</p>
 <p>For both, distinguish write scaling from read scaling. Adding a read replica or read-pool node does not automatically distribute arbitrary writes. Inspect transaction duration, indexes, lock contention, connection pooling, query plans, and replica lag before increasing instance size.</p>
@@ -994,10 +1273,10 @@ WHERE is_deleted = FALSE
 <h3 id="bigtable-wide-column-storage-and-row-key-design">Bigtable: wide-column storage and row-key design</h3>
 <p>Bigtable is a distributed wide-column/key-value database optimized for high-throughput, low-latency key and range access. Data is organized by row key, column family, column qualifier, and cell version. It is commonly useful for telemetry, time-series access, and large sparse datasets.</p>
 <p>Rows are sorted lexicographically by key. Design the key from read patterns and write distribution. A timestamp as the leading key component concentrates sequential writes into a narrow range and can create a hotspot.</p>
-<pre><code class="language-text">device-42#2026-10-25T10:00:00Z
+<div class="obj-code" data-object="code" data-source="code-migration-31"><p class="obj-label">Example · Bigtable: wide-column storage and row-key design</p><pre aria-label="Example · Bigtable: wide-column storage and row-key design" tabindex="0"><code class="language-text">device-42#2026-10-25T10:00:00Z
 device-42#2026-10-25T10:00:01Z
 device-97#2026-10-25T10:00:00Z
-</code></pre>
+</code></pre></div>
 <p>This layout supports a device-specific time range if device traffic is sufficiently distributed. It does not efficiently retrieve every device for one timestamp. A single extremely hot device may still require bucketing or another layout. Salting spreads writes but increases read fan-out; it is a trade-off, not a default to add everywhere.</p>
 <p>Bigtable provides atomic operations within a row, not general relational transactions spanning arbitrary rows. GoogleSQL access and newer indexing features do not change that transactional model. Replication consistency depends on routing and replication configuration; multi-cluster reads can observe replication lag. Configure column-family garbage collection deliberately for retained cell versions. <a href="https://docs.cloud.google.com/bigtable/docs/schema-design">Schema design</a>, <a href="https://docs.cloud.google.com/bigtable/docs/replication-overview">Replication</a>.</p>
 <h3 id="firestore-document-oriented-application-data">Firestore: document-oriented application data</h3>
@@ -1005,54 +1284,54 @@ device-97#2026-10-25T10:00:00Z
 <p>Model from actual access patterns. Denormalization can reduce reads but creates update fan-out. Indexing affects query support, write amplification, storage, and cost. Avoid concentrating writes on a single document or narrow sequential key range. Transaction retries mean transaction callbacks must not perform non-repeatable external side effects.</p>
 <p>APIs, query features, and indexing behavior differ by edition and mode, including Native and MongoDB-compatible offerings. Specify which one a design uses. Export, replicate, or otherwise integrate operational data with BigQuery for broad analytical scans instead of treating a document database as a warehouse. <a href="https://docs.cloud.google.com/firestore/native/docs/overview">Firestore overview</a>, <a href="https://docs.cloud.google.com/firestore/native/docs/data-model">Data model</a>, <a href="https://docs.cloud.google.com/firestore/native/docs/understand-reads-writes-scale">Scaling behavior</a>.</p>
 <h3 id="database-selection-and-workload-trade-offs">Database selection and workload trade-offs</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Database selection and workload trade-offs — Workload / Candidate / Main reason / Main caution" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-20" role="region" tabindex="0"><table><caption>Database selection and workload trade-offs — Workload / Candidate / Main reason / Main caution</caption>
 <thead>
 <tr>
-<th>Workload</th>
-<th>Candidate</th>
-<th>Main reason</th>
-<th>Main caution</th>
+<th scope="col">Workload</th>
+<th scope="col">Candidate</th>
+<th scope="col">Main reason</th>
+<th scope="col">Main caution</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Conventional relational application</td>
+<th scope="row">Conventional relational application</th>
 <td>Cloud SQL</td>
 <td>Familiar engine, transactions, indexes</td>
 <td>Instance resources and primary write capacity</td>
 </tr>
 <tr>
-<td>Demanding PostgreSQL-compatible workload</td>
+<th scope="row">Demanding PostgreSQL-compatible workload</th>
 <td>AlloyDB</td>
 <td>Managed architecture and read/analytical acceleration</td>
 <td>Validate compatibility, sizing, and cost</td>
 </tr>
 <tr>
-<td>Horizontally distributed relational transactions</td>
+<th scope="row">Horizontally distributed relational transactions</th>
 <td>Spanner</td>
 <td>Distributed consistency and availability</td>
 <td>Key design, geographic latency, cost</td>
 </tr>
 <tr>
-<td>Very high-throughput key/range access</td>
+<th scope="row">Very high-throughput key/range access</th>
 <td>Bigtable</td>
 <td>Predictable access by row key at scale</td>
 <td>Model around keys; limited transaction scope</td>
 </tr>
 <tr>
-<td>Document-centric application</td>
+<th scope="row">Document-centric application</th>
 <td>Firestore</td>
 <td>Managed document access and supported transactions</td>
 <td>Index and document-contention costs</td>
 </tr>
 <tr>
-<td>Large scans, joins, aggregations, BI</td>
+<th scope="row">Large scans, joins, aggregations, BI</th>
 <td>BigQuery</td>
 <td>Distributed columnar analytics</td>
 <td>Unsuitable as a general low-latency OLTP replacement</td>
 </tr>
 <tr>
-<td>Durable files and open lake tables</td>
+<th scope="row">Durable files and open lake tables</th>
 <td>GCS with suitable table/catalog layer</td>
 <td>Object storage and engine interoperability</td>
 <td>Objects alone do not provide table transactions</td>
@@ -1060,53 +1339,53 @@ device-97#2026-10-25T10:00:00Z
 </tbody>
 </table></div>
 <p><strong>Practice question:</strong> Choose a store for device events queried by device and time, then analyzed across all devices daily. A reasonable answer combines Bigtable for operational range reads with BigQuery for analytics, while justifying whether the duplicated serving layer is actually needed.</p>
-</section><section class="chapter" aria-labelledby="9-security--data-governance"><h2 id="9-security--data-governance">9. Security &amp; Data Governance</h2><h3 id="knowledge-catalog-discovery-metadata-lineage-and-quality">Knowledge Catalog: discovery, metadata, lineage, and quality</h3>
+</section><section aria-labelledby="9-security--data-governance" class="chapter"><h2 id="9-security--data-governance">Security &amp; Data Governance</h2><h3 id="knowledge-catalog-discovery-metadata-lineage-and-quality">Knowledge Catalog: discovery, metadata, lineage, and quality</h3>
 <p>A table name alone does not tell an analyst whether the data is appropriate for a report. <strong>Knowledge Catalog</strong>, formerly Dataplex Universal Catalog, helps discover and govern assets across the estate. Technical metadata describes assets and schemas; business metadata adds their meaning, ownership, definitions, and classifications.</p>
 <p><strong>Lineage</strong> records data relationships and transformations. It helps explain where a metric came from, assess change impact, and trace failures. Automatic coverage depends on supported services and integrations; custom jobs can require explicit lineage reporting. A catalog entry alone does not prove end-to-end lineage is complete.</p>
 <p><strong>Data quality</strong> evaluates rules such as completeness, uniqueness, validity, freshness, and referential integrity. A failed rule needs an operational policy: block publication, quarantine data, alert an owner, or accept a documented threshold. Scanning a table after consumers have already read it is different from gating publication.</p>
 <p>Governance also requires ownership, access approval, retention, and incident processes. Catalog descriptions improve discoverability; they do not themselves grant or revoke access to source systems. <a href="https://docs.cloud.google.com/knowledge-catalog/docs/introduction">Knowledge Catalog overview</a>, <a href="https://docs.cloud.google.com/knowledge-catalog/docs/about-data-lineage">Data lineage</a>, <a href="https://docs.cloud.google.com/knowledge-catalog/docs/auto-data-quality-overview">Data quality</a>.</p>
 <h3 id="bigquery-row-level-and-column-level-security">BigQuery row-level and column-level security</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="BigQuery row-level and column-level security — Control / Restricts / Example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-21" role="region" tabindex="0"><table><caption>BigQuery row-level and column-level security — Control / Restricts / Example</caption>
 <thead>
 <tr>
-<th>Control</th>
-<th>Restricts</th>
-<th>Example</th>
+<th scope="col">Control</th>
+<th scope="col">Restricts</th>
+<th scope="col">Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Project/dataset/table IAM</td>
+<th scope="row">Project/dataset/table IAM</th>
 <td>Which resources a principal can use</td>
 <td>Analysts can read a curated dataset</td>
 </tr>
 <tr>
-<td>Row access policy</td>
+<th scope="row">Row access policy</th>
 <td>Which rows are visible</td>
 <td>Regional analysts see their permitted countries</td>
 </tr>
 <tr>
-<td>Column-level policy</td>
+<th scope="row">Column-level policy</th>
 <td>Whether a principal can read classified columns</td>
 <td>Restrict clear-text personal identifiers</td>
 </tr>
 <tr>
-<td>Dynamic data masking</td>
+<th scope="row">Dynamic data masking</th>
 <td>What representation a principal sees</td>
 <td>Return masked or hashed sensitive values</td>
 </tr>
 <tr>
-<td>Authorized view/dataset</td>
+<th scope="row">Authorized view/dataset</th>
 <td>Access through an approved relation</td>
 <td>Publish a restricted projection without broad base-table access</td>
 </tr>
 </tbody>
 </table></div>
-<pre><code class="language-sql">CREATE ROW ACCESS POLICY germany_analysts
+<div class="obj-code" data-object="code" data-source="code-migration-32"><p class="obj-label">SQL · BigQuery row-level and column-level security</p><pre aria-label="SQL · BigQuery row-level and column-level security" tabindex="0"><code class="language-sql">CREATE ROW ACCESS POLICY germany_analysts
 ON `example-project.analytics.orders`
 GRANT TO ('group:de-analysts@example.com')
 FILTER USING (country = 'DE');
-</code></pre>
+</code></pre></div>
 <p>This illustrates row filtering; readers still need the applicable base resource permissions. Give maintenance identities an appropriate full-row policy where their work requires it. Multiple applicable row policies can broaden the visible set through their combination, so review the effective access, not one policy in isolation.</p>
 <p>Policy tags classify columns and connect them to fine-grained access policies. Current documentation also describes Resource Manager-based data governance tags as an alternative. Labels used for cost organization are not equivalent security controls. Check taxonomy/tag scope, policy administration, and edition support.</p>
 <p>Masking is not anonymization by default. A stable hash can still reveal relationships or be vulnerable to guessing when input values have a small domain. Check exports, copies, derived tables, caches, and authorized views as possible paths to differently governed data. <a href="https://docs.cloud.google.com/bigquery/docs/managing-row-level-security">Row policies</a>, <a href="https://docs.cloud.google.com/bigquery/docs/column-level-security-intro">Column-level access</a>, <a href="https://docs.cloud.google.com/bigquery/docs/authorized-views">Authorized views</a>.</p>
@@ -1120,40 +1399,40 @@ FILTER USING (country = 'DE');
 <p>Use VPC Service Controls to constrain supported service access and egress paths. Start with a verified perimeter design and inspect dry-run/audit evidence where available; cross-project pipelines, CI runners, and external clients need deliberate ingress/egress paths.</p>
 <p>Data residency is broader than the primary table's location. Include raw buckets, replicas, backups, exports, temporary datasets, log destinations, keys, and downstream consumers. Organization resource-location policies help enforce supported placement constraints, but each service's guarantees and exclusions still matter. <a href="https://docs.cloud.google.com/kms/docs/cmek">CMEK</a>, <a href="https://docs.cloud.google.com/vpc-service-controls/docs/overview">VPC Service Controls</a>, <a href="https://docs.cloud.google.com/organization-policy/restrict-locations">Resource location constraints</a>.</p>
 <p><strong>Practice question:</strong> “The bucket is private and encrypted. Is the lake secure?” Explain runtime identity, least privilege, external sharing, perimeter rules, column/row policies, key administration, auditability, and where copies of the data can go.</p>
-</section><section class="chapter" aria-labelledby="10-monitoring--cost-optimization"><h2 id="10-monitoring--cost-optimization">10. Monitoring &amp; Cost Optimization</h2><h3 id="cloud-monitoring-cloud-logging-and-audit-logs">Cloud Monitoring, Cloud Logging, and Audit Logs</h3>
+</section><section aria-labelledby="10-monitoring--cost-optimization" class="chapter"><h2 id="10-monitoring--cost-optimization">Monitoring &amp; Cost Optimization</h2><h3 id="cloud-monitoring-cloud-logging-and-audit-logs">Cloud Monitoring, Cloud Logging, and Audit Logs</h3>
 <p>An alert can show that a job slowed down, a log can explain an execution failure, and an audit event can establish who changed a resource. Cloud Monitoring, Cloud Logging, and Cloud Audit Logs cover those different views. Correlate them with pipeline run IDs, source boundaries, job IDs, and consistent resource labels so the evidence describes the same execution.</p>
 <p>Monitor both infrastructure and data outcomes:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Cloud Monitoring, Cloud Logging, and Audit Logs — Layer / Useful signals / What a failure may mean" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-22" role="region" tabindex="0"><table><caption>Cloud Monitoring, Cloud Logging, and Audit Logs — Layer / Useful signals / What a failure may mean</caption>
 <thead>
 <tr>
-<th>Layer</th>
-<th>Useful signals</th>
-<th>What a failure may mean</th>
+<th scope="col">Layer</th>
+<th scope="col">Useful signals</th>
+<th scope="col">What a failure may mean</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Source/transport</td>
+<th scope="row">Source/transport</th>
 <td>Log retention headroom, backlog age, publish errors</td>
 <td>Data at risk or ingestion falling behind</td>
 </tr>
 <tr>
-<td>Processing</td>
+<th scope="row">Processing</th>
 <td>Throughput, retries, CPU/memory, watermark lag</td>
 <td>Bottleneck, poison record, state pressure</td>
 </tr>
 <tr>
-<td>Sink</td>
+<th scope="row">Sink</th>
 <td>Write errors, quota errors, CDC apply lag</td>
 <td>A healthy processor may still deliver stale data</td>
 </tr>
 <tr>
-<td>Data product</td>
+<th scope="row">Data product</th>
 <td>Freshness, completeness, uniqueness, reconciliation</td>
 <td>A technically successful job produced wrong or late data</td>
 </tr>
 <tr>
-<td>Consumer</td>
+<th scope="row">Consumer</th>
 <td>Dashboard latency and availability</td>
 <td>Service quality differs from pipeline job health</td>
 </tr>
@@ -1162,7 +1441,7 @@ FILTER USING (country = 'DE');
 <p>Define freshness precisely: arrival in raw storage, event-time coverage, last applied source position, or availability of validated marts. <code>MAX(event_time)</code> alone can hide missing older data. Alerts should indicate ownership and a useful recovery action, not only that a graph crossed a threshold.</p>
 <h3 id="bigquery-information_schema-and-job-statistics">BigQuery INFORMATION_SCHEMA and job statistics</h3>
 <p><code>INFORMATION_SCHEMA.JOBS_BY_PROJECT</code> exposes job metadata for operational analysis. Region-qualified views must be queried from the matching execution location, and viewing other users' jobs requires suitable permissions.</p>
-<pre><code class="language-sql">SELECT
+<div class="obj-code" data-object="code" data-source="code-migration-33"><p class="obj-label">SQL · BigQuery INFORMATION_SCHEMA and job statistics</p><pre aria-label="SQL · BigQuery INFORMATION_SCHEMA and job statistics" tabindex="0"><code class="language-sql">SELECT
   job_id,
   user_email,
   reservation_id,
@@ -1184,7 +1463,7 @@ WHERE creation_time &gt;= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 1 DAY)
   AND (statement_type IS NULL OR statement_type != 'SCRIPT')
 ORDER BY total_slot_ms DESC
 LIMIT 20;
-</code></pre>
+</code></pre></div>
 <p><code>avg_slots</code> is consumed slot-milliseconds divided by elapsed running milliseconds. It is an average, not peak demand, reservation utilization, or a concurrency limit. Cached or failed jobs can have zero or missing durations; <code>SAFE_DIVIDE</code> handles a zero denominator.</p>
 <p>Exclude parent <code>SCRIPT</code> jobs when aggregating their child jobs to avoid double-counting. Some fields are unavailable or restricted for particular security configurations, including row-level policies. Use job timelines and reservation metrics for interval-level contention, and the execution graph for stage-level diagnosis. <a href="https://docs.cloud.google.com/bigquery/docs/information-schema-jobs">JOBS view</a>, <a href="https://docs.cloud.google.com/bigquery/docs/query-plan-explanation">Query execution graph</a>.</p>
 <h3 id="slot-utilization-reservations-and-query-cost">Slot utilization, reservations, and query cost</h3>
@@ -1201,7 +1480,7 @@ LIMIT 20;
 <p>Standard alerts-only budgets notify; they do not automatically stop spending. Current billing options can include service-limited spend-cap mechanisms, so specify the actual budget type rather than assuming every budget behaves the same. Automated shutdown actions can also interrupt critical services and are not a substitute for precise job or resource limits.</p>
 <p>Watch for cross-region transfers, retained raw versions, soft-deleted temporary data, idle Airflow environments, abandoned Spark clusters, excessive logs, and repeated backfills. Include network and operational costs when comparing services; the cheapest compute price may not yield the cheapest working pipeline. <a href="https://docs.cloud.google.com/billing/docs/how-to/export-data-bigquery">Billing exports</a>, <a href="https://docs.cloud.google.com/billing/docs/how-to/budgets">Budgets</a>.</p>
 <p><strong>Practice question:</strong> BigQuery job slot consumption fell but the bill did not. Investigate fixed baseline/commitment allocation, autoscaling billing, storage and ingestion charges, other workloads, credits, and the time window used for comparison.</p>
-</section><section class="chapter" aria-labelledby="11-infrastructure--advanced-architecture"><h2 id="11-infrastructure--advanced-architecture">11. Infrastructure &amp; Advanced Architecture</h2><h3 id="terraform-and-infrastructure-as-code">Terraform and Infrastructure as Code</h3>
+</section><section aria-labelledby="11-infrastructure--advanced-architecture" class="chapter"><h2 id="11-infrastructure--advanced-architecture">Infrastructure &amp; Advanced Architecture</h2><h3 id="terraform-and-infrastructure-as-code">Terraform and Infrastructure as Code</h3>
 <p>Recreating a data platform means more than provisioning a bucket. Projects or project configuration, enabled APIs, service accounts, IAM, networks, datasets, topics, and job or orchestrator settings may all be part of the required state. <strong>Terraform</strong> expresses that desired infrastructure and tracks managed resources, providing a way to review the changes needed to reach it.</p>
 <p>Keep state in a controlled backend with supported locking, versioning, and recovery. Restrict state access because it can contain sensitive values. Marking a value sensitive in output does not remove it from state. Fetch secret values at runtime when possible instead of embedding them in IaC.</p>
 <p>Review plans for destructive changes, especially dataset/bucket deletion, retention changes, key destruction, and resource replacement. Use deletion protection and lifecycle safeguards where supported, with backups and restore procedures. A Terraform state backup is not a backup of the data stored in a managed resource.</p>
@@ -1213,7 +1492,7 @@ LIMIT 20;
 <h3 id="cross-project-architecture-and-service-accounts">Cross-project architecture and service accounts</h3>
 <p>A common architecture separates shared networking, ingestion/processing, governed data storage, and consumer query execution. This improves ownership and attribution but introduces explicit permission, perimeter, quota, and location relationships.</p>
 <p>Trace one concrete data path:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-36">
 <li>The orchestrator's identity submits a job in the processing project.</li>
 <li>The runtime service account reads an allowed source or bucket.</li>
 <li>The job creates or updates tables in the data project.</li>
@@ -1224,37 +1503,37 @@ LIMIT 20;
 <p><strong>Interview trap:</strong> “All permissions are in the data project” is incomplete. Job creation, networking, artifact access, KMS, logging, and source access can belong to other projects or resources.</p>
 <h3 id="high-availability-disaster-recovery-rpo-and-rto">High availability, disaster recovery, RPO, and RTO</h3>
 <p><strong>High availability (HA)</strong> keeps a service operating through expected component failures. <strong>Disaster recovery (DR)</strong> restores service after a larger failure. Replication, backup, and replay address different failure modes.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="High availability, disaster recovery, RPO, and RTO — Term / Meaning / Example requirement" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-23" role="region" tabindex="0"><table><caption>High availability, disaster recovery, RPO, and RTO — Term / Meaning / Example requirement</caption>
 <thead>
 <tr>
-<th>Term</th>
-<th>Meaning</th>
-<th>Example requirement</th>
+<th scope="col">Term</th>
+<th scope="col">Meaning</th>
+<th scope="col">Example requirement</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>RPO</td>
+<th scope="row">RPO</th>
 <td>Maximum acceptable data loss measured as a time interval</td>
 <td>Lose no more than 15 minutes of source changes</td>
 </tr>
 <tr>
-<td>RTO</td>
+<th scope="row">RTO</th>
 <td>Maximum acceptable time to restore the required service</td>
 <td>Validated reporting available within one hour</td>
 </tr>
 <tr>
-<td>Backup</td>
+<th scope="row">Backup</th>
 <td>Recoverable historical copy</td>
 <td>Restore a table after a bad overwrite</td>
 </tr>
 <tr>
-<td>Replication</td>
+<th scope="row">Replication</th>
 <td>Maintain another copy with defined lag and semantics</td>
 <td>Continue after a regional failure</td>
 </tr>
 <tr>
-<td>Replay</td>
+<th scope="row">Replay</th>
 <td>Reconstruct derived data from retained inputs</td>
 <td>Rebuild marts after correcting pipeline code</td>
 </tr>
@@ -1264,37 +1543,37 @@ LIMIT 20;
 <p>Do not assume a BigQuery multi-region dataset gives user-controlled active-active execution or automatic failover to an arbitrary region. Cross-region replication and managed disaster recovery are separate features with edition, capacity, object-coverage, and failover requirements. Verify that a secondary location has the required compute, permissions, keys, artifacts, and dependencies.</p>
 <p>Test recovery end to end: source connectivity, replication/replay, orchestration, data validation, and consumer cutover. Include duplicate prevention when two regions might ingest overlapping data. Measure actual recovery time and restored source position against the objective. <a href="https://docs.cloud.google.com/bigquery/docs/managed-disaster-recovery">BigQuery managed DR</a>, <a href="https://docs.cloud.google.com/bigquery/docs/data-replication">Cross-region replication</a>.</p>
 <h3 id="batch-versus-streaming-platform-design">Batch versus streaming platform design</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Batch versus streaming platform design — Dimension / Batch / Streaming" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-24" role="region" tabindex="0"><table><caption>Batch versus streaming platform design — Dimension / Batch / Streaming</caption>
 <thead>
 <tr>
-<th>Dimension</th>
-<th>Batch</th>
-<th>Streaming</th>
+<th scope="col">Dimension</th>
+<th scope="col">Batch</th>
+<th scope="col">Streaming</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Freshness</td>
+<th scope="row">Freshness</th>
 <td>Bounded by extract and run schedule</td>
 <td>Potentially seconds or minutes end to end</td>
 </tr>
 <tr>
-<td>Correctness boundary</td>
+<th scope="row">Correctness boundary</th>
 <td>Completed batch, manifest, or snapshot</td>
 <td>Event identity, ordering, windows, and retained state</td>
 </tr>
 <tr>
-<td>Cost shape</td>
+<th scope="row">Cost shape</th>
 <td>Work can run periodically and stop</td>
 <td>Continuous resources and operational attention</td>
 </tr>
 <tr>
-<td>Recovery</td>
+<th scope="row">Recovery</th>
 <td>Replay affected intervals or snapshots</td>
 <td>Restore state and offsets; handle overlap and late data</td>
 </tr>
 <tr>
-<td>Common complexity</td>
+<th scope="row">Common complexity</th>
 <td>Partial extracts and expensive full rebuilds</td>
 <td>Duplicates, ordering, late data, backpressure</td>
 </tr>
@@ -1304,9 +1583,9 @@ LIMIT 20;
 <p>If batch and streaming both update the same product, define which path is authoritative, how historical corrections replace prior output, and how overlap is deduplicated. A unified processing model can reduce duplicated business logic, but it does not eliminate source and sink recovery design.</p>
 <h3 id="end-to-end-interview-architecture">End-to-end interview architecture</h3>
 <p><strong>Scenario:</strong> A company needs current operational order state within a few minutes, clickstream aggregates with late-event correction, and validated daily financial reporting. Raw inputs must remain replayable, and production BI must be isolated from development.</p>
-<figure class="lesson-diagram vector-figure" aria-labelledby="figure-2-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-2-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1680 1510" width="1680" height="1510" role="img" aria-labelledby="figure-2-title figure-2-desc"><title id="figure-2-title">End-to-end interview architecture</title><desc id="figure-2-desc">Operational database → Datastream CDC; Datastream CDC → BigQuery replicated order state; Application events → Pub/Sub; Pub/Sub → Dataflow validation and event-time processing; Dataflow validation and event-time processing → BigQuery event tables and aggregates; Pub/Sub → GCS replay archive through a configured sink; Batch extracts → GCS immutable landing; GCS immutable landing → BigQuery load jobs; BigQuery load jobs → BigQuery staging; BigQuery replicated order state → Dataform or dbt transformations; BigQuery event tables and aggregates → Dataform or dbt transformations; BigQuery staging → Dataform or dbt transformations; Dataform or dbt transformations → Validated curated marts; Validated curated marts → BI queries using production capacity; Airflow or Workflows → BigQuery load jobs (orchestration); Airflow or Workflows → Dataform or dbt transformations (orchestration)</desc><defs><marker id="figure-2-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M180.0,128.0 L180.0,222.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M180.0,318.0 L180.0,792.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M620.0,128.0 L620.0,222.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M620.0,318.0 L620.0,412.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M620.0,508.0 L620.0,792.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M620.0,318.0 L620.0,365.0 L1060.0,365.0 L1060.0,412.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M1500.0,128.0 L1500.0,222.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M1500.0,318.0 L1500.0,412.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M1500.0,508.0 L1500.0,792.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M180.0,888.0 L180.0,935.0 L840.0,935.0 L840.0,982.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M620.0,888.0 L620.0,935.0 L840.0,935.0 L840.0,982.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M1500.0,888.0 L1500.0,935.0 L840.0,935.0 L840.0,982.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M840.0,1078.0 L840.0,1172.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M840.0,1268.0 L840.0,1362.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M1640.0,1030.0 L1660,1030.0 L1660,460.0 L1640.0,460.0" class="v-wire" marker-end="url(#figure-2-arrow)" stroke-dasharray="6 5"/><text x="1570" y="735.0" class="v-small" text-anchor="middle">orchestration</text><path d="M1360.0,1030.0 L980.0,1030.0" class="v-wire" marker-end="url(#figure-2-arrow)" stroke-dasharray="6 5"/><text x="1170.0" y="1020.0" class="v-small" text-anchor="middle">orchestration</text><rect x="40.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="85.0" class="v-small" text-anchor="middle">Operational database</text><rect x="40.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="275.0" class="v-small" text-anchor="middle">Datastream CDC</text><rect x="40.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="845.0" class="v-small" text-anchor="middle">BigQuery replicated order state</text><rect x="480.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="85.0" class="v-small" text-anchor="middle">Application events</text><rect x="480.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="275.0" class="v-small" text-anchor="middle">Pub/Sub</text><rect x="480.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="455.0" class="v-small" text-anchor="middle">Dataflow validation and event-</text><text x="620.0" y="475.0" class="v-small" text-anchor="middle">time processing</text><rect x="480.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="835.0" class="v-small" text-anchor="middle">BigQuery event tables and</text><text x="620.0" y="855.0" class="v-small" text-anchor="middle">aggregates</text><rect x="920.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="1060.0" y="455.0" class="v-small" text-anchor="middle">GCS replay archive through a</text><text x="1060.0" y="475.0" class="v-small" text-anchor="middle">configured sink</text><rect x="1360.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="1500.0" y="85.0" class="v-small" text-anchor="middle">Batch extracts</text><rect x="1360.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="1500.0" y="275.0" class="v-small" text-anchor="middle">GCS immutable landing</text><rect x="1360.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="1500.0" y="465.0" class="v-small" text-anchor="middle">BigQuery load jobs</text><rect x="1360.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="1500.0" y="845.0" class="v-small" text-anchor="middle">BigQuery staging</text><rect x="700.0" y="982.0" width="280" height="96" rx="8" class="v-panel"/><text x="840.0" y="1035.0" class="v-small" text-anchor="middle">Dataform or dbt transformations</text><rect x="700.0" y="1172.0" width="280" height="96" rx="8" class="v-panel"/><text x="840.0" y="1225.0" class="v-small" text-anchor="middle">Validated curated marts</text><rect x="700.0" y="1362.0" width="280" height="96" rx="8" class="v-panel"/><text x="840.0" y="1405.0" class="v-small" text-anchor="middle">BI queries using production</text><text x="840.0" y="1425.0" class="v-small" text-anchor="middle">capacity</text><rect x="1360.0" y="982.0" width="280" height="96" rx="8" class="v-panel"/><text x="1500.0" y="1035.0" class="v-small" text-anchor="middle">Airflow or Workflows</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Operational database → Datastream CDC; Datastream CDC → BigQuery replicated order state; Application events → Pub/Sub; Pub/Sub → Dataflow validation and event-time processing; Dataflow validation and event-time processing → BigQuery event tables and aggregates; Pub/Sub → GCS replay archive through a configured sink; Batch extracts → GCS immutable landing; GCS immutable landing → BigQuery load jobs; BigQuery load jobs → BigQuery staging; BigQuery replicated order state → Dataform or dbt transformations; BigQuery event tables and aggregates → Dataform or dbt transformations; BigQuery staging → Dataform or dbt transformations; Dataform or dbt transformations → Validated curated marts; Validated curated marts → BI queries using production capacity; Airflow or Workflows → BigQuery load jobs (orchestration); Airflow or Workflows → Dataform or dbt transformations (orchestration)</p><figcaption id="figure-2-caption">End-to-end interview architecture</figcaption></figure>
+<figure aria-labelledby="figure-2-caption" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-39"><div aria-labelledby="figure-2-caption" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="figure-2-title figure-2-desc" class="vector-diagram obj-svg" height="1510" role="img" viewBox="0 0 1680 1510" width="1680" xmlns="http://www.w3.org/2000/svg"><title id="figure-2-title">End-to-end interview architecture</title><desc id="figure-2-desc">Operational database → Datastream CDC; Datastream CDC → BigQuery replicated order state; Application events → Pub/Sub; Pub/Sub → Dataflow validation and event-time processing; Dataflow validation and event-time processing → BigQuery event tables and aggregates; Pub/Sub → GCS replay archive through a configured sink; Batch extracts → GCS immutable landing; GCS immutable landing → BigQuery load jobs; BigQuery load jobs → BigQuery staging; BigQuery replicated order state → Dataform or dbt transformations; BigQuery event tables and aggregates → Dataform or dbt transformations; BigQuery staging → Dataform or dbt transformations; Dataform or dbt transformations → Validated curated marts; Validated curated marts → BI queries using production capacity; Airflow or Workflows → BigQuery load jobs (orchestration); Airflow or Workflows → Dataform or dbt transformations (orchestration)</desc><defs><marker id="figure-2-arrow" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker></defs><path class="v-wire" d="M180.0,128.0 L180.0,222.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M180.0,318.0 L180.0,792.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M620.0,128.0 L620.0,222.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M620.0,318.0 L620.0,412.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M620.0,508.0 L620.0,792.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M620.0,318.0 L620.0,365.0 L1060.0,365.0 L1060.0,412.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M1500.0,128.0 L1500.0,222.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M1500.0,318.0 L1500.0,412.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M1500.0,508.0 L1500.0,792.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M180.0,888.0 L180.0,935.0 L840.0,935.0 L840.0,982.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M620.0,888.0 L620.0,935.0 L840.0,935.0 L840.0,982.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M1500.0,888.0 L1500.0,935.0 L840.0,935.0 L840.0,982.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M840.0,1078.0 L840.0,1172.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M840.0,1268.0 L840.0,1362.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M1640.0,1030.0 L1660,1030.0 L1660,460.0 L1640.0,460.0" marker-end="url(#figure-2-arrow)" stroke-dasharray="6 5"></path><text class="v-small" text-anchor="middle" x="1570" y="735.0">orchestration</text><path class="v-wire" d="M1360.0,1030.0 L980.0,1030.0" marker-end="url(#figure-2-arrow)" stroke-dasharray="6 5"></path><text class="v-small" text-anchor="middle" x="1170.0" y="1020.0">orchestration</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="85.0">Operational database</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="275.0">Datastream CDC</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="792.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="845.0">BigQuery replicated order state</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="85.0">Application events</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="275.0">Pub/Sub</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="455.0">Dataflow validation and event-</text><text class="v-small" text-anchor="middle" x="620.0" y="475.0">time processing</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="792.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="835.0">BigQuery event tables and</text><text class="v-small" text-anchor="middle" x="620.0" y="855.0">aggregates</text><rect class="v-panel" height="96" rx="8" width="280" x="920.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="1060.0" y="455.0">GCS replay archive through a</text><text class="v-small" text-anchor="middle" x="1060.0" y="475.0">configured sink</text><rect class="v-panel" height="96" rx="8" width="280" x="1360.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="1500.0" y="85.0">Batch extracts</text><rect class="v-panel" height="96" rx="8" width="280" x="1360.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="1500.0" y="275.0">GCS immutable landing</text><rect class="v-panel" height="96" rx="8" width="280" x="1360.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="1500.0" y="465.0">BigQuery load jobs</text><rect class="v-panel" height="96" rx="8" width="280" x="1360.0" y="792.0"></rect><text class="v-small" text-anchor="middle" x="1500.0" y="845.0">BigQuery staging</text><rect class="v-panel" height="96" rx="8" width="280" x="700.0" y="982.0"></rect><text class="v-small" text-anchor="middle" x="840.0" y="1035.0">Dataform or dbt transformations</text><rect class="v-panel" height="96" rx="8" width="280" x="700.0" y="1172.0"></rect><text class="v-small" text-anchor="middle" x="840.0" y="1225.0">Validated curated marts</text><rect class="v-panel" height="96" rx="8" width="280" x="700.0" y="1362.0"></rect><text class="v-small" text-anchor="middle" x="840.0" y="1405.0">BI queries using production</text><text class="v-small" text-anchor="middle" x="840.0" y="1425.0">capacity</text><rect class="v-panel" height="96" rx="8" width="280" x="1360.0" y="982.0"></rect><text class="v-small" text-anchor="middle" x="1500.0" y="1035.0">Airflow or Workflows</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Operational database → Datastream CDC; Datastream CDC → BigQuery replicated order state; Application events → Pub/Sub; Pub/Sub → Dataflow validation and event-time processing; Dataflow validation and event-time processing → BigQuery event tables and aggregates; Pub/Sub → GCS replay archive through a configured sink; Batch extracts → GCS immutable landing; GCS immutable landing → BigQuery load jobs; BigQuery load jobs → BigQuery staging; BigQuery replicated order state → Dataform or dbt transformations; BigQuery event tables and aggregates → Dataform or dbt transformations; BigQuery staging → Dataform or dbt transformations; Dataform or dbt transformations → Validated curated marts; Validated curated marts → BI queries using production capacity; Airflow or Workflows → BigQuery load jobs (orchestration); Airflow or Workflows → Dataform or dbt transformations (orchestration)</p><figcaption id="figure-2-caption">End-to-end interview architecture</figcaption></figure>
 <p>Explain the decisions and failure handling:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-37">
 <li><strong>Source contract:</strong> Identify primary keys, event IDs, source order, deletes, schema versions, and supported CDC behavior. Define “within a few minutes” at the consumer-visible state.</li>
 <li><strong>Raw recovery:</strong> Preserve immutable batch inputs and an intentionally configured event archive. The database needs sufficient logs and backups; an archive of application events does not automatically preserve database CDC history.</li>
 <li><strong>Processing choice:</strong> Use BigQuery SQL for relational ELT, Dataflow for required event-time state, and Spark only if existing code or lake processing requirements justify it.</li>
@@ -1319,52 +1598,52 @@ LIMIT 20;
 </ol>
 <p>This is a discussion architecture, not a requirement to deploy every service. If all inputs are daily files and freshness is daily, GCS → BigQuery loads → SQL transformations may solve the entire problem.</p>
 <h3 id="scalability-reliability-and-performance-troubleshooting">Scalability, reliability, and performance troubleshooting</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Scalability, reliability, and performance troubleshooting — Interview scenario / Investigate first / Avoid assuming" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-25" role="region" tabindex="0"><table><caption>Scalability, reliability, and performance troubleshooting — Interview scenario / Investigate first / Avoid assuming</caption>
 <thead>
 <tr>
-<th>Interview scenario</th>
-<th>Investigate first</th>
-<th>Avoid assuming</th>
+<th scope="col">Interview scenario</th>
+<th scope="col">Investigate first</th>
+<th scope="col">Avoid assuming</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Query suddenly costs much more</td>
+<th scope="row">Query suddenly costs much more</th>
 <td>Projection, partition bounds, schema changes, repeated runs</td>
 <td>A price increase caused it</td>
 </tr>
 <tr>
-<td>CDC is running but tables are stale</td>
+<th scope="row">CDC is running but tables are stale</th>
 <td>Source capture position and BigQuery apply lag</td>
 <td>A connected stream means current data</td>
 </tr>
 <tr>
-<td>Dataflow backlog grows after scale-out</td>
+<th scope="row">Dataflow backlog grows after scale-out</th>
 <td>Sink throttling, hot keys, blocking I/O, watermark</td>
 <td>More workers always add throughput</td>
 </tr>
 <tr>
-<td>Spark job is slower on a larger cluster</td>
+<th scope="row">Spark job is slower on a larger cluster</th>
 <td>Shuffle, skew, task count, file layout, serialization</td>
 <td>More executors fix the plan</td>
 </tr>
 <tr>
-<td>Replaying yesterday duplicates data</td>
+<th scope="row">Replaying yesterday duplicates data</th>
 <td>Batch identity, source versions, write mode</td>
 <td>Orchestrator retries imply idempotency</td>
 </tr>
 <tr>
-<td>Private workers cannot reach an API</td>
+<th scope="row">Private workers cannot reach an API</th>
 <td>DNS, routes, firewall, private API access, NAT where needed</td>
 <td>IAM is the only control involved</td>
 </tr>
 <tr>
-<td>A deleted order reappears</td>
+<th scope="row">A deleted order reappears</th>
 <td>Retained delete version, replay order, key reuse</td>
 <td>A delete followed by any insert is valid</td>
 </tr>
 <tr>
-<td>Region fails but a replica exists</td>
+<th scope="row">Region fails but a replica exists</th>
 <td>Compute, keys, permissions, endpoint cutover, replication lag</td>
 <td>A replica alone meets the recovery objective</td>
 </tr>
@@ -1391,4 +1670,96 @@ LIMIT 20;
 <li>HA, replicas, backups, and replay serve different recovery needs.</li>
 </ul>
 <p><strong>Final preparation exercise:</strong> Explain the end-to-end scenario in five minutes. For each selected service, state its responsibility, why it is needed, one failure mode, how to detect it, and how to recover without losing or duplicating data.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

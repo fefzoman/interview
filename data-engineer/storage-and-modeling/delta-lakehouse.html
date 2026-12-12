@@ -1,12 +1,291 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Delta Lakehouse: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Delta Lakehouse: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-architecture--metadata"><span>02</span>1. Architecture &amp; Metadata</a></li><li><a href="#2-partitioning--data-layout"><span>03</span>2. Partitioning &amp; Data Layout</a></li><li><a href="#3-transactions--concurrency"><span>04</span>3. Transactions &amp; Concurrency</a></li><li><a href="#4-read--write-operations"><span>05</span>4. Read &amp; Write Operations</a></li><li><a href="#5-history-time-travel--change-data-feed"><span>06</span>5. History, Time Travel &amp; Change Data Feed</a></li><li><a href="#6-maintenance--optimization"><span>07</span>6. Maintenance &amp; Optimization</a></li><li><a href="#7-catalogs--integrations"><span>08</span>7. Catalogs &amp; Integrations</a></li><li><a href="#8-production--advanced-topics"><span>09</span>8. Production &amp; Advanced Topics</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="delta-lakehouse-data-engineer-interview-guide">Delta Lakehouse: Data Engineer Interview Guide</h1></header><p>Documentation reviewed: 2026-11-09. Engine capabilities can change between releases.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Delta Lakehouse: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Delta Lakehouse: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-architecture--metadata"><span>02</span>Architecture &amp; Metadata</a></li><li><a href="#2-partitioning--data-layout"><span>03</span>Partitioning &amp; Data Layout</a></li><li><a href="#3-transactions--concurrency"><span>04</span>Transactions &amp; Concurrency</a></li><li><a href="#4-read--write-operations"><span>05</span>Read &amp; Write Operations</a></li><li><a href="#5-history-time-travel--change-data-feed"><span>06</span>History, Time Travel &amp; Change Data Feed</a></li><li><a href="#6-maintenance--optimization"><span>07</span>Maintenance &amp; Optimization</a></li><li><a href="#7-catalogs--integrations"><span>08</span>Catalogs &amp; Integrations</a></li><li><a href="#8-production--advanced-topics"><span>09</span>Production &amp; Advanced Topics</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="delta-lakehouse-data-engineer-interview-guide">Delta Lakehouse: Data Engineer Interview Guide</h1></header><p>Documentation reviewed: 2026-11-09. Engine capabilities can change between releases.</p>
 <p>Imagine an ingestion job writes Parquet files and fails before publishing its result. A second job retries while a dashboard is reading the table. Which files belong to the committed dataset? Delta Lake adds transactional table state to lake storage so compatible readers and writers can agree on an answer. A <strong>lakehouse</strong> is the broader architecture around those tables: compute, ingestion, governance, and serving are still required. <a href="https://docs.delta.io/">Delta Lake documentation</a></p>
 <p><strong>A useful interview answer:</strong> “Delta Lake is an open table format and implementation that combines Parquet data with a transaction log. A Delta lakehouse uses those tables for reliable batch and streaming pipelines, while engines execute queries and catalogs govern access.”</p>
 <p>This guide focuses on <strong>open-source Delta Lake</strong>, not every capability of Databricks. A Delta library release, Spark release, table commit version, and reader/writer protocol version are different things. Check the deployed connector and enabled table features before assuming compatibility. <a href="https://docs.delta.io/versioning/">Feature compatibility</a></p>
 <p>SQL examples assume <strong>Spark SQL configured with Delta extensions and the Delta catalog integration</strong>, plus an existing database named <code>interview</code>. They are independent teaching examples, not a script to run in order. Source views, table versions, and retention values are illustrative. Examples have not been executed against a cluster. Platform-specific capabilities are discussed in the <a href="../cloud-and-platforms/databricks.html">Databricks guide</a>. <a href="https://docs.delta.io/delta-batch/#configure-sparksession">Spark integration</a></p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-19">
 <li><a href="#1-architecture--metadata">Architecture &amp; Metadata</a></li>
 <li><a href="#2-partitioning--data-layout">Partitioning &amp; Data Layout</a></li>
 <li><a href="#3-transactions--concurrency">Transactions &amp; Concurrency</a></li>
@@ -16,44 +295,44 @@
 <li><a href="#7-catalogs--integrations">Catalogs &amp; Integrations</a></li>
 <li><a href="#8-production--advanced-topics">Production &amp; Advanced Topics</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-architecture--metadata"><h2 id="1-architecture--metadata">1. Architecture &amp; Metadata</h2><h3 id="lakehouse-architecture-vs-table-format">Lakehouse architecture vs. table format</h3>
+</section><section aria-labelledby="1-architecture--metadata" class="chapter"><h2 id="1-architecture--metadata">Architecture &amp; Metadata</h2><h3 id="lakehouse-architecture-vs-table-format">Lakehouse architecture vs. table format</h3>
 <p>A table format solves table-state problems; it does not implement an entire data platform. Keep the layers separate when explaining a design:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Lakehouse architecture vs. table format — Layer / Responsibility / Example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Lakehouse architecture vs. table format — Layer / Responsibility / Example</caption>
 <thead>
 <tr>
-<th>Layer</th>
-<th>Responsibility</th>
-<th>Example</th>
+<th scope="col">Layer</th>
+<th scope="col">Responsibility</th>
+<th scope="col">Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Storage</td>
+<th scope="row">Storage</th>
 <td>Persists objects</td>
 <td>Object storage, supported filesystem</td>
 </tr>
 <tr>
-<td>File format</td>
+<th scope="row">File format</th>
 <td>Encodes columnar data</td>
 <td>Parquet</td>
 </tr>
 <tr>
-<td>Table format</td>
+<th scope="row">Table format</th>
 <td>Defines committed state and transaction rules</td>
 <td>Delta Lake</td>
 </tr>
 <tr>
-<td>Compute</td>
+<th scope="row">Compute</th>
 <td>Executes scans, joins, and writes</td>
 <td>Spark or another compatible engine</td>
 </tr>
 <tr>
-<td>Catalog and governance</td>
+<th scope="row">Catalog and governance</th>
 <td>Resolves names and controls supported access paths</td>
 <td>Metastore or a governed catalog</td>
 </tr>
 <tr>
-<td>Pipeline design</td>
+<th scope="row">Pipeline design</th>
 <td>Defines business transformations and recovery</td>
 <td>Raw ingestion, validated entities, serving aggregates</td>
 </tr>
@@ -62,15 +341,15 @@
 <p>Delta Lake is not a query engine, and using its format does not automatically create business keys, data-quality rules, or organization-wide access policies. <a href="https://docs.delta.io/">Delta Lake overview</a></p>
 <h3 id="transaction-log-actions-and-checkpoints">Transaction log, actions, and checkpoints</h3>
 <p>For a conventional filesystem-managed table, the state lives in <code>_delta_log</code> alongside its data:</p>
-<figure class="lesson-diagram vector-figure" aria-labelledby="figure-1-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-1-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 750" width="800" height="750" role="img" aria-labelledby="figure-1-title figure-1-desc"><title id="figure-1-title">Transaction log, actions, and checkpoints</title><desc id="figure-1-desc">Compatible engine → Transaction log: ordered commits; Compatible engine → Checkpoint: consolidated table state; Transaction log: ordered commits → Snapshot: checkpoint plus later actions; Checkpoint: consolidated table state → Snapshot: checkpoint plus later actions; Snapshot: checkpoint plus later actions → Active Parquet files and applicable deletion vectors</desc><defs><marker id="figure-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M400.0,128.0 L400.0,175.0 L180.0,175.0 L180.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M400.0,128.0 L400.0,175.0 L620.0,175.0 L620.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,318.0 L180.0,365.0 L400.0,365.0 L400.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M620.0,318.0 L620.0,365.0 L400.0,365.0 L400.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M400.0,508.0 L400.0,602.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><rect x="260.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="85.0" class="v-small" text-anchor="middle">Compatible engine</text><rect x="40.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="265.0" class="v-small" text-anchor="middle">Transaction log: ordered</text><text x="180.0" y="285.0" class="v-small" text-anchor="middle">commits</text><rect x="480.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="265.0" class="v-small" text-anchor="middle">Checkpoint: consolidated table</text><text x="620.0" y="285.0" class="v-small" text-anchor="middle">state</text><rect x="260.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="455.0" class="v-small" text-anchor="middle">Snapshot: checkpoint plus later</text><text x="400.0" y="475.0" class="v-small" text-anchor="middle">actions</text><rect x="260.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="645.0" class="v-small" text-anchor="middle">Active Parquet files and</text><text x="400.0" y="665.0" class="v-small" text-anchor="middle">applicable deletion vectors</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Compatible engine → Transaction log: ordered commits; Compatible engine → Checkpoint: consolidated table state; Transaction log: ordered commits → Snapshot: checkpoint plus later actions; Checkpoint: consolidated table state → Snapshot: checkpoint plus later actions; Snapshot: checkpoint plus later actions → Active Parquet files and applicable deletion vectors</p><figcaption id="figure-1-caption">Transaction log, actions, and checkpoints</figcaption></figure>
+<figure aria-labelledby="figure-1-caption" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-21"><div aria-labelledby="figure-1-caption" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="figure-1-title figure-1-desc" class="vector-diagram obj-svg" height="750" role="img" viewBox="0 0 800 750" width="800" xmlns="http://www.w3.org/2000/svg"><title id="figure-1-title">Transaction log, actions, and checkpoints</title><desc id="figure-1-desc">Compatible engine → Transaction log: ordered commits; Compatible engine → Checkpoint: consolidated table state; Transaction log: ordered commits → Snapshot: checkpoint plus later actions; Checkpoint: consolidated table state → Snapshot: checkpoint plus later actions; Snapshot: checkpoint plus later actions → Active Parquet files and applicable deletion vectors</desc><defs><marker id="figure-1-arrow" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker></defs><path class="v-wire" d="M400.0,128.0 L400.0,175.0 L180.0,175.0 L180.0,222.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M400.0,128.0 L400.0,175.0 L620.0,175.0 L620.0,222.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,318.0 L180.0,365.0 L400.0,365.0 L400.0,412.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M620.0,318.0 L620.0,365.0 L400.0,365.0 L400.0,412.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M400.0,508.0 L400.0,602.0" marker-end="url(#figure-1-arrow)"></path><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="85.0">Compatible engine</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="265.0">Transaction log: ordered</text><text class="v-small" text-anchor="middle" x="180.0" y="285.0">commits</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="265.0">Checkpoint: consolidated table</text><text class="v-small" text-anchor="middle" x="620.0" y="285.0">state</text><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="455.0">Snapshot: checkpoint plus later</text><text class="v-small" text-anchor="middle" x="400.0" y="475.0">actions</text><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="645.0">Active Parquet files and</text><text class="v-small" text-anchor="middle" x="400.0" y="665.0">applicable deletion vectors</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Compatible engine → Transaction log: ordered commits; Compatible engine → Checkpoint: consolidated table state; Transaction log: ordered commits → Snapshot: checkpoint plus later actions; Checkpoint: consolidated table state → Snapshot: checkpoint plus later actions; Snapshot: checkpoint plus later actions → Active Parquet files and applicable deletion vectors</p><figcaption id="figure-1-caption">Transaction log, actions, and checkpoints</figcaption></figure>
 <p>Commits contain actions such as adding/removing logical files, changing metadata, and updating protocol requirements. Traditional commit files use zero-padded version numbers and JSON actions. Checkpoints consolidate state so readers need not replay from version zero; their representation depends on the checkpoint protocol. A checkpoint is <strong>not a data backup</strong>. <a href="https://github.com/delta-io/delta/blob/master/PROTOCOL.md">Delta protocol</a></p>
 <h3 id="snapshot-reconstruction-and-query-planning">Snapshot reconstruction and query planning</h3>
 <p>A compatible reader reconstructs a selected version, determines its active files, and applies relevant deletion vectors. Removed files may remain physically present without belonging to the current snapshot. Reading every Parquet object directly bypasses these semantics. <a href="https://github.com/delta-io/delta/blob/master/PROTOCOL.md">Delta protocol</a></p>
 <p>Once membership is known, partition values and file statistics can prune scans before Parquet readers apply finer-grained filtering. Metadata planning and data scanning are separate costs. <a href="https://docs.delta.io/optimizations-oss/#data-skipping">Data skipping</a></p>
 <p><strong>Interview check:</strong> Does the newest-looking Parquet file belong to the table? Not necessarily. Its presence is not proof of a successful commit.</p>
-</section><section class="chapter" aria-labelledby="2-partitioning--data-layout"><h2 id="2-partitioning--data-layout">2. Partitioning &amp; Data Layout</h2><h3 id="partition-columns-and-pruning">Partition columns and pruning</h3>
+</section><section aria-labelledby="2-partitioning--data-layout" class="chapter"><h2 id="2-partitioning--data-layout">Partitioning &amp; Data Layout</h2><h3 id="partition-columns-and-pruning">Partition columns and pruning</h3>
 <p>Traditional partitioning groups rows by explicit column values. A date partition can help bounded daily workloads; a customer-ID partition can produce many tiny directories. Choose a layout from table volume and actual filters, not from the assumption that every table needs partitions.</p>
-<pre><code class="language-sql">CREATE TABLE interview.orders (
+<div class="obj-code" data-object="code" data-source="code-migration-6"><p class="obj-label">SQL · Partition columns and pruning</p><pre aria-label="SQL · Partition columns and pruning" tabindex="0"><code class="language-sql">CREATE TABLE interview.orders (
   order_id BIGINT,
   customer_id BIGINT,
   order_date DATE,
@@ -78,16 +357,16 @@
   source_seq BIGINT
 ) USING DELTA
 PARTITIONED BY (order_date);
-</code></pre>
+</code></pre></div>
 <p>Unlike Iceberg hidden transforms, this example stores an explicit <code>order_date</code> column. Existing-table appends must respect the table's partition definition. <a href="https://docs.delta.io/delta-batch/">Batch writes and partitioning</a></p>
 <h3 id="file-statistics-compaction-and-z-ordering">File statistics, compaction, and Z-ordering</h3>
 <p>File-level statistics support data skipping when filters rule out a file's values. A layout that mixes every customer into every file gives a customer filter little to skip. Z-ordering colocates related values to improve skipping; it is neither a primary-key index nor a uniqueness constraint.</p>
-<pre><code class="language-sql">OPTIMIZE interview.orders ZORDER BY (customer_id);
-</code></pre>
+<div class="obj-code" data-object="code" data-source="code-migration-7"><p class="obj-label">SQL · File statistics, compaction, and Z-ordering</p><pre aria-label="SQL · File statistics, compaction, and Z-ordering" tabindex="0"><code class="language-sql">OPTIMIZE interview.orders ZORDER BY (customer_id);
+</code></pre></div>
 <p>Statistics must cover useful columns. Adding many Z-order columns can dilute the benefit and increase rewrite work. Compaction addresses small-file overhead; clustering addresses which values share files. These are related but different goals. <a href="https://docs.delta.io/optimizations-oss/">Delta optimizations</a></p>
 <h3 id="liquid-clustering-and-layout-evolution">Liquid clustering and layout evolution</h3>
 <p>Liquid clustering is a feature-dependent alternative to traditional partitioning and Z-ordering, available in Delta Lake 3.1 and later. It cannot be combined with either on the same table.</p>
-<pre><code class="language-sql">CREATE TABLE interview.clustered_orders (
+<div class="obj-code" data-object="code" data-source="code-migration-8"><p class="obj-label">SQL · Liquid clustering and layout evolution</p><pre aria-label="SQL · Liquid clustering and layout evolution" tabindex="0"><code class="language-sql">CREATE TABLE interview.clustered_orders (
   order_id BIGINT,
   customer_id BIGINT,
   order_date DATE,
@@ -96,16 +375,16 @@ PARTITIONED BY (order_date);
 CLUSTER BY (customer_id, order_date);
 
 OPTIMIZE interview.clustered_orders;
-</code></pre>
+</code></pre></div>
 <p>Clustering columns can change without immediately rewriting existing data. The physical layout changes through subsequent clustering work; changing the declaration alone does not reorganize all old files. Check release-specific support for existing tables and full reclustering, and check writer compatibility before enabling it. <a href="https://docs.delta.io/delta-clustering/">Liquid clustering</a></p>
 <h3 id="schema-enforcement-and-column-mapping">Schema enforcement and column mapping</h3>
 <p>Schema enforcement rejects incompatible writes; schema evolution deliberately changes the contract. Prefer scoped changes over globally accepting any incoming schema:</p>
-<pre><code class="language-sql">ALTER TABLE interview.orders ADD COLUMNS (currency STRING);
-</code></pre>
+<div class="obj-code" data-object="code" data-source="code-migration-9"><p class="obj-label">SQL · Schema enforcement and column mapping</p><pre aria-label="SQL · Schema enforcement and column mapping" tabindex="0"><code class="language-sql">ALTER TABLE interview.orders ADD COLUMNS (currency STRING);
+</code></pre></div>
 <p>Write-level <code>mergeSchema</code> supports applicable additive changes, but is not a general conversion mechanism. Review downstream consumers before evolving the schema. <a href="https://docs.delta.io/delta-batch/">Schema validation and evolution</a></p>
 <p>Column mapping separates logical column names from physical Parquet names, enabling supported metadata-only renames and drops. It introduces protocol requirements and version-specific streaming/CDF limitations. Dropping a column logically does not erase its old bytes from retained files. <a href="https://docs.delta.io/delta-column-mapping/">Column mapping</a></p>
 <p><strong>Interview check:</strong> Why can an unpartitioned table outperform a partitioned one? Avoiding tiny partitions can improve file sizing and parallelism, while statistics and clustering still provide selective reads.</p>
-</section><section class="chapter" aria-labelledby="3-transactions--concurrency"><h2 id="3-transactions--concurrency">3. Transactions &amp; Concurrency</h2><h3 id="acid-and-optimistic-concurrency-control">ACID and optimistic concurrency control</h3>
+</section><section aria-labelledby="3-transactions--concurrency" class="chapter"><h2 id="3-transactions--concurrency">Transactions &amp; Concurrency</h2><h3 id="acid-and-optimistic-concurrency-control">ACID and optimistic concurrency control</h3>
 <p>Readers use a consistent snapshot. Writers stage changes, then validate them against intervening commits before publishing a new version. A conflicting operation fails rather than silently replacing another writer's work. Atomic publication does not mean every pair of writers can succeed concurrently. <a href="https://docs.delta.io/concurrency-control/">Concurrency control</a></p>
 <p>The ordinary guarantee discussed here is a <strong>single-table transaction</strong>. Do not assume several writes to separate tables become atomic merely because one Spark job issued them. Any catalog-specific multi-table facility needs its own contract. <a href="https://github.com/delta-io/delta/blob/master/PROTOCOL.md">Delta protocol</a></p>
 <h3 id="conflict-scope-and-isolation">Conflict scope and isolation</h3>
@@ -115,19 +394,19 @@ OPTIMIZE interview.clustered_orders;
 <p>Correct commits require a supported storage integration, not merely strongly consistent object reads. For example, the documented default S3 integration has single-cluster writing constraints; multi-cluster writing needs the appropriate coordination setup. Every writer must use a compatible configuration. <a href="https://docs.delta.io/delta-storage/">Storage configuration</a></p>
 <p>For failures, distinguish a confirmed conflict from an unknown commit outcome. Replan a conflicting operation; reconcile whether an ambiguous write committed before replaying it. Make the source and replay behavior deterministic rather than blindly increasing retries.</p>
 <p><strong>Interview check:</strong> Does ACID prevent duplicate business events? No. Transaction correctness and business-level idempotency are separate requirements.</p>
-</section><section class="chapter" aria-labelledby="4-read--write-operations"><h2 id="4-read--write-operations">4. Read &amp; Write Operations</h2><h3 id="append-overwrite-delete-and-update">Append, overwrite, DELETE, and UPDATE</h3>
+</section><section aria-labelledby="4-read--write-operations" class="chapter"><h2 id="4-read--write-operations">Read &amp; Write Operations</h2><h3 id="append-overwrite-delete-and-update">Append, overwrite, DELETE, and UPDATE</h3>
 <p>An append adds rows; an overwrite replaces its defined scope. A poorly bounded overwrite can publish a valid transaction containing the wrong dataset. For selective replacements, use supported predicate-overwrite facilities such as <code>replaceWhere</code> and retain their validation. <a href="https://docs.delta.io/delta-batch/">Batch writes</a></p>
-<pre><code class="language-sql">UPDATE interview.orders
+<div class="obj-code" data-object="code" data-source="code-migration-10"><p class="obj-label">SQL · Append, overwrite, DELETE, and UPDATE</p><pre aria-label="SQL · Append, overwrite, DELETE, and UPDATE" tabindex="0"><code class="language-sql">UPDATE interview.orders
 SET amount = CAST(0 AS DECIMAL(18, 2))
 WHERE order_id = 101;
 
 DELETE FROM interview.orders
 WHERE order_date &lt; DATE '2020-01-01';
-</code></pre>
+</code></pre></div>
 <p>These statements change logical table state; they do not promise immediate physical erasure of old data. Predicate selectivity affects scanning and rewrite work. <a href="https://docs.delta.io/delta-update/">Updates and deletes</a></p>
 <h3 id="merge-and-source-determinism">MERGE and source determinism</h3>
 <p>Assume <code>incoming_orders</code> contains <strong>at most one non-null key per order</strong>, matching types, and a non-null, strictly ordered source sequence. This example retains only the current state:</p>
-<pre><code class="language-sql">MERGE INTO interview.orders AS t
+<div class="obj-code" data-object="code" data-source="code-migration-11"><p class="obj-label">SQL · MERGE and source determinism</p><pre aria-label="SQL · MERGE and source determinism" tabindex="0"><code class="language-sql">MERGE INTO interview.orders AS t
 USING incoming_orders AS s
 ON t.order_id = s.order_id
 WHEN MATCHED AND s.source_seq &gt; t.source_seq THEN
@@ -139,89 +418,89 @@ WHEN MATCHED AND s.source_seq &gt; t.source_seq THEN
 WHEN NOT MATCHED THEN
   INSERT (order_id, customer_id, order_date, amount, source_seq)
   VALUES (s.order_id, s.customer_id, s.order_date, s.amount, s.source_seq);
-</code></pre>
+</code></pre></div>
 <p>Multiple source rows matching a target update can make a merge ambiguous. Deduplicate or deterministically reduce the source first. A merge is not a primary-key constraint, and duplicate unmatched source keys must not be expected to deduplicate themselves. <a href="https://docs.delta.io/delta-update/">Merge semantics</a></p>
 <p>For CDC deletes, the sequence comparison above cannot protect a key after its target row disappears. As a pipeline design rule, retain a tombstone or durable per-key high-water mark when an old event could resurrect a deleted entity. Intermediate events must also be preserved when downstream semantics require more than final state.</p>
 <h3 id="file-rewrites-vs-deletion-vectors">File rewrites vs. deletion vectors</h3>
 <p>Without deletion vectors, changing a small number of rows can require rewriting their Parquet files. With supported deletion-vector operations, removed row positions can be recorded without immediately rewriting those files. Updates still need to represent their new row values.</p>
-<pre><code class="language-sql">ALTER TABLE interview.orders SET TBLPROPERTIES (
+<div class="obj-code" data-object="code" data-source="code-migration-12"><p class="obj-label">SQL · File rewrites vs. deletion vectors</p><pre aria-label="SQL · File rewrites vs. deletion vectors" tabindex="0"><code class="language-sql">ALTER TABLE interview.orders SET TBLPROPERTIES (
   'delta.enableDeletionVectors' = 'true'
 );
-</code></pre>
+</code></pre></div>
 <p>Enabling the feature changes compatibility requirements. Operation support varies by release; readers must apply the vectors. Reduced write amplification trades against read/maintenance work, and logical deletion is not physical purging. <a href="https://docs.delta.io/delta-deletion-vectors/">Deletion vectors</a></p>
 <h3 id="constraints-are-not-business-key-enforcement">Constraints are not business-key enforcement</h3>
 <p>Delta supports <code>NOT NULL</code> and <code>CHECK</code> constraints, and constraint violations reject writes:</p>
-<pre><code class="language-sql">ALTER TABLE interview.orders ADD CONSTRAINT nonnegative_amount
+<div class="obj-code" data-object="code" data-source="code-migration-13"><p class="obj-label">SQL · Constraints are not business-key enforcement</p><pre aria-label="SQL · Constraints are not business-key enforcement" tabindex="0"><code class="language-sql">ALTER TABLE interview.orders ADD CONSTRAINT nonnegative_amount
 CHECK (amount &gt;= 0);
-</code></pre>
+</code></pre></div>
 <p>Existing rows must satisfy a newly added check. A nullable amount still needs a separate nullability rule if nulls are forbidden. Do not infer enforced primary-key or foreign-key uniqueness from these constraints or from informational catalog declarations. <a href="https://docs.delta.io/delta-constraints/">Constraints</a></p>
-</section><section class="chapter" aria-labelledby="5-history-time-travel--change-data-feed"><h2 id="5-history-time-travel--change-data-feed">5. History, Time Travel &amp; Change Data Feed</h2><h3 id="versions-historical-reads-and-restore">Versions, historical reads, and restore</h3>
+</section><section aria-labelledby="5-history-time-travel--change-data-feed" class="chapter"><h2 id="5-history-time-travel--change-data-feed">History, Time Travel &amp; Change Data Feed</h2><h3 id="versions-historical-reads-and-restore">Versions, historical reads, and restore</h3>
 <p>Table versions are ordered commit numbers, not global transaction IDs shared across tables. Inspect history before selecting a recovery point:</p>
-<pre><code class="language-sql">DESCRIBE HISTORY interview.orders;
+<div class="obj-code" data-object="code" data-source="code-migration-14"><p class="obj-label">SQL · Versions, historical reads, and restore</p><pre aria-label="SQL · Versions, historical reads, and restore" tabindex="0"><code class="language-sql">DESCRIBE HISTORY interview.orders;
 
 SELECT * FROM interview.orders VERSION AS OF 12;
 
 RESTORE TABLE interview.orders TO VERSION AS OF 12;
-</code></pre>
+</code></pre></div>
 <p>Time travel reads an older state; restore commits a new current state based on an older one. Restore requires retained files and can be observed as data changes by downstream streaming consumers, potentially reprocessing rows. It cannot recover bytes already removed by vacuum. <a href="https://docs.delta.io/delta-utility/">History and restore</a></p>
 <h3 id="retention-is-a-recovery-contract">Retention is a recovery contract</h3>
 <p>Historical reads require both reconstructible log history and the referenced data. Defaults documented for log retention and deleted-file retention are 30 days and 7 days respectively; neither promises every old version remains readable. Log cleanup and data-file cleanup are different mechanisms. <a href="https://docs.delta.io/delta-batch/#data-retention">Time-travel retention</a>, <a href="https://docs.delta.io/delta-utility/">table utilities</a></p>
 <p>Choose retention from the longest reader/writer duration, consumer lag, replay window, and recovery objective. A configured number is not evidence of a tested recovery path.</p>
 <h3 id="change-data-feed-vs-ordinary-incremental-reads">Change Data Feed vs. ordinary incremental reads</h3>
 <p>CDF must be enabled explicitly and records subsequent changes, not a retroactive history:</p>
-<pre><code class="language-sql">ALTER TABLE interview.orders SET TBLPROPERTIES (
+<div class="obj-code" data-object="code" data-source="code-migration-15"><p class="obj-label">SQL · Change Data Feed vs. ordinary incremental reads</p><pre aria-label="SQL · Change Data Feed vs. ordinary incremental reads" tabindex="0"><code class="language-sql">ALTER TABLE interview.orders SET TBLPROPERTIES (
   'delta.enableChangeDataFeed' = 'true'
 );
 
 SELECT order_id, _change_type, _commit_version, _commit_timestamp
 FROM table_changes('interview.orders', 20, 25);
-</code></pre>
+</code></pre></div>
 <p>The version bounds are inclusive and must fall in retained, CDF-enabled history. Change types include <code>insert</code>, <code>delete</code>, <code>update_preimage</code>, and <code>update_postimage</code>. Decide how consumers handle both update images. CDF can derive some events from the log without dedicated change files, and its retained data is subject to cleanup. It is not a permanent audit archive; persist it separately if that is required. Column mapping and schema changes introduce additional version-specific restrictions. <a href="https://docs.delta.io/delta-change-data-feed/">Change Data Feed</a></p>
 <p><strong>Interview check:</strong> Is reading newly appended files equivalent to CDC? No. It does not, by itself, express updates and deletes to previously published rows.</p>
-</section><section class="chapter" aria-labelledby="6-maintenance--optimization"><h2 id="6-maintenance--optimization">6. Maintenance &amp; Optimization</h2><h3 id="compact-small-files-without-confusing-cleanup">Compact small files without confusing cleanup</h3>
-<pre><code class="language-sql">OPTIMIZE interview.orders;
-</code></pre>
+</section><section aria-labelledby="6-maintenance--optimization" class="chapter"><h2 id="6-maintenance--optimization">Maintenance &amp; Optimization</h2><h3 id="compact-small-files-without-confusing-cleanup">Compact small files without confusing cleanup</h3>
+<div class="obj-code" data-object="code" data-source="code-migration-16"><p class="obj-label">SQL · Compact small files without confusing cleanup</p><pre aria-label="SQL · Compact small files without confusing cleanup" tabindex="0"><code class="language-sql">OPTIMIZE interview.orders;
+</code></pre></div>
 <p>Compaction rewrites file layout without changing logical rows. It reduces scheduling and file-opening overhead but does not remove historical objects from storage. Tune ingestion batch sizes and writer parallelism too; otherwise maintenance continually repairs the same problem. Measure planning time separately from scan time. <a href="https://docs.delta.io/optimizations-oss/">Compaction</a></p>
 <h3 id="vacuum-and-physical-deletion">Vacuum and physical deletion</h3>
 <p>Start with inspection rather than deletion:</p>
-<pre><code class="language-sql">VACUUM interview.orders DRY RUN;
-</code></pre>
+<div class="obj-code" data-object="code" data-source="code-migration-17"><p class="obj-label">SQL · Vacuum and physical deletion</p><pre aria-label="SQL · Vacuum and physical deletion" tabindex="0"><code class="language-sql">VACUUM interview.orders DRY RUN;
+</code></pre></div>
 <p><code>VACUUM</code> removes eligible files outside the retention window; it does not compact files. Never disable retention safety checks merely to save storage. Concurrent writers, long readers, and lagging streams can still depend on old or not-yet-committed files. <a href="https://docs.delta.io/delta-utility/">Vacuum safety</a></p>
 <p>Deletion-vector cleanup has an additional step. Where supported, <code>REORG TABLE ... APPLY (PURGE)</code> rewrites files carrying soft-deleted rows; old files then remain until eligible for vacuum. Ordinary <code>OPTIMIZE</code> does not guarantee every such file is rewritten. Physical-erasure procedures must also account for backups, replicas, and object-store retention policies. <a href="https://docs.delta.io/delta-deletion-vectors/">Purging deletion vectors</a></p>
 <h3 id="checkpoints-and-metadata-growth">Checkpoints and metadata growth</h3>
 <p>Checkpoints shorten log replay; they do not solve a huge active-file set. Diagnose whether latency comes from reconstructing metadata, planning many files, scanning too many bytes, or shuffling rows. Each calls for different work. Do not manually remove transaction-log files to reduce planning time. <a href="https://github.com/delta-io/delta/blob/master/PROTOCOL.md">Checkpoint protocol</a></p>
 <p><strong>Interview check:</strong> Why did storage usage rise after compaction? New files were written while old files remained available for retained history. Logical size and retained physical size differ.</p>
-</section><section class="chapter" aria-labelledby="7-catalogs--integrations"><h2 id="7-catalogs--integrations">7. Catalogs &amp; Integrations</h2><h3 id="named-tables-paths-and-governance">Named tables, paths, and governance</h3>
+</section><section aria-labelledby="7-catalogs--integrations" class="chapter"><h2 id="7-catalogs--integrations">Catalogs &amp; Integrations</h2><h3 id="named-tables-paths-and-governance">Named tables, paths, and governance</h3>
 <p>Filesystem-managed Delta tables can be registered under catalog names or accessed by path. Names simplify discovery, but permissions must cover every allowed storage access path. A user with direct object-store access may bypass policies enforced only through a query service. <a href="https://docs.delta.io/delta-batch/">Table locations</a></p>
 <p>Catalog-managed variants have additional protocol and catalog requirements. Do not assume that copying <code>_delta_log</code> or pointing an arbitrary path reader at such a table reproduces its supported commit/access contract. <a href="https://docs.delta.io/delta-catalog-managed-tables/">Catalog-managed tables</a></p>
 <h3 id="spark-and-other-engines">Spark and other engines</h3>
 <p>“Supports Delta” is not a sufficient compatibility statement. Build a matrix for the actual deployment:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Spark and other engines — Question / What to verify" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Spark and other engines — Question / What to verify</caption>
 <thead>
 <tr>
-<th>Question</th>
-<th>What to verify</th>
+<th scope="col">Question</th>
+<th scope="col">What to verify</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Can it read the table?</td>
+<th scope="row">Can it read the table?</th>
 <td>Reader protocol, column mapping, deletion vectors, data types</td>
 </tr>
 <tr>
-<td>Can it write safely?</td>
+<th scope="row">Can it write safely?</th>
 <td>Writer features, storage coordination, catalog requirements</td>
 </tr>
 <tr>
-<td>Can it apply changes?</td>
+<th scope="row">Can it apply changes?</th>
 <td>Supported MERGE/DELETE operations and semantics</td>
 </tr>
 <tr>
-<td>Can it consume history?</td>
+<th scope="row">Can it consume history?</th>
 <td>Time travel, CDF, schema evolution, retention</td>
 </tr>
 <tr>
-<td>Can it maintain the table?</td>
+<th scope="row">Can it maintain the table?</th>
 <td>Compaction, clustering, vacuum and purge support</td>
 </tr>
 </tbody>
@@ -230,29 +509,29 @@ FROM table_changes('interview.orders', 20, 25);
 <h3 id="uniform-and-interoperability">UniForm and interoperability</h3>
 <p>UniForm can generate metadata that lets compatible Iceberg clients read shared Parquet data without a second data copy. Metadata generation is asynchronous, so a Delta commit and the latest exposed Iceberg state need not be visible simultaneously.</p>
 <p>This is not permission for arbitrary Delta and Iceberg writers to mutate the same files independently. Check the configured catalog, compatibility features, connector limits, and metadata freshness. <a href="https://docs.delta.io/delta-uniform/">UniForm</a></p>
-</section><section class="chapter" aria-labelledby="8-production--advanced-topics"><h2 id="8-production--advanced-topics">8. Production &amp; Advanced Topics</h2><h3 id="bronze-silver-and-gold-are-responsibilities">Bronze, silver, and gold are responsibilities</h3>
+</section><section aria-labelledby="8-production--advanced-topics" class="chapter"><h2 id="8-production--advanced-topics">Production &amp; Advanced Topics</h2><h3 id="bronze-silver-and-gold-are-responsibilities">Bronze, silver, and gold are responsibilities</h3>
 <p>A common lakehouse design separates replayable ingestion, validated business entities, and serving models. The names do not enforce correctness. For a hypothetical orders pipeline:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Bronze, silver, and gold are responsibilities — Layer / Responsibility / Recovery question" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Bronze, silver, and gold are responsibilities — Layer / Responsibility / Recovery question</caption>
 <thead>
 <tr>
-<th>Layer</th>
-<th>Responsibility</th>
-<th>Recovery question</th>
+<th scope="col">Layer</th>
+<th scope="col">Responsibility</th>
+<th scope="col">Recovery question</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Bronze</td>
+<th scope="row">Bronze</th>
 <td>Preserve source payload and source position</td>
 <td>Can the input be replayed without losing ordering information?</td>
 </tr>
 <tr>
-<td>Silver</td>
+<th scope="row">Silver</th>
 <td>Validate, deduplicate, and apply business changes</td>
 <td>Can an older event overwrite or resurrect an entity?</td>
 </tr>
 <tr>
-<td>Gold</td>
+<th scope="row">Gold</th>
 <td>Publish aggregates or dimensional models</td>
 <td>Can corrections be propagated without double counting?</td>
 </tr>
@@ -265,7 +544,7 @@ FROM table_changes('interview.orders', 20, 25);
 <p>An ordinary Delta streaming source expects append-oriented changes. Options that skip change commits do not propagate their deletes or updates; use CDF when those changes matter. Monitor lag against retention. <a href="https://docs.delta.io/delta-streaming/">Streaming reads and writes</a></p>
 <h3 id="feature-upgrades-are-deployment-changes">Feature upgrades are deployment changes</h3>
 <p>Before enabling column mapping, deletion vectors, clustering, or another protocol feature:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-20">
 <li>Inventory every reader, writer, maintenance job, and recovery tool.</li>
 <li>Check their exact versions against the required feature set.</li>
 <li>Test reads, writes, streaming restarts, and recovery on a disposable table.</li>
@@ -273,38 +552,38 @@ FROM table_changes('interview.orders', 20, 25);
 </ol>
 <p>Turning a feature property off does not generally undo its protocol requirements or physical effects. Some features have supported drop procedures, with specific cleanup and history consequences; do not manually lower protocol numbers. <a href="https://docs.delta.io/versioning/">Feature compatibility</a>, <a href="https://docs.delta.io/delta-drop-feature/">dropping table features</a></p>
 <h3 id="observability-and-incident-response">Observability and incident response</h3>
-<pre><code class="language-sql">DESCRIBE DETAIL interview.orders;
+<div class="obj-code" data-object="code" data-source="code-migration-18"><p class="obj-label">SQL · Observability and incident response</p><pre aria-label="SQL · Observability and incident response" tabindex="0"><code class="language-sql">DESCRIBE DETAIL interview.orders;
 DESCRIBE HISTORY interview.orders LIMIT 10;
 SHOW TBLPROPERTIES interview.orders;
-</code></pre>
+</code></pre></div>
 <p>Use these to inspect layout, properties, and recent operations. Available history metrics depend on the operation and runtime. <a href="https://docs.delta.io/delta-utility/">Table inspection</a></p>
 <p>For a production incident, capture the table version, engine version, feature set, checkpoint identity, and concurrent operations. Then classify it before changing anything:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Observability and incident response — Symptom / First investigation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Observability and incident response — Symptom / First investigation</caption>
 <thead>
 <tr>
-<th>Symptom</th>
-<th>First investigation</th>
+<th scope="col">Symptom</th>
+<th scope="col">First investigation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Concurrent modification</td>
+<th scope="row">Concurrent modification</th>
 <td>Overlapping file/predicate reads, metadata changes, commit coordination</td>
 </tr>
 <tr>
-<td>Duplicate entities</td>
+<th scope="row">Duplicate entities</th>
 <td>Source duplicates, replay identity, merge matching and ordering</td>
 </tr>
 <tr>
-<td>Slow selective reads</td>
+<th scope="row">Slow selective reads</th>
 <td>Scanned files/bytes, statistics coverage, layout, deletion overhead</td>
 </tr>
 <tr>
-<td>Historical read failure</td>
+<th scope="row">Historical read failure</th>
 <td>Missing data files, pruned log history, unsupported features</td>
 </tr>
 <tr>
-<td>Storage growth</td>
+<th scope="row">Storage growth</th>
 <td>Small files, retained replaced files, CDF, maintenance backlog</td>
 </tr>
 </tbody>
@@ -312,37 +591,37 @@ SHOW TBLPROPERTIES interview.orders;
 <p>Stop a faulty writer before restoring a prior state. Preserve evidence and reconcile downstream consumers; restoring a table does not reverse an email, API call, or separately committed aggregate.</p>
 <h3 id="delta-lake-vs-iceberg">Delta Lake vs. Iceberg</h3>
 <p>Both formats separate committed table state from raw object listings. Compare actual engine and operational support rather than treating the metadata layout as a universal performance ranking.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Delta Lake vs. Iceberg — Dimension / Delta Lake / Iceberg" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Delta Lake vs. Iceberg — Dimension / Delta Lake / Iceberg</caption>
 <thead>
 <tr>
-<th>Dimension</th>
-<th>Delta Lake</th>
-<th>Iceberg</th>
+<th scope="col">Dimension</th>
+<th scope="col">Delta Lake</th>
+<th scope="col">Iceberg</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Table state</td>
+<th scope="row">Table state</th>
 <td>Ordered transaction log and checkpoints; catalog-managed variants exist</td>
 <td>Catalog-coordinated metadata, snapshots, and manifests</td>
 </tr>
 <tr>
-<td>Layout</td>
+<th scope="row">Layout</th>
 <td>Explicit partition columns, Z-ordering, feature-dependent liquid clustering</td>
 <td>Hidden partition transforms, partition evolution, sort orders</td>
 </tr>
 <tr>
-<td>Row changes</td>
+<th scope="row">Row changes</th>
 <td>Rewrites or supported deletion vectors</td>
 <td>Rewrites, v2 delete files, v3 deletion vectors, depending on engine</td>
 </tr>
 <tr>
-<td>Change consumption</td>
+<th scope="row">Change consumption</th>
 <td>Explicit CDF feature with retention limits</td>
 <td>Engine-specific incremental/changelog APIs and version-dependent lineage</td>
 </tr>
 <tr>
-<td>Compatibility</td>
+<th scope="row">Compatibility</th>
 <td>Reader/writer protocols and enabled features</td>
 <td>Format version plus engine/catalog feature support</td>
 </tr>
@@ -350,4 +629,96 @@ SHOW TBLPROPERTIES interview.orders;
 </table></div>
 <p>Use the <a href="iceberg.html">Iceberg guide</a> for that format's mechanics. Delta's protocol and features must likewise be checked against the selected clients. <a href="https://github.com/delta-io/delta/blob/master/PROTOCOL.md">Delta protocol</a>, <a href="https://docs.delta.io/versioning/">Delta compatibility</a></p>
 <p><strong>Interview check:</strong> Which would you choose? Start with required engines, governance, update patterns, streaming recovery, and maintenance ownership. Benchmark representative workloads only after the compatibility requirements are satisfied.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

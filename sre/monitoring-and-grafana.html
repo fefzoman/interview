@@ -1,9 +1,288 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Monitoring &amp; Grafana — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>Monitoring &amp; Grafana — SRE Expert Checklist</title><script src="../assets/theme.js"></script><link rel="stylesheet" href="../assets/design-system.css"><script src="../assets/design-system.js" defer></script><link rel="stylesheet" href="../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-monitoring--observability-fundamentals"><span>02</span>1. Monitoring &amp; Observability Fundamentals</a></li><li><a href="#2-grafana-architecture--internals"><span>03</span>2. Grafana Architecture &amp; Internals</a></li><li><a href="#3-metrics--data-sources"><span>04</span>3. Metrics &amp; Data Sources</a></li><li><a href="#4-prometheus--promql"><span>05</span>4. Prometheus &amp; PromQL</a></li><li><a href="#5-dashboards--visualization"><span>06</span>5. Dashboards &amp; Visualization</a></li><li><a href="#6-grafana-alerting"><span>07</span>6. Grafana Alerting</a></li><li><a href="#7-grafana-deployment--high-availability"><span>08</span>7. Grafana Deployment &amp; High Availability</a></li><li><a href="#8-grafana-as-code--gitops"><span>09</span>8. Grafana as Code &amp; GitOps</a></li><li><a href="#9-security--access-control"><span>10</span>9. Security &amp; Access Control</a></li><li><a href="#10-performance--scalability"><span>11</span>10. Performance &amp; Scalability</a></li><li><a href="#11-kubernetes--cloud-monitoring"><span>12</span>11. Kubernetes &amp; Cloud Monitoring</a></li><li><a href="#12-reliability--troubleshooting"><span>13</span>12. Reliability &amp; Troubleshooting</a></li><li><a href="#13-expert-interview-scenarios"><span>14</span>13. Expert Interview Scenarios</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="monitoring--grafana--sre-expert-checklist">Monitoring &amp; Grafana — SRE Expert Checklist</h1></header><p>A dashboard shows healthy pods while customers report timeouts. Another dashboard is empty, but nobody knows whether traffic stopped or the monitoring pipeline failed. An SRE needs to explain both the service and the system measuring it: where data originates, how it changes in transit, what a query actually measures, and how a notification reaches someone who can act.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Monitoring &amp; Grafana — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>Monitoring &amp; Grafana — SRE Expert Checklist</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-monitoring--observability-fundamentals"><span>02</span>Monitoring &amp; Observability Fundamentals</a></li><li><a href="#2-grafana-architecture--internals"><span>03</span>Grafana Architecture &amp; Internals</a></li><li><a href="#3-metrics--data-sources"><span>04</span>Metrics &amp; Data Sources</a></li><li><a href="#4-prometheus--promql"><span>05</span>Prometheus &amp; PromQL</a></li><li><a href="#5-dashboards--visualization"><span>06</span>Dashboards &amp; Visualization</a></li><li><a href="#6-grafana-alerting"><span>07</span>Grafana Alerting</a></li><li><a href="#7-grafana-deployment--high-availability"><span>08</span>Grafana Deployment &amp; High Availability</a></li><li><a href="#8-grafana-as-code--gitops"><span>09</span>Grafana as Code &amp; GitOps</a></li><li><a href="#9-security--access-control"><span>10</span>Security &amp; Access Control</a></li><li><a href="#10-performance--scalability"><span>11</span>Performance &amp; Scalability</a></li><li><a href="#11-kubernetes--cloud-monitoring"><span>12</span>Kubernetes &amp; Cloud Monitoring</a></li><li><a href="#12-reliability--troubleshooting"><span>13</span>Reliability &amp; Troubleshooting</a></li><li><a href="#13-expert-interview-scenarios"><span>14</span>Expert Interview Scenarios</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="monitoring--grafana--sre-expert-checklist">Monitoring &amp; Grafana — SRE Expert Checklist</h1></header><p>A dashboard shows healthy pods while customers report timeouts. Another dashboard is empty, but nobody knows whether traffic stopped or the monitoring pipeline failed. An SRE needs to explain both the service and the system measuring it: where data originates, how it changes in transit, what a query actually measures, and how a notification reaches someone who can act.</p>
 <p>This guide follows the supplied checklist and assumes basic Linux, HTTP, and Kubernetes knowledge. Examples use illustrative metrics, labels, and endpoints. Configuration fragments demonstrate mechanisms and need environment-specific authentication, resource limits, and validation. Grafana features differ by release, plugin, edition, and managed-service offering; the references point to official documentation checked while preparing this guide. No Grafana version is pinned by this repository.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-15">
 <li><a href="#1-monitoring--observability-fundamentals">Monitoring &amp; Observability Fundamentals</a></li>
 <li><a href="#2-grafana-architecture--internals">Grafana Architecture &amp; Internals</a></li>
 <li><a href="#3-metrics--data-sources">Metrics &amp; Data Sources</a></li>
@@ -18,35 +297,35 @@
 <li><a href="#12-reliability--troubleshooting">Reliability &amp; Troubleshooting</a></li>
 <li><a href="#13-expert-interview-scenarios">Expert Interview Scenarios</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-monitoring--observability-fundamentals"><h2 id="1-monitoring--observability-fundamentals">1. Monitoring &amp; Observability Fundamentals</h2><h3 id="monitoring-observability-and-measurement-boundaries">Monitoring, observability, and measurement boundaries</h3>
+</section><section aria-labelledby="1-monitoring--observability-fundamentals" class="chapter"><h2 id="1-monitoring--observability-fundamentals">Monitoring &amp; Observability Fundamentals</h2><h3 id="monitoring-observability-and-measurement-boundaries">Monitoring, observability, and measurement boundaries</h3>
 <p><strong>Monitoring</strong> collects and evaluates signals to answer operational questions: is the service reachable, are errors increasing, is storage almost full? <strong>Observability</strong> is the ability to infer internal behavior from available outputs, including when investigating a failure that was not anticipated by an existing dashboard. Buying four telemetry backends does not guarantee observability; instrumentation must preserve enough context to test competing explanations.</p>
 <p><strong>White-box monitoring</strong> inspects internal state, such as queue depth, garbage collection, database locks, and application counters. <strong>Black-box monitoring</strong> tests externally visible behavior, such as completing an HTTPS request from another region. A successful health endpoint does not prove a checkout works; a failed external probe does not identify which internal dependency failed. Combine both perspectives.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Monitoring, observability, and measurement boundaries — Signal / What it reveals / Main limitation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Monitoring, observability, and measurement boundaries — Signal / What it reveals / Main limitation</caption>
 <thead>
 <tr>
-<th>Signal</th>
-<th>What it reveals</th>
-<th>Main limitation</th>
+<th scope="col">Signal</th>
+<th scope="col">What it reveals</th>
+<th scope="col">Main limitation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Metrics</td>
+<th scope="row">Metrics</th>
 <td>Aggregated rates, distributions, utilization, trends</td>
 <td>Aggregation loses individual-event context; labels consume resources</td>
 </tr>
 <tr>
-<td>Logs</td>
+<th scope="row">Logs</th>
 <td>Events, errors, state transitions, detailed context</td>
 <td>Volume, indexing cost, sensitive fields, inconsistent structure</td>
 </tr>
 <tr>
-<td>Traces</td>
+<th scope="row">Traces</th>
 <td>Request paths, dependency latency, retries, causality</td>
 <td>Sampling and missing context can hide failures</td>
 </tr>
 <tr>
-<td>Profiles</td>
+<th scope="row">Profiles</th>
 <td>Where CPU time, allocations, or blocking occur in code</td>
 <td>Collection overhead and interpretation depend on profiler and runtime</td>
 </tr>
@@ -68,14 +347,14 @@
 <p>A dimensional metric identifies a series by metric name and its complete label set. If all combinations occur, 100 services × 10 routes × 5 methods × 6 status classes × 20 instances produce 600,000 series before adding histogram buckets. Actual combinations and churn determine real cost. A new pod label creates a new series even if the measurement describes the same logical service.</p>
 <p>Use bounded labels such as environment, region, cluster, service, route template, and status class. Avoid request IDs, raw URLs, emails, and arbitrary user input. Put per-request identity in logs, traces, or exemplars. Hashing a user ID does not reduce cardinality or necessarily make it safe to collect.</p>
 <p>Monitoring provides evidence. <strong>Alerting</strong> decides when a condition deserves attention and routes it. <strong>Incident management</strong> assigns ownership, coordinates mitigation and communication, and records learning. An alert without a response owner or useful next action creates noise even if its query is mathematically correct.</p>
-</section><section class="chapter" aria-labelledby="2-grafana-architecture--internals"><h2 id="2-grafana-architecture--internals">2. Grafana Architecture &amp; Internals</h2><h3 id="frontend-backend-and-storage">Frontend, backend, and storage</h3>
+</section><section aria-labelledby="2-grafana-architecture--internals" class="chapter"><h2 id="2-grafana-architecture--internals">Grafana Architecture &amp; Internals</h2><h3 id="frontend-backend-and-storage">Frontend, backend, and storage</h3>
 <p>Grafana's browser frontend renders dashboards, query editors, Explore, and administration pages. Its backend serves APIs, authenticates requests, checks authorization, manages configuration, executes supported queries, and evaluates Grafana-managed alert rules. Plugins provide panel visualizations, applications, and data source integrations.</p>
 <p>Grafana normally queries telemetry stored elsewhere. Its configuration database stores dashboards, users, permissions, data source definitions, and other application state; it is not the Prometheus TSDB. Grafana Cloud bundles managed telemetry services, but that does not make a standalone Grafana server a metrics storage engine.</p>
-<pre><code class="language-text">Browser -&gt; reverse proxy -&gt; Grafana API / plugin backend -&gt; telemetry backend
+<div class="obj-code" data-object="code" data-source="code-migration-7"><p class="obj-label">Example · Frontend, backend, and storage</p><pre aria-label="Example · Frontend, backend, and storage" tabindex="0"><code class="language-text">Browser -&gt; reverse proxy -&gt; Grafana API / plugin backend -&gt; telemetry backend
                                   |
                                   +-&gt; configuration database
 Grafana alert evaluator ----------&gt; supported data source -&gt; alert routing
-</code></pre>
+</code></pre></div>
 <p>For a typical panel, the frontend substitutes variables and sends a query request to Grafana. Grafana applies access checks and the data source/plugin executes the upstream request. The telemetry backend evaluates its query language and returns results; Grafana returns data frames for rendering and transformations. SQL connects through a backend component. Historical browser/direct modes are plugin-specific and must not be assumed available in current releases.</p>
 <h3 id="plugins-and-query-execution">Plugins and query execution</h3>
 <p>A frontend plugin supplies browser code such as a query editor. A backend plugin also runs a server-side executable, communicating with Grafana over gRPC. This allows protocols, secrets, and scheduled queries that cannot depend on a user's browser. Grafana-managed alerting requires a compatible backend data source with alerting support; a panel that renders successfully does not prove that its source supports alerts. See the <a href="https://grafana.com/developers/plugin-tools/key-concepts/backend-plugins/">plugin backend architecture</a>.</p>
@@ -87,64 +366,64 @@ Grafana alert evaluator ----------&gt; supported data source -&gt; alert routing
 <p>Grafana OSS provides core visualization, data source integrations, provisioning, and alerting. Enterprise adds commercial features such as selected enterprise plugins and finer access controls; Grafana Cloud operates a managed stack with plan-dependent features and limits. Authentication integrations, auditing, caching, and authorization capabilities need edition-specific checks before promising them in a design.</p>
 <p>Provisioning files, HTTP APIs, and Terraform automate resources. Preserve stable UIDs across environments where practical and check the API supported by the deployed release; resource APIs and legacy endpoints evolve independently. Do not automate by editing Grafana's database tables directly.</p>
 <p><strong>Grafana Live</strong> streams data over WebSockets instead of repeatedly polling for every update. Proxies must permit upgrades, appropriate idle timeouts, and allowed origins. Connection capacity and reconnect storms require planning. Multi-instance stream distribution needs its own HA design; the Live Redis engine is separate from alerting HA coordination. See <a href="https://grafana.com/docs/grafana/latest/setup-grafana/set-up-grafana-live/">Grafana Live setup</a>.</p>
-</section><section class="chapter" aria-labelledby="3-metrics--data-sources"><h2 id="3-metrics--data-sources">3. Metrics &amp; Data Sources</h2><h3 id="match-the-backend-to-the-signal-and-operating-model">Match the backend to the signal and operating model</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="3-metrics--data-sources" class="chapter"><h2 id="3-metrics--data-sources">Metrics &amp; Data Sources</h2><h3 id="match-the-backend-to-the-signal-and-operating-model">Match the backend to the signal and operating model</h3>
+<div aria-label="Match the backend to the signal and operating model — Backend / Typical role / Decision to explain in an interview" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Match the backend to the signal and operating model — Backend / Typical role / Decision to explain in an interview</caption>
 <thead>
 <tr>
-<th>Backend</th>
-<th>Typical role</th>
-<th>Decision to explain in an interview</th>
+<th scope="col">Backend</th>
+<th scope="col">Typical role</th>
+<th scope="col">Decision to explain in an interview</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Prometheus</td>
+<th scope="row">Prometheus</th>
 <td>Scraping, local TSDB, PromQL, rules</td>
 <td>Simple local operation; each server has finite memory and disk</td>
 </tr>
 <tr>
-<td>VictoriaMetrics</td>
+<th scope="row">VictoriaMetrics</th>
 <td>Metrics storage in single-server or cluster deployments</td>
 <td>Compare topology, ingestion, MetricsQL compatibility, and operational limits</td>
 </tr>
 <tr>
-<td>Mimir</td>
+<th scope="row">Mimir</th>
 <td>Multi-tenant scalable Prometheus-compatible storage</td>
 <td>Distributed ingestion/querying and object storage require more components</td>
 </tr>
 <tr>
-<td>InfluxDB</td>
+<th scope="row">InfluxDB</th>
 <td>Time-series workloads</td>
 <td>Query languages, APIs, and storage architecture differ materially by major version</td>
 </tr>
 <tr>
-<td>Graphite</td>
+<th scope="row">Graphite</th>
 <td>Hierarchical metric paths and time-series aggregation</td>
 <td>Naming and retention/aggregation schemas influence what can be queried later</td>
 </tr>
 <tr>
-<td>Loki</td>
+<th scope="row">Loki</th>
 <td>Log storage with label-oriented indexing</td>
 <td>Keep indexed labels bounded; inspect log content for detailed fields</td>
 </tr>
 <tr>
-<td>Elasticsearch / OpenSearch</td>
+<th scope="row">Elasticsearch / OpenSearch</th>
 <td>Search and analytics over indexed documents</td>
 <td>Mapping, shard count, indexing, and retention determine cost and latency</td>
 </tr>
 <tr>
-<td>Tempo / Jaeger</td>
+<th scope="row">Tempo / Jaeger</th>
 <td>Distributed trace storage and search</td>
 <td>Sampling, context propagation, retention, and storage topology matter</td>
 </tr>
 <tr>
-<td>PostgreSQL / MySQL / ClickHouse</td>
+<th scope="row">PostgreSQL / MySQL / ClickHouse</th>
 <td>SQL exploration and analytics</td>
 <td>Bound queries and use suitable schemas; plugin support varies by database</td>
 </tr>
 </tbody>
 </table></div>
-<p>ClickHouse is usually accessed through an installed data source plugin. SQL panels should apply time filters and sensible limits; a dashboard refreshing an unbounded analytical query can overload a production database. Metrics, logs, and traces should share service identity without forcing every backend to index every dimension.</p>
+<p>ClickHouse is usually accessed through an installed data source plugin. SQL panels should apply time filters and sensible limits; a dashboard refreshing an unbounded analytical query can overload a production database. Metrics, logs, and traces should share service identity without forcing every backend to index every dimension.</p><figure data-object="flow" data-source="flow-migration-16"><ol class="obj-flow"><li><div class="obj-panel"><strong>Instrumented service</strong></div><span class="obj-edge">↓ produce and collect measurements</span></li><li><div class="obj-panel"><strong>Metrics data source</strong></div><span class="obj-edge">↓ evaluate the query over a time range</span></li><li><div class="obj-panel"><strong>Grafana query</strong></div><span class="obj-edge">↓ render returned series</span></li><li><div class="obj-panel"><strong>Dashboard panel</strong></div></li></ol><figcaption>Follow a panel back to the signal. An empty panel can mean missing traffic, missing collection, a query mismatch, or a data-source failure.</figcaption></figure>
 <h3 id="exporters-discovery-and-authentication">Exporters, discovery, and authentication</h3>
 <p>An exporter translates system state into a metrics endpoint. Prometheus discovers potential targets through static configuration, Kubernetes, cloud APIs, DNS, or file discovery. Target relabeling selects targets and establishes labels before scraping; metric relabeling filters or changes samples after collection. Remote-write relabeling acts on the samples sent to a remote destination. These stages have different effects and troubleshooting locations.</p>
 <p>The collector must authenticate to the target, and Grafana must authenticate separately to the query backend. Use TLS with hostname and CA validation, narrowly scoped tokens, and private connectivity where appropriate. Server-side proxying protects upstream credentials from routine browser exposure, but makes Grafana an outbound network client that needs egress controls. Browser access, where a plugin supports it, adds CORS and client-network dependencies and is unsuitable for embedding shared secrets.</p>
@@ -155,44 +434,44 @@ Grafana alert evaluator ----------&gt; supported data source -&gt; alert routing
 <h3 id="correlation-and-federation">Correlation and federation</h3>
 <p>An <strong>exemplar</strong> associates a metric observation with metadata such as a trace ID without making that ID a metric label. Grafana can link the observation to a trace if storage, instrumentation, sampling, and data source configuration support it. Missing exemplars do not prove tracing failed, and an exemplar can reference a trace already expired or not retained.</p>
 <p>A mixed-source panel sends different queries to different data sources. Transformations can combine returned frames, but this is not an arbitrary distributed join executed inside Prometheus. Grafana correlations and data links navigate between signals using fields and labels. True federated queries require a backend capable of querying across the intended stores. Prometheus federation instead scrapes selected series from another Prometheus server; it is a distinct collection mechanism.</p>
-</section><section class="chapter" aria-labelledby="4-prometheus--promql"><h2 id="4-prometheus--promql">4. Prometheus &amp; PromQL</h2><h3 id="tsdb-wal-chunks-and-retention">TSDB, WAL, chunks, and retention</h3>
+</section><section aria-labelledby="4-prometheus--promql" class="chapter"><h2 id="4-prometheus--promql">Prometheus &amp; PromQL</h2><h3 id="tsdb-wal-chunks-and-retention">TSDB, WAL, chunks, and retention</h3>
 <p>Recent samples enter the TSDB head and are protected by a write-ahead log so a restart can replay recent writes. Samples are encoded into chunks, and persisted blocks contain chunks, an index, and metadata. Compaction merges blocks and retention eventually removes eligible old data. A restart can take substantial time when replaying a large head; killing it repeatedly may prevent recovery. See the <a href="https://prometheus.io/docs/prometheus/latest/storage/">Prometheus storage documentation</a>.</p>
 <p>Storage demand includes the head, WAL, indexes, compacted blocks, and temporary compaction space. Retention limits are not an immediate disk-space guarantee. Use supported local storage and snapshots/backups suitable for the required recovery point; do not have multiple Prometheus servers write to the same TSDB directory.</p>
 <h3 id="collection-time-evaluation-time-and-missing-samples">Collection time, evaluation time, and missing samples</h3>
 <p>The <strong>scrape interval</strong> determines how often Prometheus collects a target. The <strong>evaluation interval</strong> determines how often rules run; individual groups can override it. Scrape timeout bounds collection and must fit the configured interval. A dashboard's query step is a third setting: it controls result evaluation timestamps, not collection frequency.</p>
 <p>An instant selector chooses a sufficiently recent sample before each evaluation time, subject to lookback and staleness. Staleness markers stop old series appearing current when a scrape or target disappears; removal timing differs by failure path. Range selectors collect samples in their window rather than filling gaps with zeros. A service producing no requests, a missing metric, and a failed scrape are three different states. See <a href="https://prometheus.io/docs/prometheus/latest/querying/basics/">PromQL query semantics</a>.</p>
 <h3 id="metric-and-expression-types">Metric and expression types</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Metric and expression types — Type / Meaning / Correct use" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Metric and expression types — Type / Meaning / Correct use</caption>
 <thead>
 <tr>
-<th>Type</th>
-<th>Meaning</th>
-<th>Correct use</th>
+<th scope="col">Type</th>
+<th scope="col">Meaning</th>
+<th scope="col">Correct use</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Counter</td>
+<th scope="row">Counter</th>
 <td>Cumulative count that can reset</td>
 <td><code>rate()</code> or <code>increase()</code> before aggregation</td>
 </tr>
 <tr>
-<td>Gauge</td>
+<th scope="row">Gauge</th>
 <td>Current value that can rise or fall</td>
 <td>Direct value, aggregation, or suitable over-time functions</td>
 </tr>
 <tr>
-<td>Classic histogram</td>
+<th scope="row">Classic histogram</th>
 <td>Cumulative bucket counters plus count and sum</td>
 <td>Aggregate compatible bucket rates, retaining <code>le</code>, then estimate quantiles</td>
 </tr>
 <tr>
-<td>Native histogram</td>
+<th scope="row">Native histogram</th>
 <td>Structured histogram samples with bucket information</td>
 <td>Use supported histogram-aware operations across a compatible pipeline</td>
 </tr>
 <tr>
-<td>Summary</td>
+<th scope="row">Summary</th>
 <td>Client-computed quantiles and count/sum</td>
 <td>Quantiles describe each instrumented instance/window and cannot simply be aggregated</td>
 </tr>
@@ -200,30 +479,30 @@ Grafana alert evaluator ----------&gt; supported data source -&gt; alert routing
 </table></div>
 <p>An <strong>instant vector</strong> has one sample per selected series at an evaluation time. A <strong>range vector</strong> contains a window of samples for each series. A <strong>scalar</strong> is one numeric value; PromQL also has a string type with limited practical use. Native histograms add structured samples rather than turning every sample into a float. A range query is repeated evaluation of an expression at successive steps, not another name for a range-vector selector.</p>
 <h3 id="rates-and-aggregation">Rates and aggregation</h3>
-<pre><code class="language-promql"># Request throughput, with counter resets handled per instance.
+<div class="obj-code" data-object="code" data-source="code-migration-8"><p class="obj-label">PromQL · Rates and aggregation</p><pre aria-label="PromQL · Rates and aggregation" tabindex="0"><code class="language-promql"># Request throughput, with counter resets handled per instance.
 sum by (service) (
-  rate(http_requests_total{env=&quot;prod&quot;}[5m])
+  rate(http_requests_total{env="prod"}[5m])
 )
 
 # Traffic-weighted server error fraction.
-sum by (service) (rate(http_requests_total{env=&quot;prod&quot;,code=~&quot;5..&quot;}[5m]))
+sum by (service) (rate(http_requests_total{env="prod",code=~"5.."}[5m]))
 /
-sum by (service) (rate(http_requests_total{env=&quot;prod&quot;}[5m]))
+sum by (service) (rate(http_requests_total{env="prod"}[5m]))
 
 # Average current queue depth across the selected instances.
-avg by (service) (worker_queue_depth{env=&quot;prod&quot;})
+avg by (service) (worker_queue_depth{env="prod"})
 
 # Estimated requests over an hour; the result can be fractional.
-sum by (service) (increase(http_requests_total{env=&quot;prod&quot;}[1h]))
-</code></pre>
+sum by (service) (increase(http_requests_total{env="prod"}[1h]))
+</code></pre></div>
 <p><code>rate()</code> estimates the average per-second counter increase over a range, adjusts for resets, and extrapolates to its boundaries. <code>irate()</code> uses the latest two samples, making it more sensitive to bursts and poor scrape timing. <code>increase()</code> expresses the corresponding estimated increase over the window. Use sufficiently sampled windows and inspect raw counters when results look wrong; extrapolated increases need not be integers. Apply rates before sums so resets remain visible. See the <a href="https://prometheus.io/docs/prometheus/latest/querying/functions/">PromQL function reference</a>.</p>
 <p>The error expression can return no series if the error counter is never initialized. Zero traffic can produce <code>0/0</code>, which is not evidence of perfect availability. Initialize known bounded counters where appropriate, or use a carefully matched traffic-series baseline for missing error series. Do not use a global <code>or vector(0)</code> to declare all missing telemetry healthy. An average of instance error percentages also weights idle and busy instances equally; a ratio of summed counts measures the request-weighted result.</p>
 <h3 id="histograms-and-quantiles">Histograms and quantiles</h3>
-<pre><code class="language-promql"># Classic histogram: keep le while combining buckets across instances.
+<div class="obj-code" data-object="code" data-source="code-migration-9"><p class="obj-label">PromQL · Histograms and quantiles</p><pre aria-label="PromQL · Histograms and quantiles" tabindex="0"><code class="language-promql"># Classic histogram: keep le while combining buckets across instances.
 histogram_quantile(
   0.99,
   sum by (service, le) (
-    rate(http_request_duration_seconds_bucket{env=&quot;prod&quot;}[5m])
+    rate(http_request_duration_seconds_bucket{env="prod"}[5m])
   )
 )
 
@@ -231,28 +510,28 @@ histogram_quantile(
 histogram_quantile(
   0.99,
   sum by (service) (
-    rate(http_request_duration_seconds{env=&quot;prod&quot;}[5m])
+    rate(http_request_duration_seconds{env="prod"}[5m])
   )
 )
-</code></pre>
-<p>Classic histogram buckets are cumulative: the <code>le=&quot;0.3&quot;</code> bucket includes observations at or below 300 ms. Choose boundaries near SLO thresholds. Quantiles interpolate within buckets and their accuracy depends on the distribution and bucket resolution. Never average per-instance p99 values to get a fleet p99. Summary quantiles cannot reconstruct an aggregate distribution; their count and sum can still support a combined mean. Native histograms improve representation and resolution choices but still have estimation error and require compatible clients, scraping, remote write, storage, and query support. See <a href="https://prometheus.io/docs/practices/histograms/">histograms and summaries</a>.</p>
+</code></pre></div>
+<p>Classic histogram buckets are cumulative: the <code>le="0.3"</code> bucket includes observations at or below 300 ms. Choose boundaries near SLO thresholds. Quantiles interpolate within buckets and their accuracy depends on the distribution and bucket resolution. Never average per-instance p99 values to get a fleet p99. Summary quantiles cannot reconstruct an aggregate distribution; their count and sum can still support a combined mean. Native histograms improve representation and resolution choices but still have estimation error and require compatible clients, scraping, remote write, storage, and query support. See <a href="https://prometheus.io/docs/practices/histograms/">histograms and summaries</a>.</p>
 <h3 id="vector-matching">Vector matching</h3>
 <p>Arithmetic between vectors matches label sets, which can silently remove unmatched series. <code>on(service, cluster)</code> selects the matching labels; <code>ignoring(instance)</code> excludes labels from the match. <code>group_left</code> permits many left-hand series per right-hand series, while <code>group_right</code> permits the reverse. The one side must actually be unique for the chosen keys; these modifiers do not make an ambiguous many-to-many arithmetic join valid.</p>
-<pre><code class="language-promql">sum by (cluster, service, code) (rate(http_requests_total[5m]))
+<div class="obj-code" data-object="code" data-source="code-migration-10"><p class="obj-label">PromQL · Vector matching</p><pre aria-label="PromQL · Vector matching" tabindex="0"><code class="language-promql">sum by (cluster, service, code) (rate(http_requests_total[5m]))
 /
 on (cluster, service) group_left
 sum by (cluster, service) (rate(http_requests_total[5m]))
-</code></pre>
+</code></pre></div>
 <p>This preserves each status code and divides it by its service total. Removing <code>cluster</code> from the keys could combine unrelated services or cause a matching error. Verify input uniqueness with <code>count by (...)</code> before attaching metadata. Logical operators such as <code>or</code>, <code>and</code>, and <code>unless</code> have set semantics; comparisons usually filter series unless <code>bool</code> is used. See the <a href="https://prometheus.io/docs/prometheus/latest/querying/operators/">operator reference</a>.</p>
 <h3 id="recording-rules-downsampling-and-remote-storage">Recording rules, downsampling, and remote storage</h3>
 <p>Recording rules persist expensive or frequently reused expressions under a new metric name. They improve dashboard response and standardize SLI definitions, but consume evaluation and storage capacity and do not retroactively generate history. Keep the dimensions required for later debugging and apply a consistent naming convention. Rules that depend on earlier results need an evaluation ordering and timing design appropriate to the rule engine.</p>
 <p>Downsampling reduces temporal resolution or retains pre-aggregated data. A recording rule is not automatically a replacement for raw retention: both series remain until their storage policy removes them. Upstream downsampling must preserve counter and histogram semantics. A daily average cannot recover an hourly p99.</p>
 <p>Remote write sends samples to another backend through a buffered queue and retry path. Monitor lag, throughput, failures, and backlog capacity; the buffer is not unlimited. Federation retrieves selected current series and is useful for hierarchical aggregates, but is not a complete raw-history backup. Long-term storage requires explicit durability, retention, deduplication, and recovery decisions.</p>
-</section><section class="chapter" aria-labelledby="5-dashboards--visualization"><h2 id="5-dashboards--visualization">5. Dashboards &amp; Visualization</h2><h3 id="choose-panels-that-answer-a-question">Choose panels that answer a question</h3>
+</section><section aria-labelledby="5-dashboards--visualization" class="chapter"><h2 id="5-dashboards--visualization">Dashboards &amp; Visualization</h2><h3 id="choose-panels-that-answer-a-question">Choose panels that answer a question</h3>
 <p>Time-series panels show change and correlation; stat panels show a clearly defined current or reduced value; gauges show position relative to a meaningful limit. Tables compare entities. Heatmaps show how a distribution evolves over time, while a histogram panel shows a distribution of values. Plotting raw cumulative histogram buckets as independent observations produces misleading distributions.</p>
 <p>Set units, legends, thresholds, and reduction functions deliberately. A stat showing the maximum over 24 hours answers a different question from the latest sample. Use readable contrast and text labels so color is not the only indicator of failure. Show gaps as gaps where absence is meaningful, and annotate deployments and known incidents.</p>
 <h3 id="variables-repetition-and-reuse">Variables, repetition, and reuse</h3>
-<p>Query variables populate selections from a data source. Chained variables narrow choices, such as region → cluster → namespace → service. Reference multi-value selections using the correct query-language formatting; in PromQL this commonly means a regex matcher such as <code>cluster=~&quot;$cluster&quot;</code>. Bound variable queries to relevant metrics and scopes instead of retrieving every label value in a large tenant.</p>
+<p>Query variables populate selections from a data source. Chained variables narrow choices, such as region → cluster → namespace → service. Reference multi-value selections using the correct query-language formatting; in PromQL this commonly means a regex matcher such as <code>cluster=~"$cluster"</code>. Bound variable queries to relevant metrics and scopes instead of retrieving every label value in a large tenant.</p>
 <p>Repeating panels create a view for each selected entity, but selecting hundreds of pods multiplies query work and rendering cost. Prefer overview aggregates with drilldowns. Library panels reuse a common panel definition; changes affect its consumers, so review them as shared resources.</p>
 <h3 id="transformations-and-navigation">Transformations and navigation</h3>
 <p>Transformations filter, join, reshape, and calculate returned frames. Join keys and timestamps must align, and a many-to-many join can greatly expand rows. Field overrides customize units, naming, thresholds, and display for selected fields without changing stored telemetry. Push expensive filtering and aggregation into the backend before returning large frames to the browser.</p>
@@ -264,40 +543,40 @@ sum by (cluster, service) (rate(http_requests_total[5m]))
 <h3 id="dashboard-lifecycle-and-design">Dashboard lifecycle and design</h3>
 <p>Store dashboard JSON or the supported resource representation in Git, retaining stable UIDs and reviewing meaningful diffs. The dashboard schema evolves, so validate imports against the target version and strip only known volatile fields. A UI export may contain environment-specific data source references that need intentional mapping.</p>
 <p>An infrastructure dashboard should lead with constrained resources and affected nodes. An application dashboard should lead with RED and dependency behavior. An SLO dashboard should show objective, actual SLI, remaining budget, and burn over useful windows. Separate fleet overviews from forensic views and state the measurement definition next to ambiguous indicators.</p>
-</section><section class="chapter" aria-labelledby="6-grafana-alerting"><h2 id="6-grafana-alerting">6. Grafana Alerting</h2><h3 id="ownership-and-the-evaluation-pipeline">Ownership and the evaluation pipeline</h3>
+</section><section aria-labelledby="6-grafana-alerting" class="chapter"><h2 id="6-grafana-alerting">Grafana Alerting</h2><h3 id="ownership-and-the-evaluation-pipeline">Ownership and the evaluation pipeline</h3>
 <p><strong>Grafana-managed rules</strong> are stored and evaluated by Grafana, can use supported data sources, and can combine server-side expressions. <strong>Data source-managed rules</strong> are evaluated by the backend rule engine, such as Prometheus or a compatible ruler; Grafana's management support depends on the integration. Choose one owner for each rule so editing, deployment, and troubleshooting are unambiguous.</p>
 <p>An evaluation queries the source, computes expressions, checks a condition, updates each alert instance, and hands firing/resolved changes to notification handling. One rule can produce an instance per label set. <strong>Reduce</strong> converts a time series to a number, <strong>Math</strong> combines numbers or series with label matching, and <strong>Resample</strong> aligns timestamps before operations. Reduction null/NaN handling and mismatched labels can change results; inspect intermediate outputs.</p>
 <h3 id="states-and-timing">States and timing</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="States and timing — State / Operational meaning" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>States and timing — State / Operational meaning</caption>
 <thead>
 <tr>
-<th>State</th>
-<th>Operational meaning</th>
+<th scope="col">State</th>
+<th scope="col">Operational meaning</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Normal</td>
+<th scope="row">Normal</th>
 <td>The configured alerting condition is not met</td>
 </tr>
 <tr>
-<td>Pending</td>
+<th scope="row">Pending</th>
 <td>The condition is met, but its pending period has not elapsed</td>
 </tr>
 <tr>
-<td>Alerting</td>
+<th scope="row">Alerting</th>
 <td>The condition has persisted long enough to fire</td>
 </tr>
 <tr>
-<td>Recovering</td>
+<th scope="row">Recovering</th>
 <td>The breach ended, but the keep-firing period retains the firing state</td>
 </tr>
 <tr>
-<td>No Data</td>
+<th scope="row">No Data</th>
 <td>Evaluation produced no usable data, subject to configured handling</td>
 </tr>
 <tr>
-<td>Error</td>
+<th scope="row">Error</th>
 <td>Evaluation failed or timed out, subject to configured handling</td>
 </tr>
 </tbody>
@@ -313,14 +592,14 @@ sum by (cluster, service) (rate(http_requests_total[5m]))
 <p>Grafana alert annotations and notification templates use Go templating with different input contexts. An annotation describes an individual alert; a notification template can receive a group of firing and resolved alerts. Include impact, scope, start time, useful evidence, and a runbook. Test escaping and receiver formatting, and never include secrets in messages.</p>
 <p>Alertmanager receives alerts, routes/groups them, applies silences and inhibition, deduplicates notifications, and retries deliveries. Prometheus HA replicas should deliver to all appropriate Alertmanager peers rather than depend on a single load-balanced recipient. A cluster exchanges notification and silence state; it does not replace identical routing configuration. Delivery is not an exactly-once guarantee, particularly during partitions or ambiguous receiver timeouts. See <a href="https://prometheus.io/docs/alerting/latest/high_availability/">Alertmanager HA</a>.</p>
 <h3 id="worked-slo-9995-over-30-days">Worked SLO: 99.95% over 30 days</h3>
-<p>Assume all eligible requests increment <code>slo_requests_total{service=&quot;checkout&quot;}</code> and every bad eligible request also increments <code>slo_errors_total</code> with the same service identity. Initialize both counters, define timeout handling at the measurement point, and evaluate no-traffic separately. The allowed bad-event fraction is <code>0.0005</code>.</p>
+<p>Assume all eligible requests increment <code>slo_requests_total{service="checkout"}</code> and every bad eligible request also increments <code>slo_errors_total</code> with the same service identity. Initialize both counters, define timeout handling at the measurement point, and evaluate no-traffic separately. The allowed bad-event fraction is <code>0.0005</code>.</p>
 <p>Create recording rules for the ratio of summed error rates to summed request rates over 5m, 30m, 1h, and 6h. For example, the 1h expression is:</p>
-<pre><code class="language-promql">sum by (service) (rate(slo_errors_total[1h]))
+<div class="obj-code" data-object="code" data-source="code-migration-11"><p class="obj-label">PromQL · Worked SLO: 99.95% over 30 days</p><pre aria-label="PromQL · Worked SLO: 99.95% over 30 days" tabindex="0"><code class="language-promql">sum by (service) (rate(slo_errors_total[1h]))
 /
 sum by (service) (rate(slo_requests_total[1h]))
-</code></pre>
+</code></pre></div>
 <p>For this hypothetical policy, page when either fast or sustained consumption is present:</p>
-<pre><code class="language-promql">(
+<div class="obj-code" data-object="code" data-source="code-migration-12"><p class="obj-label">PromQL · Worked SLO: 99.95% over 30 days</p><pre aria-label="PromQL · Worked SLO: 99.95% over 30 days" tabindex="0"><code class="language-promql">(
   service:slo_error_ratio:rate1h &gt; 14.4 * 0.0005
   and on (service)
   service:slo_error_ratio:rate5m &gt; 14.4 * 0.0005
@@ -331,13 +610,13 @@ or
   and on (service)
   service:slo_error_ratio:rate30m &gt; 6 * 0.0005
 )
-</code></pre>
+</code></pre></div>
 <p>These recording-rule names are illustrative and must be defined before using the expression. The thresholds are 0.72% and 0.30% bad requests. Over a 720-hour window, <code>14.4 × 1 / 720 = 2%</code> and <code>6 × 6 / 720 = 5%</code> of the budget, assuming comparable traffic. The long window establishes significance and the short window confirms the problem continues. Treat slower burn as a ticket using additional windows appropriate to the response policy; section 13 revisits this design.</p>
 <p>Low traffic makes ratios noisy and absent traffic is undefined. Use synthetic transactions or a separate availability indicator for critical quiet services. Any minimum-traffic gate must have a documented alternative detector, or it can suppress a real outage. The <a href="https://sre.google/workbook/alerting-on-slos/">SRE multi-window approach</a> explains the detection and reset trade-offs.</p>
 <h3 id="actionability-and-ha">Actionability and HA</h3>
 <p>Page for conditions requiring immediate action, usually user impact or imminent exhaustion. Use tickets for gradual capacity trends. A pending period rejects brief breaches; hysteresis uses different firing and recovery thresholds; keep-firing delays resolution. They solve different forms of flapping. Review false positives, repeated pages, and alerts nobody can act on.</p>
 <p>By default, each Grafana HA replica evaluates all rules. Notification coordination uses Memberlist, or Redis where direct peer communication is unsuitable; a shared SQL database alone does not deduplicate notifications. Some current releases offer single-node evaluation mode, so verify its availability and failover behavior before relying on it. Network partitions can still cause duplicates: test peer loss, not just process failure. See <a href="https://grafana.com/docs/grafana/latest/alerting/set-up/configure-high-availability/">Grafana alerting HA</a>.</p>
-</section><section class="chapter" aria-labelledby="7-grafana-deployment--high-availability"><h2 id="7-grafana-deployment--high-availability">7. Grafana Deployment &amp; High Availability</h2><h3 id="packaging-configuration-and-persistence">Packaging, configuration, and persistence</h3>
+</section><section aria-labelledby="7-grafana-deployment--high-availability" class="chapter"><h2 id="7-grafana-deployment--high-availability">Grafana Deployment &amp; High Availability</h2><h3 id="packaging-configuration-and-persistence">Packaging, configuration, and persistence</h3>
 <p>Bare-metal and VM installs commonly use a service manager and persistent local configuration. Containers make images reproducible but require explicit persistence and secrets injection. Kubernetes adds scheduling, probes, and rollout controls; it does not make a single Grafana pod or its database highly available.</p>
 <p>The Helm chart renders resources from values: image/plugin versions, <code>grafana.ini</code>, data sources, dashboards, ingress, persistence, and service settings. Inspect rendered manifests rather than assuming a chart value reached Grafana. A PVC is useful for a single-instance SQLite installation or local data, but sharing a SQLite file between replicas is not an HA design. Plugins can be baked into a pinned image to avoid startup dependence on downloads.</p>
 <p>Grafana loads shipped defaults, then its selected custom configuration. <code>GF_&lt;SECTION&gt;_&lt;KEY&gt;</code> environment variables override corresponding file settings. Startup arguments and the package/chart can select paths and introduce further overrides; inspect the actual process arguments and startup logs for the effective result. Authentication settings saved through supported UI/API workflows can also take precedence over file settings. Do not edit <code>defaults.ini</code>. Environment expansion in provisioning has its own rules, especially for values containing <code>$</code>. See <a href="https://grafana.com/docs/grafana/latest/setup-grafana/configure-grafana/">Grafana configuration</a>.</p>
@@ -351,9 +630,9 @@ or
 <p>Back up the configuration database with a database-consistent method, provisioned files, required secrets/encryption keys, certificates, and plugin/image version records. SQLite backups need a consistent snapshot, commonly with Grafana stopped or an appropriate database backup method. Keep metrics/log/trace backend backups as a separate recovery plan. A dashboard JSON export alone cannot restore users, credentials, and alerting configuration.</p>
 <p>Test restoration into an isolated environment with notification delivery disabled or redirected, then verify authentication, data source decryption, dashboards, and rules. Define RPO and RTO and include the SQL database in recovery exercises.</p>
 <p>For upgrades, read migration and plugin compatibility notes, pin versions, validate a restored copy, back up, and roll with sufficient spare capacity. Zero downtime depends on database migration behavior and supported version coexistence; it is an objective to verify, not a guarantee of rolling pods. An older binary may not understand the migrated schema. A rollback may require restoring the prior database and configuration, with an explicit accounting of changes lost since the backup.</p>
-</section><section class="chapter" aria-labelledby="8-grafana-as-code--gitops"><h2 id="8-grafana-as-code--gitops">8. Grafana as Code &amp; GitOps</h2><h3 id="data-sources-and-dashboards">Data sources and dashboards</h3>
+</section><section aria-labelledby="8-grafana-as-code--gitops" class="chapter"><h2 id="8-grafana-as-code--gitops">Grafana as Code &amp; GitOps</h2><h3 id="data-sources-and-dashboards">Data sources and dashboards</h3>
 <p>Keep desired resource definitions in Git with stable UIDs, reviewed changes, and secrets supplied through a secret manager. This conventional data source fragment uses server-side access; set TLS and authentication appropriate to the actual endpoint:</p>
-<pre><code class="language-yaml">apiVersion: 1
+<div class="obj-code" data-object="code" data-source="code-migration-13"><p class="obj-label">YAML · Data sources and dashboards</p><pre aria-label="YAML · Data sources and dashboards" tabindex="0"><code class="language-yaml">apiVersion: 1
 datasources:
   - name: Prometheus
     uid: prometheus-main
@@ -365,9 +644,9 @@ datasources:
     jsonData:
       httpMethod: POST
       timeInterval: 30s
-</code></pre>
+</code></pre></div>
 <p>The value <code>timeInterval</code> describes the scrape cadence used for query calculations; it does not reconfigure Prometheus scraping. Dashboard providers then load JSON files from a configured path:</p>
-<pre><code class="language-yaml">apiVersion: 1
+<div class="obj-code" data-object="code" data-source="code-migration-14"><p class="obj-label">YAML · Data sources and dashboards</p><pre aria-label="YAML · Data sources and dashboards" tabindex="0"><code class="language-yaml">apiVersion: 1
 providers:
   - name: sre
     orgId: 1
@@ -377,7 +656,7 @@ providers:
     allowUiUpdates: false
     options:
       path: /var/lib/grafana/dashboards
-</code></pre>
+</code></pre></div>
 <p>This example retains database dashboards when provisioning files disappear. Deliberate deletion therefore needs a separately reviewed action. Other policies can allow deletion, but file disappearance during a failed mount must not unexpectedly remove dashboards. Provisioned UI edits, if allowed, do not automatically update the Git files and can be overwritten by subsequent provisioning. See <a href="https://grafana.com/docs/grafana/latest/administration/provisioning/">Grafana provisioning</a>.</p>
 <h3 id="rules-policies-terraform-and-apis">Rules, policies, Terraform, and APIs</h3>
 <p>Alerting provisioning includes rules, contact points, policies, and mute timings, using schemas distinct from dashboard JSON. Export a minimal working resource from the target Grafana release, review its UIDs and data source references, and manage the full intended policy tree. A valid YAML parser cannot prove the alert query works or that a route reaches its receiver. Use supported provisioning APIs or files; do not assume an ordinary API export is directly importable as a provisioning file.</p>
@@ -385,7 +664,7 @@ providers:
 <h3 id="kubernetes-and-environment-strategy">Kubernetes and environment strategy</h3>
 <p>A Helm sidecar can discover labeled ConfigMaps or Secrets and write their content into provisioning directories. Scope its watch permissions and namespaces. Argo CD or Flux reconciles Kubernetes manifests; the sidecar and Grafana then perform subsequent steps. A healthy GitOps application does not prove a dashboard imported successfully or an alert rule evaluated successfully—observe every stage.</p>
 <p>Promote a shared dashboard definition with environment-specific data source UIDs or an explicit mapping. Scope resources by organization, folder, tenant, and service ownership, keeping actual tenant authorization in the backend. Validate JSON/YAML, render Helm, check UID uniqueness, review deletion effects, and test representative queries and routing before promotion.</p>
-</section><section class="chapter" aria-labelledby="9-security--access-control"><h2 id="9-security--access-control">9. Security &amp; Access Control</h2><h3 id="authentication-and-authorization">Authentication and authorization</h3>
+</section><section aria-labelledby="9-security--access-control" class="chapter"><h2 id="9-security--access-control">Security &amp; Access Control</h2><h3 id="authentication-and-authorization">Authentication and authorization</h3>
 <p>OAuth2/OIDC delegates login to an identity provider; validate issuer, audience, redirects, scopes, and role mapping. LDAP integrates a directory, with group synchronization details depending on edition. SAML availability is edition-dependent. Auth proxy mode trusts an identity supplied by a reverse proxy, so direct access must be blocked and untrusted client identity headers stripped. Authentication does not prove the user is entitled to every data source. See <a href="https://grafana.com/docs/grafana/latest/setup-grafana/configure-access/configure-authentication/">Grafana authentication options</a>.</p>
 <p>Basic organization roles and folder/dashboard permissions handle common access patterns. Fine-grained RBAC, data source permissions, and audit features vary by edition. Dashboard access alone does not constrain which data a user can query: by default, organization users can query organization data sources independently of a dashboard's saved queries. Where available, data source permissions limit query access, but per-tenant or per-row restrictions still belong in the backend or a trusted gateway. See <a href="https://grafana.com/docs/grafana/latest/administration/data-source-management/">data source permissions</a>.</p>
 <p>Treat service account tokens as credentials: narrow their role/scope, set expiry where supported, rotate them, revoke unused accounts, and store them outside repositories. An API authenticated as a powerful service account can perform powerful actions regardless of the caller's intent. Prefer separate automation identities for distinct responsibilities.</p>
@@ -396,7 +675,7 @@ providers:
 <h3 id="query-safety-and-governance">Query safety and governance</h3>
 <p>Dashboard variables are user input, not an authorization boundary. Escaping depends on SQL, regex, or other query syntax; never assume interpolation makes arbitrary queries safe. Give SQL data sources dedicated read-only accounts constrained to approved views/schemas, with timeouts and resource limits. Prevent data modification at the database layer, not merely through a hidden query editor.</p>
 <p>Audit access changes, token creation, data source changes, rule edits, and administrative actions using supported audit facilities or complementary proxy/identity/database logs. Review memberships and service accounts regularly. Check tenant headers at a trusted gateway: a caller-supplied tenant ID must not grant access to another tenant's metrics.</p>
-</section><section class="chapter" aria-labelledby="10-performance--scalability"><h2 id="10-performance--scalability">10. Performance &amp; Scalability</h2><h3 id="understand-query-multiplication">Understand query multiplication</h3>
+</section><section aria-labelledby="10-performance--scalability" class="chapter"><h2 id="10-performance--scalability">Performance &amp; Scalability</h2><h3 id="understand-query-multiplication">Understand query multiplication</h3>
 <p>A hypothetical dashboard with 20 panels × 2 queries × 100 viewers refreshing every 10 seconds can create roughly 400 query requests per second before cache reuse, batching, and variable queries. Repeated panels and chained variable lookups add more work. Reducing refresh frequency or pre-aggregating a common expression may help more than adding Grafana replicas.</p>
 <p>Bound time ranges, returned series, and resolution. Increase concurrency only after identifying spare capacity; otherwise it converts a manageable queue into memory pressure and upstream overload. Query timeouts should form a coherent chain across browser/proxy, Grafana, plugin, and backend, leaving room to cancel work rather than abandoning expensive orphaned queries.</p>
 <h3 id="backend-and-server-bottlenecks">Backend and server bottlenecks</h3>
@@ -407,7 +686,7 @@ providers:
 <p>Estimate samples per second from active series divided by scrape interval, then measure real peak ingestion, histogram payload size, churn, compression, and query patterns. As a hypothetical starting point, 2 million scraped series at 30 seconds imply about 66,700 samples/second before recording rules, duplicated collection, and other streams. Size head memory, WAL, compaction disk headroom, network, object storage requests, and failure recovery separately.</p>
 <p>Retain fine resolution where it supports incident response and use suitable aggregate retention for older trends. Downsampling and retention differ across backends; Mimir, Thanos, and Prometheus do not all have identical native downsampling functions. Cost includes ingestion, storage, queries, cross-region transfer, and engineering effort, not just bytes at rest.</p>
 <p>For multi-cluster/region deployments, preserve local collection and critical rules, standardize labels, and provide a global query path with explicit handling of partial responses. HA scraping needs backend-supported deduplication or distinct semantics to avoid double counting. Monitor the monitoring system with an independent vantage point, not only its own dashboard.</p>
-</section><section class="chapter" aria-labelledby="11-kubernetes--cloud-monitoring"><h2 id="11-kubernetes--cloud-monitoring">11. Kubernetes &amp; Cloud Monitoring</h2><h3 id="distinguish-state-from-resource-consumption">Distinguish state from resource consumption</h3>
+</section><section aria-labelledby="11-kubernetes--cloud-monitoring" class="chapter"><h2 id="11-kubernetes--cloud-monitoring">Kubernetes &amp; Cloud Monitoring</h2><h3 id="distinguish-state-from-resource-consumption">Distinguish state from resource consumption</h3>
 <p><strong>kube-state-metrics</strong> exposes Kubernetes object state: desired replicas, phases, scheduling conditions, requests, and limits. <strong>node-exporter</strong> exposes host operating-system metrics. <strong>cAdvisor</strong>, commonly integrated through the kubelet, exposes container resource usage; kubelet metrics cover node-agent operations as well. These sources overlap in context but answer different questions. Permissions and available endpoints depend on the Kubernetes distribution and version.</p>
 <p>Prometheus Operator reconciles Prometheus and related resources. A <code>ServiceMonitor</code> selects Services and their named endpoints; a <code>PodMonitor</code> selects pods. Prometheus must also select the monitor resources and their namespaces. Correct pod labels alone are insufficient if the Prometheus selector excludes the ServiceMonitor or its namespace. See the <a href="https://prometheus-operator.dev/docs/api-reference/api/">Operator API reference</a>.</p>
 <h3 id="workloads-control-plane-and-scaling">Workloads, control plane, and scaling</h3>
@@ -421,59 +700,59 @@ providers:
 <h3 id="collectors-and-cross-cluster-identity">Collectors and cross-cluster identity</h3>
 <p>OpenTelemetry Collector receives, processes, and exports telemetry using configured pipelines. Grafana Alloy is a collector distribution with OpenTelemetry and Prometheus integrations; it is not a telemetry database. Exporters expose or forward signals depending on context, so identify whether a named exporter is a scraped endpoint or an outbound pipeline component. Configure batching, memory limits, queues, retries, and persistent buffering where supported.</p>
 <p>Standardize environment, cluster, region, namespace, and service identity across clusters while retaining bounded cardinality. For OpenTelemetry-to-Prometheus translation, verify name, unit, resource-attribute, and histogram handling. Avoid collecting the same endpoints through both an Operator-managed Prometheus and Alloy without an intentional duplication/deduplication plan.</p>
-</section><section class="chapter" aria-labelledby="12-reliability--troubleshooting"><h2 id="12-reliability--troubleshooting">12. Reliability &amp; Troubleshooting</h2><h3 id="follow-the-data-through-each-boundary">Follow the data through each boundary</h3>
+</section><section aria-labelledby="12-reliability--troubleshooting" class="chapter"><h2 id="12-reliability--troubleshooting">Reliability &amp; Troubleshooting</h2><h3 id="follow-the-data-through-each-boundary">Follow the data through each boundary</h3>
 <p>Start with the exact symptom, affected identity, and time range. Trace producer → discovery → scrape → local storage → remote ingestion → query → Grafana → alert evaluation → routing → receiver. Check the first boundary where expected evidence disappears. A successful later-stage health endpoint does not prove every earlier-stage input is present.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Follow the data through each boundary — Symptom / Evidence to inspect / Likely branches" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Follow the data through each boundary — Symptom / Evidence to inspect / Likely branches</caption>
 <thead>
 <tr>
-<th>Symptom</th>
-<th>Evidence to inspect</th>
-<th>Likely branches</th>
+<th scope="col">Symptom</th>
+<th scope="col">Evidence to inspect</th>
+<th scope="col">Likely branches</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Missing metric</td>
+<th scope="row">Missing metric</th>
 <td>Exporter payload, discovered targets, relabeling, raw local query</td>
 <td>Disabled collector, wrong process, filter, scrape/sample limits, conditional metric</td>
 </tr>
 <tr>
-<td>Missing labels</td>
+<th scope="row">Missing labels</th>
 <td>Discovery metadata, relabeling stages, rule expressions, remote-write filters</td>
 <td>Labels removed before scrape, aggregation removed dimensions, different remote path</td>
 </tr>
 <tr>
-<td>Healthy target, absent expected series</td>
+<th scope="row">Healthy target, absent expected series</th>
 <td>Raw endpoint and sample counts, local vs remote query</td>
 <td><code>up=1</code> proves scrape success, not presence or correctness of every metric</td>
 </tr>
 <tr>
-<td>Unexpected rates</td>
+<th scope="row">Unexpected rates</th>
 <td>Raw counter samples, scrape cadence, resets, instance identity</td>
 <td>Too few samples, wrong type, reset hidden by aggregation, exporter bug</td>
 </tr>
 <tr>
-<td>No Data alert</td>
+<th scope="row">No Data alert</th>
 <td>Exact rule query, labels, latest sample time, expected-series inventory</td>
 <td>Empty query, stale identity, no requests, rolling pod replacement</td>
 </tr>
 <tr>
-<td>Error alert</td>
+<th scope="row">Error alert</th>
 <td>Evaluation error text, logs, data source health, query duration</td>
 <td>Authentication, timeout, syntax, backend failure</td>
 </tr>
 <tr>
-<td>Firing but no message</td>
+<th scope="row">Firing but no message</th>
 <td>Receiver path, route labels, silence/mute state, delivery logs</td>
 <td>Pending/group delay, wrong Alertmanager, failed webhook, blocked egress</td>
 </tr>
 <tr>
-<td>Duplicate messages</td>
+<th scope="row">Duplicate messages</th>
 <td>Alert label sets, rule owners, HA membership, receiver configuration</td>
 <td>Distinct identities, independent evaluators, partition, duplicate contact routes</td>
 </tr>
 <tr>
-<td>Slow dashboard</td>
+<th scope="row">Slow dashboard</th>
 <td>Query inspector and backend timings, returned rows/series</td>
 <td>Expensive query, fan-out, network transfer, browser transformation/rendering</td>
 </tr>
@@ -491,7 +770,7 @@ providers:
 <p>Database errors can affect login, dashboard load, configuration writes, and alerting. Check connection exhaustion, locks, migrations, disk space, and database failover. Authentication failures need identity-provider logs, redirect/public URL checks, clock synchronization, and trusted proxy headers. Plugin failures need plugin-specific logs, version compatibility, and upstream connectivity; a backend plugin can fail while Grafana itself still answers health checks.</p>
 <p>Use Grafana <code>/metrics</code>, server logs, query inspector, and alert rule evaluation/state history together. State history requires the appropriate configuration/storage and may not retain the evidence you expect by default. Protect metrics and diagnostic endpoints according to deployment policy. A dashboard showing Grafana uptime does not prove its alert evaluator or notification delivery works.</p>
 <p>Use an external dead-man/heartbeat check, independent synthetic requests, and periodic test notifications to detect end-to-end pipeline failure. Watch freshness and expected target coverage, not only error counters. A broken collector can emit no errors because it emits nothing. Test loss of DNS, identity, regional networking, storage, and the monitoring cluster itself, including how responders access runbooks during that outage.</p>
-</section><section class="chapter" aria-labelledby="13-expert-interview-scenarios"><h2 id="13-expert-interview-scenarios">13. Expert Interview Scenarios</h2><h3 id="1-design-an-observability-platform-for-1000-kubernetes-nodes">1. Design an observability platform for 1,000+ Kubernetes nodes</h3>
+</section><section aria-labelledby="13-expert-interview-scenarios" class="chapter"><h2 id="13-expert-interview-scenarios">Expert Interview Scenarios</h2><h3 id="1-design-an-observability-platform-for-1000-kubernetes-nodes">1. Design an observability platform for 1,000+ Kubernetes nodes</h3>
 <p>Start with workload count, active series, churn, scrape cadence, telemetry volume, tenant boundaries, query concurrency, retention, and recovery goals. Node count alone cannot size the platform. Use per-cluster collection and local critical alerting, control cardinality at instrumentation/ingestion, and send metrics to a scalable backend such as Mimir or a Thanos-based architecture. Keep logs/traces/profiles in suitable stores with shared service identity. Explain HA ingestion deduplication, storage durability, limits per tenant, and measured capacity under a collector or zone failure. Finish with independent monitoring and a load test against realistic queries and churn.</p>
 <h3 id="2-explain-the-lifecycle-from-metric-generation-to-visualization">2. Explain the lifecycle from metric generation to visualization</h3>
 <p>Walk through a request incrementing a counter in process memory, an exporter endpoint, discovery and target relabeling, a scrape and timestamp, metric relabeling, WAL/head/block storage, optional remote write, Grafana's authenticated query, PromQL evaluation, returned frames, transformations, and rendering. Identify where labels change and where delays accumulate. A missing panel can originate anywhere along that path; Grafana is only the last part.</p>
@@ -518,32 +797,32 @@ providers:
 <h3 id="13-design-gitops-dashboards-data-sources-and-rules">13. Design GitOps dashboards, data sources, and rules</h3>
 <p>Use versioned definitions, stable UIDs, environment mappings, secret references, and one owner per resource. Choose file provisioning or Terraform/API workflows per supported resource; reconcile Kubernetes manifests with Argo CD/Flux and observe subsequent Grafana imports. Validate syntax, render output, import against the target release, run representative queries, and exercise notification routing. Define UI-edit and deletion policy, state protection, promotion, and rollback before adopting existing resources.</p>
 <h3 id="14-monitor-kafka-postgresql-redis-kubernetes-and-applications">14. Monitor Kafka, PostgreSQL, Redis, Kubernetes, and applications</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Monitor Kafka, PostgreSQL, Redis, Kubernetes, and applications — System / Signals to connect to user impact" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Monitor Kafka, PostgreSQL, Redis, Kubernetes, and applications — System / Signals to connect to user impact</caption>
 <thead>
 <tr>
-<th>System</th>
-<th>Signals to connect to user impact</th>
+<th scope="col">System</th>
+<th scope="col">Signals to connect to user impact</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Kafka</td>
+<th scope="row">Kafka</th>
 <td>Consumer lag/age and drain rate, partition leadership, under-replicated partitions, ISR changes, broker disk/latency, produce/fetch failures</td>
 </tr>
 <tr>
-<td>PostgreSQL</td>
+<th scope="row">PostgreSQL</th>
 <td>Query latency, locks/deadlocks, active/waiting connections, replication lag, WAL/disk growth, checkpoints, vacuum health, transaction failures</td>
 </tr>
 <tr>
-<td>Redis</td>
+<th scope="row">Redis</th>
 <td>Command latency, memory/fragmentation, evictions, rejected connections, blocked clients, replication health, persistence/failover status</td>
 </tr>
 <tr>
-<td>Kubernetes</td>
+<th scope="row">Kubernetes</th>
 <td>Desired/ready capacity, scheduling failures, restarts/OOM, node pressure, control-plane and network/storage health</td>
 </tr>
 <tr>
-<td>Distributed applications</td>
+<th scope="row">Distributed applications</th>
 <td>RED, dependency traces, queue age, business success, SLO burn, profiles for resource-heavy paths</td>
 </tr>
 </tbody>
@@ -551,4 +830,96 @@ providers:
 <p>Choose exporters and native telemetry with least-privilege access and bounded labels. Define SLOs around business behavior, then use infrastructure signals to explain causes. Kafka lag alone is not delay without traffic/processing context; Redis memory utilization alone does not reveal whether eviction is acceptable; PostgreSQL replication lag needs a clear unit and read-freshness requirement.</p>
 <h3 id="15-detect-blind-spots-when-monitoring-itself-fails">15. Detect blind spots when monitoring itself fails</h3>
 <p>Have an independent receiver expect a periodic heartbeat from the alerting pipeline, and probe customer paths plus monitoring endpoints from another failure domain. Check expected coverage and sample freshness against inventory, remote-write age, rule scheduling, and delivery success. Periodically send an end-to-end test through the real notification route. An independent heartbeat that depends on the same cluster, DNS, identity, and region is not sufficiently independent. Demonstrate detection by stopping collectors, blocking ingestion, breaking routing, and losing the monitoring cluster in controlled exercises.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

@@ -1,10 +1,289 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Kubernetes — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>Kubernetes — SRE Expert Checklist</title><script src="../assets/theme.js"></script><link rel="stylesheet" href="../assets/design-system.css"><script src="../assets/design-system.js" defer></script><link rel="stylesheet" href="../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-fundamentals--architecture"><span>02</span>1. Fundamentals &amp; Architecture</a></li><li><a href="#2-control-plane-internals"><span>03</span>2. Control Plane Internals</a></li><li><a href="#3-nodes--container-runtime"><span>04</span>3. Nodes &amp; Container Runtime</a></li><li><a href="#4-workloads--controllers"><span>05</span>4. Workloads &amp; Controllers</a></li><li><a href="#5-scheduling--resource-management"><span>06</span>5. Scheduling &amp; Resource Management</a></li><li><a href="#6-kubernetes-networking"><span>07</span>6. Kubernetes Networking</a></li><li><a href="#7-storage--persistent-volumes"><span>08</span>7. Storage &amp; Persistent Volumes</a></li><li><a href="#8-configuration--secrets"><span>09</span>8. Configuration &amp; Secrets</a></li><li><a href="#9-autoscaling--capacity-management"><span>10</span>9. Autoscaling &amp; Capacity Management</a></li><li><a href="#10-security--multi-tenancy"><span>11</span>10. Security &amp; Multi-Tenancy</a></li><li><a href="#11-operators-crds--extensibility"><span>12</span>11. Operators, CRDs &amp; Extensibility</a></li><li><a href="#12-high-availability--disaster-recovery"><span>13</span>12. High Availability &amp; Disaster Recovery</a></li><li><a href="#13-observability--troubleshooting"><span>14</span>13. Observability &amp; Troubleshooting</a></li><li><a href="#14-performance--scalability"><span>15</span>14. Performance &amp; Scalability</a></li><li><a href="#15-kubernetes-operations--gitops"><span>16</span>15. Kubernetes Operations &amp; GitOps</a></li><li><a href="#16-expert-interview-scenarios"><span>17</span>16. Expert Interview Scenarios</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="kubernetes--sre-expert-checklist">Kubernetes — SRE Expert Checklist</h1></header><p>A Pod can be running while receiving no traffic, remain Pending while nodes look idle, or lose its process while its persistent data survives. An SRE needs to explain which component owns each transition, what evidence distinguishes the failure modes, and how to restore service without corrupting state. This guide connects Kubernetes internals to those operational decisions and follows the sixteen sections of the interview checklist.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Kubernetes — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>Kubernetes — SRE Expert Checklist</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-fundamentals--architecture"><span>02</span>Fundamentals &amp; Architecture</a></li><li><a href="#2-control-plane-internals"><span>03</span>Control Plane Internals</a></li><li><a href="#3-nodes--container-runtime"><span>04</span>Nodes &amp; Container Runtime</a></li><li><a href="#4-workloads--controllers"><span>05</span>Workloads &amp; Controllers</a></li><li><a href="#5-scheduling--resource-management"><span>06</span>Scheduling &amp; Resource Management</a></li><li><a href="#6-kubernetes-networking"><span>07</span>Kubernetes Networking</a></li><li><a href="#7-storage--persistent-volumes"><span>08</span>Storage &amp; Persistent Volumes</a></li><li><a href="#8-configuration--secrets"><span>09</span>Configuration &amp; Secrets</a></li><li><a href="#9-autoscaling--capacity-management"><span>10</span>Autoscaling &amp; Capacity Management</a></li><li><a href="#10-security--multi-tenancy"><span>11</span>Security &amp; Multi-Tenancy</a></li><li><a href="#11-operators-crds--extensibility"><span>12</span>Operators, CRDs &amp; Extensibility</a></li><li><a href="#12-high-availability--disaster-recovery"><span>13</span>High Availability &amp; Disaster Recovery</a></li><li><a href="#13-observability--troubleshooting"><span>14</span>Observability &amp; Troubleshooting</a></li><li><a href="#14-performance--scalability"><span>15</span>Performance &amp; Scalability</a></li><li><a href="#15-kubernetes-operations--gitops"><span>16</span>Kubernetes Operations &amp; GitOps</a></li><li><a href="#16-expert-interview-scenarios"><span>17</span>Expert Interview Scenarios</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="kubernetes--sre-expert-checklist">Kubernetes — SRE Expert Checklist</h1></header><p>A Pod can be running while receiving no traffic, remain Pending while nodes look idle, or lose its process while its persistent data survives. An SRE needs to explain which component owns each transition, what evidence distinguishes the failure modes, and how to restore service without corrupting state. This guide connects Kubernetes internals to those operational decisions and follows the sixteen sections of the interview checklist.</p>
 <p>The examples assume Linux worker nodes and familiarity with containers, TCP/IP, and basic Linux administration. Replace uppercase placeholders such as <code>NAMESPACE</code>, <code>POD</code>, and <code>NODE</code> before running commands. Start with the correct kubeconfig context and namespace; node-level commands require authorized host access. Debug containers need an approved image and may expose sensitive process or network data.</p>
 <p>Kubernetes, cloud providers, CNI/CSI drivers, and installed controllers have separate release cycles. Use <code>kubectl version</code>, <code>kubectl api-resources</code>, <code>kubectl explain</code>, and the documentation for the deployed versions to confirm fields, feature gates, defaults, and compatibility. The guide emphasizes durable mechanisms and calls out features whose availability depends on those versions.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-16">
 <li><a href="#1-fundamentals--architecture">Fundamentals &amp; Architecture</a></li>
 <li><a href="#2-control-plane-internals">Control Plane Internals</a></li>
 <li><a href="#3-nodes--container-runtime">Nodes &amp; Container Runtime</a></li>
@@ -22,9 +301,9 @@
 <li><a href="#15-kubernetes-operations--gitops">Kubernetes Operations &amp; GitOps</a></li>
 <li><a href="#16-expert-interview-scenarios">Expert Interview Scenarios</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-fundamentals--architecture"><h2 id="1-fundamentals--architecture">1. Fundamentals &amp; Architecture</h2><h3 id="control-plane-and-workers">Control plane and workers</h3>
+</section><section aria-labelledby="1-fundamentals--architecture" class="chapter"><h2 id="1-fundamentals--architecture">Fundamentals &amp; Architecture</h2><h3 id="control-plane-and-workers">Control plane and workers</h3>
 <p>The control plane stores cluster intent and coordinates changes. The API Server exposes that state, etcd persists it, the scheduler assigns unscheduled Pods to nodes, and controllers continually repair differences between desired and observed state. Worker nodes execute workloads through kubelet and a container runtime. Networking and storage plugins connect that execution to the surrounding infrastructure.</p>
-<pre><code class="language-text">kubectl / GitOps / controllers
+<div class="obj-code" data-object="code" data-source="code-migration-10"><p class="obj-label">Example · Control plane and workers</p><pre aria-label="Example · Control plane and workers" tabindex="0"><code class="language-text">kubectl / GitOps / controllers
              |
         API Server &lt;----&gt; etcd
           ^     ^
@@ -34,7 +313,7 @@
            kubelet ---- CRI runtime ---- OCI runtime ---- processes
              |                |
           CSI mounts       Pod network through CNI
-</code></pre>
+</code></pre></div>
 <p>Components communicate through the API rather than having the scheduler directly start a container. Losing the API can stop scheduling and reconciliation while existing processes and programmed network paths continue working. That survival is conditional: applications may still depend on API access, expiring credentials, DNS, or other failing services.</p>
 <h3 id="declarative-state-and-reconciliation">Declarative state and reconciliation</h3>
 <p>A Deployment specifying three replicas expresses an ongoing requirement. Its controller creates or adjusts a ReplicaSet, which creates Pods. Kubelets then reconcile assigned Pods with local runtime state. Each loop observes current state, compares it with intent, performs a bounded action, and tries again after events or retries. These loops are asynchronous; accepting an API request does not mean the application is ready.</p>
@@ -45,32 +324,32 @@
 <h3 id="cluster-lifecycle-and-ownership">Cluster lifecycle and ownership</h3>
 <p>Bootstrap establishes PKI and trust, etcd, API endpoints, node credentials, runtime configuration, CNI, DNS, and storage integration. kubeadm assists with initializing and joining a cluster, but provisioning machines, operating add-ons, renewing trust, and testing recovery remain operational responsibilities. Cluster API represents infrastructure and cluster lifecycle declaratively through provider controllers.</p>
 <p>Upgrades require a compatibility plan for control-plane components, nodes, APIs, admission, drivers, and applications. Disaster recovery must recover both Kubernetes state and application data; an etcd backup alone cannot restore database files on external disks.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Cluster lifecycle and ownership — Option / What it provides / Responsibility that remains" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Cluster lifecycle and ownership — Option / What it provides / Responsibility that remains</caption>
 <thead>
 <tr>
-<th>Option</th>
-<th>What it provides</th>
-<th>Responsibility that remains</th>
+<th scope="col">Option</th>
+<th scope="col">What it provides</th>
+<th scope="col">Responsibility that remains</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>AKS, EKS, GKE</td>
+<th scope="row">AKS, EKS, GKE</th>
 <td>Provider-operated Kubernetes control plane and integrated lifecycle features</td>
 <td>Workloads, identities, policy, data recovery, capacity, and the responsibilities defined by the selected service mode</td>
 </tr>
 <tr>
-<td>Self-managed with kubeadm</td>
+<th scope="row">Self-managed with kubeadm</th>
 <td>Bootstrap and upgrade tooling for Kubernetes components</td>
 <td>Infrastructure, control-plane HA, etcd, certificates, add-ons, patching, and recovery</td>
 </tr>
 <tr>
-<td>Docker Swarm</td>
+<th scope="row">Docker Swarm</th>
 <td>Services, scheduling, and integrated orchestration around Docker</td>
 <td>A different API and ecosystem; assess workload and operations requirements rather than expecting Kubernetes extensions</td>
 </tr>
 <tr>
-<td>Nomad</td>
+<th scope="row">Nomad</th>
 <td>Scheduling for containerized and other task types</td>
 <td>Service discovery, secrets, networking, and policy architecture depend on the chosen integrations</td>
 </tr>
@@ -80,8 +359,8 @@
 <h3 id="namespaces-and-metadata">Namespaces and metadata</h3>
 <p>Namespaces scope names and many policies, quotas, and RBAC bindings. They share cluster infrastructure and are not by themselves a strong tenant boundary. Labels are structured identifiers used by selectors for routing, grouping, and placement. Annotations hold non-selectable metadata such as tool configuration. Avoid secrets in either because they commonly appear in inventory and logs.</p>
 <p>Selectors connect independent objects: a Service label selector identifies backends, while a controller's selector identifies managed Pods. An accidental broad selector can send traffic to the wrong workload. Owner references identify an owner's UID for garbage collection; labels alone do not establish ownership. Namespaced owner references cannot be used to create arbitrary cross-namespace ownership.</p>
-</section><section class="chapter" aria-labelledby="2-control-plane-internals"><h2 id="2-control-plane-internals">2. Control Plane Internals</h2><h3 id="api-server-request-lifecycle">API Server request lifecycle</h3>
-<p>For a typical object write, TLS establishes the connection, authentication identifies the caller, and authorization evaluates the requested verb, resource, namespace, and subresource. Admission and object processing then apply defaults, mutations, schema and semantic checks, and validating policy before persistence. Exact internal conversion and defaulting stages depend on the resource and request; the key boundary is that admission follows authorization and successful admission precedes durable storage. Reads do not generally pass through object admission.</p>
+</section><section aria-labelledby="2-control-plane-internals" class="chapter"><h2 id="2-control-plane-internals">Control Plane Internals</h2><h3 id="api-server-request-lifecycle">API Server request lifecycle</h3>
+<p>For a typical object write, TLS establishes the connection, authentication identifies the caller, and authorization evaluates the requested verb, resource, namespace, and subresource. Admission and object processing then apply defaults, mutations, schema and semantic checks, and validating policy before persistence. Exact internal conversion and defaulting stages depend on the resource and request; the key boundary is that admission follows authorization and successful admission precedes durable storage. Reads do not generally pass through object admission.</p><figure data-object="flow" data-source="flow-migration-17"><ol class="obj-flow"><li><div class="obj-panel"><strong>API server</strong></div><span class="obj-edge">↓ make the admitted unscheduled Pod visible</span></li><li><div class="obj-panel"><strong>Scheduler</strong></div><span class="obj-edge">↓ bind the Pod to a node</span></li><li><div class="obj-panel"><strong>Kubelet</strong></div><span class="obj-edge">↓ reconcile the assigned Pod through CRI</span></li><li><div class="obj-panel"><strong>Container runtime</strong></div></li></ol><figcaption>Trace Pod admission through execution. A successful API write does not imply scheduling, container startup, or readiness.</figcaption></figure>
 <p>Mutating admission can add or alter fields, such as injecting a proxy. Validating admission accepts or rejects the resulting object without modifying it. Mutating webhooks can be reinvoked, so they must tolerate repeated execution; validating webhooks must evaluate the final object rather than assume a particular mutation order. A successful write returns an API representation, not confirmation that downstream controllers completed their work. See the official <a href="https://kubernetes.io/docs/reference/access-authn-authz/admission-controllers/">admission control description</a>.</p>
 <p>Webhook network dependencies become API availability dependencies. Use narrow resource matching, bounded timeouts, redundant endpoints, valid certificates, and a deliberate <code>failurePolicy</code>. <code>Fail</code> can block writes during an outage; <code>Ignore</code> can permit writes without that check. Neither choice substitutes for understanding the protected resource and failure consequences.</p>
 <h3 id="api-priority-and-fairness-and-throttling">API Priority and Fairness and throttling</h3>
@@ -100,7 +379,7 @@
 <p>An informer obtains a collection's current state and follows changes through watch, exposing a shared local cache and event handlers. Shared informers avoid every controller independently listing the same objects. Newer streaming mechanisms can combine initial state delivery with watch semantics; the operational objective remains synchronized state without repeated full polling.</p>
 <p>Treat <code>resourceVersion</code> as an opaque API concurrency/watch token. Do not parse it as a timestamp or assume client arithmetic works. A stale update can receive a conflict and must re-read and retry safely. An expired watch history can return HTTP 410, requiring fresh synchronization. A cache read can lag a successful write, so reconciliation must tolerate temporarily missing or outdated objects.</p>
 <p>HA therefore requires replicated API Servers behind a healthy load balancer, quorum-preserving etcd placement, and redundant schedulers/controllers with working leader election. Recovery includes client reconnects and cache synchronization, not just restarting processes.</p>
-</section><section class="chapter" aria-labelledby="3-nodes--container-runtime"><h2 id="3-nodes--container-runtime">3. Nodes &amp; Container Runtime</h2><h3 id="kubelet-cri-and-oci">kubelet, CRI, and OCI</h3>
+</section><section aria-labelledby="3-nodes--container-runtime" class="chapter"><h2 id="3-nodes--container-runtime">Nodes &amp; Container Runtime</h2><h3 id="kubelet-cri-and-oci">kubelet, CRI, and OCI</h3>
 <p>kubelet observes Pods assigned to its node, prepares volumes and credentials, asks the CRI runtime to create sandboxes and containers, runs probes, and reports status. It also reconciles static Pods from local configuration. It does not choose the node for a normal unscheduled Pod, and an application controller does not normally invoke kubelet directly.</p>
 <p>CRI is the kubelet-to-runtime API implemented by containerd and CRI-O. OCI defines lower-level image and runtime standards used by implementations such as runc. Docker-built OCI-compatible images still work without Docker Engine being the node runtime. Check the actual CRI socket and runtime configuration before choosing diagnostic tools.</p>
 <p>Linux namespaces isolate views such as networking, processes, mounts, and users. Cgroups account for and constrain resources. Cgroup v1 separates controllers across hierarchies; v2 uses a unified hierarchy with different accounting and control interfaces. kubelet and runtime cgroup-driver alignment matters, and kernel behavior must be interpreted for the installed cgroup mode. CNI configures workload networking, while CSI supplies the storage interface; neither is a replacement for CRI.</p>
@@ -111,50 +390,50 @@
 <h3 id="shutdown-hooks-and-node-maintenance">Shutdown, hooks, and node maintenance</h3>
 <p>On ordinary graceful Pod termination, kubelet runs a configured <code>preStop</code> hook and asks the runtime to stop containers with the applicable stop signal, commonly SIGTERM. The termination grace countdown includes hook execution. Processes still alive after the deadline are forcefully killed; applications need correct signal forwarding and bounded request draining. A shell wrapper that fails to <code>exec</code> the application can interfere with signal delivery. Native sidecars have additional shutdown ordering; ordinary application containers do not have a general dependency order.</p>
 <p><code>cordon</code> prevents ordinary new scheduling but leaves existing workloads running. <code>drain</code> cordons and requests eviction of eligible Pods, normally observing PDBs, while handling DaemonSets, unmanaged Pods, and local data requires deliberate options. It cannot migrate memory or local disk content. Graceful node shutdown support lets kubelet respond to an announced host shutdown when enabled and configured; sudden power loss cannot run hooks.</p>
-<pre><code class="language-bash">kubectl get node NODE -o wide
+<div class="obj-code" data-object="code" data-source="code-migration-11"><p class="obj-label">Shell · Shutdown, hooks, and node maintenance</p><pre aria-label="Shell · Shutdown, hooks, and node maintenance" tabindex="0"><code class="language-bash">kubectl get node NODE -o wide
 kubectl describe node NODE
 kubectl get lease -n kube-node-lease NODE -o yaml
 kubectl get pods -A --field-selector spec.nodeName=NODE -o wide
-</code></pre>
+</code></pre></div>
 <p>For maintenance, first establish spare placement capacity, workload quorum, storage mobility, and acceptable disruption. Then cordon and drain a single canary node with a bounded timeout, verify replacements and application health, and proceed gradually. Avoid routinely adding force or local-data deletion flags to make a blocked drain finish.</p>
-</section><section class="chapter" aria-labelledby="4-workloads--controllers"><h2 id="4-workloads--controllers">4. Workloads &amp; Controllers</h2><h3 id="pods-and-workload-choices">Pods and workload choices</h3>
+</section><section aria-labelledby="4-workloads--controllers" class="chapter"><h2 id="4-workloads--controllers">Workloads &amp; Controllers</h2><h3 id="pods-and-workload-choices">Pods and workload choices</h3>
 <p>A Pod is a scheduling and lifecycle unit for tightly coupled containers. Its containers share a network namespace, IP address, and port space, and can share explicitly mounted volumes. They do not automatically share root filesystems or a PID namespace. A runtime sandbox anchors Pod-level execution context; the familiar pause container is an implementation detail of common Linux runtimes.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Pods and workload choices — Workload / Behavior / Interview consideration" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Pods and workload choices — Workload / Behavior / Interview consideration</caption>
 <thead>
 <tr>
-<th>Workload</th>
-<th>Behavior</th>
-<th>Interview consideration</th>
+<th scope="col">Workload</th>
+<th scope="col">Behavior</th>
+<th scope="col">Interview consideration</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Deployment</td>
+<th scope="row">Deployment</th>
 <td>Manages ReplicaSets for replaceable application replicas</td>
 <td>Pod identity and node placement can change</td>
 </tr>
 <tr>
-<td>ReplicaSet</td>
+<th scope="row">ReplicaSet</th>
 <td>Maintains a replica count for a selected Pod template</td>
 <td>Usually owned by a Deployment rather than operated directly</td>
 </tr>
 <tr>
-<td>DaemonSet</td>
+<th scope="row">DaemonSet</th>
 <td>Places node-local agents on eligible nodes</td>
 <td>Taints, selectors, and rollout behavior still affect coverage</td>
 </tr>
 <tr>
-<td>StatefulSet</td>
+<th scope="row">StatefulSet</th>
 <td>Maintains ordinal identity and per-replica storage associations</td>
 <td>Does not implement database replication or leader election</td>
 </tr>
 <tr>
-<td>Job</td>
+<th scope="row">Job</th>
 <td>Drives finite work toward a completion criterion</td>
 <td>Retried execution requires idempotent work or deduplication</td>
 </tr>
 <tr>
-<td>CronJob</td>
+<th scope="row">CronJob</th>
 <td>Creates Jobs on a schedule</td>
 <td>Scheduling delays or duplicates must not corrupt the business operation</td>
 </tr>
@@ -171,27 +450,27 @@ kubectl get pods -A --field-selector spec.nodeName=NODE -o wide
 <p>StatefulSet ordinals give stable names and, with a governing headless Service, predictable DNS identities. <code>volumeClaimTemplates</code> create claims per replica. OrderedReady startup and reverse-order scale-down protect some sequencing assumptions; Parallel pod management changes scaling behavior but is not an application consistency protocol. Rolling update partitions can stage changes. Claim retention policies and storage reclaim policies must be understood before scale-down or deletion.</p>
 <h3 id="lifecycle-probes-and-restarts">Lifecycle, probes, and restarts</h3>
 <p>Pod phases are Pending, Running, Succeeded, Failed, and Unknown. Container states are Waiting, Running, and Terminated. Conditions such as Ready report additional facts. <code>CrashLoopBackOff</code>, <code>ImagePullBackOff</code>, and <code>Terminating</code> are useful displayed reasons/statuses, not additional Pod phases. A Running Pod can contain an unready or repeatedly restarting container.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Lifecycle, probes, and restarts — Probe / Failed-probe consequence / Appropriate question" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Lifecycle, probes, and restarts — Probe / Failed-probe consequence / Appropriate question</caption>
 <thead>
 <tr>
-<th>Probe</th>
-<th>Failed-probe consequence</th>
-<th>Appropriate question</th>
+<th scope="col">Probe</th>
+<th scope="col">Failed-probe consequence</th>
+<th scope="col">Appropriate question</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Startup</td>
+<th scope="row">Startup</th>
 <td>Eventually restarts the container after its failure threshold; gates liveness/readiness until successful</td>
 <td>Has this slow-starting process initialized?</td>
 </tr>
 <tr>
-<td>Readiness</td>
+<th scope="row">Readiness</th>
 <td>Marks the container unready and affects normal Service endpoint eligibility</td>
 <td>Can this instance accept traffic now?</td>
 </tr>
 <tr>
-<td>Liveness</td>
+<th scope="row">Liveness</th>
 <td>Eventually restarts the container after its failure threshold</td>
 <td>Is the process stuck in a state a restart can repair?</td>
 </tr>
@@ -202,44 +481,44 @@ kubectl get pods -A --field-selector spec.nodeName=NODE -o wide
 <h3 id="disruptions-deletion-and-ownership">Disruptions, deletion, and ownership</h3>
 <p>A PodDisruptionBudget limits supported voluntary evictions, commonly during drains. It does not stop hardware failures, node-pressure eviction, or direct Pod deletion, and it does not replace workload rollout settings. <code>minAvailable</code> and <code>maxUnavailable</code> express different budgets; a single replica with <code>minAvailable: 1</code> can block maintenance until the availability design changes.</p>
 <p>Deletion sets a deletion timestamp, after which finalizers can keep an object present while responsible controllers complete cleanup. Garbage collection follows owner references, with foreground, background, and orphaning choices. A finalizer is a cleanup obligation, not proof that cleanup succeeded. Removing it manually can leak infrastructure or bypass data protection.</p>
-</section><section class="chapter" aria-labelledby="5-scheduling--resource-management"><h2 id="5-scheduling--resource-management">5. Scheduling &amp; Resource Management</h2><h3 id="requests-limits-and-qos">Requests, limits, and QoS</h3>
+</section><section aria-labelledby="5-scheduling--resource-management" class="chapter"><h2 id="5-scheduling--resource-management">Scheduling &amp; Resource Management</h2><h3 id="requests-limits-and-qos">Requests, limits, and QoS</h3>
 <p>Requests inform scheduling and resource allocation; limits constrain consumption through runtime/kernel mechanisms. CPU is a compressible resource, so a limit usually produces bandwidth throttling. Memory is not compressible in the same way, and exceeding a cgroup ceiling can cause an OOM kill. Low node utilization does not override a container limit.</p>
 <p>Under conventional per-container resource definitions, Guaranteed QoS requires equal nonzero CPU and memory requests/limits for every relevant container. BestEffort has no CPU or memory requests/limits, and Burstable covers the middle. Newer Pod-level resource features require checking the deployed rules. QoS influences behavior under contention and OOM selection but is not an absolute protection against eviction. See <a href="https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/">resource management</a>.</p>
 <p>Effective Pod requests account for containers that run concurrently, init phases, restartable sidecars, and Pod overhead. They are not always a simple sum of application containers. A missing request can also be defaulted by admission, including from a limit, so inspect the admitted object rather than only its source YAML.</p>
 <p>CPU quota operates over short enforcement periods. Several runnable threads can exhaust a small quota quickly, causing latency spikes even when a long-window CPU average looks low. Compare throttled-period/time counters with request latency, workload concurrency, and cgroup ancestor limits. Memory analysis must include native allocations, page cache, tmpfs volumes, and peak bursts as well as the application heap.</p>
 <h3 id="placement-constraints">Placement constraints</h3>
 <p>The scheduler filters before scoring. A node with free CPU can still be infeasible because of memory requests, taints, affinity, volume topology, host ports, device resources, Pod count limits, or policy. Priority influences queue order and preemption, but does not allow a Pod to ignore required placement constraints.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Placement constraints — Mechanism / Effect / Common trap" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Placement constraints — Mechanism / Effect / Common trap</caption>
 <thead>
 <tr>
-<th>Mechanism</th>
-<th>Effect</th>
-<th>Common trap</th>
+<th scope="col">Mechanism</th>
+<th scope="col">Effect</th>
+<th scope="col">Common trap</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>nodeSelector</code></td>
+<th scope="row"><code>nodeSelector</code></th>
 <td>Requires matching node labels</td>
 <td>A label rename can strand a workload</td>
 </tr>
 <tr>
-<td>Node affinity</td>
+<th scope="row">Node affinity</th>
 <td>Expresses required or preferred node selection</td>
 <td>Preferred placement is not an availability guarantee</td>
 </tr>
 <tr>
-<td>Pod affinity/anti-affinity</td>
+<th scope="row">Pod affinity/anti-affinity</th>
 <td>Places Pods relative to selected Pods and topology domains</td>
 <td>Broad selectors add cost; required anti-affinity can exhaust eligible domains</td>
 </tr>
 <tr>
-<td>Taints and tolerations</td>
+<th scope="row">Taints and tolerations</th>
 <td>Repels Pods unless tolerated</td>
 <td>A toleration permits placement but does not attract a Pod</td>
 </tr>
 <tr>
-<td>Topology spread</td>
+<th scope="row">Topology spread</th>
 <td>Bounds skew across eligible domains</td>
 <td>Hard constraints can block recovery when a zone is unavailable</td>
 </tr>
@@ -253,43 +532,43 @@ kubectl get pods -A --field-selector spec.nodeName=NODE -o wide
 <p>CPU Manager's static policy can assign exclusive CPUs to qualifying containers. Topology Manager coordinates NUMA alignment among CPU and device allocations; Memory Manager can participate in appropriate configurations. Policies trade placement flexibility for locality and latency. An apparently idle server may reject a Pod because no single allowed NUMA arrangement satisfies its request.</p>
 <h3 id="pressure-and-pending-diagnostics">Pressure and Pending diagnostics</h3>
 <p>kubelet reacts to memory, filesystem space/inodes, and PID pressure. It may reclaim node resources before evicting Pods; victim ranking considers priority and usage relative to requests, with resource-specific details. Node-pressure eviction bypasses PDB protection, and hard thresholds do not provide ordinary application shutdown guarantees. Inspect configured thresholds, grace periods, and actual pressured filesystem; see <a href="https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/">node-pressure eviction</a>.</p>
-<pre><code class="language-bash">kubectl describe pod POD -n NAMESPACE
+<div class="obj-code" data-object="code" data-source="code-migration-12"><p class="obj-label">Shell · Pressure and Pending diagnostics</p><pre aria-label="Shell · Pressure and Pending diagnostics" tabindex="0"><code class="language-bash">kubectl describe pod POD -n NAMESPACE
 kubectl get events -n NAMESPACE --field-selector involvedObject.name=POD --sort-by=.metadata.creationTimestamp
 kubectl get resourcequota,limitrange -n NAMESPACE
 kubectl describe node NODE
-</code></pre>
+</code></pre></div>
 <p>For FailedScheduling, use the reported filter reasons to build a set of feasible nodes. Compare requests with allocatable and already allocated requests, then check topology, devices, storage, taints, and Pod limits. <code>kubectl top</code> reports observed usage and cannot prove scheduling feasibility.</p>
-</section><section class="chapter" aria-labelledby="6-kubernetes-networking"><h2 id="6-kubernetes-networking">6. Kubernetes Networking</h2><h3 id="addressing-and-packet-paths">Addressing and packet paths</h3>
+</section><section aria-labelledby="6-kubernetes-networking" class="chapter"><h2 id="6-kubernetes-networking">Kubernetes Networking</h2><h3 id="addressing-and-packet-paths">Addressing and packet paths</h3>
 <p>The Kubernetes network model gives Pods their own addresses and expects cross-node Pod connectivity without requiring applications to manage address translation. The implementation may use encapsulation, direct routing, cloud networking, or eBPF. Containers in one Pod use localhost to communicate; a Pod on another node needs a working route through both nodes and the underlying network.</p>
 <p>Pod CIDRs allocate workload addresses. Service CIDRs allocate virtual Service addresses, which are usually implemented by forwarding rules rather than interfaces that accept connections. Prevent overlap with node networks, VPNs, peered networks, and external destinations. Some CNIs use provider subnets or their own IPAM rather than a simple per-node Pod-CIDR model; IP exhaustion can stop Pod startup while CPU and memory remain free.</p>
 <p>A typical routed path is application socket → Pod interface → host veth → host route/policy → source node interface → network → destination node → destination veth → application socket. An overlay inserts encapsulation/decapsulation, such as VXLAN, around the cross-node leg. A Service path adds backend selection and often DNAT before reaching a Pod. eBPF or socket-level implementations can move these steps, so draw the deployed path rather than assume every packet traverses iptables.</p>
 <h3 id="cni-implementations-and-routing">CNI implementations and routing</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="CNI implementations and routing — Implementation / Typical capabilities / What to verify" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>CNI implementations and routing — Implementation / Typical capabilities / What to verify</caption>
 <thead>
 <tr>
-<th>Implementation</th>
-<th>Typical capabilities</th>
-<th>What to verify</th>
+<th scope="col">Implementation</th>
+<th scope="col">Typical capabilities</th>
+<th scope="col">What to verify</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Calico</td>
+<th scope="row">Calico</th>
 <td>Network policy and routed or encapsulated networking, with dataplane choices</td>
 <td>BGP sessions/routes, encapsulation mode, policy engine, MTU</td>
 </tr>
 <tr>
-<td>Cilium</td>
+<th scope="row">Cilium</th>
 <td>eBPF networking and policy, optional kube-proxy replacement</td>
 <td>Kernel compatibility, agent health, BPF maps, routing and encryption mode</td>
 </tr>
 <tr>
-<td>Flannel</td>
+<th scope="row">Flannel</th>
 <td>Pod connectivity using selectable network backends</td>
 <td>Overlay or direct-route reachability; separate policy enforcement if required</td>
 </tr>
 <tr>
-<td>Azure CNI</td>
+<th scope="row">Azure CNI</th>
 <td>Integration with Azure networking, including multiple address-allocation modes</td>
 <td>Selected mode, subnet/IP capacity, routes, security controls, and provider limits</td>
 </tr>
@@ -297,37 +576,37 @@ kubectl describe node NODE
 </table></div>
 <p>An overlay reduces requirements for routing every Pod prefix through the physical network but adds headers and MTU constraints. An underlay/direct-routing design avoids that encapsulation but requires valid routes and infrastructure support. BGP distributes routes; it does not itself implement network policy or encrypt traffic. A plugin name alone does not reveal its configured mode.</p>
 <h3 id="services-and-backend-selection">Services and backend selection</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Services and backend selection — Service type / Behavior / Operational implication" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Services and backend selection — Service type / Behavior / Operational implication</caption>
 <thead>
 <tr>
-<th>Service type</th>
-<th>Behavior</th>
-<th>Operational implication</th>
+<th scope="col">Service type</th>
+<th scope="col">Behavior</th>
+<th scope="col">Operational implication</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>ClusterIP</td>
+<th scope="row">ClusterIP</th>
 <td>Stable cluster virtual address for a backend set</td>
 <td>Tests DNS and forwarding separately</td>
 </tr>
 <tr>
-<td>NodePort</td>
+<th scope="row">NodePort</th>
 <td>Exposes a port on eligible node addresses as well as usual Service access</td>
 <td>Node firewalls, address selection, and traffic policy matter</td>
 </tr>
 <tr>
-<td>LoadBalancer</td>
+<th scope="row">LoadBalancer</th>
 <td>Requests an external implementation through a controller/provider</td>
 <td>Provisioning, health checks, and direct-to-Pod versus node targets vary</td>
 </tr>
 <tr>
-<td>ExternalName</td>
+<th scope="row">ExternalName</th>
 <td>Returns a DNS alias to an external name</td>
 <td>Does not proxy connections or automatically rewrite HTTP Host/TLS identity</td>
 </tr>
 <tr>
-<td>Headless, <code>clusterIP: None</code></td>
+<th scope="row">Headless, <code>clusterIP: None</code></th>
 <td>Publishes backend discovery without a Service VIP</td>
 <td>Clients choose and reconnect to individual endpoints</td>
 </tr>
@@ -343,43 +622,43 @@ kubectl describe node NODE
 <p>Istio and Linkerd provide service-mesh capabilities such as workload identity, mTLS, telemetry, and traffic policy. Envoy is a proxy used by many systems; Linkerd uses its own data proxy. Mesh architecture may use sidecars or other traffic interception models. mTLS protects authenticated transport between participating peers but does not automatically authorize every application action. Retries need budgets and idempotency or can amplify overload.</p>
 <p>NetworkPolicies isolate selected Pods for ingress and/or egress when the network implementation enforces them. Policies are additive allow rules; once isolated in a direction, a Pod needs allowed traffic in that direction. For traffic between isolated Pods, source egress and destination ingress must both permit it. Namespace selectors and Pod selectors in the same peer entry combine, while separate entries provide alternatives. Include UDP and TCP DNS where required. Policy behavior around NAT, host traffic, and unsupported protocols needs implementation-specific verification; see <a href="https://kubernetes.io/docs/concepts/services-networking/network-policies/">NetworkPolicy semantics</a>.</p>
 <h3 id="network-investigation">Network investigation</h3>
-<pre><code class="language-bash">kubectl get svc SERVICE -n NAMESPACE -o yaml
+<div class="obj-code" data-object="code" data-source="code-migration-13"><p class="obj-label">Shell · Network investigation</p><pre aria-label="Shell · Network investigation" tabindex="0"><code class="language-bash">kubectl get svc SERVICE -n NAMESPACE -o yaml
 kubectl get endpointslices -n NAMESPACE -l kubernetes.io/service-name=SERVICE -o yaml
 kubectl get networkpolicy -n NAMESPACE
 kubectl get pods -n kube-system -o wide
-</code></pre>
+</code></pre></div>
 <p>Test progressively from an affected client: DNS name, Service IP/port, each backend Pod IP/port, and same-node versus cross-node destinations. Then inspect listeners and routes with <code>ss</code> and <code>iproute2</code>, capture narrowly with <code>tcpdump</code>, and check conntrack and the installed dataplane's state. <code>nsenter -t PID -n</code> can inspect the relevant host process network namespace when authorized. A successful node-to-backend connection does not prove the Pod's policies, namespace, or return route work.</p>
-</section><section class="chapter" aria-labelledby="7-storage--persistent-volumes"><h2 id="7-storage--persistent-volumes">7. Storage &amp; Persistent Volumes</h2><h3 id="volumes-and-provisioning">Volumes and provisioning</h3>
+</section><section aria-labelledby="7-storage--persistent-volumes" class="chapter"><h2 id="7-storage--persistent-volumes">Storage &amp; Persistent Volumes</h2><h3 id="volumes-and-provisioning">Volumes and provisioning</h3>
 <p>A volume makes storage available to containers in a Pod. <code>emptyDir</code> lasts with the Pod on its node; a container restart alone does not remove it. A PersistentVolume represents provisioned storage, and a PersistentVolumeClaim requests storage with particular capacity, access modes, and class. The claim is namespaced while the PV is cluster-scoped. The lifetime of the backing data depends on the storage and reclamation policy, not simply the lifetime of the application container.</p>
 <p>A StorageClass selects a provisioner and parameters for dynamic provisioning. <code>reclaimPolicy: Delete</code> permits deletion of the backing volume when the released PV is reclaimed; <code>Retain</code> leaves it for explicit recovery and reuse procedures. Inspect the resulting PV policy because changing a StorageClass does not retroactively rewrite existing PVs. A retained disk also still needs access controls and an owner.</p>
 <p><code>Immediate</code> binding can allocate storage before knowing where a Pod will run. <code>WaitForFirstConsumer</code> delays binding/provisioning so scheduling topology can influence placement. This is important for zonal disks and local PVs. A PVC waiting for its first consumer can be healthy, while a consumer with impossible constraints can prevent binding indefinitely.</p>
 <h3 id="access-modes-and-csi">Access modes and CSI</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Access modes and CSI — Mode / Intended access scope / Important qualification" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Access modes and CSI — Mode / Intended access scope / Important qualification</caption>
 <thead>
 <tr>
-<th>Mode</th>
-<th>Intended access scope</th>
-<th>Important qualification</th>
+<th scope="col">Mode</th>
+<th scope="col">Intended access scope</th>
+<th scope="col">Important qualification</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>RWO / ReadWriteOnce</td>
+<th scope="row">RWO / ReadWriteOnce</th>
 <td>Read-write from one node</td>
 <td>Multiple Pods on that node may still use it</td>
 </tr>
 <tr>
-<td>RWX / ReadWriteMany</td>
+<th scope="row">RWX / ReadWriteMany</th>
 <td>Read-write from multiple nodes</td>
 <td>Application locking/consistency remains necessary</td>
 </tr>
 <tr>
-<td>ROX / ReadOnlyMany</td>
+<th scope="row">ROX / ReadOnlyMany</th>
 <td>Read-only from multiple nodes</td>
 <td>Access-mode matching alone is not a universal write-protection control</td>
 </tr>
 <tr>
-<td>RWOP / ReadWriteOncePod</td>
+<th scope="row">RWOP / ReadWriteOncePod</th>
 <td>Read-write by one Pod across the cluster</td>
 <td>Requires compatible CSI support and sidecar versions</td>
 </tr>
@@ -392,7 +671,7 @@ kubectl get pods -n kube-system -o wide
 <p>StatefulSet <code>volumeClaimTemplates</code> bind each ordinal to its own claim. Deleting and recreating a Pod normally reuses that claim, but scale/delete retention policies must be checked explicitly. A StatefulSet cannot turn a single-zone disk into a multi-zone volume.</p>
 <p>Local PVs provide locality and performance but tie data to a node and its recovery plan. NFS and Ceph offer networked storage with different consistency, performance, and failure characteristics. AWS EBS and Azure Disk are block-storage examples whose zone and multi-attachment capabilities depend on the selected product and driver. Shared attachment does not automatically make an ordinary filesystem safe for concurrent writers.</p>
 <p>For a stuck attachment, establish whether the original node is still writing before detaching or forcing replacement. Fencing prevents two instances from writing state intended for one owner. Recover to a separate volume when possible, validate consistency at the application level, and preserve the original until recovery is confirmed. Back up storage data, encryption keys, restore permissions, and the Kubernetes objects needed to connect the data to workloads.</p>
-</section><section class="chapter" aria-labelledby="8-configuration--secrets"><h2 id="8-configuration--secrets">8. Configuration &amp; Secrets</h2><h3 id="how-configuration-reaches-a-process">How configuration reaches a process</h3>
+</section><section aria-labelledby="8-configuration--secrets" class="chapter"><h2 id="8-configuration--secrets">Configuration &amp; Secrets</h2><h3 id="how-configuration-reaches-a-process">How configuration reaches a process</h3>
 <p>ConfigMaps carry nonsecret configuration; Secrets carry sensitive values but base64 encoding is not encryption. Both can supply environment variables or projected files. Environment variables are captured at process start, so changing an API object does not update the running process environment.</p>
 <p>Mounted ConfigMap/Secret volumes are refreshed asynchronously by kubelet under its configured change-detection strategy. Applications must notice changes and reopen files as needed; atomic file replacement and open file descriptors matter. A <code>subPath</code> mount does not receive the normal automatic updates. Rollouts driven by a configuration checksum or versioned object name make activation explicit. See <a href="https://kubernetes.io/docs/concepts/configuration/configmap/">ConfigMap update behavior</a>.</p>
 <p>Immutable ConfigMaps and Secrets prevent data edits and can reduce watch overhead. Updating configuration then means creating a new object and rolling consumers. They do not make a value confidential or eliminate cleanup and rollback obligations.</p>
@@ -405,11 +684,11 @@ kubectl get pods -n kube-system -o wide
 <p>Helm renders parameterized templates from charts and values. Chart dependencies, lockfiles, and pinned artifacts make rendering more repeatable. Release history supports application release operations, while hooks run lifecycle jobs with separate cleanup and failure behavior. Hooks and CRDs require deliberate upgrade planning; a Helm rollback does not reverse a database migration or restore persistent data. Review rendered manifests and keep secret values out of logs and committed values files.</p>
 <p>Kustomize composes bases and overlays and applies transformations/patches without a template language. Small environment overlays reduce duplication, but patch targets and generated resource names must stay predictable. Review the output with <code>kubectl kustomize PATH</code> or a matching build tool version.</p>
 <p>GitOps controllers repeatedly compare a declared source with live resources and reconcile drift. Choose one owner per field or responsibility: a human emergency change, Helm action, operator, and GitOps controller can otherwise overwrite one another. Commit the intended durable fix and document any temporary suspension so reconciliation can resume safely.</p>
-</section><section class="chapter" aria-labelledby="9-autoscaling--capacity-management"><h2 id="9-autoscaling--capacity-management">9. Autoscaling &amp; Capacity Management</h2><h3 id="horizontal-pod-autoscaler">Horizontal Pod Autoscaler</h3>
+</section><section aria-labelledby="9-autoscaling--capacity-management" class="chapter"><h2 id="9-autoscaling--capacity-management">Autoscaling &amp; Capacity Management</h2><h3 id="horizontal-pod-autoscaler">Horizontal Pod Autoscaler</h3>
 <p>HPA changes a workload's replica count using observed metrics. Resource metrics commonly flow from kubelet to Metrics Server and the <code>metrics.k8s.io</code> API; custom/external metrics use adapters or other metric API implementations. Metrics Server is a short-term resource metrics service, not a durable monitoring database.</p>
 <p>For a simple proportional case:</p>
-<pre><code class="language-text">desiredReplicas = ceil(currentReplicas × currentMetric / targetMetric)
-</code></pre>
+<div class="obj-code" data-object="code" data-source="code-migration-14"><p class="obj-label">Example · Horizontal Pod Autoscaler</p><pre aria-label="Example · Horizontal Pod Autoscaler" tabindex="0"><code class="language-text">desiredReplicas = ceil(currentReplicas × currentMetric / targetMetric)
+</code></pre></div>
 <p>For example, four replicas at an average 90% CPU utilization with a 60% target suggest six replicas before constraints and dampening. CPU utilization is measured relative to requests, so changing requests changes this signal. Absolute resource targets, application metrics, and external queue metrics answer different capacity questions.</p>
 <p>Missing metrics, unready Pods, tolerance, replica bounds, and scaling policies modify the simple calculation. With multiple metrics, HPA generally takes the largest replica recommendation; an unavailable metric can prevent a proposed downscale. Stabilization windows reduce reversals, while policies bound how quickly replicas change. Check metric freshness and conditions before tuning. See the <a href="https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/">HPA algorithm</a>.</p>
 <h3 id="vertical-and-node-autoscaling">Vertical and node autoscaling</h3>
@@ -424,7 +703,7 @@ kubectl get pods -n kube-system -o wide
 <p>Scaling latency is the sum of metric detection, decision time, provisioning, node initialization, scheduling, image pull, storage setup, and readiness. Measure it end to end. Low-priority placeholder Pods can reserve headroom that useful work preempts, but the extra capacity has a cost and needs appropriate priority policy.</p>
 <p>Bin packing reduces cost but can leave small unusable resource fragments. Four nodes with 1 GiB free each cannot host a Pod requesting 3 GiB. Spread requirements, GPUs, topology, and oversized requests introduce additional fragmentation. Forecast demand by resource and failure domain rather than aggregate CPU alone.</p>
 <p>Avoid oscillation with sensible metrics, realistic requests, bounded scaling rates, stabilization, and compatible node consolidation policies. Include zonal failures, cloud quotas, IP budgets, and expected provisioning failures in capacity planning. A cluster that survives a zone outage only if the cloud instantly supplies new nodes has an untested availability assumption.</p>
-</section><section class="chapter" aria-labelledby="10-security--multi-tenancy"><h2 id="10-security--multi-tenancy">10. Security &amp; Multi-Tenancy</h2><h3 id="authentication-and-rbac">Authentication and RBAC</h3>
+</section><section aria-labelledby="10-security--multi-tenancy" class="chapter"><h2 id="10-security--multi-tenancy">Security &amp; Multi-Tenancy</h2><h3 id="authentication-and-rbac">Authentication and RBAC</h3>
 <p>Authentication establishes identity through configured mechanisms such as client certificates, OIDC-backed identity, and service account tokens. Authorization then grants actions. Certificate expiry, OIDC issuer/audience configuration, time synchronization, and token rotation are common failure points. Successful authentication does not imply permission to read a Secret or execute in a Pod.</p>
 <p>Roles grant namespaced permissions; ClusterRoles can describe cluster-scoped permissions or reusable namespaced rules. A RoleBinding grants in one namespace, including when referencing a ClusterRole. A ClusterRoleBinding grants its referenced permissions across the cluster. RBAC permissions are additive and have no general deny rule. See <a href="https://kubernetes.io/docs/reference/access-authn-authz/rbac/">RBAC authorization</a>.</p>
 <p>Use specific resources, verbs, and identities. Treat permission to create workloads, exec into them, approve certificates, impersonate identities, or modify bindings as potential escalation paths. A user who can create a Pod in a namespace may be able to mount its Secrets or use its service accounts even without direct Secret-read permission. Test effective access with <code>kubectl auth can-i</code> and audit the indirect paths.</p>
@@ -440,7 +719,7 @@ kubectl get pods -n kube-system -o wide
 <h3 id="tenant-boundaries">Tenant boundaries</h3>
 <p>Namespaces need RBAC, enforced network policy, quotas, admission restrictions, scoped storage access, and protected platform services to provide useful shared-cluster isolation. Start with default-deny traffic rules and explicitly allow necessary dependencies, including DNS. Prevent tenant-controlled privileged Pods, host mounts, host namespaces, and broad node credentials.</p>
 <p>Evaluate noisy-neighbor effects on nodes, API, DNS, admission, and storage as well as direct access. Use separate node pools or stronger isolation when shared resources are unacceptable. For hostile tenants or regulatory boundaries, a separate cluster/account may simplify the security model. The official <a href="https://kubernetes.io/docs/concepts/security/multi-tenancy/">multi-tenancy guidance</a> explains why a namespace alone is insufficient.</p>
-</section><section class="chapter" aria-labelledby="11-operators-crds--extensibility"><h2 id="11-operators-crds--extensibility">11. Operators, CRDs &amp; Extensibility</h2><h3 id="extending-the-api">Extending the API</h3>
+</section><section aria-labelledby="11-operators-crds--extensibility" class="chapter"><h2 id="11-operators-crds--extensibility">Operators, CRDs &amp; Extensibility</h2><h3 id="extending-the-api">Extending the API</h3>
 <p>A CustomResourceDefinition adds an API resource with a schema, scope, and served/storage versions. A custom resource is an instance of that type. Creating a CRD makes data available through Kubernetes APIs; a controller is still needed to turn its intent into infrastructure or application behavior. An operator combines controllers with operational knowledge such as backup, failover, and upgrade sequencing. See <a href="https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/custom-resources/">custom resources and API extensions</a>.</p>
 <p>Schemas validate structure, default supported fields, and control unknown-field pruning and merge behavior. CEL rules can express additional validation. Conversion webhooks translate among served versions; they do not replace a plan to migrate stored objects. Before removing an old version, migrate stored data, update clients, and account for <code>status.storedVersions</code> and conversion availability. Deleting a CRD can delete its custom resources, making it a particularly dangerous uninstall or rollback shortcut.</p>
 <h3 id="controller-correctness">Controller correctness</h3>
@@ -451,7 +730,7 @@ kubectl get pods -n kube-system -o wide
 <p>Operator upgrades must preserve CRD compatibility, permissions, conversion, status meaning, and external data formats. Roll out compatible readers before writers that emit a new representation. An older controller may not understand fields or state created by a newer one, so reverting its image is not always a valid rollback.</p>
 <p>Admission webhooks need redundant serving, stable certificates, narrow matching, and a failure policy appropriate to the resource. Avoid dependencies that require the same webhook to recover: blocking creation of the webhook's own replacement Pods can deadlock the cluster. Conversion webhooks are also read/list availability dependencies for affected resource versions.</p>
 <p>Custom scheduler profiles/plugins customize scheduling stages within the scheduler framework. A separate scheduler handles Pods selecting its <code>schedulerName</code>; provide leader election, observability, and a clear ownership boundary. API aggregation registers extension servers through APIServices, used by systems such as metrics APIs. An unavailable aggregated API can break discovery or consumers even while the core API works; distinguish this from a CRD served directly by kube-apiserver.</p>
-</section><section class="chapter" aria-labelledby="12-high-availability--disaster-recovery"><h2 id="12-high-availability--disaster-recovery">12. High Availability &amp; Disaster Recovery</h2><h3 id="availability-across-failure-domains">Availability across failure domains</h3>
+</section><section aria-labelledby="12-high-availability--disaster-recovery" class="chapter"><h2 id="12-high-availability--disaster-recovery">High Availability &amp; Disaster Recovery</h2><h3 id="availability-across-failure-domains">Availability across failure domains</h3>
 <p>For a self-managed three-AZ design, place three voting etcd members across the zones, use multiple API Servers behind a redundant endpoint, and run redundant schedulers/controllers with leader election. Stacked control-plane/etcd placement reduces infrastructure but couples their failures; external etcd separates those lifecycles at additional operating cost. See <a href="https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/ha-topology/">HA topology options</a>.</p>
 <p>Distribute application replicas across zones and hosts using topology spread or anti-affinity, and provision enough surviving-domain capacity to meet the SLO. Ensure ingress, DNS, storage, identity, and monitoring also survive the intended failure. Three API Servers in one zone or three application replicas sharing one zonal dependency do not provide three-zone service availability.</p>
 <p>Node failure detection takes time because heartbeats, condition transitions, taints, tolerations, controller decisions, and storage fencing are separate steps. A disconnected node can continue running its old Pods. Rescheduling stateful workloads must establish safe ownership of data before replacement writers start. Maintenance should use PDB-aware drains and application quorum checks, then verify recovery before the next node.</p>
@@ -466,48 +745,48 @@ kubectl get pods -n kube-system -o wide
 <h3 id="upgrades-and-rollback-limits">Upgrades and rollback limits</h3>
 <p>Before an upgrade, inventory deprecated APIs and stored versions, test admission/CRD conversions, verify driver and controller compatibility, and confirm backups and recovery access. Upgrade control-plane components and nodes in the order allowed by the distribution and <a href="https://kubernetes.io/releases/version-skew-policy/">version skew policy</a>. Use canary workloads and node pools, protect failure-domain capacity, and watch application SLOs throughout.</p>
 <p>Control-plane downgrade is not a universal supported rollback. Storage formats, APIs, and managed-provider constraints can prevent it. Keep application rollback separate from cluster recovery, and plan replacement nodes or a separate cluster where appropriate. An old etcd snapshot also reverts cluster state and can conflict with newer external data, so restoring it is not a casual undo operation.</p>
-</section><section class="chapter" aria-labelledby="13-observability--troubleshooting"><h2 id="13-observability--troubleshooting">13. Observability &amp; Troubleshooting</h2><h3 id="which-source-answers-which-question">Which source answers which question?</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="13-observability--troubleshooting" class="chapter"><h2 id="13-observability--troubleshooting">Observability &amp; Troubleshooting</h2><h3 id="which-source-answers-which-question">Which source answers which question?</h3>
+<div aria-label="Which source answers which question? — Source / What it explains / Limitation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Which source answers which question? — Source / What it explains / Limitation</caption>
 <thead>
 <tr>
-<th>Source</th>
-<th>What it explains</th>
-<th>Limitation</th>
+<th scope="col">Source</th>
+<th scope="col">What it explains</th>
+<th scope="col">Limitation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>kube-state-metrics</td>
+<th scope="row">kube-state-metrics</th>
 <td>API object state: desired/available replicas, conditions, restarts, claims</td>
 <td>Does not measure application latency or raw resource use</td>
 </tr>
 <tr>
-<td>kubelet/cAdvisor and runtime metrics</td>
+<th scope="row">kubelet/cAdvisor and runtime metrics</th>
 <td>Node/container resource accounting and runtime behavior</td>
 <td>Availability and labels depend on version and configuration</td>
 </tr>
 <tr>
-<td>Metrics Server</td>
+<th scope="row">Metrics Server</th>
 <td>Recent resource metrics for HPA and <code>kubectl top</code></td>
 <td>Not long-term monitoring or a complete diagnosis</td>
 </tr>
 <tr>
-<td>Prometheus and application instrumentation</td>
+<th scope="row">Prometheus and application instrumentation</th>
 <td>Time-series history, SLOs, request behavior, dependency health</td>
 <td>Scrape failures and cardinality need monitoring too</td>
 </tr>
 <tr>
-<td>Events</td>
+<th scope="row">Events</th>
 <td>Recent scheduling, mount, probe, and lifecycle explanations</td>
 <td>Retention is limited and events can be aggregated</td>
 </tr>
 <tr>
-<td>Audit logs</td>
+<th scope="row">Audit logs</th>
 <td>API actions and identities according to audit policy</td>
 <td>Do not describe every kernel/runtime event</td>
 </tr>
 <tr>
-<td>Component and workload logs</td>
+<th scope="row">Component and workload logs</th>
 <td>Local errors, reconciliation decisions, application traces</td>
 <td>Need timestamps, correlation, retention, and redaction</td>
 </tr>
@@ -517,7 +796,7 @@ kubectl get pods -n kube-system -o wide
 <p>Monitor API request rate/errors/latency, APF queueing, webhook duration, etcd fsync/commit latency, leader stability, scheduler queues/latency, and controller queue depth/retries. For nodes, correlate utilization with memory/disk/PID pressure, filesystem inodes, I/O latency, packet loss, and runtime health. For Pods, track readiness, restarts, termination reasons, throttling, startup time, and eviction alongside application errors. The <a href="https://kubernetes.io/docs/concepts/cluster-administration/observability/">observability overview</a> distinguishes infrastructure signals from application health.</p>
 <h3 id="a-bounded-diagnostic-workflow">A bounded diagnostic workflow</h3>
 <p>Start with the affected request or workload, establish when it changed, and compare affected versus healthy nodes, zones, namespaces, and versions. Preserve previous logs and event evidence before recreating resources. Then test hypotheses at the layer that owns the failed transition.</p>
-<pre><code class="language-bash">kubectl config current-context
+<div class="obj-code" data-object="code" data-source="code-migration-15"><p class="obj-label">Shell · A bounded diagnostic workflow</p><pre aria-label="Shell · A bounded diagnostic workflow" tabindex="0"><code class="language-bash">kubectl config current-context
 kubectl get pod POD -n NAMESPACE -o wide
 kubectl describe pod POD -n NAMESPACE
 kubectl logs POD -n NAMESPACE -c CONTAINER --tail=200 --timestamps
@@ -525,68 +804,68 @@ kubectl logs POD -n NAMESPACE -c CONTAINER --previous --tail=200 --timestamps
 kubectl get events -n NAMESPACE --sort-by=.metadata.creationTimestamp
 kubectl top pod POD -n NAMESPACE --containers
 kubectl get --raw='/readyz?verbose'
-</code></pre>
+</code></pre></div>
 <p><code>--previous</code> reads the previous container instance when its logs remain available; it cannot recover arbitrarily old restarts. <code>kubectl debug</code> can add an ephemeral container or create a node debug session with an approved image and appropriate permissions. Keep diagnostics scoped because a node debug session can expose host data.</p>
 <p>On nodes, <code>crictl</code> inspects the configured CRI runtime and its Pod/container state. <code>ctr</code> is a lower-level containerd tool whose namespace and abstractions may differ from Kubernetes; avoid making runtime mutations behind kubelet's back. <code>journalctl -u kubelet</code> and the runtime's unit logs reveal local failures when the API view is incomplete. Use <code>nsenter</code>, <code>tcpdump</code>, <code>ss</code>, and <code>ip</code> to inspect the actual process/network namespace.</p>
 <h3 id="common-symptoms-and-discriminating-evidence">Common symptoms and discriminating evidence</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Common symptoms and discriminating evidence — Symptom / First evidence / Follow-up question" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>Common symptoms and discriminating evidence — Symptom / First evidence / Follow-up question</caption>
 <thead>
 <tr>
-<th>Symptom</th>
-<th>First evidence</th>
-<th>Follow-up question</th>
+<th scope="col">Symptom</th>
+<th scope="col">First evidence</th>
+<th scope="col">Follow-up question</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Pending, no node assigned</td>
+<th scope="row">Pending, no node assigned</th>
 <td>Scheduler events and admitted resource requests</td>
 <td>Which filter eliminates each possible node?</td>
 </tr>
 <tr>
-<td>Pending, node assigned</td>
+<th scope="row">Pending, node assigned</th>
 <td>kubelet/runtime/CNI/CSI events</td>
 <td>Is sandbox creation, image pull, init, or mount blocked?</td>
 </tr>
 <tr>
-<td>CrashLoopBackOff</td>
+<th scope="row">CrashLoopBackOff</th>
 <td>Last termination reason, previous logs, probe events</td>
 <td>Is it application exit, OOM, probe restart, or startup configuration?</td>
 </tr>
 <tr>
-<td>ImagePullBackOff</td>
+<th scope="row">ImagePullBackOff</th>
 <td>Pull event error, image reference, credentials, node connectivity</td>
 <td>Is the cause authentication, missing digest/platform, registry rate limit, or network/TLS?</td>
 </tr>
 <tr>
-<td>Terminating</td>
+<th scope="row">Terminating</th>
 <td>Deletion timestamp, finalizers, kubelet reachability, shutdown logs</td>
 <td>Is cleanup blocked, the node absent, or the application still draining?</td>
 </tr>
 <tr>
-<td>PVC Pending</td>
+<th scope="row">PVC Pending</th>
 <td>Claim events, StorageClass, consumer and topology</td>
 <td>Is it intentionally waiting, quota, no provisioner, or impossible placement?</td>
 </tr>
 <tr>
-<td>Attach/mount failure</td>
+<th scope="row">Attach/mount failure</th>
 <td>VolumeAttachment, CSI logs, node/cloud state</td>
 <td>Is there an old writer, permission problem, topology mismatch, or filesystem issue?</td>
 </tr>
 <tr>
-<td>Service/DNS failure</td>
+<th scope="row">Service/DNS failure</th>
 <td>Client lookup, direct Pod test, EndpointSlices, node scope</td>
 <td>Does failure start at discovery, dataplane, policy, or application listener?</td>
 </tr>
 <tr>
-<td>Slow/unavailable API</td>
+<th scope="row">Slow/unavailable API</th>
 <td>Load balancer/TLS, readiness, component and webhook/etcd metrics</td>
 <td>Is the bottleneck entry, admission, execution seats, or storage?</td>
 </tr>
 </tbody>
 </table></div>
 <p>Distinguish timeout from refusal, NXDOMAIN from SERVFAIL, and HTTP 403 from TLS/authentication failure. For API outages, retain out-of-band node and provider access; the tool needed to inspect the API must not be your only recovery path. After mitigation, verify the original failing path and sustained SLO recovery, not just a green component status.</p>
-</section><section class="chapter" aria-labelledby="14-performance--scalability"><h2 id="14-performance--scalability">14. Performance &amp; Scalability</h2><h3 id="api-and-etcd-load">API and etcd load</h3>
+</section><section aria-labelledby="14-performance--scalability" class="chapter"><h2 id="14-performance--scalability">Performance &amp; Scalability</h2><h3 id="api-and-etcd-load">API and etcd load</h3>
 <p>API cost depends on object size, list frequency, watches, write churn, authorization/admission work, and downstream latency. Tune client QPS/burst together with concurrency, APF, and server capacity. Adding API Server replicas cannot fix an etcd write bottleneck or a synchronous webhook bottleneck by itself.</p>
 <p>Monitor etcd backend size against quota, fragmentation, committed write rate, fsync/commit latency, and leader changes. Retain only necessary object history and completed resources. Configure compaction and plan defragmentation with quorum and operational impact in mind; neither action replaces diagnosing slow disks or pathological writes.</p>
 <p>Shared informer caches reduce repeated API reads but consume controller memory and watch bandwidth. Scope watches where possible, use indexed lookups, avoid listing the whole cluster on each event, and bound worker concurrency. A controller that rapidly updates unchanged status can generate a self-sustaining event/write storm.</p>
@@ -598,7 +877,7 @@ kubectl get --raw='/readyz?verbose'
 <p>CoreDNS capacity depends on query rate, upstream latency, cache hit rate, retries, and expensive lookup patterns. Search domains and high <code>ndots</code> can multiply queries. Scale DNS across failure domains and test TCP fallback as well as UDP. NodeLocal DNSCache can reduce remote queries and some conntrack load, but adds node-local configuration and failure modes.</p>
 <p>Investigate CNI encapsulation/encryption overhead, MTU, packet drops, conntrack occupancy, socket backlog, and endpoint rule/map synchronization before attributing all network latency to the application. Kernel and eBPF maps also have capacity limits. Compare throughput and tail latency under realistic concurrent traffic and endpoint churn.</p>
 <p>Capacity forecasting should use resource distributions and growth by pool/zone, including network IPs, volume limits, image storage, and provider quotas. kube-burner can generate Kubernetes object/workload load and collect measurements; use an isolated representative environment and an explicit object rate, duration, success criteria, and cleanup plan. A static cluster with thousands of nodes may pass a test that misses the dangerous case of thousands of simultaneous replacements.</p>
-</section><section class="chapter" aria-labelledby="15-kubernetes-operations--gitops"><h2 id="15-kubernetes-operations--gitops">15. Kubernetes Operations &amp; GitOps</h2><h3 id="provisioning-and-release-operations">Provisioning and release operations</h3>
+</section><section aria-labelledby="15-kubernetes-operations--gitops" class="chapter"><h2 id="15-kubernetes-operations--gitops">Kubernetes Operations &amp; GitOps</h2><h3 id="provisioning-and-release-operations">Provisioning and release operations</h3>
 <p>kubeadm handles important bootstrap and component upgrade tasks; Cluster API reconciles cluster/machine lifecycles through providers; managed services expose their own control-plane and node lifecycle contracts. Keep bootstrap configuration, add-on versions, identity setup, and out-of-band recovery instructions reproducible. Cluster objects alone do not document cloud networking or external IAM dependencies.</p>
 <p>Package Helm charts with explicit versions, pinned dependencies, reviewed values, and predictable rendering. Distinguish a chart version from application image versions. Validate hook and CRD handling separately, and retain release artifacts needed for rollback. Successful installation means API operations completed according to tool behavior; application SLO verification remains necessary.</p>
 <h3 id="argo-cd-and-flux-reconciliation">Argo CD and Flux reconciliation</h3>
@@ -611,7 +890,7 @@ kubectl get --raw='/readyz?verbose'
 <p>Deployment rollbacks restore a prior Pod template, not database state or all referenced external configuration. Argo Rollouts adds progressive-delivery strategies and analysis around rollout resources and supported traffic routers. Define representative success/error/latency checks, evaluation windows, traffic routing, and an abort policy. Low error counts from a canary receiving no meaningful traffic do not establish safety.</p>
 <p>For CRD upgrades, preserve served versions and conversion until stored data and clients have migrated. For node-pool upgrades, reserve surge capacity, verify PDBs and stateful placement, drain a canary, and expand only after application recovery. Keep backups of configuration, sensitive recovery material, and workload data in appropriate protected stores; Git cannot reconstruct an absent encryption key or database volume.</p>
 <p>Fleet management needs inventory of cluster/add-on versions, policy, identity, and source revisions. Promote a verified artifact through environments with deliberate configuration changes instead of rebuilding it for each environment. Limit the blast radius of fleet-wide changes with staged rollout groups and independent rollback/recovery paths. When emergency changes are necessary, coordinate source updates or bounded reconciliation suspension to prevent automated reversal.</p>
-</section><section class="chapter" aria-labelledby="16-expert-interview-scenarios"><h2 id="16-expert-interview-scenarios">16. Expert Interview Scenarios</h2><p>Structure an answer around the owning component, competing hypotheses, evidence that separates them, a bounded mitigation, and a recovery check. Explain data ownership and failure-domain consequences before suggesting deletion, detachment, or forced recovery.</p>
+</section><section aria-labelledby="16-expert-interview-scenarios" class="chapter"><h2 id="16-expert-interview-scenarios">Expert Interview Scenarios</h2><p>Structure an answer around the owning component, competing hypotheses, evidence that separates them, a bounded mitigation, and a recovery check. Explain data ownership and failure-domain consequences before suggesting deletion, detachment, or forced recovery.</p>
 <h3 id="1-explain-the-complete-lifecycle-from-kubectl-apply-to-a-running-pod">1. Explain the complete lifecycle from kubectl apply to a running Pod</h3>
 <p>kubectl resolves the target context and sends API requests; apply mode determines client-side versus server-side merge behavior. The API authenticates, authorizes, admits, validates, and persists the Deployment. Its controller reconciles a ReplicaSet, which creates Pods through the API. The scheduler filters/scores nodes and binds each Pod. kubelet observes the assignment, coordinates volumes and credentials, and asks the runtime to establish a sandbox/network and create/start containers. Init work, probes, status reporting, and endpoint reconciliation then determine readiness and traffic. These are asynchronous transitions: successful apply, Running, Ready, and successful user requests are separate milestones.</p>
 <h3 id="2-explain-the-internal-kubernetes-reconciliation-mechanism">2. Explain the internal Kubernetes reconciliation mechanism</h3>
@@ -656,4 +935,96 @@ kubectl get --raw='/readyz?verbose'
 <p>Model object count, object size, and churn alongside node count. Establish API/APF, admission, etcd disk/consensus, scheduler, controller-cache, DNS, and network capacity baselines. Use shared/scoped watches, avoid hot-loop writes and repeated global lists, distribute system components, and control replacement rates. Load-test steady state and mass rescheduling with representative objects before expanding. Choose cluster sharding when a single failure domain, API workload, or operational envelope no longer meets the service requirements.</p>
 <h3 id="22-investigate-cascading-failures-during-a-large-node-pool-outage">22. Investigate cascading failures during a large node-pool outage</h3>
 <p>Build a timeline of node loss, endpoint removal, retries, replacement Pods, autoscaler decisions, image pulls, storage operations, and API load. Check whether surviving dependencies, DNS, admission, registries, quotas, and capacity are now overloaded. Stabilize user traffic with bounded retries, load shedding, priority-aware capacity, and controlled recovery concurrency. Avoid simultaneous restarts or evictions that remove healthy capacity. Verify application SLOs and control-plane queues while bringing nodes back in stages, then address the shared dependency or missing headroom that amplified the outage.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

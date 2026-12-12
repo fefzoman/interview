@@ -1,12 +1,291 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Snowflake: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Snowflake: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-architecture--fundamentals"><span>02</span>1. Architecture &amp; Fundamentals</a></li><li><a href="#2-storage--data-modeling"><span>03</span>2. Storage &amp; Data Modeling</a></li><li><a href="#3-query-processing--optimization"><span>04</span>3. Query Processing &amp; Optimization</a></li><li><a href="#4-data-ingestion--integration"><span>05</span>4. Data Ingestion &amp; Integration</a></li><li><a href="#5-transformations--orchestration"><span>06</span>5. Transformations &amp; Orchestration</a></li><li><a href="#6-transactions--data-lifecycle"><span>07</span>6. Transactions &amp; Data Lifecycle</a></li><li><a href="#7-security--governance"><span>08</span>7. Security &amp; Governance</a></li><li><a href="#8-cost--resource-management"><span>09</span>8. Cost &amp; Resource Management</a></li><li><a href="#9-advanced--production-topics"><span>10</span>9. Advanced &amp; Production Topics</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="snowflake-data-engineer-interview-guide">Snowflake: Data Engineer Interview Guide</h1></header><p>Documentation reviewed: 2026-10-21. Snowflake is a continuously updated service; feature availability, editions, regions, and billing rules can change.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Snowflake: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Snowflake: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-architecture--fundamentals"><span>02</span>Architecture &amp; Fundamentals</a></li><li><a href="#2-storage--data-modeling"><span>03</span>Storage &amp; Data Modeling</a></li><li><a href="#3-query-processing--optimization"><span>04</span>Query Processing &amp; Optimization</a></li><li><a href="#4-data-ingestion--integration"><span>05</span>Data Ingestion &amp; Integration</a></li><li><a href="#5-transformations--orchestration"><span>06</span>Transformations &amp; Orchestration</a></li><li><a href="#6-transactions--data-lifecycle"><span>07</span>Transactions &amp; Data Lifecycle</a></li><li><a href="#7-security--governance"><span>08</span>Security &amp; Governance</a></li><li><a href="#8-cost--resource-management"><span>09</span>Cost &amp; Resource Management</a></li><li><a href="#9-advanced--production-topics"><span>10</span>Advanced &amp; Production Topics</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="snowflake-data-engineer-interview-guide">Snowflake: Data Engineer Interview Guide</h1></header><p>Documentation reviewed: 2026-10-21. Snowflake is a continuously updated service; feature availability, editions, regions, and billing rules can change.</p>
 <p>An ingestion job and a dashboard can work on the same Snowflake table using separate compute resources. That separation is central to the platform, but it raises useful questions: what persists when compute stops, where do queries spend their time, and what happens when writers conflict or retry? This guide follows those boundaries from architecture to query performance, pipeline correctness, and cost.</p>
 <p><strong>A useful interview answer:</strong> “Snowflake stores data centrally and lets independent compute warehouses process it. Its cloud services layer manages metadata, access, and query planning. This lets ingestion, transformation, and analytics share data while scaling compute separately.” <a href="https://docs.snowflake.com/en/user-guide/intro-key-concepts">Architecture</a></p>
 <p><strong>Study order:</strong> Architecture → query optimization → ingestion → Streams and Tasks → transactions → cost management. Then cover modeling, governance, and advanced features.</p>
 <p>Examples use Snowflake SQL unless marked otherwise. They are independent teaching examples, not a migration or a script to execute in order. Use a disposable database, suitable privileges, and your own stage locations. SQL examples have not been executed against a Snowflake account.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-33">
 <li><a href="#1-architecture--fundamentals">Architecture &amp; Fundamentals</a></li>
 <li><a href="#2-storage--data-modeling">Storage &amp; Data Modeling</a></li>
 <li><a href="#3-query-processing--optimization">Query Processing &amp; Optimization</a></li>
@@ -17,87 +296,87 @@
 <li><a href="#8-cost--resource-management">Cost &amp; Resource Management</a></li>
 <li><a href="#9-advanced--production-topics">Advanced &amp; Production Topics</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-architecture--fundamentals"><h2 id="1-architecture--fundamentals">1. Architecture &amp; Fundamentals</h2><h3 id="storage-compute-and-cloud-services">Storage, compute, and cloud services</h3>
+</section><section aria-labelledby="1-architecture--fundamentals" class="chapter"><h2 id="1-architecture--fundamentals">Architecture &amp; Fundamentals</h2><h3 id="storage-compute-and-cloud-services">Storage, compute, and cloud services</h3>
 <p>Suspending a warehouse stops its compute; it does not remove the tables that warehouse queried. Snowflake separates durable storage from query compute and supporting cloud services. Keeping those layers distinct helps explain both workload isolation and the costs that remain when a warehouse is idle.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Storage, compute, and cloud services — Layer / Responsibility / Engineering implication" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Storage, compute, and cloud services — Layer / Responsibility / Engineering implication</caption>
 <thead>
 <tr>
-<th>Layer</th>
-<th>Responsibility</th>
-<th>Engineering implication</th>
+<th scope="col">Layer</th>
+<th scope="col">Responsibility</th>
+<th scope="col">Engineering implication</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Storage</td>
+<th scope="row">Storage</th>
 <td>Durable table data in cloud storage</td>
 <td>Data survives warehouse suspension</td>
 </tr>
 <tr>
-<td>Compute</td>
+<th scope="row">Compute</th>
 <td>Virtual warehouses execute queries and DML</td>
 <td>Different workloads can use independent compute</td>
 </tr>
 <tr>
-<td>Cloud services</td>
+<th scope="row">Cloud services</th>
 <td>Authentication, authorization, metadata, optimization, and coordination</td>
 <td>A small query can still involve planning and service work</td>
 </tr>
 </tbody>
 </table></div>
 <p>A warehouse is a compute resource, not a database containing its own copy of the data. Two warehouses can query the same table. Warehouse isolation reduces competition for CPU and memory; it does not prevent conflicting writes to shared tables. <a href="https://docs.snowflake.com/en/user-guide/intro-key-concepts">Key concepts</a></p>
-<figure class="lesson-diagram vector-figure" aria-labelledby="figure-1-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-1-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 750" width="1240" height="750" role="img" aria-labelledby="figure-1-title figure-1-desc"><title id="figure-1-title">Storage, compute, and cloud services</title><desc id="figure-1-desc">Clients: SQL, dbt, connectors, Snowpark → Cloud services: identity, metadata, planning, coordination; Cloud services: identity, metadata, planning, coordination → Ingestion warehouse; Cloud services: identity, metadata, planning, coordination → Transformation warehouse; Cloud services: identity, metadata, planning, coordination → BI warehouse; Ingestion warehouse → Shared durable table storage; Transformation warehouse → Shared durable table storage; BI warehouse → Shared durable table storage</desc><defs><marker id="figure-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M620.0,128.0 L620.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M620.0,318.0 L620.0,365.0 L180.0,365.0 L180.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M620.0,318.0 L620.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M620.0,318.0 L620.0,365.0 L1060.0,365.0 L1060.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,508.0 L180.0,555.0 L620.0,555.0 L620.0,602.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M620.0,508.0 L620.0,602.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M1060.0,508.0 L1060.0,555.0 L620.0,555.0 L620.0,602.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><rect x="480.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="75.0" class="v-small" text-anchor="middle">Clients: SQL, dbt, connectors,</text><text x="620.0" y="95.0" class="v-small" text-anchor="middle">Snowpark</text><rect x="480.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="255.0" class="v-small" text-anchor="middle">Cloud services: identity,</text><text x="620.0" y="275.0" class="v-small" text-anchor="middle">metadata, planning,</text><text x="620.0" y="295.0" class="v-small" text-anchor="middle">coordination</text><rect x="40.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="465.0" class="v-small" text-anchor="middle">Ingestion warehouse</text><rect x="480.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="465.0" class="v-small" text-anchor="middle">Transformation warehouse</text><rect x="920.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="1060.0" y="465.0" class="v-small" text-anchor="middle">BI warehouse</text><rect x="480.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="655.0" class="v-small" text-anchor="middle">Shared durable table storage</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Clients: SQL, dbt, connectors, Snowpark → Cloud services: identity, metadata, planning, coordination; Cloud services: identity, metadata, planning, coordination → Ingestion warehouse; Cloud services: identity, metadata, planning, coordination → Transformation warehouse; Cloud services: identity, metadata, planning, coordination → BI warehouse; Ingestion warehouse → Shared durable table storage; Transformation warehouse → Shared durable table storage; BI warehouse → Shared durable table storage</p><figcaption id="figure-1-caption">Storage, compute, and cloud services</figcaption></figure>
+<figure aria-labelledby="figure-1-caption" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-36"><div aria-labelledby="figure-1-caption" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="figure-1-title figure-1-desc" class="vector-diagram obj-svg" height="750" role="img" viewBox="0 0 1240 750" width="1240" xmlns="http://www.w3.org/2000/svg"><title id="figure-1-title">Storage, compute, and cloud services</title><desc id="figure-1-desc">Clients: SQL, dbt, connectors, Snowpark → Cloud services: identity, metadata, planning, coordination; Cloud services: identity, metadata, planning, coordination → Ingestion warehouse; Cloud services: identity, metadata, planning, coordination → Transformation warehouse; Cloud services: identity, metadata, planning, coordination → BI warehouse; Ingestion warehouse → Shared durable table storage; Transformation warehouse → Shared durable table storage; BI warehouse → Shared durable table storage</desc><defs><marker id="figure-1-arrow" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker></defs><path class="v-wire" d="M620.0,128.0 L620.0,222.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M620.0,318.0 L620.0,365.0 L180.0,365.0 L180.0,412.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M620.0,318.0 L620.0,412.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M620.0,318.0 L620.0,365.0 L1060.0,365.0 L1060.0,412.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,508.0 L180.0,555.0 L620.0,555.0 L620.0,602.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M620.0,508.0 L620.0,602.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M1060.0,508.0 L1060.0,555.0 L620.0,555.0 L620.0,602.0" marker-end="url(#figure-1-arrow)"></path><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="75.0">Clients: SQL, dbt, connectors,</text><text class="v-small" text-anchor="middle" x="620.0" y="95.0">Snowpark</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="255.0">Cloud services: identity,</text><text class="v-small" text-anchor="middle" x="620.0" y="275.0">metadata, planning,</text><text class="v-small" text-anchor="middle" x="620.0" y="295.0">coordination</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="465.0">Ingestion warehouse</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="465.0">Transformation warehouse</text><rect class="v-panel" height="96" rx="8" width="280" x="920.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="1060.0" y="465.0">BI warehouse</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="655.0">Shared durable table storage</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Clients: SQL, dbt, connectors, Snowpark → Cloud services: identity, metadata, planning, coordination; Cloud services: identity, metadata, planning, coordination → Ingestion warehouse; Cloud services: identity, metadata, planning, coordination → Transformation warehouse; Cloud services: identity, metadata, planning, coordination → BI warehouse; Ingestion warehouse → Shared durable table storage; Transformation warehouse → Shared durable table storage; BI warehouse → Shared durable table storage</p><figcaption id="figure-1-caption">Storage, compute, and cloud services</figcaption></figure>
 <p>Snowflake combines shared storage across warehouses with parallel processing inside a warehouse. Within a cluster, workers divide scans, joins, and aggregations. Across warehouses, workloads access the same committed data through separate compute resources.</p>
 <h3 id="warehouses-databases-schemas-and-tables">Warehouses, databases, schemas, and tables</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Warehouses, databases, schemas, and tables — Object / Meaning / Example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Warehouses, databases, schemas, and tables — Object / Meaning / Example</caption>
 <thead>
 <tr>
-<th>Object</th>
-<th>Meaning</th>
-<th>Example</th>
+<th scope="col">Object</th>
+<th scope="col">Meaning</th>
+<th scope="col">Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Organization</td>
+<th scope="row">Organization</th>
 <td>Groups Snowflake accounts</td>
 <td>Production and development accounts</td>
 </tr>
 <tr>
-<td>Account</td>
+<th scope="row">Account</th>
 <td>Administrative environment in a cloud/region</td>
 <td>An account hosting the warehouse platform</td>
 </tr>
 <tr>
-<td>Database</td>
+<th scope="row">Database</th>
 <td>Logical container for schemas</td>
 <td><code>ANALYTICS</code></td>
 </tr>
 <tr>
-<td>Schema</td>
+<th scope="row">Schema</th>
 <td>Namespace for tables, views, stages, tasks, and other objects</td>
 <td><code>ANALYTICS.CORE</code></td>
 </tr>
 <tr>
-<td>Table</td>
+<th scope="row">Table</th>
 <td>Stored records with a schema</td>
 <td><code>ANALYTICS.CORE.ORDERS</code></td>
 </tr>
 <tr>
-<td>Virtual warehouse</td>
+<th scope="row">Virtual warehouse</th>
 <td>Compute selected to execute work</td>
 <td><code>TRANSFORM_WH</code></td>
 </tr>
 </tbody>
 </table></div>
-<pre><code class="language-sql">USE WAREHOUSE transform_wh;
+<div class="obj-code" data-object="code" data-source="code-migration-16"><p class="obj-label">SQL · Warehouses, databases, schemas, and tables</p><pre aria-label="SQL · Warehouses, databases, schemas, and tables" tabindex="0"><code class="language-sql">USE WAREHOUSE transform_wh;
 USE DATABASE analytics;
 USE SCHEMA core;
 
 SELECT order_id, amount
 FROM analytics.core.orders
 WHERE order_date &gt;= DATE '2026-10-01';
-</code></pre>
+</code></pre></div>
 <p>Database/schema context resolves names; warehouse context selects compute. Permissions are required for both. A fully qualified table name does not remove the need for warehouse privileges. <a href="https://docs.snowflake.com/en/sql-reference/name-resolution">Name resolution</a></p>
 <h3 id="micro-partitions-columnar-storage-and-metadata">Micro-partitions, columnar storage, and metadata</h3>
 <p>Standard Snowflake tables are automatically divided into micro-partitions. Snowflake documents approximately <strong>50–500 MB of uncompressed data</strong> per micro-partition; actual persisted data is compressed. Columns are stored independently, allowing a query to read selected columns rather than every field.</p>
@@ -114,66 +393,66 @@ WHERE order_date &gt;= DATE '2026-10-01';
 <p>A single ordinary query does not become distributed across every cluster in a multi-cluster warehouse. Adding clusters primarily improves concurrency. Standard scaling policy favors responsiveness; Economy favors reducing cluster runtime and can tolerate more waiting. Multi-cluster warehouses require Enterprise Edition or higher. <a href="https://docs.snowflake.com/en/user-guide/warehouses-multicluster">Multi-cluster warehouses</a></p>
 <p><strong>Interview check:</strong> A query is fast at midnight but slow during business hours. First compare queue time, execution time, cache state, and workload overlap. High queuing suggests concurrency pressure; a slow isolated execution suggests query shape, data layout, or warehouse size.</p>
 <h3 id="editions-deployment-and-regions">Editions, deployment, and regions</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Editions, deployment, and regions — Edition / Interview-level distinction" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Editions, deployment, and regions — Edition / Interview-level distinction</caption>
 <thead>
 <tr>
-<th>Edition</th>
-<th>Interview-level distinction</th>
+<th scope="col">Edition</th>
+<th scope="col">Interview-level distinction</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Standard</td>
+<th scope="row">Standard</th>
 <td>Core warehouse capabilities and up to one day of Time Travel</td>
 </tr>
 <tr>
-<td>Enterprise</td>
+<th scope="row">Enterprise</th>
 <td>Adds capabilities such as multi-cluster warehouses and extended Time Travel for permanent tables</td>
 </tr>
 <tr>
-<td>Business Critical</td>
+<th scope="row">Business Critical</th>
 <td>Adds security/compliance capabilities and account failover/failback</td>
 </tr>
 <tr>
-<td>Virtual Private Snowflake</td>
+<th scope="row">Virtual Private Snowflake</th>
 <td>Higher isolation for organizations with stricter requirements</td>
 </tr>
 </tbody>
 </table></div>
 <p>Features such as materialized views, search optimization, Query Acceleration Service, and advanced governance have edition requirements. Confirm the particular feature instead of assuming every paid account includes it. <a href="https://docs.snowflake.com/en/user-guide/intro-editions">Edition matrix</a></p>
 <p>Snowflake runs on AWS, Azure, and Google Cloud. An account has a cloud and region; selecting one does not automatically place its tables in all regions. Region choice affects latency, residency, integration availability, and transfer costs. Cross-region availability requires an explicit replication/sharing design. <a href="https://docs.snowflake.com/en/user-guide/account-replication-intro">Replication across clouds and regions</a></p>
-</section><section class="chapter" aria-labelledby="2-storage--data-modeling"><h2 id="2-storage--data-modeling">2. Storage &amp; Data Modeling</h2><h3 id="permanent-transient-temporary-and-external-tables">Permanent, transient, temporary, and external tables</h3>
+</section><section aria-labelledby="2-storage--data-modeling" class="chapter"><h2 id="2-storage--data-modeling">Storage &amp; Data Modeling</h2><h3 id="permanent-transient-temporary-and-external-tables">Permanent, transient, temporary, and external tables</h3>
 <p>A scratch table and an authoritative sales table may need very different recovery protection. Snowflake's table types encode choices about lifetime, storage, and recovery. Choose the type from how the data will be used and rebuilt, rather than assuming all persisted tables have the same safeguards.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Permanent, transient, temporary, and external tables — Table type / Lifetime and storage / Recovery / Typical use" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Permanent, transient, temporary, and external tables — Table type / Lifetime and storage / Recovery / Typical use</caption>
 <thead>
 <tr>
-<th>Table type</th>
-<th>Lifetime and storage</th>
-<th>Recovery</th>
-<th>Typical use</th>
+<th scope="col">Table type</th>
+<th scope="col">Lifetime and storage</th>
+<th scope="col">Recovery</th>
+<th scope="col">Typical use</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Permanent</td>
+<th scope="row">Permanent</th>
 <td>Persists until dropped; Snowflake-managed native storage</td>
 <td>Time Travel, then seven-day Fail-safe</td>
 <td>Business-critical data</td>
 </tr>
 <tr>
-<td>Transient</td>
+<th scope="row">Transient</th>
 <td>Persists until dropped; Snowflake-managed native storage</td>
 <td>Zero or one day of Time Travel; no Fail-safe</td>
 <td>Rebuildable intermediate data</td>
 </tr>
 <tr>
-<td>Temporary</td>
+<th scope="row">Temporary</th>
 <td>Visible in its creating session; removed when the session ends</td>
 <td>Zero or one day of Time Travel, bounded by session lifetime; no Fail-safe</td>
 <td>Session scratch work</td>
 </tr>
 <tr>
-<td>External</td>
+<th scope="row">External</th>
 <td>Snowflake metadata over files in external storage</td>
 <td>File protection belongs to the external storage design</td>
 <td>Query existing lake files</td>
@@ -182,7 +461,7 @@ WHERE order_date &gt;= DATE '2026-10-01';
 </table></div>
 <p>Transient means reduced recovery protection, not memory-only or automatically deleted. Temporary tables still use billable storage while they exist, and long-lived sessions can accumulate them. A temporary table can also hide a permanent table with the same name in the session. <a href="https://docs.snowflake.com/en/user-guide/tables-temp-transient">Temporary and transient tables</a></p>
 <p>External tables are read-only through Snowflake DML and require metadata that reflects the relevant files. They are distinct from Iceberg tables, which have transactional table metadata and different write capabilities. Querying external files still consumes compute. <a href="https://docs.snowflake.com/en/user-guide/tables-external-intro">External tables</a></p>
-<pre><code class="language-sql">CREATE TRANSIENT TABLE intermediate_orders (
+<div class="obj-code" data-object="code" data-source="code-migration-17"><p class="obj-label">SQL · Permanent, transient, temporary, and external tables</p><pre aria-label="SQL · Permanent, transient, temporary, and external tables" tabindex="0"><code class="language-sql">CREATE TRANSIENT TABLE intermediate_orders (
     order_id NUMBER,
     amount NUMBER(18, 2)
 ) DATA_RETENTION_TIME_IN_DAYS = 1;
@@ -191,7 +470,7 @@ CREATE TEMPORARY TABLE selected_order_ids AS
 SELECT order_id
 FROM orders
 WHERE order_date = CURRENT_DATE();
-</code></pre>
+</code></pre></div>
 <h3 id="modeling-grain-keys-and-constraints">Modeling: grain, keys, and constraints</h3>
 <p>Start with the <strong>grain</strong>: one order, one order line, or one change event. Then define business keys, relationships, deletion semantics, and how historical versions are represented. Snowflake does not remove the need for dimensional modeling or a clear data contract.</p>
 <p>For standard tables, primary key, unique, and foreign key declarations do <strong>not</strong> enforce uniqueness or referential integrity. Enforce those properties in ingestion/transformations and validate them with data tests. <code>NOT NULL</code> and supported <code>CHECK</code> constraints are enforced. Hybrid tables have different enforcement and locking behavior; avoid applying their rules to standard analytical tables. <a href="https://docs.snowflake.com/en/sql-reference/constraints-overview">Constraints</a></p>
@@ -199,40 +478,40 @@ WHERE order_date = CURRENT_DATE();
 <h3 id="pruning-and-clustering-keys">Pruning and clustering keys</h3>
 <p>Pruning works best when a filter matches a narrow range of micro-partitions. If every partition contains dates from every month, a one-day filter can still scan much of the table.</p>
 <p>A clustering key identifies columns or expressions Snowflake should use to improve physical locality. It is not a B-tree index, uniqueness constraint, or a guarantee that every query benefits. Consider it for large tables with repeated selective filters and poor existing locality.</p>
-<pre><code class="language-sql">ALTER TABLE orders CLUSTER BY (order_date, customer_id);
+<div class="obj-code" data-object="code" data-source="code-migration-18"><p class="obj-label">SQL · Pruning and clustering keys</p><pre aria-label="SQL · Pruning and clustering keys" tabindex="0"><code class="language-sql">ALTER TABLE orders CLUSTER BY (order_date, customer_id);
 
 SELECT SYSTEM$CLUSTERING_INFORMATION('ORDERS');
-</code></pre>
+</code></pre></div>
 <p>Choose keys from actual filters and workloads. Very low cardinality can give weak pruning; extreme cardinality can make maintenance expensive. A date expression can be more useful than a nanosecond timestamp. Key order matters; assess overlapping partitions and clustering depth alongside query scans. Smaller depth generally means less overlap, but there is no universal “good depth” independent of data and access pattern. <a href="https://docs.snowflake.com/en/user-guide/tables-clustering-keys">Clustering keys</a></p>
 <h3 id="automatic-clustering-and-search-optimization-service">Automatic Clustering and Search Optimization Service</h3>
 <p><strong>Automatic Clustering</strong> maintains clustering using Snowflake-managed compute. It rewrites physical data as changes accumulate. The benefit is better locality; the costs include maintenance credits and historical storage for replaced partitions. Frequent writes can make maintenance outweigh scan savings. <a href="https://docs.snowflake.com/en/user-guide/tables-auto-reclustering">Automatic Clustering</a></p>
 <p><strong>Search Optimization Service</strong> maintains a search access path for supported predicates. It is often a better candidate for selective lookups, such as finding a few orders by identifier, than clustering a huge table by a near-unique key. Supported cases include selected equality, text, semi-structured, and other search patterns; eligibility depends on the expression and data type. It adds maintenance and storage costs and requires Enterprise or higher. <a href="https://docs.snowflake.com/en/user-guide/search-optimization-service">Search optimization</a></p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Automatic Clustering and Search Optimization Service — Need / Candidate / What to measure" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Automatic Clustering and Search Optimization Service — Need / Candidate / What to measure</caption>
 <thead>
 <tr>
-<th>Need</th>
-<th>Candidate</th>
-<th>What to measure</th>
+<th scope="col">Need</th>
+<th scope="col">Candidate</th>
+<th scope="col">What to measure</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Repeated selective date/range scans</td>
+<th scope="row">Repeated selective date/range scans</th>
 <td>Clustering</td>
 <td>Partitions and bytes scanned versus maintenance cost</td>
 </tr>
 <tr>
-<td>Selective identifier lookup</td>
+<th scope="row">Selective identifier lookup</th>
 <td>Search optimization</td>
 <td>Lookup latency versus access-path cost</td>
 </tr>
 <tr>
-<td>Repeated expensive eligible aggregation</td>
+<th scope="row">Repeated expensive eligible aggregation</th>
 <td>Materialized view</td>
 <td>Reuse frequency versus refresh cost</td>
 </tr>
 <tr>
-<td>Materialized transformation pipeline</td>
+<th scope="row">Materialized transformation pipeline</th>
 <td>Dynamic table</td>
 <td>Actual freshness, refresh work, and total cost</td>
 </tr>
@@ -243,9 +522,9 @@ SELECT SYSTEM$CLUSTERING_INFORMATION('ORDERS');
 <p>A dynamic table maintains a materialized transformation result using refresh compute and a freshness target. It supports pipelines that can include joins and aggregations. Users normally query the dynamic table explicitly; do not expect the transparent base-table query rewrite behavior of a materialized view. Section 5 covers refresh behavior and the choice against Streams and Tasks. <a href="https://docs.snowflake.com/en/user-guide/dynamic-tables/overview">Dynamic tables</a></p>
 <h3 id="variant-object-array-and-typed-columns">VARIANT, OBJECT, ARRAY, and typed columns</h3>
 <p><code>VARIANT</code> can hold values with different underlying types, including nested objects and arrays. Semi-structured <code>OBJECT</code> represents key/value data; semi-structured <code>ARRAY</code> represents ordered elements. Snowflake also supports structured forms with declared element/field types, so an untyped JSON array and <code>ARRAY(NUMBER)</code> are different contracts. <a href="https://docs.snowflake.com/en/sql-reference/data-types-semistructured">Semi-structured types</a>, <a href="https://docs.snowflake.com/en/sql-reference/data-types-structured">structured types</a></p>
-<pre><code class="language-sql">WITH events AS (
+<div class="obj-code" data-object="code" data-source="code-migration-19"><p class="obj-label">SQL · VARIANT, OBJECT, ARRAY, and typed columns</p><pre aria-label="SQL · VARIANT, OBJECT, ARRAY, and typed columns" tabindex="0"><code class="language-sql">WITH events AS (
     SELECT PARSE_JSON(
-        '{&quot;order_id&quot;:42,&quot;items&quot;:[{&quot;sku&quot;:&quot;A1&quot;,&quot;qty&quot;:2}]}'
+        '{"order_id":42,"items":[{"sku":"A1","qty":2}]}'
     ) AS payload
 )
 SELECT
@@ -254,14 +533,14 @@ SELECT
     item.value:qty::NUMBER AS quantity
 FROM events AS e,
 LATERAL FLATTEN(INPUT =&gt; e.payload:items) AS item;
-</code></pre>
+</code></pre></div>
 <p>Use path expressions to access nested fields and casts to establish SQL types. JSON keys are case-sensitive. Distinguish SQL <code>NULL</code> from JSON <code>null</code>; a missing path and an explicitly present JSON null need not mean the same thing. <code>FLATTEN</code> expands nested data into rows, which can change the grain and multiply records. <a href="https://docs.snowflake.com/en/user-guide/querying-semistructured">Querying semi-structured data</a></p>
 <p>A practical design keeps source payloads for replay while promoting frequently filtered or joined fields into typed curated columns. This makes contracts and invalid-value handling explicit. Using <code>TRY_*</code> conversions can avoid aborting a batch, but rejected values need monitoring or quarantine rather than silently becoming acceptable nulls.</p>
-</section><section class="chapter" aria-labelledby="3-query-processing--optimization"><h2 id="3-query-processing--optimization">3. Query Processing &amp; Optimization</h2><h3 id="optimizer-statistics-and-execution-profiles">Optimizer, statistics, and execution profiles</h3>
+</section><section aria-labelledby="3-query-processing--optimization" class="chapter"><h2 id="3-query-processing--optimization">Query Processing &amp; Optimization</h2><h3 id="optimizer-statistics-and-execution-profiles">Optimizer, statistics, and execution profiles</h3>
 <p>A query's SQL does not prescribe every scan and join the engine will run. Snowflake resolves names and privileges, optimizes the logical query, and executes a distributed physical plan. Automatically maintained metadata and statistics help it estimate work, choose join order, push predicates, and skip unnecessary scans. Standard tables therefore do not normally require a manual <code>ANALYZE TABLE</code> workflow.</p>
 <p><code>EXPLAIN</code> helps inspect a proposed plan; Query Profile shows what happened during execution. Estimated work can differ from runtime behavior, especially for skew, complex expressions, and intermediate result sizes. A plan alone cannot prove that a warehouse has sufficient memory. <a href="https://docs.snowflake.com/en/sql-reference/sql/explain">EXPLAIN</a>, <a href="https://docs.snowflake.com/en/user-guide/ui-snowsight-activity">Query History and Profile</a></p>
 <p>Use the profile to ask:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-34">
 <li>Was the time spent waiting, compiling, scanning, joining, sorting, or returning results?</li>
 <li>How many partitions were scanned relative to the table total?</li>
 <li>Did joins produce far more rows than they consumed?</li>
@@ -270,12 +549,12 @@ LATERAL FLATTEN(INPUT =&gt; e.payload:items) AS item;
 </ol>
 <p>Check absolute values as well as percentages. Scanning every partition of a tiny dimension table is often fine. Scanning most of a huge fact table for one order usually deserves investigation.</p>
 <h3 id="pruning-and-filter-design">Pruning and filter design</h3>
-<pre><code class="language-sql">SELECT customer_id, SUM(amount) AS total_amount
+<div class="obj-code" data-object="code" data-source="code-migration-20"><p class="obj-label">SQL · Pruning and filter design</p><pre aria-label="SQL · Pruning and filter design" tabindex="0"><code class="language-sql">SELECT customer_id, SUM(amount) AS total_amount
 FROM orders
 WHERE order_ts &gt;= '2026-10-01 00:00:00'::TIMESTAMP_NTZ
   AND order_ts &lt;  '2026-11-01 00:00:00'::TIMESTAMP_NTZ
 GROUP BY customer_id;
-</code></pre>
+</code></pre></div>
 <p>The half-open range expresses precise boundaries and gives the optimizer a direct predicate on the stored field. Choose types and time-zone semantics that match the data contract. A month number without a year, or conversion through strings, can change the result as well as scan efficiency.</p>
 <p>Do not claim that <em>every</em> function on a column prevents pruning; Snowflake can optimize some expressions. Prefer simple predicates when equivalent, then inspect actual partitions scanned. Pruning depends on the predicate and physical value distribution. Reading fewer columns also reduces work. <a href="https://docs.snowflake.com/en/user-guide/tables-clustering-micropartitions">Pruning and micro-partition metadata</a></p>
 <h3 id="join-strategies-and-redistribution">Join strategies and redistribution</h3>
@@ -283,37 +562,37 @@ GROUP BY customer_id;
 <p>Before changing compute, verify the join's intended cardinality. Joining two tables with multiple rows per business key can create a many-to-many expansion. Fix the grain or missing predicate. Apply valid filters early and pre-aggregate when the required output permits it. Do not add <code>DISTINCT</code> merely to hide an incorrect join.</p>
 <p><strong>Skew</strong> means some workers receive far more work than others. A heavily repeated key, many null keys, or an oversized group can make one part of the plan dominate. Correct inappropriate joins and handle special keys according to business rules before introducing complex redistribution workarounds. <a href="https://docs.snowflake.com/en/user-guide/query-insights">Exploding joins and other query insights</a></p>
 <h3 id="warehouse-sizing-scale-up-versus-scale-out">Warehouse sizing: scale up versus scale out</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Warehouse sizing: scale up versus scale out — Observed problem / First investigation / Possible response" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Warehouse sizing: scale up versus scale out — Observed problem / First investigation / Possible response</caption>
 <thead>
 <tr>
-<th>Observed problem</th>
-<th>First investigation</th>
-<th>Possible response</th>
+<th scope="col">Observed problem</th>
+<th scope="col">First investigation</th>
+<th scope="col">Possible response</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>High queued overload time, acceptable execution time</td>
+<th scope="row">High queued overload time, acceptable execution time</th>
 <td>Concurrent workload and cluster count</td>
 <td>Scale out or isolate workloads</td>
 </tr>
 <tr>
-<td>Slow isolated query with large memory-intensive operators</td>
+<th scope="row">Slow isolated query with large memory-intensive operators</th>
 <td>Join cardinality, aggregation size, spill</td>
 <td>Reduce work; benchmark a larger warehouse</td>
 </tr>
 <tr>
-<td>Large scan for a selective filter</td>
+<th scope="row">Large scan for a selective filter</th>
 <td>Partition pruning and physical layout</td>
 <td>Improve predicates/layout or assess search optimization</td>
 </tr>
 <tr>
-<td>Cold query after every suspension</td>
+<th scope="row">Cold query after every suspension</th>
 <td>Warehouse-cache value versus idle cost</td>
 <td>Adjust suspension policy from measurements</td>
 </tr>
 <tr>
-<td>Query blocked by another writer</td>
+<th scope="row">Query blocked by another writer</th>
 <td>Transaction history and shared targets</td>
 <td>Coordinate writes and shorten transactions</td>
 </tr>
@@ -322,27 +601,27 @@ GROUP BY customer_id;
 <p>Warehouse sizes typically increase resources and hourly credit rate with each step, but runtime does not necessarily halve. Small queries may lack parallel work; a bad join can remain expensive on every size. Warehouse generation/type and availability also matter, so benchmark the actual configuration rather than memorizing one universal size-to-price table. <a href="https://docs.snowflake.com/en/user-guide/warehouses-considerations">Warehouse considerations</a></p>
 <p>Compare both latency and credits for a representative workload. For example, <strong>hypothetical measured rates</strong> of 4 credits/hour for 10 minutes and 8 credits/hour for 4 minutes produce approximately 0.67 and 0.53 compute credits respectively, before other charges. A larger warehouse can cost less per completed job if it finishes sufficiently faster; this is a measurement, not a scaling guarantee.</p>
 <h3 id="result-cache-warehouse-cache-and-metadata-cache">Result cache, warehouse cache, and metadata cache</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Result cache, warehouse cache, and metadata cache — Cache / What is reused / Key distinction" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Result cache, warehouse cache, and metadata cache — Cache / What is reused / Key distinction</caption>
 <thead>
 <tr>
-<th>Cache</th>
-<th>What is reused</th>
-<th>Key distinction</th>
+<th scope="col">Cache</th>
+<th scope="col">What is reused</th>
+<th scope="col">Key distinction</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Persisted query results</td>
+<th scope="row">Persisted query results</th>
 <td>A previously computed result</td>
 <td>Can avoid executing the query again</td>
 </tr>
 <tr>
-<td>Warehouse data cache</td>
+<th scope="row">Warehouse data cache</th>
 <td>Previously read table data on warehouse-local storage</td>
 <td>Execution still happens, with fewer remote reads</td>
 </tr>
 <tr>
-<td>Metadata cache/services</td>
+<th scope="row">Metadata cache/services</th>
 <td>Table and partition metadata used in planning/optimization</td>
 <td>Helps find or avoid data; not a cache of arbitrary answers</td>
 </tr>
@@ -350,7 +629,7 @@ GROUP BY customer_id;
 </table></div>
 <p>Result reuse requires applicable validity conditions, such as compatible SQL/session context, unchanged underlying data, and sufficient privileges. Identical SQL is not an unconditional guarantee. Persisted results normally expire after 24 hours; reuse can renew retention up to 31 days from initial execution. <a href="https://docs.snowflake.com/en/user-guide/querying-persisted-results">Persisted query results</a></p>
 <p>Warehouse suspension discards its data cache. That does not remove centrally persisted query results. A new cluster also needs its own cache warm-up. Overly aggressive suspension can trade idle savings for repeated cold scans. <a href="https://docs.snowflake.com/en/user-guide/performance-query-warehouse-cache">Warehouse cache</a></p>
-<pre><code class="language-sql">ALTER SESSION SET USE_CACHED_RESULT = FALSE;
+<div class="obj-code" data-object="code" data-source="code-migration-21"><p class="obj-label">SQL · Result cache, warehouse cache, and metadata cache</p><pre aria-label="SQL · Result cache, warehouse cache, and metadata cache" tabindex="0"><code class="language-sql">ALTER SESSION SET USE_CACHED_RESULT = FALSE;
 ALTER SESSION SET QUERY_TAG = 'interview_pruning_benchmark';
 
 SELECT SUM(amount)
@@ -360,12 +639,12 @@ WHERE order_date &gt;= DATE '2026-10-01'
 
 ALTER SESSION SET USE_CACHED_RESULT = TRUE;
 ALTER SESSION UNSET QUERY_TAG;
-</code></pre>
+</code></pre></div>
 <p>This disables result reuse for the benchmark; it does not disable warehouse data caching. State whether a benchmark is warm or cold, control data and concurrency, and run enough representative queries to avoid drawing a conclusion from one timing.</p>
 <h3 id="spilling-and-bottleneck-analysis">Spilling and bottleneck analysis</h3>
 <p>An operator spills when its intermediate state exceeds available memory. Snowflake can spill to local disk and, if necessary, remote storage. Remote spill is usually more expensive in latency. Large sorts, wide joins, and high-cardinality aggregations are common causes.</p>
 <p>Investigate the operator before resizing: remove unnecessary columns, correct join multiplication, filter appropriately, or reduce intermediate groups. A larger warehouse can help a valid memory-heavy workload. Reducing concurrent work can also leave more resources for each query. A small remote-spill metric with Query Acceleration enabled can have a different explanation, so interpret it with the profile. <a href="https://docs.snowflake.com/en/user-guide/performance-query-warehouse-memory">Queries too large for memory</a></p>
-<pre><code class="language-sql">SELECT
+<div class="obj-code" data-object="code" data-source="code-migration-22"><p class="obj-label">SQL · Spilling and bottleneck analysis</p><pre aria-label="SQL · Spilling and bottleneck analysis" tabindex="0"><code class="language-sql">SELECT
     query_id,
     warehouse_name,
     total_elapsed_time / 1000.0 AS elapsed_seconds,
@@ -380,20 +659,20 @@ WHERE start_time &gt;= DATEADD('hour', -24, CURRENT_TIMESTAMP())
   AND warehouse_name IS NOT NULL
 ORDER BY total_elapsed_time DESC
 LIMIT 20;
-</code></pre>
+</code></pre></div>
 <p>These are diagnostic measurements, not direct dollar costs. Account Usage Query History can lag by up to 45 minutes; use recent Information Schema history or Snowsight when appropriate. <a href="https://docs.snowflake.com/en/sql-reference/account-usage/query_history">QUERY_HISTORY columns and latency</a></p>
 <h3 id="query-acceleration-service">Query Acceleration Service</h3>
 <p>QAS offloads eligible portions of query execution to additional Snowflake-managed compute. It can help selected large scans and other supported workloads, particularly resource-heavy outliers. It is different from adding warehouse clusters for more concurrent queries.</p>
 <p>Eligibility depends on the plan; it does not accelerate every operator or repair bad SQL. Use <code>QUERY_ACCELERATION_ELIGIBLE</code> and <code>SYSTEM$ESTIMATE_QUERY_ACCELERATION</code> to assess candidates, then compare runtime and total credits. QAS requires Enterprise or higher and incurs separate serverless charges. Its scale-factor setting limits the amount of acceleration compute relative to warehouse size; it is not a guaranteed speedup. <a href="https://docs.snowflake.com/en/user-guide/query-acceleration-service">Query Acceleration Service</a></p>
-</section><section class="chapter" aria-labelledby="4-data-ingestion--integration"><h2 id="4-data-ingestion--integration">4. Data Ingestion &amp; Integration</h2><h3 id="internal-and-external-stages">Internal and external stages</h3>
+</section><section aria-labelledby="4-data-ingestion--integration" class="chapter"><h2 id="4-data-ingestion--integration">Data Ingestion &amp; Integration</h2><h3 id="internal-and-external-stages">Internal and external stages</h3>
 <p>Before loading a file, Snowflake needs to know where it is and how access works. A <strong>stage</strong> describes a file location for loading or unloading. Internal stages use Snowflake-managed storage, with user (<code>@~</code>), table (<code>@%table_name</code>), and named stages providing different scopes. An external stage references cloud object storage and its access configuration.</p>
 <p>Stages hold or reference files; they do not automatically turn every file into a queryable native table. A file format defines parsing settings such as CSV delimiters, compression, or JSON behavior. Prefer reusable named formats when several pipelines share a contract. Use storage integrations for external access rather than embedding long-lived cloud credentials in SQL. <a href="https://docs.snowflake.com/en/user-guide/data-load-overview">Stages</a>, <a href="https://docs.snowflake.com/en/sql-reference/sql/create-storage-integration">storage integrations</a></p>
 <h3 id="copy-into-and-load-correctness">COPY INTO and load correctness</h3>
 <p>Bulk <code>COPY INTO &lt;table&gt;</code> runs on a selected warehouse and loads staged files into a table. Choose error handling explicitly. Aborting on bad data avoids silently treating a partial load as complete; a pipeline that continues on errors needs rejection counts, quarantine, and reconciliation.</p>
-<pre><code class="language-sql">CREATE FILE FORMAT orders_csv_format
+<div class="obj-code" data-object="code" data-source="code-migration-23"><p class="obj-label">SQL · COPY INTO and load correctness</p><pre aria-label="SQL · COPY INTO and load correctness" tabindex="0"><code class="language-sql">CREATE FILE FORMAT orders_csv_format
     TYPE = CSV
     SKIP_HEADER = 1
-    FIELD_OPTIONALLY_ENCLOSED_BY = '&quot;';
+    FIELD_OPTIONALLY_ENCLOSED_BY = '"';
 
 CREATE STAGE orders_stage
     FILE_FORMAT = orders_csv_format;
@@ -402,32 +681,32 @@ COPY INTO landing_orders
 FROM @orders_stage/orders_batch/
 FILE_FORMAT = (FORMAT_NAME = 'orders_csv_format')
 ON_ERROR = 'ABORT_STATEMENT';
-</code></pre>
+</code></pre></div>
 <p>Assume files already exist in the stage and their fields match <code>landing_orders</code>. A validation-only COPY can check compatible loads before ingestion; transformation loads have validation limitations. Capture file names, source row identifiers, ingestion timestamps, and batch IDs where needed for replay and auditing. <a href="https://docs.snowflake.com/en/sql-reference/sql/copy-into-table">COPY INTO table</a></p>
 <p>Snowflake maintains per-table load metadata to avoid reloading previously loaded files. Its 64-day metadata window is separate from the retention of monitoring views. Older files can have uncertain load status and be skipped by default. <code>FORCE = TRUE</code> can reload files and create duplicates. File-level tracking does not deduplicate business events delivered in different files. <a href="https://docs.snowflake.com/en/user-guide/data-load-considerations-load">Load metadata and uncertain files</a></p>
 <p><code>LOAD_HISTORY</code> covers bulk COPY, while <code>COPY_HISTORY</code> supports bulk and Snowpipe history. For example, the Information Schema <code>LOAD_HISTORY</code> view covers the last 14 days and excludes Snowpipe. Do not confuse this with the 64-day bulk-load deduplication metadata or longer Account Usage history. <a href="https://docs.snowflake.com/en/sql-reference/info-schema/load_history">LOAD_HISTORY</a>, <a href="https://docs.snowflake.com/en/sql-reference/functions/copy_history">COPY_HISTORY function</a></p>
 <h3 id="snowpipe-versus-snowpipe-streaming">Snowpipe versus Snowpipe Streaming</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Snowpipe versus Snowpipe Streaming — Mechanism / Input and compute / Choose when" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Snowpipe versus Snowpipe Streaming — Mechanism / Input and compute / Choose when</caption>
 <thead>
 <tr>
-<th>Mechanism</th>
-<th>Input and compute</th>
-<th>Choose when</th>
+<th scope="col">Mechanism</th>
+<th scope="col">Input and compute</th>
+<th scope="col">Choose when</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Bulk COPY</td>
+<th scope="row">Bulk COPY</th>
 <td>Staged files; user-managed warehouse</td>
 <td>Scheduled batches and controlled backfills</td>
 </tr>
 <tr>
-<td>Snowpipe</td>
+<th scope="row">Snowpipe</th>
 <td>Files discovered/submitted for a pipe; serverless compute</td>
 <td>Continuous file arrivals</td>
 </tr>
 <tr>
-<td>Snowpipe Streaming</td>
+<th scope="row">Snowpipe Streaming</th>
 <td>Rows through streaming APIs/SDKs; serverless service</td>
 <td>Lower-latency row ingestion without staging files</td>
 </tr>
@@ -438,27 +717,27 @@ ON_ERROR = 'ABORT_STATEMENT';
 <p>Current Snowpipe Streaming documentation describes the high-performance architecture, including pipes and named channels. Older classic-architecture examples differ. Channels provide ordering within a channel, not globally across channels. Exactly-once ingestion requires the producer to retain source records, track committed offset tokens, and replay from committed progress after failure. Tokens alone do not persist an application's unsent memory or deduplicate unrelated events with the same business key. <a href="https://docs.snowflake.com/en/user-guide/snowpipe-streaming/data-load-snowpipe-streaming-overview">Streaming overview</a>, <a href="https://docs.snowflake.com/en/user-guide/snowpipe-streaming/snowpipe-streaming-channels">channels and offset tokens</a></p>
 <h3 id="streams-a-transactional-bookmark-for-cdc">Streams: a transactional bookmark for CDC</h3>
 <p>A stream exposes changes since an offset in a source object's version history. It does not store an independent queue of row payloads. Querying it with plain <code>SELECT</code> does not consume it. Using it in a consuming DML transaction advances its offset <strong>when that transaction commits</strong>; rollback leaves the offset unchanged.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Streams: a transactional bookmark for CDC — Stream type / Main behavior / Common use" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>Streams: a transactional bookmark for CDC — Stream type / Main behavior / Common use</caption>
 <thead>
 <tr>
-<th>Stream type</th>
-<th>Main behavior</th>
-<th>Common use</th>
+<th scope="col">Stream type</th>
+<th scope="col">Main behavior</th>
+<th scope="col">Common use</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Standard</td>
+<th scope="row">Standard</th>
 <td>Net inserts/deletes; an update appears as a DELETE/INSERT pair</td>
 <td>Changes to mutable source tables</td>
 </tr>
 <tr>
-<td>Append-only</td>
+<th scope="row">Append-only</th>
 <td>Inserts; excludes updates/deletes/truncates</td>
 <td>Immutable landing event tables</td>
 </tr>
 <tr>
-<td>Insert-only</td>
+<th scope="row">Insert-only</th>
 <td>New rows from newly recognized external data; no delete reconciliation</td>
 <td>Supported external sources, including external tables</td>
 </tr>
@@ -473,12 +752,12 @@ ON_ERROR = 'ABORT_STATEMENT';
 <p><code>SYSTEM$STREAM_HAS_DATA</code> is an efficient scheduling predicate, not an exact row count. It can return true while the net change set is empty. The task body must handle that case. For an empty stream, a false result can help prevent staleness, but it does not replace consuming non-empty changes. <a href="https://docs.snowflake.com/en/user-guide/streams-manage">Stream management</a></p>
 <h3 id="incremental-merge-deduplication-ordering-and-deletes">Incremental MERGE: deduplication, ordering, and deletes</h3>
 <p>There are two distinct CDC designs:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-35">
 <li>A stream on a mutable source table exposes net row changes; interpret the stream's metadata correctly.</li>
 <li>A stream on an append-only <strong>event log</strong> exposes event rows. An <code>op = 'D'</code> event is still a physical INSERT into that log; the payload defines the business deletion.</li>
 </ol>
 <p>The following example uses the second design. <code>source_version</code> is a strictly ordered version per order, including delete/recreate events. Insert/update events contain full after-images; delete events can omit the amount. Duplicate deliveries of a version must have identical business payloads; conflicting duplicates must be rejected before this step. Input validation also restricts <code>op</code> to <code>I</code>, <code>U</code>, or <code>D</code>. Timestamps alone are insufficient when two events can share a timestamp.</p>
-<pre><code class="language-sql">CREATE TABLE order_events (
+<div class="obj-code" data-object="code" data-source="code-migration-24"><p class="obj-label">SQL · Incremental MERGE: deduplication, ordering, and deletes</p><pre aria-label="SQL · Incremental MERGE: deduplication, ordering, and deletes" tabindex="0"><code class="language-sql">CREATE TABLE order_events (
     order_id NUMBER NOT NULL,
     source_version NUMBER NOT NULL,
     event_id VARCHAR NOT NULL,
@@ -522,58 +801,58 @@ WHEN NOT MATCHED THEN
     VALUES (s.order_id, s.source_version, s.amount, s.op = 'D');
 
 ALTER TASK apply_order_events RESUME;
-</code></pre>
+</code></pre></div>
 <p>Run this in a scratch schema with <code>transform_wh</code> available. Create the stream before inserting the events you want it to capture. This is a single-writer current-state example; it intentionally retains tombstones. Serving queries exclude <code>is_deleted = TRUE</code>. Retaining the last delete version prevents an older replayed update from recreating a deleted order. Define a business policy for whether higher-version events can recreate it.</p>
 <p>Deduplication makes the source at most one row per key for this batch. The version condition prevents an older batch from overwriting newer state. A single MERGE atomically updates the target and consumes the stream. A failed statement does neither. This does not make two concurrent writers safe; standard-table key constraints still do not enforce uniqueness.</p>
 <p>When several source rows match one target row, MERGE updates/deletes can be nondeterministic; the default <code>ERROR_ON_NONDETERMINISTIC_MERGE = TRUE</code> detects applicable cases. Multiple unmatched source duplicates can still produce duplicate inserts, so that setting is not a substitute for deduplication. <a href="https://docs.snowflake.com/en/sql-reference/sql/merge">MERGE semantics</a></p>
 <p><strong>Reason through these cases:</strong> versions 8 and 9 in one batch → keep 9; replay 8 after 9 → ignore it; delete 10 followed by replay 9 → retain tombstone 10; statement failure → no target commit or stream advancement. Keeping only the final event is appropriate for current state, but loses intermediate events required for a full SCD Type 2 history.</p>
-</section><section class="chapter" aria-labelledby="5-transformations--orchestration"><h2 id="5-transformations--orchestration">5. Transformations &amp; Orchestration</h2><h3 id="elt-and-sql-transformations">ELT and SQL transformations</h3>
+</section><section aria-labelledby="5-transformations--orchestration" class="chapter"><h2 id="5-transformations--orchestration">Transformations &amp; Orchestration</h2><h3 id="elt-and-sql-transformations">ELT and SQL transformations</h3>
 <p>Keeping a source extract before transforming it gives you a basis for explanation and replay. In <strong>ELT</strong>, data is loaded first and transformed with warehouse compute. A common flow moves from append-only landing data to typed and validated models, then business-facing facts and dimensions. Those boundaries establish ownership and replayability; they do not require three physical copies of every dataset.</p>
 <p>Use set-based SQL for joins, aggregations, deduplication, and business rules. Keep the raw source identity and ordering fields needed to explain or replay outputs. Define where malformed rows go and how they are reconciled. A successful SQL statement does not prove the business data is complete.</p>
 <p>Choose the smallest orchestration mechanism that satisfies freshness and recovery requirements. Existing dbt scheduling may be enough for batch models; a dynamic table may remove custom refresh logic; a task may be needed for procedural work.</p>
 <h3 id="dynamic-tables-versus-streams-and-tasks">Dynamic tables versus Streams and Tasks</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Dynamic tables versus Streams and Tasks — Question / Dynamic tables / Streams and Tasks" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-10" role="region" tabindex="0"><table><caption>Dynamic tables versus Streams and Tasks — Question / Dynamic tables / Streams and Tasks</caption>
 <thead>
 <tr>
-<th>Question</th>
-<th>Dynamic tables</th>
-<th>Streams and Tasks</th>
+<th scope="col">Question</th>
+<th scope="col">Dynamic tables</th>
+<th scope="col">Streams and Tasks</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Who tracks changes and schedules transformation work?</td>
+<th scope="row">Who tracks changes and schedules transformation work?</th>
 <td>Snowflake manages refresh dependencies</td>
 <td>Engineer defines streams, tasks, and control flow</td>
 </tr>
 <tr>
-<td>How is the result usually defined?</td>
+<th scope="row">How is the result usually defined?</th>
 <td>Declarative SELECT-based transformation</td>
 <td>Explicit SQL/DML or procedure</td>
 </tr>
 <tr>
-<td>Freshness model</td>
+<th scope="row">Freshness model</th>
 <td>Target lag with actual-lag monitoring</td>
 <td>Schedule/trigger plus runtime and backlog</td>
 </tr>
 <tr>
-<td>Multi-table DML in one transaction?</td>
+<th scope="row">Multi-table DML in one transaction?</th>
 <td>Not a transaction across independently refreshed outputs</td>
 <td>A task can invoke a transaction updating several tables</td>
 </tr>
 <tr>
-<td>Arbitrary procedure/API side effects?</td>
+<th scope="row">Arbitrary procedure/API side effects?</th>
 <td>Not part of a SELECT-based definition</td>
 <td>Possible, with appropriate integrations and retry design</td>
 </tr>
 <tr>
-<td>Typical tradeoff</td>
+<th scope="row">Typical tradeoff</th>
 <td>Less orchestration code; refresh constraints and costs</td>
 <td>More control; more state and recovery logic</td>
 </tr>
 </tbody>
 </table></div>
-<pre><code class="language-sql">CREATE DYNAMIC TABLE daily_order_totals
+<div class="obj-code" data-object="code" data-source="code-migration-25"><p class="obj-label">SQL · Dynamic tables versus Streams and Tasks</p><pre aria-label="SQL · Dynamic tables versus Streams and Tasks" tabindex="0"><code class="language-sql">CREATE DYNAMIC TABLE daily_order_totals
     TARGET_LAG = '10 minutes'
     WAREHOUSE = transform_wh
     REFRESH_MODE = INCREMENTAL
@@ -583,37 +862,37 @@ SELECT
     SUM(amount) AS total_amount
 FROM orders
 GROUP BY order_date;
-</code></pre>
+</code></pre></div>
 <p>For SELECT-based dynamic tables, <code>INCREMENTAL</code> processes supported changes, <code>FULL</code> recomputes the result, and <code>AUTO</code> resolves a mode at creation. Inspect the resolved mode rather than assuming AUTO always means incremental. Incremental work can still be large when changes affect many groups or joins. Current documentation also includes <code>ADAPTIVE</code>, which can reinitialize expensive change sets, and <code>CUSTOM_INCREMENTAL</code>, which allows user-defined refresh DML. Verify availability before relying on these newer modes. <a href="https://docs.snowflake.com/en/user-guide/dynamic-tables/refresh-modes">Refresh modes</a></p>
 <p><code>TARGET_LAG</code> expresses desired staleness relative to the pipeline's base data, not a fixed refresh interval or guaranteed SLA. The documented minimum is 60 seconds. Monitor actual lag and refresh duration. <code>TARGET_LAG = DOWNSTREAM</code> lets downstream dynamic tables drive refresh; a leaf with no downstream consumer needs an explicit lag or manual refresh. <a href="https://docs.snowflake.com/en/user-guide/dynamic-tables-target-lag">Target lag</a></p>
 <p><strong>Interview choice:</strong> For a continuously refreshed SQL aggregate, start by assessing a dynamic table. For a transaction that updates current state and an audit/control table together, use explicit transactional DML, potentially invoked by a task. Neither choice removes data validation or monitoring.</p>
 <h3 id="stored-procedures-udfs-and-snowpark-python">Stored procedures, UDFs, and Snowpark Python</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Stored procedures, UDFs, and Snowpark Python — Tool / Purpose / Important limit" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-11" role="region" tabindex="0"><table><caption>Stored procedures, UDFs, and Snowpark Python — Tool / Purpose / Important limit</caption>
 <thead>
 <tr>
-<th>Tool</th>
-<th>Purpose</th>
-<th>Important limit</th>
+<th scope="col">Tool</th>
+<th scope="col">Purpose</th>
+<th scope="col">Important limit</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>SQL</td>
+<th scope="row">SQL</th>
 <td>Set-based relational transformations</td>
 <td>Often the clearest and most optimizable option</td>
 </tr>
 <tr>
-<td>UDF</td>
+<th scope="row">UDF</th>
 <td>Reusable scalar/table computation callable from SQL</td>
 <td>Not a general transactional write orchestrator</td>
 </tr>
 <tr>
-<td>Stored procedure</td>
+<th scope="row">Stored procedure</th>
 <td>Multi-step operations, DML, control flow, administration</td>
 <td>Must define transaction and execution-rights behavior</td>
 </tr>
 <tr>
-<td>Snowpark Python</td>
+<th scope="row">Snowpark Python</th>
 <td>Build DataFrame operations and Python processing executed with Snowflake</td>
 <td>Avoid unnecessarily transferring large data to the client</td>
 </tr>
@@ -629,7 +908,7 @@ GROUP BY order_date;
 <h3 id="idempotency-transactions-and-backfills">Idempotency, transactions, and backfills</h3>
 <p>An idempotent pipeline produces the same intended state when the same input is retried. Define this with stable keys, source versions, and deterministic transformations. <code>CURRENT_TIMESTAMP()</code>-dependent business values, blind inserts, or additive updates such as <code>total = total + batch_total</code> can make retries change the result.</p>
 <p>For a backfill, state the source range, target range, ordering rule, and reconciliation checks. A replay of old events must not replace newer current state. A time-window rebuild should use explicit boundaries and a consistent source view where required.</p>
-<pre><code class="language-sql">EXECUTE IMMEDIATE $$
+<div class="obj-code" data-object="code" data-source="code-migration-26"><p class="obj-label">SQL · Idempotency, transactions, and backfills</p><pre aria-label="SQL · Idempotency, transactions, and backfills" tabindex="0"><code class="language-sql">EXECUTE IMMEDIATE $$
 BEGIN
     BEGIN TRANSACTION;
 
@@ -651,35 +930,35 @@ EXCEPTION
         RAISE;
 END;
 $$;
-</code></pre>
+</code></pre></div>
 <p>This block owns its transaction and must run outside any existing transaction. It replaces a fixed target window and rolls back/rethrows on failure. Without that handler, a runner could commit the DELETE after a failed INSERT because a statement failure does not necessarily abort the whole transaction. Coordinate concurrent writers. The DELETE and INSERT are separate statement snapshots, so stabilize the source separately if one historical source point is required. Keep DDL outside this transaction. <a href="https://docs.snowflake.com/en/developer-guide/snowflake-scripting/exceptions">Exception handling</a>, <a href="https://docs.snowflake.com/en/sql-reference/transactions">transaction errors</a></p>
-</section><section class="chapter" aria-labelledby="6-transactions--data-lifecycle"><h2 id="6-transactions--data-lifecycle">6. Transactions &amp; Data Lifecycle</h2><h3 id="acid-mvcc-and-isolation">ACID, MVCC, and isolation</h3>
+</section><section aria-labelledby="6-transactions--data-lifecycle" class="chapter"><h2 id="6-transactions--data-lifecycle">Transactions &amp; Data Lifecycle</h2><h3 id="acid-mvcc-and-isolation">ACID, MVCC, and isolation</h3>
 <p>If a transformation updates several rows, the transaction defines which changes commit together and what other work can observe. ACID covers atomic changes, applicable integrity rules, isolation under the supported level, and durability after commit. MVCC lets queries read committed versions while writes create new ones, but it does not eliminate blocking or conflicts between arbitrary concurrent writes.</p>
 <p>For standard tables, Snowflake uses <strong>READ COMMITTED</strong> isolation. A statement sees data committed before that statement began, plus earlier changes in its own transaction. Two statements in one transaction can see different externally committed data. Do not describe a normal multi-statement transaction as one immutable snapshot of every table.</p>
 <p>DDL executes in its own transaction and implicitly commits an active transaction before it runs. A later ROLLBACK does not undo that DDL or recover the preceding committed DML. This includes common setup operations such as creating a scratch table. Keep transaction scope explicit, handle errors, and avoid sharing one transactional session across independent concurrent workers. <a href="https://docs.snowflake.com/en/sql-reference/transactions">Transaction boundaries and isolation</a></p>
 <p><strong>Interview check:</strong> Does <code>BEGIN; SELECT ...; SELECT ...; COMMIT;</code> guarantee both SELECTs see the same source version? No. Ordinary tables use statement-level READ COMMITTED; stream reads have their own documented transaction-start behavior.</p>
 <h3 id="time-travel-fail-safe-and-retention">Time Travel, Fail-safe, and retention</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Time Travel, Fail-safe, and retention — Mechanism / Purpose / User-controlled recovery?" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-12" role="region" tabindex="0"><table><caption>Time Travel, Fail-safe, and retention — Mechanism / Purpose / User-controlled recovery?</caption>
 <thead>
 <tr>
-<th>Mechanism</th>
-<th>Purpose</th>
-<th>User-controlled recovery?</th>
+<th scope="col">Mechanism</th>
+<th scope="col">Purpose</th>
+<th scope="col">User-controlled recovery?</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Time Travel</td>
+<th scope="row">Time Travel</th>
 <td>Query historical data, clone historical state, restore supported dropped objects</td>
 <td>Yes, within retained history</td>
 </tr>
 <tr>
-<td>Fail-safe</td>
+<th scope="row">Fail-safe</th>
 <td>Last-resort recovery for supported permanent data after Time Travel expires</td>
 <td>Snowflake-managed recovery process, not normal historical SQL</td>
 </tr>
 <tr>
-<td>Business archive/backups</td>
+<th scope="row">Business archive/backups</th>
 <td>Meet longer-term recovery and historical requirements</td>
 <td>Requires a deliberate retention and restore design</td>
 </tr>
@@ -687,14 +966,14 @@ $$;
 </table></div>
 <p>Native permanent tables support up to one day of Time Travel on Standard and up to 90 days on Enterprise or higher, subject to configuration. Native transient and temporary tables allow zero or one day; temporary history ends with the session. Retention can be inherited and constrained by account-level settings, so inspect the effective value rather than assuming the default. <a href="https://docs.snowflake.com/en/user-guide/data-time-travel">Time Travel retention</a></p>
 <p>Fail-safe is a separate, non-configurable seven-day period for native permanent tables. It is not queryable Time Travel, a routine backup interface, or an availability failover mechanism. Transient and temporary tables have no Fail-safe. Recovery is best effort through Snowflake and should not be the pipeline's normal recovery plan. <a href="https://docs.snowflake.com/en/user-guide/data-failsafe">Fail-safe</a></p>
-<pre><code class="language-sql">SELECT order_id, amount
+<div class="obj-code" data-object="code" data-source="code-migration-27"><p class="obj-label">SQL · Time Travel, Fail-safe, and retention</p><pre aria-label="SQL · Time Travel, Fail-safe, and retention" tabindex="0"><code class="language-sql">SELECT order_id, amount
 FROM orders AT (OFFSET =&gt; -3600);
 
 CREATE TABLE orders_before_bad_write CLONE orders
     BEFORE (STATEMENT =&gt; 'replace_with_bad_statement_query_id');
 
 UNDROP TABLE accidentally_dropped_orders;
-</code></pre>
+</code></pre></div>
 <p><code>AT</code> selects a historical point; <code>BEFORE (STATEMENT =&gt; ...)</code> selects the state before a particular statement. Recovery depends on available history and privileges. An UNDROP can conflict with an existing object of the same name; inspect and resolve names before restoration. A historical query uses the current schema, so Time Travel is not an unrestricted reconstruction of every past schema definition. <a href="https://docs.snowflake.com/en/user-guide/data-time-travel">Time Travel operations</a></p>
 <h3 id="zero-copy-cloning-and-snapshot-consistency">Zero-copy cloning and snapshot consistency</h3>
 <p>Cloning creates a new object referencing existing storage at a selected consistent point. It initially avoids copying unchanged native table data; later changes create independent versions. Source and clone do not synchronize subsequent writes.</p>
@@ -705,11 +984,11 @@ UNDROP TABLE accidentally_dropped_orders;
 <h3 id="storage-lifecycle-and-deletion">Storage lifecycle and deletion</h3>
 <p>The lifecycle of native permanent data is active state → retained historical state → Fail-safe → physical removal, with sharing/cloning references affecting when bytes can be reclaimed. Removing current rows does not immediately remove every retained copy. Retention settings control historical availability; they do not automatically expire live rows.</p>
 <p>For live-data expiration, use an explicit policy or scheduled process with a validated cutoff. Current Snowflake storage lifecycle policies can archive or expire eligible rows asynchronously on a managed schedule and incur serverless execution charges. Their schedule and semantics differ from a synchronous DELETE. Review clone/archive/history retention together when defining deletion requirements. <a href="https://docs.snowflake.com/en/user-guide/data-cdp-storage-costs">Storage costs for history</a>, <a href="https://docs.snowflake.com/en/user-guide/storage-management/storage-lifecycle-policies">storage lifecycle policies</a></p>
-</section><section class="chapter" aria-labelledby="7-security--governance"><h2 id="7-security--governance">7. Security &amp; Governance</h2><h3 id="rbac-privileges-ownership-and-role-hierarchy">RBAC, privileges, ownership, and role hierarchy</h3>
+</section><section aria-labelledby="7-security--governance" class="chapter"><h2 id="7-security--governance">Security &amp; Governance</h2><h3 id="rbac-privileges-ownership-and-role-hierarchy">RBAC, privileges, ownership, and role hierarchy</h3>
 <p>A user may hold several roles, and the direction of role grants determines which privileges they inherit. <strong>RBAC</strong> assigns object privileges to roles and roles to users. A role inherits from the roles granted to it: to let a functional role use a narrow access role's privileges, grant the access role to the functional role. Reversing that grant reverses the inheritance.</p>
 <p>Querying a table generally requires <code>USAGE</code> on its database/schema, <code>SELECT</code> on the table, and <code>USAGE</code> on the executing warehouse. Creating objects requires separate privileges. <code>OWNERSHIP</code> is powerful control over an object, not merely permission to read it. Managed access schemas centralize grant decisions with the schema owner or a role with <code>MANAGE GRANTS</code>.</p>
 <p>Future grants cover newly created objects; grants on all existing tables cover the current objects. One does not replace the other. Prefer dedicated service roles and review <code>PUBLIC</code> access. Database roles scope privileges to one database and are granted to account roles for session use. <a href="https://docs.snowflake.com/en/user-guide/security-access-control-overview">Access control</a></p>
-<pre><code class="language-sql">CREATE ROLE analyst_reader;
+<div class="obj-code" data-object="code" data-source="code-migration-28"><p class="obj-label">SQL · RBAC, privileges, ownership, and role hierarchy</p><pre aria-label="SQL · RBAC, privileges, ownership, and role hierarchy" tabindex="0"><code class="language-sql">CREATE ROLE analyst_reader;
 
 GRANT USAGE ON WAREHOUSE bi_wh TO ROLE analyst_reader;
 GRANT USAGE ON DATABASE analytics TO ROLE analyst_reader;
@@ -718,11 +997,11 @@ GRANT SELECT ON ALL TABLES IN SCHEMA analytics.core
     TO ROLE analyst_reader;
 GRANT SELECT ON FUTURE TABLES IN SCHEMA analytics.core
     TO ROLE analyst_reader;
-</code></pre>
+</code></pre></div>
 <p>These grants require an appropriately authorized administration role. They do not grant access to every kind of object in the schema, such as all views or procedures. Assign the role only to intended users or parent roles.</p>
 <h3 id="row-access-policies-and-masking-policies">Row Access Policies and Masking Policies</h3>
 <p>A <strong>Row Access Policy</strong> decides which rows a query can see. A <strong>Masking Policy</strong> changes the values visible in selected columns based on execution context. For example, regional analysts see only their region, and only an authorized role sees clear-text email addresses.</p>
-<pre><code class="language-sql">CREATE MASKING POLICY email_mask
+<div class="obj-code" data-object="code" data-source="code-migration-29"><p class="obj-label">SQL · Row Access Policies and Masking Policies</p><pre aria-label="SQL · Row Access Policies and Masking Policies" tabindex="0"><code class="language-sql">CREATE MASKING POLICY email_mask
     AS (value VARCHAR) RETURNS VARCHAR -&gt;
     CASE
         WHEN IS_ROLE_IN_SESSION('PII_READER') THEN value
@@ -731,7 +1010,7 @@ GRANT SELECT ON FUTURE TABLES IN SCHEMA analytics.core
 
 ALTER TABLE customers
     MODIFY COLUMN email SET MASKING POLICY email_mask;
-</code></pre>
+</code></pre></div>
 <p>The role and column must exist, with appropriate policy privileges. Choose context functions deliberately: <code>CURRENT_ROLE()</code> is the primary active role, while role-in-session checks can account for applicable role hierarchy. Test authorized, unauthorized, inherited-role, and service-user contexts. Dynamic masking controls query output; it does not rewrite the underlying stored values. <a href="https://docs.snowflake.com/en/user-guide/security-column-intro">Masking</a></p>
 <p>Policies are normally evaluated at query time. A row policy restricts visibility but is not a general validator preventing unauthorized values from being inserted or changed. When row and masking policies apply together, row filtering precedes masking. These governance features have edition requirements and can affect optimization, so benchmark representative secured queries. <a href="https://docs.snowflake.com/en/user-guide/security-row-intro">Row access policies</a></p>
 <h3 id="secure-views-and-data-sharing">Secure views and data sharing</h3>
@@ -750,41 +1029,41 @@ ALTER TABLE customers
 <h3 id="access-history-auditing-and-governance">Access History, auditing, and governance</h3>
 <p>Query History explains query execution; Access History helps identify accessed base/direct objects and columns, modified objects, and referenced policies. Access History requires Enterprise or higher and has latency/coverage limits; it is not an immediate row-by-row audit of every value returned to a client.</p>
 <p>Combine it with login history, grant changes, query tags, ownership, data classification, and retention controls. Sensitive query text and audit records also need restricted access. A practical governance answer identifies the data owner, access rule, evidence, and review/revocation process. <a href="https://docs.snowflake.com/en/user-guide/access-history">Access History</a></p>
-</section><section class="chapter" aria-labelledby="8-cost--resource-management"><h2 id="8-cost--resource-management">8. Cost &amp; Resource Management</h2><h3 id="credits-storage-and-the-billing-model">Credits, storage, and the billing model</h3>
+</section><section aria-labelledby="8-cost--resource-management" class="chapter"><h2 id="8-cost--resource-management">Cost &amp; Resource Management</h2><h3 id="credits-storage-and-the-billing-model">Credits, storage, and the billing model</h3>
 <p>A warehouse's credit consumption is only one part of the bill. Separate warehouse compute, serverless services, billable cloud services, storage, and applicable transfer costs. A <strong>credit</strong> measures usage; it is not a universal dollar price. The commercial price depends on the agreement, edition, and deployment, while feature-specific rates come from the service consumption table. <a href="https://docs.snowflake.com/en/user-guide/cost-understanding-compute">Compute costs</a></p>
 <p>Warehouse compute uses per-second billing with a <strong>60-second minimum each time compute is provisioned/resumed</strong>. Additional resources provisioned by an upscale also have a minimum charge. Suspending a warehouse stops its compute consumption; stored data and separately running serverless services remain billable.</p>
 <p>For example, twelve separate 10-second runs, each with a fresh resume, incur at least twelve minutes of the relevant cluster's compute billing rather than two minutes. Grouping work can reduce repeated minimum charges, but must still meet freshness requirements. Every active multi-cluster cluster contributes cost. <a href="https://docs.snowflake.com/en/user-guide/warehouses-considerations">Warehouse billing</a></p>
 <p>Cloud-services billing includes a daily adjustment based on 10% of warehouse compute credits. Only cloud-services usage beyond that daily allowance is billed; serverless compute does not contribute to that allowance. Use billing-adjusted metering data rather than summing raw cloud-services consumption as an invoice amount. <a href="https://docs.snowflake.com/en/user-guide/cost-understanding-compute">Cloud-services adjustment</a></p>
 <h3 id="auto-suspend-auto-resume-and-scaling">Auto-suspend, auto-resume, and scaling</h3>
-<pre><code class="language-sql">ALTER WAREHOUSE transform_wh SET
+<div class="obj-code" data-object="code" data-source="code-migration-30"><p class="obj-label">SQL · Auto-suspend, auto-resume, and scaling</p><pre aria-label="SQL · Auto-suspend, auto-resume, and scaling" tabindex="0"><code class="language-sql">ALTER WAREHOUSE transform_wh SET
     AUTO_SUSPEND = 60
     AUTO_RESUME = TRUE;
-</code></pre>
+</code></pre></div>
 <p>This is an illustrative setting, not a universal recommendation. Batch work can benefit from short idle suspension; frequently repeated BI queries may benefit from retaining warehouse cache. Auto-resume only helps when the warehouse and permissions allow it. Choose the setting from idle cost, resume overhead, cache reuse, and user latency requirements. <a href="https://docs.snowflake.com/en/user-guide/performance-query-warehouse-cache">Warehouse cache tradeoffs</a></p>
 <p>For multi-cluster warehouses, cap cluster count according to measured concurrency needs. Standard versus Economy scaling policy changes the latency/cost tradeoff. Use a separate warehouse when a workload needs independent sizing or limits, but remember that many tiny always-on warehouses can increase total idle cost.</p>
 <h3 id="resource-monitors-versus-budgets">Resource monitors versus budgets</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Resource monitors versus budgets — Tool / Scope / Action and limit" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-13" role="region" tabindex="0"><table><caption>Resource monitors versus budgets — Tool / Scope / Action and limit</caption>
 <thead>
 <tr>
-<th>Tool</th>
-<th>Scope</th>
-<th>Action and limit</th>
+<th scope="col">Tool</th>
+<th scope="col">Scope</th>
+<th scope="col">Action and limit</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Resource monitor</td>
+<th scope="row">Resource monitor</th>
 <td>Assigned user-managed warehouses/account warehouse consumption</td>
 <td>Notify and optionally suspend warehouses; does not cap serverless services</td>
 </tr>
 <tr>
-<td>Budget</td>
+<th scope="row">Budget</th>
 <td>Supported account/grouped resources, including supported serverless features</td>
 <td>Monitor/forecast spending and notify; custom actions can invoke configured procedures</td>
 </tr>
 </tbody>
 </table></div>
-<pre><code class="language-sql">CREATE RESOURCE MONITOR transform_monthly_limit
+<div class="obj-code" data-object="code" data-source="code-migration-31"><p class="obj-label">SQL · Resource monitors versus budgets</p><pre aria-label="SQL · Resource monitors versus budgets" tabindex="0"><code class="language-sql">CREATE RESOURCE MONITOR transform_monthly_limit
     WITH CREDIT_QUOTA = 100
     FREQUENCY = MONTHLY
     START_TIMESTAMP = IMMEDIATELY
@@ -794,7 +1073,7 @@ ALTER TABLE customers
 
 ALTER WAREHOUSE transform_wh
     SET RESOURCE_MONITOR = transform_monthly_limit;
-</code></pre>
+</code></pre></div>
 <p>The quota is an example, not a sizing recommendation. <code>SUSPEND</code> lets running statements finish; <code>SUSPEND_IMMEDIATE</code> can cancel them. Usage reporting and completion time can produce overshoot, so a monitor is not a perfectly precise hard financial cap. <a href="https://docs.snowflake.com/en/user-guide/resource-monitors">Resource monitors</a></p>
 <p>Budgets cover a broader supported set of costs but a spending limit alone does not automatically stop every resource. Current budgets support custom actions, such as invoking a procedure that suspends selected resources. Those actions need explicit configuration, privileges, and recovery handling; they do not turn the budget into a universal instant account cap. <a href="https://docs.snowflake.com/en/user-guide/cost-controlling">Cost controls</a>, <a href="https://docs.snowflake.com/en/user-guide/budgets/custom-actions">budget custom actions</a></p>
 <h3 id="serverless-feature-costs">Serverless feature costs</h3>
@@ -802,7 +1081,7 @@ ALTER WAREHOUSE transform_wh
 <p>Ask whether the feature removes more warehouse work than it adds in maintenance/ingestion cost. A frequently changing table with little reuse can make a materialized view expensive; a tight dynamic-table freshness target can cause frequent refresh work. Prefer measuring <strong>cost per completed pipeline run or business workload</strong> over just comparing warehouse sizes. <a href="https://docs.snowflake.com/en/user-guide/cost-exploring-compute">Exploring compute costs</a>, <a href="https://docs.snowflake.com/en/user-guide/dynamic-tables-cost">dynamic-table costs</a></p>
 <h3 id="account_usage-and-organization_usage">ACCOUNT_USAGE and ORGANIZATION_USAGE</h3>
 <p><code>SNOWFLAKE.ACCOUNT_USAGE</code> provides historical account-level telemetry. <code>ORGANIZATION_USAGE</code> aggregates supported organization-level information; premium views have organization-account, access, edition/contract, and cost considerations. Visibility, latency, and retention differ by view, so do not assign every view a single freshness guarantee. <a href="https://docs.snowflake.com/en/sql-reference/account-usage">Account Usage</a>, <a href="https://docs.snowflake.com/en/sql-reference/organization-usage">Organization Usage</a></p>
-<pre><code class="language-sql">SELECT
+<div class="obj-code" data-object="code" data-source="code-migration-32"><p class="obj-label">SQL · ACCOUNT_USAGE and ORGANIZATION_USAGE</p><pre aria-label="SQL · ACCOUNT_USAGE and ORGANIZATION_USAGE" tabindex="0"><code class="language-sql">SELECT
     warehouse_name,
     SUM(credits_used_compute) AS compute_credits,
     SUM(credits_used_cloud_services) AS raw_cloud_services_credits
@@ -810,9 +1089,9 @@ FROM snowflake.account_usage.warehouse_metering_history
 WHERE start_time &gt;= DATEADD('day', -7, CURRENT_TIMESTAMP())
 GROUP BY warehouse_name
 ORDER BY compute_credits DESC;
-</code></pre>
+</code></pre></div>
 <p>This reports warehouse consumption, not the complete invoice. Use <code>METERING_DAILY_HISTORY</code> for billing-adjusted compute totals, relevant feature histories for serverless usage, and storage/transfer views for those categories. Query attribution and <code>QUERY_TAG</code> can help assign work to teams, but query-level attribution does not automatically allocate all idle warehouse time. Restrict access to metering views and bound time ranges. <a href="https://docs.snowflake.com/en/sql-reference/account-usage/warehouse_metering_history">Warehouse metering</a>, <a href="https://docs.snowflake.com/en/sql-reference/account-usage/metering_daily_history">daily metering</a></p>
-</section><section class="chapter" aria-labelledby="9-advanced--production-topics"><h2 id="9-advanced--production-topics">9. Advanced &amp; Production Topics</h2><h3 id="iceberg-tables-and-external-catalogs">Iceberg tables and external catalogs</h3>
+</section><section aria-labelledby="9-advanced--production-topics" class="chapter"><h2 id="9-advanced--production-topics">Advanced &amp; Production Topics</h2><h3 id="iceberg-tables-and-external-catalogs">Iceberg tables and external catalogs</h3>
 <p>When Snowflake works with an Iceberg table, ask three separate questions: who owns the catalog, who owns the physical storage, and which engines may write? Iceberg defines snapshots and metadata over data files, commonly Parquet; Snowflake can act as its catalog or integrate with supported external catalogs. Those choices do not collapse catalog ownership, storage ownership, and writer support into one decision.</p>
 <p>Current options include Snowflake-managed storage as well as customer-managed external volumes. Externally stored Iceberg data does not have Snowflake Fail-safe; protection depends on the selected storage/catalog design. Snowflake-managed Iceberg tables can have different recovery support. Supported remote REST catalogs can allow writes from Snowflake, so “external catalog always means read-only” is outdated. Check catalog, format version, operations, and transaction limitations. <a href="https://docs.snowflake.com/en/user-guide/tables-iceberg">Iceberg tables and catalog options</a></p>
 <p>An external volume grants storage access; a catalog integration locates/interacts with catalog metadata. Neither alone proves the other layer is correctly configured. Multi-engine access also requires compatible schema/types, delete-file support, commit coordination, maintenance ownership, and authorization in each engine. Snowflake role grants do not automatically become the remote catalog's user permissions.</p>
@@ -821,47 +1100,47 @@ ORDER BY compute_credits DESC;
 <p>Database/share replication is available across editions, while replication of additional account objects and failover/failback require Business Critical or higher. Replication/failover groups coordinate supported objects and consistent refreshes. Their costs include replication work, target storage, and applicable transfer. <a href="https://docs.snowflake.com/en/user-guide/account-replication-intro">Replication and failover</a></p>
 <p>State the <strong>RPO</strong> (acceptable data loss window) and <strong>RTO</strong> (acceptable recovery time). Asynchronous replication can leave a gap since the last successful refresh. Recovery also needs clients redirected, credentials/integrations available, task/pipe behavior understood, and external sources able to replay. Test the runbook and failback; a replicated database alone is not a complete operational recovery plan.</p>
 <h3 id="query-task-load-and-freshness-monitoring">Query, task, load, and freshness monitoring</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Query, task, load, and freshness monitoring — Signal / Where to investigate / What it answers" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-14" role="region" tabindex="0"><table><caption>Query, task, load, and freshness monitoring — Signal / Where to investigate / What it answers</caption>
 <thead>
 <tr>
-<th>Signal</th>
-<th>Where to investigate</th>
-<th>What it answers</th>
+<th scope="col">Signal</th>
+<th scope="col">Where to investigate</th>
+<th scope="col">What it answers</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Query latency, queue time, scans, spill</td>
+<th scope="row">Query latency, queue time, scans, spill</th>
 <td>Query History and Profile</td>
 <td>Why execution slowed</td>
 </tr>
 <tr>
-<td>Task execution, failures, skipped runs</td>
+<th scope="row">Task execution, failures, skipped runs</th>
 <td>TASK_HISTORY and graph history</td>
 <td>Whether orchestration ran and succeeded</td>
 </tr>
 <tr>
-<td>File loads and errors</td>
+<th scope="row">File loads and errors</th>
 <td>COPY_HISTORY; bulk LOAD_HISTORY</td>
 <td>Which files loaded or failed</td>
 </tr>
 <tr>
-<td>Pipe status/backlog</td>
+<th scope="row">Pipe status/backlog</th>
 <td><code>SYSTEM$PIPE_STATUS</code></td>
 <td>Whether ingestion is running/backed up</td>
 </tr>
 <tr>
-<td>Stream state</td>
+<th scope="row">Stream state</th>
 <td><code>SHOW STREAMS</code>, <code>STALE_AFTER</code>, <code>STALE</code></td>
 <td>Whether the change interval remains consumable</td>
 </tr>
 <tr>
-<td>Dynamic-table refreshes</td>
+<th scope="row">Dynamic-table refreshes</th>
 <td>Refresh history and actual lag</td>
 <td>Whether materialized outputs meet freshness needs</td>
 </tr>
 <tr>
-<td>Spend</td>
+<th scope="row">Spend</th>
 <td>Metering and feature-specific histories</td>
 <td>Which services consumed resources</td>
 </tr>
@@ -878,52 +1157,52 @@ ORDER BY compute_credits DESC;
 <p>Two independent writers merging the same business keys are not protected by a standard table's declared primary key. Conflicting modifications can block or fail; overlapping unmatched-key decisions can also threaten application-level uniqueness. Do not assume a single MERGE statement acts as an enforced unique-key upsert across all concurrent writers.</p>
 <p>Prefer one coordinated writer per logical target, or divide writers into provably disjoint key ranges. Serialize overlapping backfills and live writes when needed. On a retriable conflict, roll back and retry the intended transaction using deterministic input and version guards, rather than continuing from an unknown partial business operation. Short transactions reduce contention but do not establish uniqueness by themselves. <a href="https://docs.snowflake.com/en/sql-reference/transactions">Transactions and locking</a>, <a href="https://docs.snowflake.com/en/sql-reference/sql/merge">MERGE</a></p>
 <h3 id="production-troubleshooting-interview-scenarios">Production troubleshooting: interview scenarios</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Production troubleshooting: interview scenarios — Scenario / Strong answer" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-15" role="region" tabindex="0"><table><caption>Production troubleshooting: interview scenarios — Scenario / Strong answer</caption>
 <thead>
 <tr>
-<th>Scenario</th>
-<th>Strong answer</th>
+<th scope="col">Scenario</th>
+<th scope="col">Strong answer</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>BI queries queue after a new dashboard launch</td>
+<th scope="row">BI queries queue after a new dashboard launch</th>
 <td>Separate queue time from execution; inspect concurrency, isolate BI from ELT, and assess scale-out</td>
 </tr>
 <tr>
-<td>One query scans terabytes for one customer</td>
+<th scope="row">One query scans terabytes for one customer</th>
 <td>Inspect pruning and predicates; assess layout or search optimization before buying more compute</td>
 </tr>
 <tr>
-<td>A join starts spilling after a source change</td>
+<th scope="row">A join starts spilling after a source change</th>
 <td>Check row-count growth, new duplicate keys, join grain, and skew; then assess warehouse memory</td>
 </tr>
 <tr>
-<td>A pipeline runs twice and duplicates orders</td>
+<th scope="row">A pipeline runs twice and duplicates orders</th>
 <td>Check load-file identity, event keys, source deduplication, and concurrent writers; add deterministic replay semantics</td>
 </tr>
 <tr>
-<td>An older update recreates a deleted order</td>
+<th scope="row">An older update recreates a deleted order</th>
 <td>Keep a delete version/tombstone or another durable ordering guard; verify replay boundaries</td>
 </tr>
 <tr>
-<td>A task graph fails halfway</td>
+<th scope="row">A task graph fails halfway</th>
 <td>Identify committed nodes; recover with idempotent retry or reconciliation, not an assumed graph-wide rollback</td>
 </tr>
 <tr>
-<td>A stream stops after a long outage</td>
+<th scope="row">A stream stops after a long outage</th>
 <td>Check staleness and retained source history; backfill/reconcile before starting a new offset</td>
 </tr>
 <tr>
-<td>Spend grows while user warehouses are suspended</td>
+<th scope="row">Spend grows while user warehouses are suspended</th>
 <td>Inspect serverless services, storage, replication, and billable cloud services</td>
 </tr>
 <tr>
-<td>A table was accidentally overwritten</td>
+<th scope="row">A table was accidentally overwritten</th>
 <td>Capture the statement ID; assess Time Travel recovery into a separate object and validate before replacement</td>
 </tr>
 <tr>
-<td>A bigger warehouse costs more with little speedup</td>
+<th scope="row">A bigger warehouse costs more with little speedup</th>
 <td>Look for serial work, poor pruning, skew, contention, or overhead; compare completed-work cost</td>
 </tr>
 </tbody>
@@ -947,4 +1226,96 @@ ORDER BY compute_credits DESC;
 <li>File-level load tracking and streaming offsets do not establish business-key uniqueness.</li>
 <li>Dynamic-table target lag is a freshness target, not a fixed schedule or strict SLA.</li>
 </ul>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

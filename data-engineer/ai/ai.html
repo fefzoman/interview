@@ -1,10 +1,289 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="AI Data Engineering: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>AI Data Engineering: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-llm-fundamentals-embeddings-and-tokenization"><span>02</span>1. LLM Fundamentals, Embeddings, and Tokenization</a></li><li><a href="#2-rag-architectures-ingestion-and-chunking"><span>03</span>2. RAG Architectures, Ingestion, and Chunking</a></li><li><a href="#3-vector-databases-ann-indexes-and-similarity-search"><span>04</span>3. Vector Databases, ANN Indexes, and Similarity Search</a></li><li><a href="#4-hybrid-search-reranking-and-retrieval-evaluation"><span>05</span>4. Hybrid Search, Reranking, and Retrieval Evaluation</a></li><li><a href="#5-knowledge-graphs-graphrag-and-metadata-discovery"><span>06</span>5. Knowledge Graphs, GraphRAG, and Metadata Discovery</a></li><li><a href="#6-langchain-langgraph-llamaindex-and-mcp"><span>07</span>6. LangChain, LangGraph, LlamaIndex, and MCP</a></li><li><a href="#7-ai-agents-for-migration-data-quality-and-lineage"><span>08</span>7. AI Agents for Migration, Data Quality, and Lineage</a></li><li><a href="#8-llm-evaluation-observability-security-and-cost-optimization"><span>09</span>8. LLM Evaluation, Observability, Security, and Cost Optimization</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="ai-data-engineering-data-engineer-interview-guide">AI Data Engineering: Data Engineer Interview Guide</h1></header><p>A catalog assistant can produce a fluent answer about the wrong table—or cite a runbook its user should never have been allowed to read. Making the assistant useful takes dependable source pipelines, searchable indexes, metadata, and enforced access boundaries. That is the data engineering behind AI. This guide follows the evidence from source ingestion to retrieval, generation, and controlled tool use.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="AI Data Engineering: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>AI Data Engineering: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-llm-fundamentals-embeddings-and-tokenization"><span>02</span>LLM Fundamentals, Embeddings, and Tokenization</a></li><li><a href="#2-rag-architectures-ingestion-and-chunking"><span>03</span>RAG Architectures, Ingestion, and Chunking</a></li><li><a href="#3-vector-databases-ann-indexes-and-similarity-search"><span>04</span>Vector Databases, ANN Indexes, and Similarity Search</a></li><li><a href="#4-hybrid-search-reranking-and-retrieval-evaluation"><span>05</span>Hybrid Search, Reranking, and Retrieval Evaluation</a></li><li><a href="#5-knowledge-graphs-graphrag-and-metadata-discovery"><span>06</span>Knowledge Graphs, GraphRAG, and Metadata Discovery</a></li><li><a href="#6-langchain-langgraph-llamaindex-and-mcp"><span>07</span>LangChain, LangGraph, LlamaIndex, and MCP</a></li><li><a href="#7-ai-agents-for-migration-data-quality-and-lineage"><span>08</span>AI Agents for Migration, Data Quality, and Lineage</a></li><li><a href="#8-llm-evaluation-observability-security-and-cost-optimization"><span>09</span>LLM Evaluation, Observability, Security, and Cost Optimization</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="ai-data-engineering-data-engineer-interview-guide">AI Data Engineering: Data Engineer Interview Guide</h1></header><p>A catalog assistant can produce a fluent answer about the wrong table—or cite a runbook its user should never have been allowed to read. Making the assistant useful takes dependable source pipelines, searchable indexes, metadata, and enforced access boundaries. That is the data engineering behind AI. This guide follows the evidence from source ingestion to retrieval, generation, and controlled tool use.</p>
 <p><strong>Scope:</strong> Platform-neutral concepts and production design trade-offs. Framework descriptions follow their official documentation; APIs and capabilities depend on the installed versions and integrations. Numbers below illustrate sizing and evaluation rather than prescribe production settings. This guide contains no executable application or provider-specific pricing.</p>
 <p><strong>Running example:</strong> A data catalog assistant answers questions about datasets, metric definitions, ownership, and pipeline failures. It ingests documentation, schemas, transformation definitions, and lineage events. Users should see only authorized information, answers should cite evidence, and any proposed pipeline change must pass ordinary engineering checks.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-20">
 <li><a href="#1-llm-fundamentals-embeddings-and-tokenization">LLM Fundamentals, Embeddings, and Tokenization</a></li>
 <li><a href="#2-rag-architectures-ingestion-and-chunking">RAG Architectures, Ingestion, and Chunking</a></li>
 <li><a href="#3-vector-databases-ann-indexes-and-similarity-search">Vector Databases, ANN Indexes, and Similarity Search</a></li>
@@ -14,31 +293,31 @@
 <li><a href="#7-ai-agents-for-migration-data-quality-and-lineage">AI Agents for Migration, Data Quality, and Lineage</a></li>
 <li><a href="#8-llm-evaluation-observability-security-and-cost-optimization">LLM Evaluation, Observability, Security, and Cost Optimization</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-llm-fundamentals-embeddings-and-tokenization"><h2 id="1-llm-fundamentals-embeddings-and-tokenization">1. LLM Fundamentals, Embeddings, and Tokenization</h2><h3 id="what-an-llm-learns">What an LLM learns</h3>
+</section><section aria-labelledby="1-llm-fundamentals-embeddings-and-tokenization" class="chapter"><h2 id="1-llm-fundamentals-embeddings-and-tokenization">LLM Fundamentals, Embeddings, and Tokenization</h2><h3 id="what-an-llm-learns">What an LLM learns</h3>
 <p>Ask a model who owns a dataset and it may produce a convincing name without consulting the catalog. A <strong>large language model (LLM)</strong> learns statistical patterns from training data. Many generative LLMs use a decoder-only Transformer trained to predict the next token from preceding tokens; repeating that prediction generates a response. That process does not itself perform an authoritative database lookup.</p>
 <p><strong>Self-attention</strong> lets a token's representation depend on other tokens. A causal mask prevents a decoder from attending to future tokens during next-token training. Positional information represents token order. The Transformer introduced attention-based sequence modeling; modern model architectures vary. <a href="https://arxiv.org/abs/1706.03762">Attention Is All You Need</a>.</p>
 <p>Separate three stages:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="What an LLM learns — Stage / What changes / Data engineering concern" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>What an LLM learns — Stage / What changes / Data engineering concern</caption>
 <thead>
 <tr>
-<th>Stage</th>
-<th>What changes</th>
-<th>Data engineering concern</th>
+<th scope="col">Stage</th>
+<th scope="col">What changes</th>
+<th scope="col">Data engineering concern</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Pretraining</td>
+<th scope="row">Pretraining</th>
 <td>Model parameters learn broad patterns</td>
 <td>Corpus provenance, deduplication, quality, licensing, and leakage</td>
 </tr>
 <tr>
-<td>Fine-tuning or adaptation</td>
+<th scope="row">Fine-tuning or adaptation</th>
 <td>Parameters or adapters learn task behavior</td>
 <td>Curated examples, train/test separation, versioning, and regression evaluation</td>
 </tr>
 <tr>
-<td>Inference</td>
+<th scope="row">Inference</th>
 <td>A deployed model processes a request</td>
 <td>Context construction, retrieval, authorization, latency, and cost</td>
 </tr>
@@ -71,32 +350,32 @@
 <p><strong>Temperature</strong> adjusts a sampling distribution; lower values usually reduce variation. <strong>Top-p</strong> limits sampling to a probability mass. Neither setting guarantees factual correctness, and temperature zero is not a general reproducibility guarantee across serving environments.</p>
 <p>Structured output can constrain responses to a schema, such as a dataset recommendation with a dataset ID and evidence references. Schema validity does not prove that the dataset exists, that evidence supports the recommendation, or that the user may access it. Validate those properties outside the model.</p>
 <h3 id="rag-versus-fine-tuning">RAG versus fine-tuning</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="RAG versus fine-tuning — Need / Typical starting point / Reason" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>RAG versus fine-tuning — Need / Typical starting point / Reason</caption>
 <thead>
 <tr>
-<th>Need</th>
-<th>Typical starting point</th>
-<th>Reason</th>
+<th scope="col">Need</th>
+<th scope="col">Typical starting point</th>
+<th scope="col">Reason</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Frequently changing private facts</td>
+<th scope="row">Frequently changing private facts</th>
 <td>Retrieval-augmented generation</td>
 <td>Facts can change without updating model weights</td>
 </tr>
 <tr>
-<td>Consistent formatting or specialized task behavior</td>
+<th scope="row">Consistent formatting or specialized task behavior</th>
 <td>Prompting, then fine-tuning if evaluation justifies it</td>
 <td>Training examples can shape behavior</td>
 </tr>
 <tr>
-<td>Exact current revenue or row counts</td>
+<th scope="row">Exact current revenue or row counts</th>
 <td>Authorized SQL or another deterministic tool</td>
 <td>Retrieve authoritative values rather than estimate them from prose</td>
 </tr>
 <tr>
-<td>Evidence and citations</td>
+<th scope="row">Evidence and citations</th>
 <td>Retrieval with source tracking</td>
 <td>Connect claims to documents and versions</td>
 </tr>
@@ -104,9 +383,9 @@
 </table></div>
 <p>RAG and fine-tuning can be combined. Fine-tuning is not a dependable replacement for an access-controlled, current source of truth.</p>
 <p><strong>Interview question:</strong> Why not embed an entire warehouse table as one vector? An embedding loses row-level detail and exact arithmetic, the input may exceed model limits, and updates become expensive. Embed useful descriptions or suitable records for discovery; query actual data through authorized tools when exact results matter.</p>
-</section><section class="chapter" aria-labelledby="2-rag-architectures-ingestion-and-chunking"><h2 id="2-rag-architectures-ingestion-and-chunking">2. RAG Architectures, Ingestion, and Chunking</h2><h3 id="end-to-end-architecture">End-to-end architecture</h3>
-<p>If the assistant needs today's metric definition, the relevant evidence must reach it at answer time. <strong>Retrieval-augmented generation (RAG)</strong> retrieves external evidence and supplies it to a generator. Retrieval may use keywords, vectors, structured queries, or graphs, so a vector database is one option rather than a prerequisite. The original RAG work combined a retriever and a generative model for knowledge-intensive tasks. <a href="https://arxiv.org/abs/2005.11401">RAG paper</a>.</p>
-<pre><code class="language-text">Ingestion:
+</section><section aria-labelledby="2-rag-architectures-ingestion-and-chunking" class="chapter"><h2 id="2-rag-architectures-ingestion-and-chunking">RAG Architectures, Ingestion, and Chunking</h2><h3 id="end-to-end-architecture">End-to-end architecture</h3>
+<p>If the assistant needs today's metric definition, the relevant evidence must reach it at answer time. <strong>Retrieval-augmented generation (RAG)</strong> retrieves external evidence and supplies it to a generator. Retrieval may use keywords, vectors, structured queries, or graphs, so a vector database is one option rather than a prerequisite. The original RAG work combined a retriever and a generative model for knowledge-intensive tasks. <a href="https://arxiv.org/abs/2005.11401">RAG paper</a>.</p><figure data-object="flow" data-source="flow-migration-23"><ol class="obj-flow"><li><div class="obj-panel"><strong>Source documents</strong></div><span class="obj-edge">↓ chunk and index with metadata</span></li><li><div class="obj-panel"><strong>Chunk index</strong></div><span class="obj-edge">↓ retrieve for query and permissions</span></li><li><div class="obj-panel"><strong>Retrieved evidence</strong></div><span class="obj-edge">↓ supply context to the model</span></li><li><div class="obj-panel"><strong>Answer</strong></div></li></ol><figcaption>Where retrieval and generation meet. Inspect the retrieved evidence separately from the generated answer.</figcaption></figure>
+<div class="obj-code" data-object="code" data-source="code-migration-13"><p class="obj-label">Example · End-to-end architecture</p><pre aria-label="Example · End-to-end architecture" tabindex="0"><code class="language-text">Ingestion:
 Sources -&gt; extract -&gt; validate -&gt; normalize -&gt; chunk -&gt; embed -&gt; publish index
                 |                  |                    |
           source versions     metadata + ACLs       index manifest
@@ -115,11 +394,11 @@ Serving:
 Authenticated question -&gt; resolve authorization scope -&gt; retrieve candidates
  -&gt; fuse/rerank -&gt; assemble authorized evidence -&gt; generate -&gt; check citations
  -&gt; answer with sources, or abstain
-</code></pre>
+</code></pre></div>
 <p>Keep ingestion and serving independently scalable. A model provider outage should not lose source changes; an indexing backlog should have a measurable freshness impact.</p>
 <h3 id="ingestion-is-a-data-pipeline">Ingestion is a data pipeline</h3>
 <p>Treat source acquisition as ordinary production ingestion:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-21">
 <li>Discover changes through snapshots, CDC, events, or incremental polling, depending on the source.</li>
 <li>Record durable source identifiers, versions, timestamps, and deletion events.</li>
 <li>Parse documents while preserving headings, tables, page references, and code structure where relevant.</li>
@@ -132,37 +411,37 @@ Authenticated question -&gt; resolve authorization scope -&gt; retrieve candidat
 <p>PDF extraction is not solved by receiving a successful HTTP response. A table may become unreadable text, an image may need OCR, and a heading may be detached from its section. Track both ingestion success and useful extracted content.</p>
 <h3 id="chunking-strategies-and-trade-offs">Chunking strategies and trade-offs</h3>
 <p>A <strong>chunk</strong> is the retrieval unit. Choose boundaries that keep a useful fact and its qualifiers together.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Chunking strategies and trade-offs — Strategy / Useful for / Main limitation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Chunking strategies and trade-offs — Strategy / Useful for / Main limitation</caption>
 <thead>
 <tr>
-<th>Strategy</th>
-<th>Useful for</th>
-<th>Main limitation</th>
+<th scope="col">Strategy</th>
+<th scope="col">Useful for</th>
+<th scope="col">Main limitation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Fixed token windows</td>
+<th scope="row">Fixed token windows</th>
 <td>A simple, measurable baseline</td>
 <td>Can split definitions, code, and table rows</td>
 </tr>
 <tr>
-<td>Recursive or structure-aware splitting</td>
+<th scope="row">Recursive or structure-aware splitting</th>
 <td>Documents with headings and paragraphs</td>
 <td>Depends on extraction and document structure</td>
 </tr>
 <tr>
-<td>Semantic boundary detection</td>
+<th scope="row">Semantic boundary detection</th>
 <td>Prose with shifting subjects</td>
 <td>Extra processing; boundaries can vary with the model</td>
 </tr>
 <tr>
-<td>Parent-child retrieval</td>
+<th scope="row">Parent-child retrieval</th>
 <td>Precise small-chunk matching with broader answer context</td>
 <td>Parent expansion consumes context and must preserve permissions</td>
 </tr>
 <tr>
-<td>Record or entity chunks</td>
+<th scope="row">Record or entity chunks</th>
 <td>Catalog objects, tickets, or product entries</td>
 <td>Records may need linked context to make sense</td>
 </tr>
@@ -172,11 +451,11 @@ Authenticated question -&gt; resolve authorization scope -&gt; retrieve candidat
 <p>For a metric definition, keep its formula, grain, units, exclusions, owner, and validity period together. For SQL, preserve a complete logical unit and its source identifiers where possible. Tune chunking against representative questions, not visual neatness.</p>
 <h3 id="metadata-provenance-and-reproducibility">Metadata, provenance, and reproducibility</h3>
 <p>A searchable chunk should carry enough information to locate, interpret, authorize, and rebuild it:</p>
-<pre><code class="language-text">document_id, source_version, chunk_id, source_uri, section_or_page
+<div class="obj-code" data-object="code" data-source="code-migration-14"><p class="obj-label">Example · Metadata, provenance, and reproducibility</p><pre aria-label="Example · Metadata, provenance, and reproducibility" tabindex="0"><code class="language-text">document_id, source_version, chunk_id, source_uri, section_or_page
 content_hash, source_updated_at, ingested_at
 tenant_id, authorization_scope, classification
 parser_version, chunking_version, embedding_model, index_generation
-</code></pre>
+</code></pre></div>
 <p>This is an illustrative record, not a mandatory universal schema. Prefer stable catalog IDs over names that can be reused. Distinguish source modification time from ingestion time so a recently indexed stale document does not look current.</p>
 <p>A source-to-chunk manifest supports deduplication, deletes, and audits. A content hash helps skip unchanged content, but identical text can occur under different owners or permissions. Do not merge records in a way that broadens visibility.</p>
 <h3 id="updates-deletes-and-index-publication">Updates, deletes, and index publication</h3>
@@ -185,37 +464,37 @@ parser_version, chunking_version, embedding_model, index_generation
 <p>For a full rebuild, construct and validate a new generation, then switch a routing pointer or alias if the storage system supports it. Keep a rollback path. Multiple stores rarely share one transaction, so use publication manifests, reconciliation, and authorization checks rather than assuming a globally atomic update.</p>
 <p>Deletion lag must not become an authorization bypass. Enforce current policy at retrieval and before evidence reaches a model or external reranker, even if physical cleanup is asynchronous.</p>
 <h3 id="rag-architecture-variants">RAG architecture variants</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="RAG architecture variants — Variant / Behavior / Cost or failure concern" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>RAG architecture variants — Variant / Behavior / Cost or failure concern</caption>
 <thead>
 <tr>
-<th>Variant</th>
-<th>Behavior</th>
-<th>Cost or failure concern</th>
+<th scope="col">Variant</th>
+<th scope="col">Behavior</th>
+<th scope="col">Cost or failure concern</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Basic RAG</td>
+<th scope="row">Basic RAG</th>
 <td>Retrieve once, generate once</td>
 <td>Can miss ambiguous queries or evidence distributed across sources</td>
 </tr>
 <tr>
-<td>Query rewriting or expansion</td>
+<th scope="row">Query rewriting or expansion</th>
 <td>Reformulate a question or generate several searches</td>
 <td>Added calls; may change intent or introduce unsupported assumptions</td>
 </tr>
 <tr>
-<td>Multi-step retrieval</td>
+<th scope="row">Multi-step retrieval</th>
 <td>Retrieve, identify a missing fact, retrieve again</td>
 <td>Needs iteration limits and evidence tracking</td>
 </tr>
 <tr>
-<td>Routed RAG</td>
+<th scope="row">Routed RAG</th>
 <td>Choose documentation, SQL, graph, or another source</td>
 <td>A routing error can choose an inappropriate authority</td>
 </tr>
 <tr>
-<td>Agentic RAG</td>
+<th scope="row">Agentic RAG</th>
 <td>Model selects tools and retrieval steps dynamically</td>
 <td>More variable latency, permissions exposure, and evaluation difficulty</td>
 </tr>
@@ -223,16 +502,16 @@ parser_version, chunking_version, embedding_model, index_generation
 </table></div>
 <p>Start with a measurable retrieval baseline. Add a stage when it resolves an observed failure and its quality improvement justifies latency and operational cost.</p>
 <p><strong>Interview question:</strong> The answer quotes an outdated owner after a source update. Trace source change detection, extraction, index generation, stale chunks, duplicate candidates, cache keys, and citation versions. Increasing model size does not repair a stale index.</p>
-</section><section class="chapter" aria-labelledby="3-vector-databases-ann-indexes-and-similarity-search"><h2 id="3-vector-databases-ann-indexes-and-similarity-search">3. Vector Databases, ANN Indexes, and Similarity Search</h2><h3 id="vector-search-versus-a-vector-database">Vector search versus a vector database</h3>
+</section><section aria-labelledby="3-vector-databases-ann-indexes-and-similarity-search" class="chapter"><h2 id="3-vector-databases-ann-indexes-and-similarity-search">Vector Databases, ANN Indexes, and Similarity Search</h2><h3 id="vector-search-versus-a-vector-database">Vector search versus a vector database</h3>
 <p>Finding nearby embeddings is only part of serving a searchable corpus. <strong>Vector search</strong> ranks items by vector similarity or distance. A <strong>vector database</strong> also manages records, metadata, persistence, filtering, updates, and operational behavior, with the exact capabilities varying by product. Separate the ranking algorithm from those database responsibilities when choosing an implementation.</p>
 <p>Faiss is a vector search library with several index families; it does not by itself supply a complete distributed database service. A relational database with vector support may be sufficient when data volume, permissions, joins, and operational needs fit. <a href="https://faiss.ai/">Faiss documentation</a>.</p>
 <p>Evaluate storage using workload requirements: vector count and dimensions, ingest and update rate, tenant distribution, filter selectivity, recall target, concurrency, p95/p99 latency, durability, backup/restore, and deletion semantics. A fast benchmark without the real filters or update workload is weak evidence.</p>
 <h3 id="similarity-metrics">Similarity metrics</h3>
 <p>For nonzero vectors <code>q</code> and <code>x</code>:</p>
-<pre><code class="language-text">dot product       = sum(q_i * x_i)
+<div class="obj-code" data-object="code" data-source="code-migration-15"><p class="obj-label">Example · Similarity metrics</p><pre aria-label="Example · Similarity metrics" tabindex="0"><code class="language-text">dot product       = sum(q_i * x_i)
 cosine similarity = dot(q, x) / (norm(q) * norm(x))
 Euclidean distance = sqrt(sum((q_i - x_i)^2))
-</code></pre>
+</code></pre></div>
 <p>Higher dot product or cosine similarity is better; lower Euclidean distance is better. Some APIs expose a distance or a negated score instead of similarity, so check ordering semantics.</p>
 <p>When both vectors have unit length, cosine similarity equals dot product, and squared Euclidean distance is <code>2 - 2 * dot(q, x)</code>. These metrics then give equivalent rankings, aside from ties and numerical effects. Without normalization, vector magnitude can change rankings. Reject or handle zero vectors explicitly because cosine is undefined for them.</p>
 <p>Use the metric expected by the embedding model. A cosine score of 0.8 is not an 80% probability of relevance, and a threshold does not transfer automatically between models or corpora.</p>
@@ -245,32 +524,32 @@ Euclidean distance = sqrt(sum((q_i - x_i)^2))
 <h3 id="ivf-and-product-quantization">IVF and product quantization</h3>
 <p>An <strong>inverted file</strong>, or IVF, partitions vectors into lists associated with learned centroids. A query searches selected lists rather than the entire collection. Probing more lists raises work and generally improves recall. Centroid training should represent the indexed distribution; data drift can reduce index quality.</p>
 <p><strong>IVFFlat</strong> stores full vectors in those lists. <strong>Product quantization</strong>, or PQ, compresses vectors into codes built from smaller learned codebooks. It saves memory but introduces distance approximation; retaining original vectors for exact rescoring adds storage and fetch cost. IVF and PQ can be combined. <a href="https://github.com/facebookresearch/faiss/wiki/Faiss-indexes">Faiss index families</a>.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="IVF and product quantization — Approach / Main advantage / Main trade-off" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>IVF and product quantization — Approach / Main advantage / Main trade-off</caption>
 <thead>
 <tr>
-<th>Approach</th>
-<th>Main advantage</th>
-<th>Main trade-off</th>
+<th scope="col">Approach</th>
+<th scope="col">Main advantage</th>
+<th scope="col">Main trade-off</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Exact flat search</td>
+<th scope="row">Exact flat search</th>
 <td>Ground truth for vector neighbors; simple behavior</td>
 <td>Work grows with eligible corpus size</td>
 </tr>
 <tr>
-<td>HNSW</td>
+<th scope="row">HNSW</th>
 <td>Strong latency/recall behavior for many in-memory workloads</td>
 <td>Graph memory and build/update costs</td>
 </tr>
 <tr>
-<td>IVF</td>
+<th scope="row">IVF</th>
 <td>Search a tunable subset of clustered vectors</td>
 <td>Training quality and probe count affect recall</td>
 </tr>
 <tr>
-<td>Quantized indexes</td>
+<th scope="row">Quantized indexes</th>
 <td>Reduced vector memory footprint</td>
 <td>Approximation error and possible rescoring overhead</td>
 </tr>
@@ -284,16 +563,16 @@ Euclidean distance = sqrt(sum((q_i - x_i)^2))
 <p>One million 768-dimensional float32 vectors require <code>1,000,000 * 768 * 4 = 3.072 GB</code>, about 2.86 GiB, for raw vectors alone. Ten million require 30.72 GB. Text, metadata, graph edges, auxiliary indexes, replicas, and build buffers add overhead.</p>
 <p>Track recall and latency during concurrent writes, compaction, deletes, and rebuilds. Understand whether deletion immediately excludes a record, when space is reclaimed, and how snapshots recover both data and the intended index generation.</p>
 <p><strong>Interview question:</strong> Why did a tenant filter make ANN slower and reduce results? Selective filtering may discard most candidates or force more traversal. Compare against exact search on the same authorized subset, inspect filter execution, then evaluate search effort, partitioning, and indexing options.</p>
-</section><section class="chapter" aria-labelledby="4-hybrid-search-reranking-and-retrieval-evaluation"><h2 id="4-hybrid-search-reranking-and-retrieval-evaluation">4. Hybrid Search, Reranking, and Retrieval Evaluation</h2><h3 id="lexical-and-dense-retrieval">Lexical and dense retrieval</h3>
+</section><section aria-labelledby="4-hybrid-search-reranking-and-retrieval-evaluation" class="chapter"><h2 id="4-hybrid-search-reranking-and-retrieval-evaluation">Hybrid Search, Reranking, and Retrieval Evaluation</h2><h3 id="lexical-and-dense-retrieval">Lexical and dense retrieval</h3>
 <p>A question containing an exact table name has different retrieval needs from a paraphrase of its business purpose. <strong>Lexical retrieval</strong> uses terms and an inverted index; BM25 combines term frequency, inverse document frequency, and document-length normalization. It can work well for distinctive terms and identifiers when tokenization preserves them. Arbitrary exact identifiers may still require keyword fields or explicit exact-match lookup.</p>
 <p><strong>Dense retrieval</strong> searches embeddings and can match paraphrases such as “who maintains the sales pipeline?” against “sales workflow owner.” It may struggle with rare codes, nearly identical names, negation, or exact constraints.</p>
 <p><strong>Hybrid search</strong> combines complementary candidate sets. In the catalog assistant, lexical search can find <code>customer_events_v2</code>, while dense search can find documentation describing “the latest customer activity feed.” Neither should override tenant, classification, or current-version constraints.</p>
 <h3 id="combining-rankings">Combining rankings</h3>
 <p>Raw BM25 and cosine scores have different scales. Adding them without calibration gives an arbitrary weighting.</p>
 <p><strong>Reciprocal rank fusion</strong>, or RRF, combines ranks rather than raw scores:</p>
-<pre><code class="language-text">RRF(document) = sum over result lists containing document:
+<div class="obj-code" data-object="code" data-source="code-migration-16"><p class="obj-label">Example · Combining rankings</p><pre aria-label="Example · Combining rankings" tabindex="0"><code class="language-text">RRF(document) = sum over result lists containing document:
                     1 / (c + rank_in_list)
-</code></pre>
+</code></pre></div>
 <p>Ranks start at 1; a missing document contributes zero. The rank constant <code>c</code> controls how strongly top positions dominate. Candidate windows and optional weighting are still design choices. Deduplicate using stable document or chunk identity. <a href="https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion">Elasticsearch RRF documentation</a>.</p>
 <p>For <code>c = 60</code>, a document ranked second in lexical search and fourth in dense search scores <code>1/62 + 1/64</code>, approximately 0.03175. One ranked first in only one list scores <code>1/61</code>, approximately 0.01639. Agreement across lists can beat a single first-place result.</p>
 <h3 id="reranking-and-context-selection">Reranking and context selection</h3>
@@ -305,42 +584,42 @@ Euclidean distance = sqrt(sum((q_i - x_i)^2))
 <p>Label at the level you measure: document, chunk, fact, or complete evidence set. Several overlapping chunks from one document should not inflate the impression of useful coverage. A question requiring an upstream table and its downstream dashboard needs evidence for both.</p>
 <p>Keep tuning and held-out test sets separate. Synthetic questions help expand coverage, but questions generated from chunks may share their wording and overestimate real-world performance. Include real questions and expert review.</p>
 <h3 id="retrieval-metrics">Retrieval metrics</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Retrieval metrics — Metric / Definition / What it diagnoses" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Retrieval metrics — Metric / Definition / What it diagnoses</caption>
 <thead>
 <tr>
-<th>Metric</th>
-<th>Definition</th>
-<th>What it diagnoses</th>
+<th scope="col">Metric</th>
+<th scope="col">Definition</th>
+<th scope="col">What it diagnoses</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Precision@k</td>
+<th scope="row">Precision@k</th>
 <td>Relevant retrieved items / <code>k</code>, when <code>k</code> items are returned</td>
 <td>Noise in a fixed-size result list</td>
 </tr>
 <tr>
-<td>Recall@k</td>
+<th scope="row">Recall@k</th>
 <td>Relevant retrieved items / all labeled relevant items</td>
 <td>Missing known relevant evidence</td>
 </tr>
 <tr>
-<td>Hit rate@k</td>
+<th scope="row">Hit rate@k</th>
 <td>Fraction of queries with at least one relevant result in top <code>k</code></td>
 <td>Whether any useful result appears</td>
 </tr>
 <tr>
-<td>MRR</td>
+<th scope="row">MRR</th>
 <td>Mean reciprocal rank of the first relevant result; zero if none</td>
 <td>How quickly a user encounters useful evidence</td>
 </tr>
 <tr>
-<td>nDCG@k</td>
+<th scope="row">nDCG@k</th>
 <td>Discounted graded relevance, normalized by ideal ordering</td>
 <td>Quality of ordering when relevance has levels</td>
 </tr>
 <tr>
-<td>ANN recall@k</td>
+<th scope="row">ANN recall@k</th>
 <td>Overlap with exact vector top <code>k</code>, divided by <code>k</code></td>
 <td>Loss caused by approximate search</td>
 </tr>
@@ -350,42 +629,42 @@ Euclidean distance = sqrt(sum((q_i - x_i)^2))
 <p><strong>Example:</strong> A query has four relevant documents. The top five contain two, at ranks 1 and 4. Precision@5 is <code>2/5 = 0.4</code>, recall@5 is <code>2/4 = 0.5</code>, reciprocal rank is <code>1</code>, and the query is a hit. Strong MRR alone hides missing evidence.</p>
 <p>Compare ANN results against exact vector neighbors using the same filters, metric, and corpus snapshot. Separately compare retrieved results against human relevance labels. High ANN recall does not establish that an embedding model captures the task.</p>
 <h3 id="diagnosing-retrieval-failures">Diagnosing retrieval failures</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Diagnosing retrieval failures — Observation / First checks" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Diagnosing retrieval failures — Observation / First checks</caption>
 <thead>
 <tr>
-<th>Observation</th>
-<th>First checks</th>
+<th scope="col">Observation</th>
+<th scope="col">First checks</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Relevant source never appears</td>
+<th scope="row">Relevant source never appears</th>
 <td>Ingestion, freshness, extraction, metadata, filters, and candidate recall</td>
 </tr>
 <tr>
-<td>Relevant source appears but ranks poorly</td>
+<th scope="row">Relevant source appears but ranks poorly</th>
 <td>Lexical analysis, embedding fit, fusion, and reranker behavior</td>
 </tr>
 <tr>
-<td>Correct chunk is removed before generation</td>
+<th scope="row">Correct chunk is removed before generation</th>
 <td>Deduplication, context truncation, token budget, and evidence selection</td>
 </tr>
 <tr>
-<td>Correct evidence is supplied but answer is wrong</td>
+<th scope="row">Correct evidence is supplied but answer is wrong</th>
 <td>Instructions, model behavior, evidence conflict, and answer evaluation</td>
 </tr>
 </tbody>
 </table></div>
 <p><strong>Interview question:</strong> Retrieval recall improved, but answer accuracy fell. More noisy, duplicate, conflicting, or outdated evidence may have entered the context. Evaluate the final context and generated claims, not just the retriever's candidate set.</p>
-</section><section class="chapter" aria-labelledby="5-knowledge-graphs-graphrag-and-metadata-discovery"><h2 id="5-knowledge-graphs-graphrag-and-metadata-discovery">5. Knowledge Graphs, GraphRAG, and Metadata Discovery</h2><h3 id="knowledge-graph-fundamentals">Knowledge graph fundamentals</h3>
+</section><section aria-labelledby="5-knowledge-graphs-graphrag-and-metadata-discovery" class="chapter"><h2 id="5-knowledge-graphs-graphrag-and-metadata-discovery">Knowledge Graphs, GraphRAG, and Metadata Discovery</h2><h3 id="knowledge-graph-fundamentals">Knowledge graph fundamentals</h3>
 <p>To answer which dashboards are affected by a failed model, the assistant needs relationships as well as document text. A <strong>knowledge graph</strong> represents entities and their connections. A property graph attaches properties to nodes and edges; RDF represents statements as subject-predicate-object triples, with additional mechanisms for richer context. Either approach needs trustworthy identities and relationships behind the graph.</p>
 <p>For a data platform:</p>
-<pre><code class="language-text">Dataset: raw.orders -&gt; transformed_by -&gt; Job: build_orders
+<div class="obj-code" data-object="code" data-source="code-migration-17"><p class="obj-label">Example · Knowledge graph fundamentals</p><pre aria-label="Example · Knowledge graph fundamentals" tabindex="0"><code class="language-text">Dataset: raw.orders -&gt; transformed_by -&gt; Job: build_orders
 Job: build_orders -&gt; produces -&gt; Dataset: analytics.orders
 Dataset: analytics.orders -&gt; used_by -&gt; Dashboard: revenue
 Dataset: analytics.orders -&gt; owned_by -&gt; Team: finance_data
 Column: analytics.orders.email -&gt; classified_as -&gt; Classification: personal_data
-</code></pre>
+</code></pre></div>
 <p>A graph provides explicit connectivity, while an embedding provides similarity. HNSW's internal neighbor graph is a search structure, not a business knowledge graph.</p>
 <h3 id="building-trustworthy-relationships">Building trustworthy relationships</h3>
 <p>Prefer authoritative catalog APIs, parsed transformation definitions, and observed execution metadata for relationships those sources can establish. LLM extraction can propose entities and links from prose, but proposals need validation and provenance.</p>
@@ -394,32 +673,32 @@ Column: analytics.orders.email -&gt; classified_as -&gt; Classification: persona
 <h3 id="graphrag-architectures">GraphRAG architectures</h3>
 <p><strong>GraphRAG</strong> is a broad pattern that augments generation with graph-derived evidence. A system can link a query to catalog entities, traverse dependencies, fetch associated documents, and generate an answer with the resulting evidence. It need not extract its entire graph with an LLM.</p>
 <p>Microsoft's GraphRAG implementation also uses extracted entities, relationships, and community summaries. Its <strong>local search</strong> combines entity-related structured information and source text; <strong>global search</strong> uses community reports for corpus-level questions. Its documented methods also include DRIFT and basic vector search. <a href="https://microsoft.github.io/graphrag/query/overview/">GraphRAG query overview</a>.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="GraphRAG architectures — Question / Useful retrieval approach / Main concern" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>GraphRAG architectures — Question / Useful retrieval approach / Main concern</caption>
 <thead>
 <tr>
-<th>Question</th>
-<th>Useful retrieval approach</th>
-<th>Main concern</th>
+<th scope="col">Question</th>
+<th scope="col">Useful retrieval approach</th>
+<th scope="col">Main concern</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>“What does this metric mean?”</td>
+<th scope="row">“What does this metric mean?”</th>
 <td>Lexical/dense retrieval of the authoritative definition</td>
 <td>Correct version and business context</td>
 </tr>
 <tr>
-<td>“Which dashboards depend on this column?”</td>
+<th scope="row">“Which dashboards depend on this column?”</th>
 <td>Typed lineage traversal</td>
 <td>Complete edges and column-level resolution</td>
 </tr>
 <tr>
-<td>“Which team owns those downstream pipelines?”</td>
+<th scope="row">“Which team owns those downstream pipelines?”</th>
 <td>Entity resolution, graph traversal, and ownership lookup</td>
 <td>Identity, freshness, and permission checks</td>
 </tr>
 <tr>
-<td>“What themes recur across incident reports?”</td>
+<th scope="row">“What themes recur across incident reports?”</th>
 <td>Community summaries or another corpus summarization design</td>
 <td>Summary accuracy, coverage, and build cost</td>
 </tr>
@@ -435,34 +714,34 @@ Column: analytics.orders.email -&gt; classified_as -&gt; Classification: persona
 <p>Keep lineage events and document-derived relationships independently traceable. Bound traversal depth and fan-out, detect cycles, and define how missing edges affect answers. A missing recorded dependency is not proof of no dependency.</p>
 <p>Evaluate entity linking, relationship correctness, path completeness, answer support, freshness, and permissions separately. A fluent explanation can hide an incorrect starting entity or one fabricated edge.</p>
 <p><strong>Interview question:</strong> How would you answer “What breaks if I rename this column?” Resolve the exact column, traverse known downstream dependencies, inspect SQL and runtime evidence, and report coverage limits. Dynamic SQL, external consumers, and stale lineage prevent a universal guarantee.</p>
-</section><section class="chapter" aria-labelledby="6-langchain-langgraph-llamaindex-and-mcp"><h2 id="6-langchain-langgraph-llamaindex-and-mcp">6. LangChain, LangGraph, LlamaIndex, and MCP</h2><h3 id="what-problem-each-tool-solves">What problem each tool solves</h3>
+</section><section aria-labelledby="6-langchain-langgraph-llamaindex-and-mcp" class="chapter"><h2 id="6-langchain-langgraph-llamaindex-and-mcp">LangChain, LangGraph, LlamaIndex, and MCP</h2><h3 id="what-problem-each-tool-solves">What problem each tool solves</h3>
 <p>A framework can save integration work, but first identify the part you need help with: model calls, ingestion and retrieval, stateful orchestration, or communication with external capabilities. The tools below address overlapping parts of that path. Their abstractions do not remove the system's responsibility for data quality, permissions, or correct external effects.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="What problem each tool solves — Tool or protocol / Main role / Responsibility it does not remove" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>What problem each tool solves — Tool or protocol / Main role / Responsibility it does not remove</caption>
 <thead>
 <tr>
-<th>Tool or protocol</th>
-<th>Main role</th>
-<th>Responsibility it does not remove</th>
+<th scope="col">Tool or protocol</th>
+<th scope="col">Main role</th>
+<th scope="col">Responsibility it does not remove</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>LangChain</td>
+<th scope="row">LangChain</th>
 <td>Model/tool integrations and higher-level agent construction</td>
 <td>Data quality, permissions, and business validation</td>
 </tr>
 <tr>
-<td>LangGraph</td>
+<th scope="row">LangGraph</th>
 <td>Stateful workflow and agent orchestration</td>
 <td>Idempotent external actions and correct state design</td>
 </tr>
 <tr>
-<td>LlamaIndex</td>
+<th scope="row">LlamaIndex</th>
 <td>Ingestion, indexing, retrieval, and data-connected application abstractions</td>
 <td>Reliable source data and suitable retrieval evaluation</td>
 </tr>
 <tr>
-<td>MCP</td>
+<th scope="row">MCP</th>
 <td>Standardized communication between AI applications and external capabilities</td>
 <td>Authorization policy and safe use of tools</td>
 </tr>
@@ -495,17 +774,17 @@ Column: analytics.orders.email -&gt; classified_as -&gt; Classification: persona
 <p>For remote MCP authorization, validate tokens for the intended server and required scope; do not treat an arbitrary bearer token as authority or pass it through to unrelated services. Keep credentials outside model context. Tool descriptions and results remain untrusted input. <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization">MCP authorization</a>.</p>
 <p>Use narrowly scoped tools instead of a generic shell or unrestricted SQL executor when the task does not need them. Read-only tools still need row, column, tenant, timeout, and resource controls.</p>
 <p><strong>Interview question:</strong> Do you need all four technologies for RAG? No. Describe the required capabilities first. LangChain or LlamaIndex may simplify integrations, LangGraph helps with stateful control flow, and MCP helps when standardized external tool connectivity is needed.</p>
-</section><section class="chapter" aria-labelledby="7-ai-agents-for-migration-data-quality-and-lineage"><h2 id="7-ai-agents-for-migration-data-quality-and-lineage">7. AI Agents for Migration, Data Quality, and Lineage</h2><h3 id="agent-versus-deterministic-workflow">Agent versus deterministic workflow</h3>
+</section><section aria-labelledby="7-ai-agents-for-migration-data-quality-and-lineage" class="chapter"><h2 id="7-ai-agents-for-migration-data-quality-and-lineage">AI Agents for Migration, Data Quality, and Lineage</h2><h3 id="agent-versus-deterministic-workflow">Agent versus deterministic workflow</h3>
 <p>An assistant that diagnoses a failure may choose its next query from what it has already learned. That model-directed choice is characteristic of an <strong>AI agent</strong>, which selects actions, tools, or subsequent steps toward a task. A deterministic workflow instead defines the control flow in advance. Many reliable designs combine a fixed outer workflow with model-driven decisions inside bounded stages.</p>
 <p>Define the objective, available tools, allowed data, stopping conditions, and success checks. Bound iterations, elapsed time, token spend, queries, and tool calls. A model's statement that the job is complete is not a success criterion.</p>
-<pre><code class="language-text">Read authorized evidence -&gt; propose artifact -&gt; validate independently
+<div class="obj-code" data-object="code" data-source="code-migration-18"><p class="obj-label">Example · Agent versus deterministic workflow</p><pre aria-label="Example · Agent versus deterministic workflow" tabindex="0"><code class="language-text">Read authorized evidence -&gt; propose artifact -&gt; validate independently
  -&gt; revise within limits -&gt; review concrete artifact -&gt; execute if authorized
  -&gt; reconcile outcome and record evidence
-</code></pre>
+</code></pre></div>
 <h3 id="migration-agents">Migration agents</h3>
 <p>Migration work includes SQL dialect translation, schema mapping, pipeline adaptation, documentation, and test generation. A model can propose changes, while parsers, target engines, and reconciliation establish whether the proposal works.</p>
 <p>A controlled migration sequence:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-22">
 <li>Inventory source objects, callers, schedules, dependencies, and representative workloads.</li>
 <li>Record behavior that must be preserved: grain, keys, nulls, timestamps, types, and transaction assumptions.</li>
 <li>Generate a candidate translation tied to source and target versions.</li>
@@ -519,32 +798,32 @@ Column: analytics.orders.email -&gt; classified_as -&gt; Classification: persona
 <p>Row hashes help comparison only after canonicalization accounts for types, nulls, ordering, and representation. Do not remove duplicates merely to make source and target results match.</p>
 <h3 id="data-quality-agents">Data quality agents</h3>
 <p>An agent can propose tests from contracts, profile anomalies, summarize failed checks, and collect evidence for likely causes. Keep deterministic enforcement for properties such as non-null keys, uniqueness, referential integrity, freshness, and accepted value domains.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Data quality agents — Task / Useful AI contribution / Independent evidence" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-10" role="region" tabindex="0"><table><caption>Data quality agents — Task / Useful AI contribution / Independent evidence</caption>
 <thead>
 <tr>
-<th>Task</th>
-<th>Useful AI contribution</th>
-<th>Independent evidence</th>
+<th scope="col">Task</th>
+<th scope="col">Useful AI contribution</th>
+<th scope="col">Independent evidence</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Suggest quality checks</td>
+<th scope="row">Suggest quality checks</th>
 <td>Draft rules from documentation and schema</td>
 <td>Owner-reviewed contract and executable checks</td>
 </tr>
 <tr>
-<td>Explain a volume drop</td>
+<th scope="row">Explain a volume drop</th>
 <td>Correlate deployments, source lag, and failures</td>
 <td>Partition counts, event rates, and run history</td>
 </tr>
 <tr>
-<td>Investigate distribution drift</td>
+<th scope="row">Investigate distribution drift</th>
 <td>Summarize changed segments and possible causes</td>
 <td>Statistical analysis and upstream change evidence</td>
 </tr>
 <tr>
-<td>Propose a repair</td>
+<th scope="row">Propose a repair</th>
 <td>Produce a scoped correction plan</td>
 <td>Previewed impact, validation, authorization, and rollback</td>
 </tr>
@@ -561,39 +840,39 @@ Column: analytics.orders.email -&gt; classified_as -&gt; Classification: persona
 <p>Persist artifact versions, tool arguments, outcomes, and approval evidence with appropriate redaction. Approval for one SQL diff must not authorize a changed diff after the next model iteration. Recheck current permissions and preconditions at execution time.</p>
 <p>For mutating tools, use transaction boundaries or idempotency keys where supported, verify postconditions, and plan recovery from partial success. A completed agent trace is not proof that all external actions committed.</p>
 <p><strong>Interview question:</strong> An agent retries after a timeout. How do you prevent duplicate backfills? Use a stable operation ID, a persisted job record or uniqueness constraint, and a tool that can return the existing job status. Resolve an unknown outcome before submitting another backfill.</p>
-</section><section class="chapter" aria-labelledby="8-llm-evaluation-observability-security-and-cost-optimization"><h2 id="8-llm-evaluation-observability-security-and-cost-optimization">8. LLM Evaluation, Observability, Security, and Cost Optimization</h2><h3 id="evaluate-components-and-end-to-end-behavior">Evaluate components and end-to-end behavior</h3>
+</section><section aria-labelledby="8-llm-evaluation-observability-security-and-cost-optimization" class="chapter"><h2 id="8-llm-evaluation-observability-security-and-cost-optimization">LLM Evaluation, Observability, Security, and Cost Optimization</h2><h3 id="evaluate-components-and-end-to-end-behavior">Evaluate components and end-to-end behavior</h3>
 <p>When an assistant gives a wrong answer, changing the prompt may miss the cause: the correct document might never have reached the index or retrieval candidates. Evaluate ingestion, retrieval, evidence selection, generation, and tool execution separately, then test their combined behavior. That separation makes a failed result something you can investigate and improve.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Evaluate components and end-to-end behavior — Layer / What to evaluate / Example failure" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-11" role="region" tabindex="0"><table><caption>Evaluate components and end-to-end behavior — Layer / What to evaluate / Example failure</caption>
 <thead>
 <tr>
-<th>Layer</th>
-<th>What to evaluate</th>
-<th>Example failure</th>
+<th scope="col">Layer</th>
+<th scope="col">What to evaluate</th>
+<th scope="col">Example failure</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Ingestion</td>
+<th scope="row">Ingestion</th>
 <td>Completeness, extraction quality, freshness, and deletions</td>
 <td>An updated runbook never reaches the index</td>
 </tr>
 <tr>
-<td>Retrieval</td>
+<th scope="row">Retrieval</th>
 <td>Relevance, coverage, ordering, and permissions</td>
 <td>Correct definition is absent from candidates</td>
 </tr>
 <tr>
-<td>Context assembly</td>
+<th scope="row">Context assembly</th>
 <td>Evidence coverage, redundancy, and token fit</td>
 <td>The key qualifier is truncated</td>
 </tr>
 <tr>
-<td>Generation</td>
+<th scope="row">Generation</th>
 <td>Correctness, support, relevance, citations, and abstention</td>
 <td>Answer contradicts supplied evidence</td>
 </tr>
 <tr>
-<td>Agent actions</td>
+<th scope="row">Agent actions</th>
 <td>Tool choice, argument validity, task outcome, and side effects</td>
 <td>Correct explanation accompanies an incorrect mutation</td>
 </tr>
@@ -632,57 +911,57 @@ Column: analytics.orders.email -&gt; classified_as -&gt; Classification: persona
 <p>Generated Markdown or HTML also needs safe rendering; treat links and active content according to the application's output policy. Structured JSON is still untrusted input to downstream code.</p>
 <h3 id="cost-models-and-optimization">Cost models and optimization</h3>
 <p>Estimate the full task cost, not just the final model call:</p>
-<pre><code class="language-text">request cost = query embedding + retrieval infrastructure + reranking
+<div class="obj-code" data-object="code" data-source="code-migration-19"><p class="obj-label">Example · Cost models and optimization</p><pre aria-label="Example · Cost models and optimization" tabindex="0"><code class="language-text">request cost = query embedding + retrieval infrastructure + reranking
              + sum(model calls and tool execution) + allocated operations
 
 model call cost = input_tokens * input_rate + output_tokens * output_rate
 
 indexing cost = parsing/OCR + chunk embedding + index construction
               + storage/replication + updates and rebuilds
-</code></pre>
+</code></pre></div>
 <p>Rates above are per token; divide token counts appropriately when prices are quoted per million. Include other billable categories for the provider in use. Separate fixed infrastructure from variable request cost.</p>
 <p><strong>Example:</strong> At hypothetical rates of $0.50 per million input tokens and $2.00 per million output tokens, an 8,000-input-token, 1,000-output-token call costs <code>$0.004 + $0.002 = $0.006</code>. At 100,000 such calls, that is $600 before retrieval, other model calls, tools, and operations.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Cost models and optimization — Optimization / Expected benefit / What to verify" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-12" role="region" tabindex="0"><table><caption>Cost models and optimization — Optimization / Expected benefit / What to verify</caption>
 <thead>
 <tr>
-<th>Optimization</th>
-<th>Expected benefit</th>
-<th>What to verify</th>
+<th scope="col">Optimization</th>
+<th scope="col">Expected benefit</th>
+<th scope="col">What to verify</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Skip unchanged documents and reuse valid embeddings</td>
+<th scope="row">Skip unchanged documents and reuse valid embeddings</th>
 <td>Less indexing work</td>
 <td>Content and preprocessing/model versions match</td>
 </tr>
 <tr>
-<td>Improve evidence selection</td>
+<th scope="row">Improve evidence selection</th>
 <td>Smaller context and less noise</td>
 <td>Answer support and coverage remain adequate</td>
 </tr>
 <tr>
-<td>Use smaller models for simpler stages</td>
+<th scope="row">Use smaller models for simpler stages</th>
 <td>Lower latency and inference cost</td>
 <td>Held-out quality for that stage and the complete task</td>
 </tr>
 <tr>
-<td>Batch ingestion work</td>
+<th scope="row">Batch ingestion work</th>
 <td>Better embedding throughput</td>
 <td>Rate limits, retry isolation, and freshness targets</td>
 </tr>
 <tr>
-<td>Cache suitable results</td>
+<th scope="row">Cache suitable results</th>
 <td>Avoid repeated work</td>
 <td>Identity, permissions, source versions, and staleness rules</td>
 </tr>
 <tr>
-<td>Bound agent loops and retries</td>
+<th scope="row">Bound agent loops and retries</th>
 <td>Predictable worst-case spend</td>
 <td>Failure handling and task completion rates</td>
 </tr>
 <tr>
-<td>Compress vectors or tune ANN effort</td>
+<th scope="row">Compress vectors or tune ANN effort</th>
 <td>Lower memory or serving cost</td>
 <td>Filtered recall and tail latency</td>
 </tr>
@@ -700,4 +979,96 @@ indexing cost = parsing/OCR + chunk embedding + index construction
 <li><strong>The assistant cannot find enough evidence.</strong> Distinguish denied access, empty retrieval, incomplete ingestion, and an unanswerable question. Return an appropriate abstention or clarification without inventing facts or exposing restricted information.</li>
 </ol>
 <p>For each scenario, state assumptions, identify the authoritative data, describe a concrete failure, and name the measurement or validation that would demonstrate success.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

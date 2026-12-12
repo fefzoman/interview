@@ -272,6 +272,11 @@ nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
 .obj-step h4 { margin:.3rem 0 .6rem; }
 
 </style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
 .calc-fields,.calc-results {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.75rem 1rem;text-align:left}
 .calc-fields label {display:grid;align-content:end;gap:.25rem;font-size:.88rem}
 .calc-fields input {min-width:0;width:100%;padding:.45rem .55rem;border:1px solid var(--muted);border-radius:var(--radius-sm);color:var(--ink);background:var(--paper)}
@@ -279,31 +284,31 @@ nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
 @media print {.calc button {display:none!important}.calc-results>div {break-inside:avoid}}
 
 </style></head>
-<body><a class="skip" href="#main">Skip to content</a><header class="site-header"><a class="brand" href="#main">Technical <span>/</span> notes</a><span class="edition">Document</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#architecture"><span>01</span>Reference architecture</a></li><li><a href="#migration"><span>02</span>Migrate SQL Server: snapshot, catch up, cut over</a></li><li><a href="#interfaces"><span>03</span>Integrate proprietary applications without coupling to them</a></li><li><a href="#delta"><span>04</span>Use Delta to improve performance without losing correctness</a></li><li><a href="#modeling"><span>05</span>Model the data, then define what it means</a></li><li><a href="#specialists"><span>06</span>Where Synapse and Cosmos DB fit</a></li><li><a href="#operations"><span>07</span>What to monitor before calling it production</a></li></ol></nav></aside><main id="main"><header class="hero">
-  <p class="eyebrow">Data engineering · Cloud platforms</p>
-  <h1>Azure analytics data platform</h1>
-  <p>Move analytics off on-premises SQL Server without moving the transactional application. Use Azure Data Factory to land data in Azure Data Lake Storage Gen2, Azure Databricks to build governed Delta tables, and a semantic model to give reports consistent business definitions.</p>
+<body><a class="skip" href="#main">Skip to content</a><header class="site-header"><a class="brand" href="#main">Technical <span>/</span> notes</a><span class="edition">Document</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#architecture"><span>01</span>Reference architecture</a></li><li><a href="#migration"><span>02</span>Migrate SQL Server: snapshot, catch up, cut over</a></li><li><a href="#interfaces"><span>03</span>Integrate proprietary applications without coupling to them</a></li><li><a href="#delta"><span>04</span>Use Delta to improve performance without losing correctness</a></li><li><a href="#modeling"><span>05</span>Model the data, then define what it means</a></li><li><a href="#specialists"><span>06</span>Where Synapse and Cosmos DB fit</a></li><li><a href="#operations"><span>07</span>What to monitor before calling it production</a></li></ol></nav></aside><main id="main">
+<header class="hero">
+<p class="eyebrow">Data engineering · Cloud platforms</p>
+<h1>Azure analytics data platform</h1>
+<p>Move analytics off on-premises SQL Server without moving the transactional application. Use Azure Data Factory to land data in Azure Data Lake Storage Gen2, Azure Databricks to build governed Delta tables, and a semantic model to give reports consistent business definitions.</p>
 </header>
-
-<section class="chapter" aria-labelledby="architecture">
+<section aria-labelledby="architecture" class="chapter">
 <h2 id="architecture">Reference architecture</h2>
 <p>Start with one durable landing zone, one transformation engine, and one SQL serving route. Add Synapse for an existing warehouse or compatible lake queries; add Cosmos DB only when an application needs an operational document store.</p>
 <figure data-object="topology" data-source="azure-platform">
-<div class="obj-scroll" role="region" aria-label="Azure data and orchestration paths" tabindex="0">
-<svg class="obj-svg" style="--obj-svg-min:850px" viewBox="0 0 950 350" role="img" aria-labelledby="azure-map-title azure-map-desc" xmlns="http://www.w3.org/2000/svg">
+<div aria-label="Azure data and orchestration paths" class="obj-scroll" role="region" tabindex="0">
+<svg aria-labelledby="azure-map-title azure-map-desc" class="obj-svg" role="img" style="--obj-svg-min:850px" viewbox="0 0 950 350" xmlns="http://www.w3.org/2000/svg">
 <title id="azure-map-title">From operational sources to governed analytics</title>
 <desc id="azure-map-desc">On-premises SQL Server and partner APIs or files flow through Data Factory Copy to ADLS landing. A separate dashed path shows Data Factory scheduling Databricks jobs. Jobs read landing and write bronze, silver and gold Delta tables in ADLS; Databricks SQL reads gold for the Power BI semantic model.</desc>
-<defs><marker id="azure-path-arrow" viewBox="0 0 8 8" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" refX="7" refY="4" orient="auto"><path class="arrow" d="M0 0 L8 4 L0 8 Z"/></marker></defs>
+<defs><marker id="azure-path-arrow" markerheight="7" markerunits="userSpaceOnUse" markerwidth="7" orient="auto" refx="7" refy="4" viewbox="0 0 8 8"><path class="arrow" d="M0 0 L8 4 L0 8 Z"></path></marker></defs>
 <g marker-end="url(#azure-path-arrow)">
-<path class="edge" d="M175 60 H204 V106 H240"/><path class="edge" d="M175 165 H204 V130 H240"/>
-<path class="edge" d="M415 116 H500"/><path class="edge" d="M675 116 H760"/>
-<path class="edge" stroke-dasharray="5 5" d="M326 151 V229 H780 Q790 229 790 219 V151"/>
-<path class="edge" d="M845 151 V239"/><path class="edge" d="M760 275 H675"/><path class="edge" d="M500 275 H415"/>
+<path class="edge" d="M175 60 H204 V106 H240"></path><path class="edge" d="M175 165 H204 V130 H240"></path>
+<path class="edge" d="M415 116 H500"></path><path class="edge" d="M675 116 H760"></path>
+<path class="edge" d="M326 151 V229 H780 Q790 229 790 219 V151" stroke-dasharray="5 5"></path>
+<path class="edge" d="M845 151 V239"></path><path class="edge" d="M760 275 H675"></path><path class="edge" d="M500 275 H415"></path>
 </g>
 <g>
-<rect class="node" x="10" y="26" width="165" height="68" rx="8"/><rect class="node" x="10" y="131" width="165" height="68" rx="8"/>
-<rect class="node" x="240" y="81" width="175" height="70" rx="8"/><rect class="node" x="500" y="81" width="175" height="70" rx="8"/><rect class="node" x="760" y="81" width="175" height="70" rx="8"/>
-<rect class="node" x="760" y="239" width="175" height="72" rx="8"/><rect class="node" x="500" y="239" width="175" height="72" rx="8"/><rect class="node" x="240" y="239" width="175" height="72" rx="8"/>
+<rect class="node" height="68" rx="8" width="165" x="10" y="26"></rect><rect class="node" height="68" rx="8" width="165" x="10" y="131"></rect>
+<rect class="node" height="70" rx="8" width="175" x="240" y="81"></rect><rect class="node" height="70" rx="8" width="175" x="500" y="81"></rect><rect class="node" height="70" rx="8" width="175" x="760" y="81"></rect>
+<rect class="node" height="72" rx="8" width="175" x="760" y="239"></rect><rect class="node" height="72" rx="8" width="175" x="500" y="239"></rect><rect class="node" height="72" rx="8" width="175" x="240" y="239"></rect>
 </g>
 <g text-anchor="middle">
 <text x="92" y="55">SQL Server</text><text x="92" y="76">On-premises</text>
@@ -329,11 +334,10 @@ nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
 <li><strong>Network and credentials:</strong> prefer private endpoints where supported; verify DNS and reachability from each runtime, including the BI gateway if required. Use managed identities for Azure resources and Key Vault for vendor credentials. Keep payloads and credentials out of logs.</li>
 </ul>
 </section>
-
-<section class="chapter" aria-labelledby="migration">
+<section aria-labelledby="migration" class="chapter">
 <h2 id="migration">Migrate SQL Server: snapshot, catch up, cut over</h2>
 <p>This is an analytics migration: SQL Server remains the system of record, and stored procedures or triggers are not moved into the lake. Inventory their effects and recreate only the reporting logic consumers need.</p>
-<div class="table-scroll obj-table" data-object="comparison" data-source="sql-extract-methods" role="region" aria-label="SQL Server incremental extraction options" tabindex="0">
+<div aria-label="SQL Server incremental extraction options" class="table-scroll obj-table" data-object="comparison" data-source="sql-extract-methods" role="region" tabindex="0">
 <table><caption>Choose the extract by what consumers need to reconstruct</caption>
 <thead><tr><th scope="col">Method</th><th scope="col">Use when</th><th scope="col">Watch for</th></tr></thead>
 <tbody>
@@ -372,11 +376,10 @@ nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
 </ol><figcaption>Incoming and apply rates on a common scale · Common scale: 0–<span data-calc-scale>40</span> thousand rows/s</figcaption></figure>
 </div><script type="application/json" data-calc-spec>{"id":"catchup","title":"Will the CDC backlog fit the cutover window?","assumptions":"Illustrative defaults, not Azure benchmarks. Replace them with sustained end-to-end rates from a representative replay. Backlog equals unapplied source changes at the start of catch-up. Rates are constant; the estimate excludes validation, switching consumers, start-up and outages. Keep a separate safety margin and check source retention independently.","inputs":[{"id":"backlog","label":"Unapplied changes","unit":"million rows","default":72,"optional":false,"integer":false,"min":0},{"id":"arrival","label":"Incoming changes","unit":"thousand rows/s","default":20,"optional":false,"integer":false,"min":0},{"id":"apply","label":"Sustained end-to-end apply rate","unit":"thousand rows/s","default":40,"optional":true,"integer":false,"min":0},{"id":"budget","label":"Catch-up window","unit":"h","default":2,"optional":false,"integer":false,"min":0.01}],"outputs":[{"id":"hours","label":"Estimated catch-up time","unit":"h","expr":["if",["==",["ref","backlog"],["literal",0]],["literal",0],["if",["and",["known",["ref","apply"]],[">",["ref","apply"],["ref","arrival"]]],["/",["ref","backlog"],["*",["-",["ref","apply"],["ref","arrival"]],["literal",3.6]]],["literal",null]]],"unknown":"No estimate: apply rate missing or not above arrival"},{"id":"minimum","label":"Minimum total apply rate to finish within window","unit":"thousand rows/s","expr":["+",["ref","arrival"],["/",["ref","backlog"],["*",["ref","budget"],["literal",3.6]]]],"unknown":"Unknown / not applicable"},{"id":"margin","label":"Time left in window (negative means late)","unit":"h","expr":["if",["known",["ref","hours"]],["-",["ref","budget"],["ref","hours"]],["literal",null]],"unknown":"No estimate"}],"constraints":[],"bars":[{"label":"Incoming and apply rates on a common scale","fields":["arrival","apply"]}]}</script></section>
 </section>
-
-<section class="chapter" aria-labelledby="interfaces">
+<section aria-labelledby="interfaces" class="chapter">
 <h2 id="interfaces">Integrate proprietary applications without coupling to them</h2>
 <p>Prefer a supported vendor export or documented API over scraping an application or querying an undocumented database schema. Land source data with delivery and schema metadata; convert it into canonical business entities in silver, not in each connector.</p>
-<div class="table-scroll obj-table" data-object="comparison" data-source="partner-interface-patterns" role="region" aria-label="Partner integration patterns" tabindex="0">
+<div aria-label="Partner integration patterns" class="table-scroll obj-table" data-object="comparison" data-source="partner-interface-patterns" role="region" tabindex="0">
 <table><caption>Choose the interface by how the vendor delivers data</caption>
 <thead><tr><th scope="col">Interface</th><th scope="col">Implementation</th><th scope="col">What makes it safe to retry</th></tr></thead>
 <tbody>
@@ -387,11 +390,10 @@ nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
 </div>
 <p>Agree on the data owner, schema version, timestamp convention, keys and delete behavior, rate budget, replay window, and deprecation policy. Quarantine invalid payloads with restricted access and an actionable reason. For outbound data, publish a versioned gold export or a scoped service API rather than giving a vendor storage or warehouse admin credentials.</p>
 </section>
-
-<section class="chapter" aria-labelledby="delta">
+<section aria-labelledby="delta" class="chapter">
 <h2 id="delta">Use Delta to improve performance without losing correctness</h2>
 <p>Delta stores table data in Parquet files and uses a transaction log to identify the files in each committed snapshot. Read through a Delta-aware engine, not by globbing the Parquet. Keep raw deliveries for replay under an explicit retention policy; use bronze Delta for source-shaped records plus provenance, silver for validated and conformed entities, and gold for published facts, dimensions and aggregates.</p>
-<div class="table-scroll obj-table" data-object="comparison" data-source="delta-tuning" role="region" aria-label="Delta performance diagnosis" tabindex="0">
+<div aria-label="Delta performance diagnosis" class="table-scroll obj-table" data-object="comparison" data-source="delta-tuning" role="region" tabindex="0">
 <table><caption>Measure the bottleneck before changing layout or compute</caption>
 <thead><tr><th scope="col">Signal</th><th scope="col">Action</th><th scope="col">Confirm</th></tr></thead>
 <tbody>
@@ -403,10 +405,9 @@ nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
 </div>
 <p>For a current-state silver table, reduce full-row CDC events to the latest change per key using source order. If history or partial updates matter, apply the ordered changes rather than collapsing them. <a href="https://learn.microsoft.com/en-us/azure/databricks/delta/delta-change-data-feed">Delta change data feed</a> publishes changes from a Delta table to downstream consumers; it does not capture SQL Server changes and is not a permanent audit log. Set retention for the slowest recovery path and verify that <code>VACUUM</code> will not cut off required readers, replay, or time travel. Use <a href="https://learn.microsoft.com/en-us/azure/databricks/optimizations/">Databricks optimization guidance</a> for feature and compute prerequisites.</p>
 </section>
-
-<section class="chapter" aria-labelledby="modeling">
+<section aria-labelledby="modeling" class="chapter">
 <h2 id="modeling">Model the data, then define what it means</h2>
-<div class="table-scroll obj-table" data-object="comparison" data-source="architecture-choice" role="region" aria-label="Lake, warehouse, and lakehouse comparison" tabindex="0">
+<div aria-label="Lake, warehouse, and lakehouse comparison" class="table-scroll obj-table" data-object="comparison" data-source="architecture-choice" role="region" tabindex="0">
 <table><caption>These architectures can coexist; publish each business fact from one authoritative model</caption>
 <thead><tr><th scope="col">Architecture</th><th scope="col">Best role</th><th scope="col">Design consequence</th></tr></thead>
 <tbody>
@@ -416,21 +417,21 @@ nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
 </tbody></table></div>
 <h3>E-commerce example: one row per order line</h3>
 <figure data-object="topology" data-source="gold-star">
-<div class="obj-scroll" role="region" aria-label="Order-line star schema" tabindex="0">
-<svg class="obj-svg" style="--obj-svg-min:635px" viewBox="0 0 700 268" role="img" aria-labelledby="azure-star-title azure-star-desc" xmlns="http://www.w3.org/2000/svg">
+<div aria-label="Order-line star schema" class="obj-scroll" role="region" tabindex="0">
+<svg aria-labelledby="azure-star-title azure-star-desc" class="obj-svg" role="img" style="--obj-svg-min:635px" viewbox="0 0 700 268" xmlns="http://www.w3.org/2000/svg">
 <title id="azure-star-title">Dimension filters flow into the order-line fact</title>
 <desc id="azure-star-desc">The date, customer and product dimensions filter many order lines through their respective keys. The fact records one line per source system, order, and line ID.</desc>
-<defs><marker id="azure-star-arrow" viewBox="0 0 8 8" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" refX="7" refY="4" orient="auto"><path class="arrow" d="M0 0 L8 4 L0 8 Z"/></marker></defs>
+<defs><marker id="azure-star-arrow" markerheight="7" markerunits="userSpaceOnUse" markerwidth="7" orient="auto" refx="7" refy="4" viewbox="0 0 8 8"><path class="arrow" d="M0 0 L8 4 L0 8 Z"></path></marker></defs>
 <g marker-end="url(#azure-star-arrow)">
-<path class="edge" d="M130 68 V107 H258 V155"/><path class="edge" d="M350 68 V155"/><path class="edge" d="M570 68 V107 H442 V155"/>
+<path class="edge" d="M130 68 V107 H258 V155"></path><path class="edge" d="M350 68 V155"></path><path class="edge" d="M570 68 V107 H442 V155"></path>
 </g>
-<rect class="node" x="32" y="12" width="196" height="56" rx="8"/><rect class="node" x="252" y="12" width="196" height="56" rx="8"/><rect class="node" x="472" y="12" width="196" height="56" rx="8"/>
-<rect class="node" x="201" y="155" width="298" height="88" rx="8"/>
+<rect class="node" height="56" rx="8" width="196" x="32" y="12"></rect><rect class="node" height="56" rx="8" width="196" x="252" y="12"></rect><rect class="node" height="56" rx="8" width="196" x="472" y="12"></rect>
+<rect class="node" height="88" rx="8" width="298" x="201" y="155"></rect>
 <g text-anchor="middle">
 <text x="130" y="36">dim_date</text><text x="130" y="55">One per calendar date</text>
 <text x="350" y="36">dim_customer</text><text x="350" y="55">One per customer version</text>
 <text x="570" y="36">dim_product</text><text x="570" y="55">One per product key</text>
-<text class="edge-label" x="183" y="98">booking_date_key</text><text class="edge-label" x="350" y="101" dx="56">customer_key</text><text class="edge-label" x="516" y="98">product_key</text>
+<text class="edge-label" x="183" y="98">booking_date_key</text><text class="edge-label" dx="56" x="350" y="101">customer_key</text><text class="edge-label" x="516" y="98">product_key</text>
 <text x="350" y="186">fact_order_line</text><text x="350" y="211">One per source, order and line ID</text>
 </g>
 </svg>
@@ -444,8 +445,7 @@ nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
 </ul>
 <p>Use a <a href="https://learn.microsoft.com/en-us/power-bi/guidance/star-schema">shared Power BI semantic model</a> over the gold star. With the <a href="https://learn.microsoft.com/en-us/power-query/connectors/databricks-azure">Azure Databricks connector</a>, choose Import when its refresh window is acceptable; choose DirectQuery when freshness warrants the source-query cost and measured concurrency. Validate identity propagation and security in the chosen mode: a cached import is a separate copy and does not automatically inherit source row-level security at view time.</p>
 </section>
-
-<section class="chapter" aria-labelledby="specialists">
+<section aria-labelledby="specialists" class="chapter">
 <h2 id="specialists">Where Synapse and Cosmos DB fit</h2>
 <h3>Synapse Analytics: alternate SQL serving</h3>
 <p><strong>Serverless SQL pool</strong> is useful for occasional lake queries over compatible published data. <a href="https://learn.microsoft.com/en-us/azure/synapse-analytics/sql/resources-self-help-sql-on-demand?tabs=x80070002">Its Delta reader is level 1</a>: deletion vectors can return stale rows and column mapping is not interpreted. Do not point it at arbitrary Databricks-managed Delta tables. Use Databricks SQL for native Delta access or publish a versioned, access-controlled Parquet snapshot from a committed Delta read; reconcile the snapshot before exposing it. Track bytes scanned and schema compatibility.</p>
@@ -454,11 +454,10 @@ nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
 <p>Use Cosmos DB for an application that needs low-latency document access, such as carts or product preferences. Pick a partition key for even load and the application's access patterns. Feed analytics through a change-feed consumer that lands documents with the source partition key and item ID; checkpoint continuations only after durable processing. Plan for retries, partition-local ordering, and request-unit consumption. Avoid analytical scans against live application containers.</p>
 <p><a href="https://learn.microsoft.com/en-us/azure/cosmos-db/nosql/change-feed-design-patterns">Latest-version change feed</a> can miss intermediate updates and does not report hard deletes; use a soft-delete contract if that mode must propagate deletions. All-versions-and-deletes mode requires continuous backup and is bounded by its retention period; verify account and consumer support before depending on it.</p>
 </section>
-
-<section class="chapter" aria-labelledby="operations">
+<section aria-labelledby="operations" class="chapter">
 <h2 id="operations">What to monitor before calling it production</h2>
 <p>Carry a batch ID from ADF into the landing manifest, Delta commit metadata, and downstream publication. Measure source capture lag, landed-to-applied lag, gold freshness, reconciliation failures, quarantine volume, runtime saturation, and compute cost. Alert on breached business SLAs rather than pipeline completion alone.</p>
-<div class="table-scroll obj-table" data-object="comparison" data-source="ops-response" role="region" aria-label="Operational failure and recovery" tabindex="0">
+<div aria-label="Operational failure and recovery" class="table-scroll obj-table" data-object="comparison" data-source="ops-response" role="region" tabindex="0">
 <table><caption>Recover first; then prove the platform is safe to reopen</caption>
 <thead><tr><th scope="col">Signal</th><th scope="col">Action</th><th scope="col">Verify</th></tr></thead>
 <tbody>
@@ -467,7 +466,7 @@ nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
 <tr><th scope="row">Retention breach or missing baseline</th><td>Freeze affected publication and rebuild from a new consistent baseline plus captured changes.</td><td>Match source counts and measures at a shared checkpoint before switching consumers.</td></tr>
 </tbody></table></div>
 </section>
-
+<footer class="footer"><a href="#main">Back to top ↑</a></footer>
 <script>
 /* Restricted expression tree interpreter. Never evaluates arbitrary source text. */
 (function () {

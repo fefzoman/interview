@@ -1,9 +1,288 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Git — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>Git — SRE Expert Checklist</title><script src="../assets/theme.js"></script><link rel="stylesheet" href="../assets/design-system.css"><script src="../assets/design-system.js" defer></script><link rel="stylesheet" href="../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-fundamentals--architecture"><span>02</span>1. Fundamentals &amp; Architecture</a></li><li><a href="#2-core-git-operations"><span>03</span>2. Core Git Operations</a></li><li><a href="#3-branching--history-management"><span>04</span>3. Branching &amp; History Management</a></li><li><a href="#4-git-internals--performance"><span>05</span>4. Git Internals &amp; Performance</a></li><li><a href="#5-git-networking--authentication"><span>06</span>5. Git Networking &amp; Authentication</a></li><li><a href="#6-git-security--supply-chain"><span>07</span>6. Git Security &amp; Supply Chain</a></li><li><a href="#7-git-in-cicd--gitops"><span>08</span>7. Git in CI/CD &amp; GitOps</a></li><li><a href="#8-reliability-recovery--troubleshooting"><span>09</span>8. Reliability, Recovery &amp; Troubleshooting</a></li><li><a href="#9-expert-interview-scenarios"><span>10</span>9. Expert Interview Scenarios</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="git--sre-expert-checklist">Git — SRE Expert Checklist</h1></header><p>A failed deployment may require undoing a configuration change, finding a lost commit, or proving which source produced a running image. Git helps with all three, but only if you distinguish stored objects, references, local files, and the systems that consume them. An SRE should be able to explain those boundaries and recover without destroying evidence or another engineer's work.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Git — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>Git — SRE Expert Checklist</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-fundamentals--architecture"><span>02</span>Fundamentals &amp; Architecture</a></li><li><a href="#2-core-git-operations"><span>03</span>Core Git Operations</a></li><li><a href="#3-branching--history-management"><span>04</span>Branching &amp; History Management</a></li><li><a href="#4-git-internals--performance"><span>05</span>Git Internals &amp; Performance</a></li><li><a href="#5-git-networking--authentication"><span>06</span>Git Networking &amp; Authentication</a></li><li><a href="#6-git-security--supply-chain"><span>07</span>Git Security &amp; Supply Chain</a></li><li><a href="#7-git-in-cicd--gitops"><span>08</span>Git in CI/CD &amp; GitOps</a></li><li><a href="#8-reliability-recovery--troubleshooting"><span>09</span>Reliability, Recovery &amp; Troubleshooting</a></li><li><a href="#9-expert-interview-scenarios"><span>10</span>Expert Interview Scenarios</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="git--sre-expert-checklist">Git — SRE Expert Checklist</h1></header><p>A failed deployment may require undoing a configuration change, finding a lost commit, or proving which source produced a running image. Git helps with all three, but only if you distinguish stored objects, references, local files, and the systems that consume them. An SRE should be able to explain those boundaries and recover without destroying evidence or another engineer's work.</p>
 <p>This guide assumes basic command-line experience and follows the supplied checklist. Commands use <code>main</code>, <code>origin</code>, and example paths; adapt them to the repository. Uppercase names such as <code>BAD_COMMIT</code> represent values you must replace. Recovery examples assume committed work unless stated otherwise. Before destructive operations, preserve the repository and uncommitted files; a backup branch preserves commits, not unstaged changes or untracked files. Check <code>git --version</code> and the installed command's help when tooling differs.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-25">
 <li><a href="#1-fundamentals--architecture">Fundamentals &amp; Architecture</a></li>
 <li><a href="#2-core-git-operations">Core Git Operations</a></li>
 <li><a href="#3-branching--history-management">Branching &amp; History Management</a></li>
@@ -14,42 +293,42 @@
 <li><a href="#8-reliability-recovery--troubleshooting">Reliability, Recovery &amp; Troubleshooting</a></li>
 <li><a href="#9-expert-interview-scenarios">Expert Interview Scenarios</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-fundamentals--architecture"><h2 id="1-fundamentals--architecture">1. Fundamentals &amp; Architecture</h2><h3 id="distributed-repositories-working-tree-staging-area-and-git">Distributed repositories, working tree, staging area, and <code>.git</code></h3>
+</section><section aria-labelledby="1-fundamentals--architecture" class="chapter"><h2 id="1-fundamentals--architecture">Fundamentals &amp; Architecture</h2><h3 id="distributed-repositories-working-tree-staging-area-and-git">Distributed repositories, working tree, staging area, and <code>.git</code></h3>
 <p>Git is a distributed version control system: a normal full clone contains local history and can create commits, inspect history, and merge without contacting a central server. The hosting service supplies collaboration and policy, but commits do not require it. Shallow and partial clones deliberately contain less information, and a clone does not automatically include hosting metadata, every server ref, or external Git LFS content.</p>
 <p>The <strong>working tree</strong> contains checked-out files. The <strong>staging area</strong>, implemented by the <strong>index</strong>, describes the proposed next snapshot. The repository stores objects, references, configuration, and operational metadata, usually beneath <code>.git</code>. In a linked worktree or submodule, <code>.git</code> can be a file pointing elsewhere. A bare repository has repository data without an ordinary working tree and is common on servers.</p>
-<pre><code class="language-text">working tree --git add--&gt; index --git commit--&gt; commit object
+<div class="obj-code" data-object="code" data-source="code-migration-6"><p class="obj-label">Example · Distributed repositories, working tree, staging area, and .git</p><pre aria-label="Example · Distributed repositories, working tree, staging area, and .git" tabindex="0"><code class="language-text">working tree --git add--&gt; index --git commit--&gt; commit object
      ^                                           |
      +----------- checkout / restore ------------+
-</code></pre>
+</code></pre></div>
 <p>Editing a file after staging it does not change the staged version. This is why reviewing both <code>git diff</code> and <code>git diff --staged</code> matters before a production change.</p>
 <h3 id="blobs-trees-commits-and-annotated-tags">Blobs, trees, commits, and annotated tags</h3>
 <p>Git represents a snapshot with objects linked by object IDs:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Blobs, trees, commits, and annotated tags — Object / Contains / Operational consequence" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Blobs, trees, commits, and annotated tags — Object / Contains / Operational consequence</caption>
 <thead>
 <tr>
-<th>Object</th>
-<th>Contains</th>
-<th>Operational consequence</th>
+<th scope="col">Object</th>
+<th scope="col">Contains</th>
+<th scope="col">Operational consequence</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Blob</td>
+<th scope="row">Blob</th>
 <td>File content, without its filename</td>
 <td>Identical content can share one blob</td>
 </tr>
 <tr>
-<td>Tree</td>
+<th scope="row">Tree</th>
 <td>Entry names, modes, and IDs for blobs or subtrees; submodules use commit IDs</td>
 <td>Names and directory structure belong here</td>
 </tr>
 <tr>
-<td>Commit</td>
+<th scope="row">Commit</th>
 <td>Root tree ID, parent IDs, author, committer, message, and optional headers/signature</td>
 <td>A commit identifies both a snapshot and its history</td>
 </tr>
 <tr>
-<td>Annotated tag</td>
+<th scope="row">Annotated tag</th>
 <td>Target ID, object type, tag name, tagger, message, and optional signature</td>
 <td>Release metadata is itself an object</td>
 </tr>
@@ -57,111 +336,111 @@
 </table></div>
 <p>A lightweight tag is a reference directly to an object; it has no separate tag object. A normal branch is a movable reference to a commit. Git stores snapshots conceptually, even when storage compression represents an object as a delta against another object.</p>
 <h3 id="content-addressing-sha-1-sha-256-and-object-ids">Content addressing, SHA-1, SHA-256, and object IDs</h3>
-<p>An object ID hashes an object header and its content: conceptually <code>hash(type + &quot; &quot; + length + NUL + content)</code>. Changing any hashed byte changes the ID. Changing a tree or a parent ID therefore changes the commit ID even if the human-readable patch looks identical.</p>
+<p>An object ID hashes an object header and its content: conceptually <code>hash(type + " " + length + NUL + content)</code>. Changing any hashed byte changes the ID. Changing a tree or a parent ID therefore changes the commit ID even if the human-readable patch looks identical.</p>
 <p>SHA-1 IDs have 40 hexadecimal characters; SHA-256 IDs have 64. Abbreviations must be unambiguous within the repository and can become ambiguous as it grows. Scripts should avoid assuming all IDs have exactly 40 characters. An object hash detects content changes; it does not establish who approved that content.</p>
 <p>Git supports creating SHA-256 repositories with <code>git init --object-format=sha256</code>. Do not assume every hosting service, client library, or existing SHA-1 repository can interoperate with them. Verify the actual toolchain before choosing an object format. See <a href="https://git-scm.com/docs/git-init">Git object-format options</a> and the <a href="https://git-scm.com/docs/hash-function-transition">hash transition design</a>.</p>
 <h3 id="commit-dag-and-parent-relationships">Commit DAG and parent relationships</h3>
 <p>Commits form a <strong>directed acyclic graph (DAG)</strong>: a commit points backward to its parent commits. A root commit has no parent, an ordinary commit has one, and a merge commit has two or more. Branch names label tips; commits do not contain a branch membership field.</p>
-<pre><code class="language-text">A---B---C-------M   main
+<div class="obj-code" data-object="code" data-source="code-migration-7"><p class="obj-label">Example · Commit DAG and parent relationships</p><pre aria-label="Example · Commit DAG and parent relationships" tabindex="0"><code class="language-text">A---B---C-------M   main
      \         /
       D-------E     feature
-</code></pre>
+</code></pre></div>
 <p><code>M^1</code> is the first parent, normally the branch checked out when the merge was created; <code>M^2</code> is the second parent. <code>HEAD~2</code> follows the first-parent chain twice. Parent order matters when reverting a merge or reading release history with <code>git log --first-parent</code>.</p>
 <h3 id="references-head-detached-head-and-upstreams">References, HEAD, detached HEAD, and upstreams</h3>
 <p>Local branches live under <code>refs/heads/</code>, tags under <code>refs/tags/</code>, and remote-tracking refs commonly under <code>refs/remotes/origin/</code>. <code>HEAD</code> usually contains a symbolic reference such as <code>ref: refs/heads/main</code>. A <strong>detached HEAD</strong> points directly to a commit: new commits are valid, but create a branch before leaving if you want an easy way to retain them.</p>
 <p><code>origin/main</code> records the last fetched state of a remote branch; it is not a live connection to the server. A local <code>main</code> can move independently. Its upstream configuration tells Git which remote/ref to use for tracking comparisons and default integration behavior; push behavior also depends on push configuration.</p>
-<pre><code class="language-bash">git branch -vv
+<div class="obj-code" data-object="code" data-source="code-migration-8"><p class="obj-label">Shell · References, HEAD, detached HEAD, and upstreams</p><pre aria-label="Shell · References, HEAD, detached HEAD, and upstreams" tabindex="0"><code class="language-bash">git branch -vv
 git branch --set-upstream-to=origin/main main
 git rev-parse --symbolic-full-name '@{upstream}'
 git symbolic-ref HEAD
 git switch -c rescue-detached
-</code></pre>
+</code></pre></div>
 <p>The last command names the current commit, including work made while detached. <code>origin/HEAD</code> can also be a symbolic ref to a remote-tracking branch; it does not make your local <code>HEAD</code> follow the server's default branch automatically.</p>
 <h3 id="reflog-reachability-and-garbage-collection">Reflog, reachability, and garbage collection</h3>
 <p>An object is reachable when Git can follow references and object links to it. Branches and tags keep history reachable, and reflog entries can also keep old tips available during their retention period. A <strong>reflog</strong> records local reference movements, including resets and rebases. It is local operational history, not a shared audit log, and is not transferred by clone or fetch.</p>
 <p>Deleting a branch removes a name, not necessarily its commits. Garbage collection can eventually remove unreachable objects after the relevant retention and expiry conditions are met. Recovery is therefore time-sensitive. Reflogs can be disabled or expired; server and bare-repository behavior may differ. Never depend on reflog retention as a backup policy.</p>
 <p>Loose objects are individually compressed files. Packfiles group objects and can delta-compress related content. Neither format changes the logical object ID. The index is separate mutable state used to construct the next tree, not another name for the object database.</p>
-</section><section class="chapter" aria-labelledby="2-core-git-operations"><h2 id="2-core-git-operations">2. Core Git Operations</h2><h3 id="create-inspect-stage-and-commit">Create, inspect, stage, and commit</h3>
-<p><code>init</code> creates repository metadata; <code>clone</code> copies a repository and normally configures a remote and checks out an initial branch. <code>status</code> compares HEAD, index, and working tree. <code>add</code> stages selected content, and <code>commit</code> records the index as a snapshot linked to the current history.</p>
-<pre><code class="language-bash">git init -b main
+</section><section aria-labelledby="2-core-git-operations" class="chapter"><h2 id="2-core-git-operations">Core Git Operations</h2><h3 id="create-inspect-stage-and-commit">Create, inspect, stage, and commit</h3>
+<p><code>init</code> creates repository metadata; <code>clone</code> copies a repository and normally configures a remote and checks out an initial branch. <code>status</code> compares HEAD, index, and working tree. <code>add</code> stages selected content, and <code>commit</code> records the index as a snapshot linked to the current history.</p><h3>What changes after staging?</h3><div data-encoding="graph" data-object="stepper" data-source="stepper-migration-26" data-step-kind="visual" id="git-staged-state"><div class="obj-step-controls"><button data-action="prev" type="button">Previous</button><button data-action="next" type="button">Next</button><button data-action="reset" type="button">Reset</button><span aria-live="polite" data-step-status="" role="status"></span></div><div class="obj-step obj-panel" data-step="1"><h4>Stage the first edit</h4><p>git add note.txt copies version B into the index; HEAD still contains A.</p><div class="obj-state-view" data-state-view=""><div aria-label="Stage the first edit" class="obj-scroll" role="region" tabindex="0"><svg aria-labelledby="git-staged-1-title git-staged-1-desc" class="obj-svg" role="img" style="--obj-svg-min:560px" viewbox="0 0 600 104" xmlns="http://www.w3.org/2000/svg"><title id="git-staged-1-title">Stage the first edit</title><desc id="git-staged-1-desc">git add note.txt copies version B into the index; HEAD still contains A.</desc><defs><marker id="git-staged-1-arrow" markerheight="7" markerunits="userSpaceOnUse" markerwidth="7" orient="auto" refx="7" refy="4" viewbox="0 0 8 8"><path class="arrow" d="M0 0 L8 4 L0 8 Z"></path></marker></defs><g data-state-entity="work" data-state-value="Version B"><rect class="state-cell" height="68" rx="8" width="160" x="10" y="27"></rect><text text-anchor="middle" x="90" y="52">Working tree</text><text text-anchor="middle" x="90" y="77">Version B</text></g><g data-state-entity="index" data-state-value="Version B"><rect class="state-change" height="68" rx="8" width="160" x="220" y="27"></rect><text text-anchor="middle" x="300" y="52">Index</text><text text-anchor="middle" x="300" y="77">Version B</text></g><g data-state-entity="head" data-state-value="Version A"><rect class="state-cell" height="68" rx="8" width="160" x="430" y="27"></rect><text text-anchor="middle" x="510" y="52">HEAD commit</text><text text-anchor="middle" x="510" y="77">Version A</text></g><path class="edge" d="M170 63 H220" data-state-edge="work:index" marker-end="url(#git-staged-1-arrow)"></path><text class="edge-label" text-anchor="middle" x="195" y="54">stage</text></svg></div></div></div><div class="obj-step obj-panel" data-step="2"><h4>Edit again after staging</h4><p>The working tree now contains C. The staged copy stays at B and HEAD stays at A.</p><div class="obj-state-view" data-state-view=""><div aria-label="Edit again after staging" class="obj-scroll" role="region" tabindex="0"><svg aria-labelledby="git-staged-2-title git-staged-2-desc" class="obj-svg" role="img" style="--obj-svg-min:560px" viewbox="0 0 600 104" xmlns="http://www.w3.org/2000/svg"><title id="git-staged-2-title">Edit again after staging</title><desc id="git-staged-2-desc">The working tree now contains C. The staged copy stays at B and HEAD stays at A.</desc><defs><marker id="git-staged-2-arrow" markerheight="7" markerunits="userSpaceOnUse" markerwidth="7" orient="auto" refx="7" refy="4" viewbox="0 0 8 8"><path class="arrow" d="M0 0 L8 4 L0 8 Z"></path></marker></defs><g data-state-entity="work" data-state-value="Version C"><rect class="state-change" height="68" rx="8" width="160" x="10" y="27"></rect><text text-anchor="middle" x="90" y="52">Working tree</text><text text-anchor="middle" x="90" y="77">Version C</text></g><g data-state-entity="index" data-state-value="Version B"><rect class="state-cell" height="68" rx="8" width="160" x="220" y="27"></rect><text text-anchor="middle" x="300" y="52">Index</text><text text-anchor="middle" x="300" y="77">Version B</text></g><g data-state-entity="head" data-state-value="Version A"><rect class="state-cell" height="68" rx="8" width="160" x="430" y="27"></rect><text text-anchor="middle" x="510" y="52">HEAD commit</text><text text-anchor="middle" x="510" y="77">Version A</text></g><path class="edge" d="M170 63 H220" data-state-edge="work:index" marker-end="url(#git-staged-2-arrow)"></path><text class="edge-label" text-anchor="middle" x="195" y="54">holds B</text></svg></div></div></div><div class="obj-step obj-panel" data-step="3"><h4>Commit what was staged</h4><p>git commit records B from the index. C stays in the working tree as an unstaged change.</p><div class="obj-state-view" data-state-view=""><div aria-label="Commit what was staged" class="obj-scroll" role="region" tabindex="0"><svg aria-labelledby="git-staged-3-title git-staged-3-desc" class="obj-svg" role="img" style="--obj-svg-min:560px" viewbox="0 0 600 104" xmlns="http://www.w3.org/2000/svg"><title id="git-staged-3-title">Commit what was staged</title><desc id="git-staged-3-desc">git commit records B from the index. C stays in the working tree as an unstaged change.</desc><defs><marker id="git-staged-3-arrow" markerheight="7" markerunits="userSpaceOnUse" markerwidth="7" orient="auto" refx="7" refy="4" viewbox="0 0 8 8"><path class="arrow" d="M0 0 L8 4 L0 8 Z"></path></marker></defs><g data-state-entity="work" data-state-value="Version C"><rect class="state-cell" height="68" rx="8" width="160" x="10" y="27"></rect><text text-anchor="middle" x="90" y="52">Working tree</text><text text-anchor="middle" x="90" y="77">Version C</text></g><g data-state-entity="index" data-state-value="Version B"><rect class="state-cell" height="68" rx="8" width="160" x="220" y="27"></rect><text text-anchor="middle" x="300" y="52">Index</text><text text-anchor="middle" x="300" y="77">Version B</text></g><g data-state-entity="head" data-state-value="Version B"><rect class="state-change" height="68" rx="8" width="160" x="430" y="27"></rect><text text-anchor="middle" x="510" y="52">HEAD commit</text><text text-anchor="middle" x="510" y="77">Version B</text></g><path class="edge" d="M380 63 H430" data-state-edge="index:head" marker-end="url(#git-staged-3-arrow)"></path><text class="edge-label" text-anchor="middle" x="405" y="54">commit</text></svg></div></div></div></div>
+<div class="obj-code" data-object="code" data-source="code-migration-9"><p class="obj-label">Shell · Create, inspect, stage, and commit</p><pre aria-label="Shell · Create, inspect, stage, and commit" tabindex="0"><code class="language-bash">git init -b main
 git clone https://git.example.com/platform/service.git
 git status --short
 git add -p
 git diff
 git diff --staged
-git commit -m &quot;fix: correct readiness probe&quot;
+git commit -m "fix: correct readiness probe"
 git log --graph --decorate --oneline --all -20
 git show HEAD
-</code></pre>
+</code></pre></div>
 <p>These are independent examples, not one setup script. <code>git diff</code> shows unstaged changes; <code>git diff --staged</code> shows the proposed commit. <code>git show COMMIT</code> displays commit metadata and changes, while <code>git show COMMIT:path/to/file</code> reads a file from that snapshot. <code>git commit -a</code> stages tracked modifications and deletions but does not include new untracked files.</p>
 <h3 id="fetch-pull-push-merge-and-rebase">Fetch, pull, push, merge, and rebase</h3>
 <p><code>fetch</code> receives objects and updates refs according to fetch mappings without integrating them into the current branch. <code>pull</code> fetches and then integrates, with behavior controlled by options and configuration. Make the decision explicit: <code>git pull --ff-only</code> rejects divergence, while <code>git pull --rebase</code> replays local work. <code>push</code> sends objects and requests remote ref updates; the server can reject those updates through permissions, hooks, or history policy.</p>
-<pre><code class="language-bash">git fetch origin
+<div class="obj-code" data-object="code" data-source="code-migration-10"><p class="obj-label">Shell · Fetch, pull, push, merge, and rebase</p><pre aria-label="Shell · Fetch, pull, push, merge, and rebase" tabindex="0"><code class="language-bash">git fetch origin
 git log --left-right --oneline HEAD...origin/main
 git merge --ff-only origin/main
 git push -u origin HEAD
-</code></pre>
+</code></pre></div>
 <p>A merge combines histories; a rebase recreates selected commits on another base. The appropriate choice depends on whether the commits are private and whether preserving the original topology matters.</p>
 <h3 id="switch-checkout-branch-and-tag">Switch, checkout, branch, and tag</h3>
 <p><code>switch</code> handles branch navigation; <code>restore</code> handles file restoration. Older <code>checkout</code> supports both roles, which makes its intent less obvious in runbooks. <code>branch</code> creates, lists, renames, or deletes branch refs without normally switching the working tree. <code>tag</code> manages release names; tags do not automatically travel with every push.</p>
-<pre><code class="language-bash">git switch -c fix/probe
+<div class="obj-code" data-object="code" data-source="code-migration-11"><p class="obj-label">Shell · Switch, checkout, branch, and tag</p><pre aria-label="Shell · Switch, checkout, branch, and tag" tabindex="0"><code class="language-bash">git switch -c fix/probe
 git switch main
 git switch --detach v1.2.3
 git branch -d fix/probe
-git tag -a v1.2.4 -m &quot;Release 1.2.4&quot;
+git tag -a v1.2.4 -m "Release 1.2.4"
 git push origin refs/tags/v1.2.4
-</code></pre>
+</code></pre></div>
 <p><code>branch -d</code> checks whether Git considers the branch merged; <code>-D</code> overrides that safeguard. Treat published release tags as immutable even when a server technically permits moving them.</p>
 <h3 id="reset-vs-restore-vs-revert">Reset vs restore vs revert</h3>
 <p>For a commit-level reset, Git moves the current branch, or detached HEAD, to the target and optionally updates other state:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Reset vs restore vs revert — Operation / HEAD / branch / Index / Working tree / Typical use" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Reset vs restore vs revert — Operation / HEAD / branch / Index / Working tree / Typical use</caption>
 <thead>
 <tr>
-<th>Operation</th>
-<th>HEAD / branch</th>
-<th>Index</th>
-<th>Working tree</th>
-<th>Typical use</th>
+<th scope="col">Operation</th>
+<th scope="col">HEAD / branch</th>
+<th scope="col">Index</th>
+<th scope="col">Working tree</th>
+<th scope="col">Typical use</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>reset --soft TARGET</code></td>
+<th scope="row"><code>reset --soft TARGET</code></th>
 <td>Moves</td>
 <td>Preserved</td>
 <td>Preserved</td>
 <td>Rebuild recent local commits</td>
 </tr>
 <tr>
-<td><code>reset --mixed TARGET</code></td>
+<th scope="row"><code>reset --mixed TARGET</code></th>
 <td>Moves</td>
 <td>Replaced from target</td>
 <td>Preserved</td>
 <td>Uncommit and unstage local work</td>
 </tr>
 <tr>
-<td><code>reset --hard TARGET</code></td>
+<th scope="row"><code>reset --hard TARGET</code></th>
 <td>Moves</td>
 <td>Replaced</td>
 <td>Tracked files replaced</td>
 <td>Discard local tracked state after preservation</td>
 </tr>
 <tr>
-<td><code>restore --staged PATH</code></td>
+<th scope="row"><code>restore --staged PATH</code></th>
 <td>Unchanged</td>
 <td>Restored from HEAD by default</td>
 <td>Preserved</td>
 <td>Unstage a path</td>
 </tr>
 <tr>
-<td><code>restore PATH</code></td>
+<th scope="row"><code>restore PATH</code></th>
 <td>Unchanged</td>
 <td>Preserved</td>
 <td>Restored from index</td>
 <td>Discard unstaged changes to a path</td>
 </tr>
 <tr>
-<td><code>revert COMMIT</code></td>
+<th scope="row"><code>revert COMMIT</code></th>
 <td>New commit on current history</td>
 <td>Updated</td>
 <td>Updated</td>
@@ -173,7 +452,7 @@ git push origin refs/tags/v1.2.4
 <p>Use revert for shared deployment history. A revert applies an inverse change to the current state and can conflict; it is not a time machine for databases or external infrastructure.</p>
 <h3 id="cherry-pick-stash-reflog-and-bisect">Cherry-pick, stash, reflog, and bisect</h3>
 <p><code>cherry-pick COMMIT</code> applies a selected commit's change onto the current branch and normally creates a new commit. It is useful for backports, but repeating it across branches can complicate later merges. <code>stash</code> stores a temporary working state locally; use descriptive messages and remember that ignored files require separate treatment.</p>
-<pre><code class="language-bash">git stash push -u -m &quot;before incident investigation&quot;
+<div class="obj-code" data-object="code" data-source="code-migration-12"><p class="obj-label">Shell · Cherry-pick, stash, reflog, and bisect</p><pre aria-label="Shell · Cherry-pick, stash, reflog, and bisect" tabindex="0"><code class="language-bash">git stash push -u -m "before incident investigation"
 git stash list
 git stash apply 'stash@{0}'
 git reflog --date=iso -20
@@ -182,90 +461,90 @@ git bisect bad BAD_COMMIT
 git bisect good GOOD_COMMIT
 git bisect run ./test-regression.sh
 git bisect reset
-</code></pre>
+</code></pre></div>
 <p>The stash commands assume a stash was created. <code>-u</code> includes untracked files, not ignored ones; <code>apply</code> retains the stash, while successful <code>pop</code> removes it. Conflicts require normal resolution. A stash remains local and is unsuitable as the only copy of valuable work.</p>
 <p>Bisect narrows the regression to a commit using a reproducible test. For <code>bisect run</code>, exit 0 means good, ordinary nonzero failure codes mean bad, and 125 means skip; special or out-of-range codes can abort the run. Flaky tests and incompatible historical environments can produce misleading results.</p>
 <h3 id="interactive-rebase-amend-squash-and-fixup">Interactive rebase, amend, squash, and fixup</h3>
 <p><code>git commit --amend</code> replaces the current commit with a new one. <code>git rebase -i BASE</code> lets you reorder, edit, drop, squash, or fix up commits after the selected base. <code>squash</code> combines changes and edits the message; <code>fixup</code> normally discards the fixup commit's message.</p>
-<pre><code class="language-bash">git commit --fixup=TARGET_COMMIT
+<div class="obj-code" data-object="code" data-source="code-migration-13"><p class="obj-label">Shell · Interactive rebase, amend, squash, and fixup</p><pre aria-label="Shell · Interactive rebase, amend, squash, and fixup" tabindex="0"><code class="language-bash">git commit --fixup=TARGET_COMMIT
 git rebase -i --autosquash BASE_COMMIT
-</code></pre>
+</code></pre></div>
 <p>Review the resulting diff and run relevant checks. Rewriting a commit usually rewrites its descendants because their parent IDs change. Coordinate any rewrite of published history, preserve the original tip, and re-sign rewritten commits if policy requires signatures. Ordinary rebase does not preserve merge topology; <code>--rebase-merges</code> recreates it with additional review needs. See the <a href="https://git-scm.com/docs/git-rebase">rebase manual</a>.</p>
 <h3 id="repository-configuration-files">Repository configuration files</h3>
 <p><code>.gitignore</code> controls which untracked paths Git normally offers to add; it does not untrack existing files or prevent forced additions. To stop tracking a file while keeping the local copy, use <code>git rm --cached -- PATH</code>, add an ignore rule, and commit the change. This does not remove earlier copies from history.</p>
 <p><code>.gitattributes</code> applies path-specific behavior such as line-ending normalization, diff/merge drivers, and LFS filters. A rule such as <code>*.sh text eol=lf</code> can prevent cross-platform script failures. Changing normalization can cause a large diff; review intentional renormalization separately.</p>
 <p><code>.gitmodules</code> records submodule paths and URLs, while the superproject tree records each selected submodule commit. A clone may require <code>git submodule update --init --recursive</code>. Review URLs and exact commits before fetching dependencies, especially in untrusted changes.</p>
 <h3 id="worktrees-sparse-checkout-partial-clone-and-shallow-clone">Worktrees, sparse checkout, partial clone, and shallow clone</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Worktrees, sparse checkout, partial clone, and shallow clone — Mechanism / Reduces or separates / Tradeoff" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Worktrees, sparse checkout, partial clone, and shallow clone — Mechanism / Reduces or separates / Tradeoff</caption>
 <thead>
 <tr>
-<th>Mechanism</th>
-<th>Reduces or separates</th>
-<th>Tradeoff</th>
+<th scope="col">Mechanism</th>
+<th scope="col">Reduces or separates</th>
+<th scope="col">Tradeoff</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Worktree</td>
+<th scope="row">Worktree</th>
 <td>Multiple checkouts sharing an object database</td>
 <td>Separate index/HEAD per checkout, shared repository resources</td>
 </tr>
 <tr>
-<td>Sparse checkout</td>
+<th scope="row">Sparse checkout</th>
 <td>Materialized working-tree paths</td>
 <td>History remains unless combined with another mechanism</td>
 </tr>
 <tr>
-<td>Partial clone</td>
+<th scope="row">Partial clone</th>
 <td>Initially transferred object classes</td>
 <td>Missing objects may require later network access</td>
 </tr>
 <tr>
-<td>Shallow clone</td>
+<th scope="row">Shallow clone</th>
 <td>Available commit ancestry</td>
 <td>Merge bases, tags, bisect, and changelogs may be incomplete</td>
 </tr>
 </tbody>
 </table></div>
-<pre><code class="language-bash">git worktree add ../incident-fix -b incident/fix origin/main
+<div class="obj-code" data-object="code" data-source="code-migration-14"><p class="obj-label">Shell · Worktrees, sparse checkout, partial clone, and shallow clone</p><pre aria-label="Shell · Worktrees, sparse checkout, partial clone, and shallow clone" tabindex="0"><code class="language-bash">git worktree add ../incident-fix -b incident/fix origin/main
 git clone --filter=blob:none --sparse https://git.example.com/platform/mono.git
 git sparse-checkout set services/payments libs/common
 git clone --depth=20 https://git.example.com/platform/service.git
-</code></pre>
+</code></pre></div>
 <p>Run the sparse-checkout command inside the partial clone; the clone examples are alternatives. Partial clone requires server support and may fetch omitted blobs during checkout or inspection. A shallow clone can be deepened with <code>git fetch --deepen=100</code> or made complete with <code>git fetch --unshallow</code> when the source has full history. See the <a href="https://git-scm.com/docs/git-clone">clone options</a>.</p>
-</section><section class="chapter" aria-labelledby="3-branching--history-management"><h2 id="3-branching--history-management">3. Branching &amp; History Management</h2><h3 id="fast-forward-three-way-merge-and-conflicts">Fast-forward, three-way merge, and conflicts</h3>
+</section><section aria-labelledby="3-branching--history-management" class="chapter"><h2 id="3-branching--history-management">Branching &amp; History Management</h2><h3 id="fast-forward-three-way-merge-and-conflicts">Fast-forward, three-way merge, and conflicts</h3>
 <p>A fast-forward moves a branch to a descendant without creating a merge commit. If both sides have advanced, a three-way merge compares each tip against a merge base and combines the changes. <code>git merge-base main feature</code> identifies a best common ancestor; complex histories can have more than one merge base.</p>
 <p>The <code>ort</code> strategy handles ordinary two-head merges in modern Git. Strategy selection (<code>-s</code>) differs from strategy options (<code>-X</code>). In particular, <code>-s ours</code> records a merge while keeping our entire tree; <code>-X ours</code> favors our side for conflicting hunks while retaining other incoming changes. Neither is a general-purpose substitute for reviewing conflicts. Octopus merges can join multiple heads when the merge is straightforward.</p>
-<pre><code class="language-bash">git status
+<div class="obj-code" data-object="code" data-source="code-migration-15"><p class="obj-label">Shell · Fast-forward, three-way merge, and conflicts</p><pre aria-label="Shell · Fast-forward, three-way merge, and conflicts" tabindex="0"><code class="language-bash">git status
 git diff --name-only --diff-filter=U
 git ls-files -u
 git add -- resolved-file.yaml
 git merge --continue
-</code></pre>
+</code></pre></div>
 <p>During a conflict, the index can hold stage 1 (base), stage 2 (ours), and stage 3 (theirs); some entries may be absent in add/delete conflicts. Resolve the intended behavior, not just conflict markers. During rebase, “ours” refers to the rebased-on history and “theirs” to the commit being replayed, which surprises people applying merge terminology mechanically.</p>
 <h3 id="rebase-mechanics-and-branching-models">Rebase mechanics and branching models</h3>
 <p>Rebase selects commits, checks out a new base, and replays their changes as new commits before moving the branch tip. The new parent alone is enough to change the ID; committer metadata and conflict resolutions can also change. A clean-looking linear history does not prove that the replay preserved behavior.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Rebase mechanics and branching models — Model / How work reaches production / SRE consideration" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Rebase mechanics and branching models — Model / How work reaches production / SRE consideration</caption>
 <thead>
 <tr>
-<th>Model</th>
-<th>How work reaches production</th>
-<th>SRE consideration</th>
+<th scope="col">Model</th>
+<th scope="col">How work reaches production</th>
+<th scope="col">SRE consideration</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>GitFlow</td>
+<th scope="row">GitFlow</th>
 <td>Feature/develop/release/hotfix branches</td>
 <td>Supports parallel release lines but creates integration and backport work</td>
 </tr>
 <tr>
-<td>Trunk-based development</td>
+<th scope="row">Trunk-based development</th>
 <td>Small changes integrate frequently into trunk</td>
 <td>Requires fast checks, feature flags where needed, and reversible changes</td>
 </tr>
 <tr>
-<td>Release branches</td>
+<th scope="row">Release branches</th>
 <td>Selected fixes land on maintained version branches</td>
 <td>Track backports and test each supported line</td>
 </tr>
@@ -277,24 +556,24 @@ git merge --continue
 <h3 id="force-push-and-explicit-leases">Force push and explicit leases</h3>
 <p><code>--force</code> can replace a remote tip even when that discards others' history. <code>--force-with-lease</code> adds an expectation about the old remote value. Its default expectation commonly comes from a remote-tracking ref, which a background fetch can update without your review.</p>
 <p>For an authorized rewrite of a private feature branch, capture the remote tip before rewriting and review it. After rewriting, push with that exact expectation:</p>
-<pre><code class="language-bash">git fetch origin
+<div class="obj-code" data-object="code" data-source="code-migration-16"><p class="obj-label">Shell · Force push and explicit leases</p><pre aria-label="Shell · Force push and explicit leases" tabindex="0"><code class="language-bash">git fetch origin
 expected=$(git rev-parse refs/remotes/origin/feature)
 git branch backup/feature-before-rewrite feature
 # Perform and verify the intended rewrite of feature before pushing.
-git push --force-with-lease=&quot;refs/heads/feature:$expected&quot; origin feature:feature
-</code></pre>
+git push --force-with-lease="refs/heads/feature:$expected" origin feature:feature
+</code></pre></div>
 <p>The lease rejects a changed server tip; it does not decide whether your rewrite is correct or approved. Use ordinary pushes on protected shared history. The <a href="https://git-scm.com/docs/git-push">push manual</a> explains the background-fetch hazard.</p>
 <h3 id="deleted-branches-incorrect-rebases-and-divergent-histories">Deleted branches, incorrect rebases, and divergent histories</h3>
 <p>After a mistaken reset or rebase, identify the old tip in the reflog, inspect it, and create a rescue branch before moving anything else. A deleted branch's own reflog may be gone, so inspect HEAD and other surviving reflogs. <code>ORIG_HEAD</code> may help after some operations but can be overwritten by later commands.</p>
 <p>A non-fast-forward push means the server cannot move the destination tip forward to your proposed tip under the normal rule. Fetch and compare both histories. Merge shared histories or rebase your unpublished commits, resolve conflicts, rerun checks, and push normally. If someone pushes again, repeat against the new state; do not turn an integration race into a force push.</p>
 <h3 id="reverting-a-merge-and-the-meaning-of--m">Reverting a merge and the meaning of <code>-m</code></h3>
 <p><code>git revert -m 1 MERGE_COMMIT</code> reverses the merge's change relative to parent 1 while preserving the graph. <code>-m</code> selects the <strong>mainline parent number</strong>, not a message or a branch name. Inspect parent order first:</p>
-<pre><code class="language-bash">git show --no-patch --pretty=raw MERGE_COMMIT
+<div class="obj-code" data-object="code" data-source="code-migration-17"><p class="obj-label">Shell · Reverting a merge and the meaning of -m</p><pre aria-label="Shell · Reverting a merge and the meaning of -m" tabindex="0"><code class="language-bash">git show --no-patch --pretty=raw MERGE_COMMIT
 git diff MERGE_COMMIT^1 MERGE_COMMIT
 git revert -m 1 MERGE_COMMIT
-</code></pre>
+</code></pre></div>
 <p>The original merge remains an ancestor. Merging the same branch again will not automatically restore changes from already-merged commits. Reintroducing them may require reverting the revert or creating new corrected changes. See the <a href="https://git-scm.com/docs/git-revert">merge-revert warning</a>.</p>
-</section><section class="chapter" aria-labelledby="4-git-internals--performance"><h2 id="4-git-internals--performance">4. Git Internals &amp; Performance</h2><h3 id="loose-objects-packfiles-and-delta-chains">Loose objects, packfiles, and delta chains</h3>
+</section><section aria-labelledby="4-git-internals--performance" class="chapter"><h2 id="4-git-internals--performance">Git Internals &amp; Performance</h2><h3 id="loose-objects-packfiles-and-delta-chains">Loose objects, packfiles, and delta chains</h3>
 <p>In the traditional files layout, a loose object's path uses the first two hexadecimal ID characters as a directory and the remainder as a filename. A packfile contains a header, object entries, and a checksum trailer; entries can store a complete compressed object or a delta against a base. Pack indexes map IDs to offsets, avoiding a sequential scan.</p>
 <p>Delta bases need not be the previous version of the same path. Long chains cost CPU and reads during reconstruction, so repacking balances disk use against access cost. A thin transfer pack can reference bases the receiver already has; the receiver resolves those dependencies when storing it. The <a href="https://git-scm.com/docs/gitformat-pack">pack format documentation</a> defines the on-disk details.</p>
 <h3 id="index-structure-and-reference-resolution">Index structure and reference resolution</h3>
@@ -311,7 +590,7 @@ git revert -m 1 MERGE_COMMIT
 <p>A submodule keeps a separate repository and pins a commit through a gitlink; nested authentication, fetches, and coordinated changes remain operational concerns. A subtree copies another project's content into a directory, allowing ordinary checkout of that content but making synchronization an explicit integration process. Neither mechanism removes dependency ownership or supply-chain review needs.</p>
 <p>On case-insensitive filesystems, names such as <code>Config.yaml</code> and <code>config.yaml</code> can collide. Use an intermediate rename when necessary and verify behavior on the deployment filesystem. Git tracks an executable bit for regular files, not arbitrary Unix permissions, ownership, or ACLs. <code>core.fileMode</code> controls detection of executable-bit changes; <code>git update-index --chmod=+x script.sh</code> can record an intentional mode change.</p>
 <h3 id="plumbing-commands-worth-explaining">Plumbing commands worth explaining</h3>
-<pre><code class="language-bash">git cat-file -t HEAD
+<div class="obj-code" data-object="code" data-source="code-migration-18"><p class="obj-label">Shell · Plumbing commands worth explaining</p><pre aria-label="Shell · Plumbing commands worth explaining" tabindex="0"><code class="language-bash">git cat-file -t HEAD
 git cat-file -p HEAD
 git hash-object path/to/file
 git ls-tree -r HEAD
@@ -319,9 +598,9 @@ git rev-list --count HEAD
 git for-each-ref --format='%(refname) %(objectname)' refs/heads/
 git update-ref refs/heads/rescue KNOWN_COMMIT EXPECTED_OLD_COMMIT
 git fsck --full
-</code></pre>
+</code></pre></div>
 <p><code>cat-file</code> inspects stored objects; <code>hash-object</code> calculates an object ID and writes an object only with <code>-w</code>; <code>ls-tree</code> reads tree entries; <code>rev-list</code> walks commits. <code>update-ref</code> can compare the expected old value before changing a ref, avoiding a blind overwrite. <code>fsck</code> checks object integrity and connectivity; it reports problems but does not restore missing content.</p>
-</section><section class="chapter" aria-labelledby="5-git-networking--authentication"><h2 id="5-git-networking--authentication">5. Git Networking &amp; Authentication</h2><h3 id="ssh-and-https-transport">SSH and HTTPS transport</h3>
+</section><section aria-labelledby="5-git-networking--authentication" class="chapter"><h2 id="5-git-networking--authentication">Git Networking &amp; Authentication</h2><h3 id="ssh-and-https-transport">SSH and HTTPS transport</h3>
 <p>SSH usually authenticates through a key offered by an agent or selected identity file. HTTPS commonly uses a personal access token (PAT), OAuth-backed helper, or short-lived platform credential. Both can provide encrypted transport; choose based on identity management, network constraints, and credential lifecycle.</p>
 <p>An SSH deploy key is normally associated with repository access and may be read-only or writable depending on the host. An SSH agent can keep unlocked keys available without putting private keys into every process, but agent forwarding extends access to the agent and needs deliberate boundaries. Host key verification authenticates the SSH server: verify fingerprints through a trusted channel before accepting a new key. <code>ssh-keyscan</code> alone does not prove server identity.</p>
 <p>Credential helpers retrieve and store HTTPS credentials. OS-backed secure storage is preferable to plaintext files; Git's <code>store</code> helper writes credentials unencrypted. PAT scopes, expiration, repository grants, and organization SSO requirements affect access independently. Avoid tokens in URLs, command history, or logs. See <a href="https://git-scm.com/docs/gitcredentials">Git credential handling</a>.</p>
@@ -329,23 +608,23 @@ git fsck --full
 <p>During fetch, client and server exchange capabilities and information about wanted and already-held commits. The server can then send the needed reachable objects rather than the complete repository. Protocol v2 separates commands such as <code>ls-refs</code> and <code>fetch</code>, allowing more selective reference discovery. It is not an authentication mechanism and does not eliminate expensive pack generation.</p>
 <p>Shallow fetch records ancestry boundaries; partial fetch can omit selected object classes. Diagnose incomplete history separately from an authorization problem. Protocol details and supported capabilities are described in <a href="https://git-scm.com/docs/gitprotocol-v2">Git protocol v2</a>.</p>
 <h3 id="remote-urls-and-refspec-mappings">Remote URLs and refspec mappings</h3>
-<pre><code class="language-bash">git remote -v
+<div class="obj-code" data-object="code" data-source="code-migration-19"><p class="obj-label">Shell · Remote URLs and refspec mappings</p><pre aria-label="Shell · Remote URLs and refspec mappings" tabindex="0"><code class="language-bash">git remote -v
 git remote get-url --push origin
 git config --get-all remote.origin.fetch
 git fetch origin refs/heads/release:refs/remotes/origin/release
 git push origin HEAD:refs/heads/fix/probe
-</code></pre>
+</code></pre></div>
 <p>A refspec maps source to destination. A typical fetch mapping is <code>+refs/heads/*:refs/remotes/origin/*</code>; the leading <code>+</code> permits updating those local tracking refs even after a remote rewrite. It is not permission to force-update the server. An empty push source, such as <code>:refs/heads/old</code>, requests deletion and deserves the same care as other destructive ref changes.</p>
 <h3 id="authentication-authorization-and-signing">Authentication, authorization, and signing</h3>
 <p>Authentication establishes an identity; authorization decides whether that identity may read, write, or update a protected ref. A working SSH handshake can coexist with a rejected push. “Repository not found” may deliberately hide a private repository from an unauthorized identity. Check the selected account, remote URL, token scopes, repository grants, and branch rules before changing credentials indiscriminately.</p>
 <p>GPG and SSH signing are independent of transport authentication. Configure a trusted signing identity, then use <code>git commit -S</code> or <code>git tag -s</code>. Verify with <code>git verify-commit COMMIT</code> or <code>git verify-tag TAG</code>. SSH verification needs a trusted allowed-signers configuration; GPG verification needs an appropriate trusted key policy. A cryptographically valid signature from an unknown or unauthorized key is insufficient approval.</p>
 <h3 id="focused-diagnostics">Focused diagnostics</h3>
-<pre><code class="language-bash">GIT_SSH_COMMAND='ssh -v -o IdentitiesOnly=yes -i ~/.ssh/id_ed25519' git ls-remote origin
+<div class="obj-code" data-object="code" data-source="code-migration-20"><p class="obj-label">Shell · Focused diagnostics</p><pre aria-label="Shell · Focused diagnostics" tabindex="0"><code class="language-bash">GIT_SSH_COMMAND='ssh -v -o IdentitiesOnly=yes -i ~/.ssh/id_ed25519' git ls-remote origin
 GIT_TRACE=1 git ls-remote origin
 GIT_CURL_VERBOSE=1 git ls-remote origin
-</code></pre>
+</code></pre></div>
 <p>The first command helps identify which SSH key is selected; the others reveal subprocess and HTTP/TLS behavior. Traces can contain sensitive URLs, headers, and infrastructure details despite built-in redaction. Capture them in restricted logs and redact before sharing. Fix the trusted CA chain, hostname, proxy, clock, or credential configuration rather than disabling TLS or SSH host verification.</p>
-</section><section class="chapter" aria-labelledby="6-git-security--supply-chain"><h2 id="6-git-security--supply-chain">6. Git Security &amp; Supply Chain</h2><h3 id="secrets-prevent-rotate-then-clean-history">Secrets: prevent, rotate, then clean history</h3>
+</section><section aria-labelledby="6-git-security--supply-chain" class="chapter"><h2 id="6-git-security--supply-chain">Git Security &amp; Supply Chain</h2><h3 id="secrets-prevent-rotate-then-clean-history">Secrets: prevent, rotate, then clean history</h3>
 <p>Keep secrets in a secret manager or an appropriately encrypted delivery mechanism. Ignore rules, local secret scanning, and push protection reduce accidental exposure, but each can have gaps. Enforce suitable server-side checks and limit what CI credentials can read or modify.</p>
 <p>When production credentials reach a repository, revoke or rotate them first and investigate their use. Removing the file in a new commit leaves the previous blob accessible. <code>git filter-repo</code> and BFG Repo-Cleaner can rewrite affected history, but rewrites change IDs and require coordination across branches, tags, clones, forks, and caches. Preserve incident evidence under restricted access; do not create extra broadly accessible copies of the secret.</p>
 <p>After an authorized cleanup, coordinate remote updates and fresh clones or careful cleanup of existing clones. Otherwise an old clone can reintroduce the secret. Hosting caches and pull-request references may require provider-specific removal; rewrite tools cannot revoke an already copied credential. See the <a href="https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository">GitHub sensitive-data removal procedure</a>.</p>
@@ -358,7 +637,7 @@ GIT_CURL_VERBOSE=1 git ls-remote origin
 <h3 id="pinning-signed-releases-and-provenance">Pinning, signed releases, and provenance</h3>
 <p>Pin CI actions and Git dependencies to reviewed full commit IDs where supported, and pin deployed images by digest. Version tags can move unless policy prevents it. A pin fixes identity; it does not prove safety, and transitive downloads or build tools can still introduce mutable inputs.</p>
 <p>Signed release tags associate a release object with an accepted signing identity. Build provenance connects an artifact digest to source, builder identity, and build process. Verify those claims against trusted issuers and admission policy. Keep dependency lockfiles, controlled builders, artifact signing, and audit records aligned so the path from reviewed change to running workload is inspectable.</p>
-</section><section class="chapter" aria-labelledby="7-git-in-cicd--gitops"><h2 id="7-git-in-cicd--gitops">7. Git in CI/CD &amp; GitOps</h2><h3 id="desired-state-reconciliation-drift-and-rollback">Desired state, reconciliation, drift, and rollback</h3>
+</section><section aria-labelledby="7-git-in-cicd--gitops" class="chapter"><h2 id="7-git-in-cicd--gitops">Git in CI/CD &amp; GitOps</h2><h3 id="desired-state-reconciliation-drift-and-rollback">Desired state, reconciliation, drift, and rollback</h3>
 <p>In GitOps, reviewed Git content defines desired configuration. Argo CD or Flux retrieves a revision, renders manifests, compares them with live state, and reconciles differences according to policy. Git does not contain all runtime truth: database state, generated credentials, controller defaults, and observed health live elsewhere.</p>
 <p>Drift is a difference between desired and observed state. Automatic correction depends on controller configuration, ownership, and ignored fields. Argo CD's automated synchronization, pruning, and self-healing are separate controls. A direct cluster edit may be overwritten when reconciliation enforces Git state. Prefer a reviewed corrective commit; for emergency manual intervention, explicitly coordinate suspension and later resume. See <a href="https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/">Argo CD sync policy</a> and <a href="https://fluxcd.io/flux/components/kustomize/kustomizations/">Flux Kustomization controls</a>.</p>
 <p>A Git revert provides a new desired revision that can restore prior manifests. It cannot reverse irreversible schema migrations or recover deleted application data. Verify rendered configuration, reconciliation status, workload health, and user-facing service indicators after rollback.</p>
@@ -374,56 +653,56 @@ GIT_CURL_VERBOSE=1 git ls-remote origin
 <p>Version-bump bots should use restricted identities, avoid self-triggering loops, and handle concurrent updates through fresh validation. Create a release tag on the commit actually built and verified. Publish immutable artifacts, and use atomic ref updates where supported when a release requires multiple Git refs to move together; this is not a transaction across registries and clusters.</p>
 <h3 id="monorepos-and-promotion-boundaries">Monorepos and promotion boundaries</h3>
 <p>Selective builds start with an explicit comparison base, such as the pull request's merge base or the previous deployed revision. Include transitive dependents and shared tooling. Use filename-safe change enumeration such as <code>git diff --name-only -z BASE HEAD</code> when automating. If the base is missing or dependency impact is uncertain, fail clearly or use a defined broader-build fallback instead of silently skipping work.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Monorepos and promotion boundaries — Promotion layout / Strength / Cost or failure mode" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Monorepos and promotion boundaries — Promotion layout / Strength / Cost or failure mode</caption>
 <thead>
 <tr>
-<th>Promotion layout</th>
-<th>Strength</th>
-<th>Cost or failure mode</th>
+<th scope="col">Promotion layout</th>
+<th scope="col">Strength</th>
+<th scope="col">Cost or failure mode</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Branch per environment</td>
+<th scope="row">Branch per environment</th>
 <td>Separate ref history and protection</td>
 <td>Merges and cherry-picks can introduce unrelated changes</td>
 </tr>
 <tr>
-<td>Directory per environment</td>
+<th scope="row">Directory per environment</th>
 <td>Environment updates reviewable together</td>
 <td>Repository access is broad; write rules need enforcement</td>
 </tr>
 <tr>
-<td>Repository per environment</td>
+<th scope="row">Repository per environment</th>
 <td>Separate permissions and ownership</td>
 <td>More automation and coordination across repositories</td>
 </tr>
 </tbody>
 </table></div>
 <p>Promote explicit artifact digests or narrowly scoped configuration changes. Choose the boundary around access control and ownership rather than assuming the layout itself provides isolation.</p>
-</section><section class="chapter" aria-labelledby="8-reliability-recovery--troubleshooting"><h2 id="8-reliability-recovery--troubleshooting">8. Reliability, Recovery &amp; Troubleshooting</h2><h3 id="lost-commits-and-repository-corruption">Lost commits and repository corruption</h3>
+</section><section aria-labelledby="8-reliability-recovery--troubleshooting" class="chapter"><h2 id="8-reliability-recovery--troubleshooting">Reliability, Recovery &amp; Troubleshooting</h2><h3 id="lost-commits-and-repository-corruption">Lost commits and repository corruption</h3>
 <p>Stop operations that could expire or overwrite evidence and preserve the repository, including local metadata and files. Then search surviving local reflogs:</p>
-<pre><code class="language-bash">git reflog --all --date=iso -50
+<div class="obj-code" data-object="code" data-source="code-migration-21"><p class="obj-label">Shell · Lost commits and repository corruption</p><pre aria-label="Shell · Lost commits and repository corruption" tabindex="0"><code class="language-bash">git reflog --all --date=iso -50
 git show CANDIDATE_COMMIT
 git branch rescue/lost-work CANDIDATE_COMMIT
 git log --oneline rescue/lost-work -10
-</code></pre>
+</code></pre></div>
 <p>If reflogs do not help, <code>git fsck --full --no-reflogs --unreachable</code> can identify objects still present outside ordinary ref reachability. Inspect candidate commits with <code>show</code> or <code>cat-file</code>, then name the correct tip. A dangling blob may contain staged file content without its original filename. Unstaged content never stored in Git cannot be recovered through reflog.</p>
 <p>For suspected corruption, run <code>git fsck --full</code> on a preserved copy and distinguish missing/corrupt objects from normal dangling objects. Obtain affected objects from a verified independent clone or backup. A fresh clone often restores server-backed history, but preserve local-only commits and staged content first. Investigate disk, filesystem, memory, or storage failures before trusting the repaired repository.</p>
 <h3 id="server-outages-mirrors-and-backups">Server outages, mirrors, and backups</h3>
 <p>Local full clones allow offline work during an outage, but server availability still affects collaboration, CI, dependency fetches, and GitOps source retrieval. Controllers may retain previously fetched data; verify actual behavior rather than assuming every new reconciliation can proceed without Git.</p>
-<pre><code class="language-bash">git clone --mirror https://git.example.com/platform/service.git service.git
+<div class="obj-code" data-object="code" data-source="code-migration-22"><p class="obj-label">Shell · Server outages, mirrors, and backups</p><pre aria-label="Shell · Server outages, mirrors, and backups" tabindex="0"><code class="language-bash">git clone --mirror https://git.example.com/platform/service.git service.git
 git -C service.git fsck --full
 git -C service.git bundle create ../service.bundle --all
 git bundle verify service.bundle
-</code></pre>
+</code></pre></div>
 <p>A mirror copies the refs exposed by the source, but ongoing mirroring can propagate deletions and malicious rewrites. Keep independent versioned, access-controlled backups. Bundles preserve included Git history, not LFS payloads, platform settings, issues, CI secrets, or unreachable local work. Back up those separately and protect credentials according to the organization's secret-handling policy.</p>
 <p>Define recovery point and recovery time objectives, verify restoration into an isolated service, and test authentication, branch rules, webhooks, LFS, submodules, and a representative CI/GitOps fetch. An up-to-date mirror is useful redundancy; a successful restore drill is evidence of recovery capability.</p>
 <h3 id="non-fast-forward-and-interrupted-operations">Non-fast-forward and interrupted operations</h3>
-<pre><code class="language-bash">git fetch origin
+<div class="obj-code" data-object="code" data-source="code-migration-23"><p class="obj-label">Shell · Non-fast-forward and interrupted operations</p><pre aria-label="Shell · Non-fast-forward and interrupted operations" tabindex="0"><code class="language-bash">git fetch origin
 git log --left-right --graph --oneline HEAD...origin/main
 git status
-</code></pre>
+</code></pre></div>
 <p>Check whether you are pushing to the intended ref and whether remote history was rewritten. For normal divergence, integrate after review and push normally. For a protected-branch rejection, use the required review path; force will not fix an authorization rule.</p>
 <p>Use <code>git status</code> to identify the in-progress operation. Resolve files, stage them, and run the matching <code>git merge --continue</code>, <code>git rebase --continue</code>, or <code>git cherry-pick --continue</code>. To abandon, use the matching <code>--abort</code>. Preserve valuable conflict-resolution edits first; aborting may discard them, and a merge started with dirty files may not reconstruct every pre-merge change. <code>--skip</code> drops a replayed change, so use it only after understanding why that commit is no longer needed.</p>
 <h3 id="ssh-tls-proxies-credentials-and-slow-repositories">SSH, TLS, proxies, credentials, and slow repositories</h3>
@@ -435,7 +714,7 @@ git status
 <h3 id="gitops-conflicts-and-configuration-drift">GitOps conflicts and configuration drift</h3>
 <p>Identify the controller, resource owner, selected revision, rendered manifests, and current error. Separate source-fetch failure from render failure, API validation failure, field-ownership conflict, and application health failure. Git convergence alone does not prove service recovery.</p>
 <p>If two reconcilers manage the same field, choose a single owner or explicitly partition ownership. If automation commits stale desired state, fix promotion ordering. If emergency changes must persist temporarily, coordinate reconciliation controls and record the eventual Git change before resuming. Excluding a field from drift detection is a policy decision, not a universal fix for conflicting writers.</p>
-</section><section class="chapter" aria-labelledby="9-expert-interview-scenarios"><h2 id="9-expert-interview-scenarios">9. Expert Interview Scenarios</h2><h3 id="1-what-happens-internally-during-commit-fetch-merge-and-push">1. What happens internally during commit, fetch, merge, and push?</h3>
+</section><section aria-labelledby="9-expert-interview-scenarios" class="chapter"><h2 id="9-expert-interview-scenarios">Expert Interview Scenarios</h2><h3 id="1-what-happens-internally-during-commit-fetch-merge-and-push">1. What happens internally during commit, fetch, merge, and push?</h3>
 <p><strong>Commit:</strong> staged paths reference blob objects, usually written when content was added. Git writes or reuses trees for the index snapshot, creates a commit with tree/parent/metadata, and updates the current branch or detached HEAD with applicable reflog updates. Hooks and signing can affect or reject the process. Working-tree edits absent from the index are excluded.</p>
 <p><strong>Fetch:</strong> the client discovers relevant refs, negotiates common history and capabilities, receives missing objects, verifies/stores them, and updates configured local refs plus fetch metadata. It does not merge into the current branch.</p>
 <p><strong>Merge:</strong> Git resolves tips and merge bases. It may fast-forward; otherwise it combines trees, records unresolved paths in the index if necessary, and creates a commit with multiple parents after resolution. A textual success still requires behavioral validation.</p>
@@ -458,9 +737,101 @@ git status
 <p>Start with business recovery objectives and enumerate Git refs/objects, LFS content, submodule sources, hosting configuration, identity integration, and CI/GitOps dependencies. Keep encrypted, immutable or versioned backups under credentials separate from routine writers. Detect failed backup jobs and verify object integrity. Regularly restore into an isolated host, recover policies and integrations, and prove a representative deployment can fetch the intended revision and artifact within the recovery target.</p>
 <h3 id="10-ci-cannot-find-a-tag-or-commit-in-a-shallow-clone">10. CI cannot find a tag or commit in a shallow clone</h3>
 <p>Inspect the selected ref, <code>git rev-parse --is-shallow-repository</code>, <code>git show-ref --tags</code>, and the configured fetch refspec. Distinguish a missing tag ref from missing ancestry or an unavailable server object. Fetch the required named branch/tag explicitly and deepen history as needed:</p>
-<pre><code class="language-bash">git fetch origin refs/tags/v1.2.3:refs/tags/v1.2.3
+<div class="obj-code" data-object="code" data-source="code-migration-24"><p class="obj-label">Shell · CI cannot find a tag or commit in a shallow clone</p><pre aria-label="Shell · CI cannot find a tag or commit in a shallow clone" tabindex="0"><code class="language-bash">git fetch origin refs/tags/v1.2.3:refs/tags/v1.2.3
 git fetch --deepen=100 origin
 git rev-parse --verify 'refs/tags/v1.2.3^{commit}'
-</code></pre>
+</code></pre></div>
 <p>For jobs needing complete history, use the provider's full-history checkout configuration or <code>git fetch --unshallow origin</code> when currently shallow and the source has full history. A tag fetch alone does not supply every merge base, and full depth does not necessarily broaden a restrictive branch refspec. Servers may refuse arbitrary object-ID fetches or may already have pruned the object; fetch an advertised containing ref or restore from a trusted archive. Rerun the exact failed comparison or release command to establish recovery.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

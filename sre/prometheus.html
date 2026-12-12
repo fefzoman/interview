@@ -1,9 +1,293 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Prometheus &amp; Metrics — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>Prometheus &amp; Metrics — SRE Expert Checklist</title><script src="../assets/theme.js"></script><link rel="stylesheet" href="../assets/design-system.css"><script src="../assets/design-system.js" defer></script><link rel="stylesheet" href="../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-metrics-fundamentals"><span>02</span>1. Metrics Fundamentals</a></li><li><a href="#2-prometheus-architecture--internals"><span>03</span>2. Prometheus Architecture &amp; Internals</a></li><li><a href="#3-metrics-collection--service-discovery"><span>04</span>3. Metrics Collection &amp; Service Discovery</a></li><li><a href="#4-promql--query-language"><span>05</span>4. PromQL — Query Language</a></li><li><a href="#5-histograms-latency--quantiles"><span>06</span>5. Histograms, Latency &amp; Quantiles</a></li><li><a href="#6-cardinality--performance"><span>07</span>6. Cardinality &amp; Performance</a></li><li><a href="#7-recording--alerting-rules"><span>08</span>7. Recording &amp; Alerting Rules</a></li><li><a href="#8-high-availability--distributed-storage"><span>09</span>8. High Availability &amp; Distributed Storage</a></li><li><a href="#9-kubernetes--cloud-native-monitoring"><span>10</span>9. Kubernetes &amp; Cloud-Native Monitoring</a></li><li><a href="#10-security--production-operations"><span>11</span>10. Security &amp; Production Operations</a></li><li><a href="#11-observability--troubleshooting"><span>12</span>11. Observability &amp; Troubleshooting</a></li><li><a href="#12-expert-interview-scenarios"><span>13</span>12. Expert Interview Scenarios</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="prometheus--metrics--sre-expert-checklist">Prometheus &amp; Metrics — SRE Expert Checklist</h1></header><p>A dashboard can show healthy targets while users experience failures. A scrape can succeed while a critical metric disappears, and a plausible p99 graph can hide an incorrect aggregation. Preparing for an expert SRE interview means explaining how measurements become decisions and where that chain can break.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Prometheus &amp; Metrics — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>Prometheus &amp; Metrics — SRE Expert Checklist</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+.calc-fields,.calc-results {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.75rem 1rem;text-align:left}
+.calc-fields label {display:grid;align-content:end;gap:.25rem;font-size:.88rem}
+.calc-fields input {min-width:0;width:100%;padding:.45rem .55rem;border:1px solid var(--muted);border-radius:var(--radius-sm);color:var(--ink);background:var(--paper)}
+.calc button {margin-top:1rem}.calc-results dt {font-size:.85rem;color:var(--muted)}.calc-results dd {margin:.25rem 0;font-weight:650;font-variant-numeric:tabular-nums}.calc [data-calc-error] {color:var(--orange);font-weight:650}.calc [data-calc-error]:empty {display:none}
+@media print {.calc button {display:none!important}.calc-results>div {break-inside:avoid}}
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-metrics-fundamentals"><span>02</span>Metrics Fundamentals</a></li><li><a href="#2-prometheus-architecture--internals"><span>03</span>Prometheus Architecture &amp; Internals</a></li><li><a href="#3-metrics-collection--service-discovery"><span>04</span>Metrics Collection &amp; Service Discovery</a></li><li><a href="#4-promql--query-language"><span>05</span>PromQL — Query Language</a></li><li><a href="#5-histograms-latency--quantiles"><span>06</span>Histograms, Latency &amp; Quantiles</a></li><li><a href="#6-cardinality--performance"><span>07</span>Cardinality &amp; Performance</a></li><li><a href="#7-recording--alerting-rules"><span>08</span>Recording &amp; Alerting Rules</a></li><li><a href="#8-high-availability--distributed-storage"><span>09</span>High Availability &amp; Distributed Storage</a></li><li><a href="#9-kubernetes--cloud-native-monitoring"><span>10</span>Kubernetes &amp; Cloud-Native Monitoring</a></li><li><a href="#10-security--production-operations"><span>11</span>Security &amp; Production Operations</a></li><li><a href="#11-observability--troubleshooting"><span>12</span>Observability &amp; Troubleshooting</a></li><li><a href="#12-expert-interview-scenarios"><span>13</span>Expert Interview Scenarios</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="prometheus--metrics--sre-expert-checklist">Prometheus &amp; Metrics — SRE Expert Checklist</h1></header><p>A dashboard can show healthy targets while users experience failures. A scrape can succeed while a critical metric disappears, and a plausible p99 graph can hide an incorrect aggregation. Preparing for an expert SRE interview means explaining how measurements become decisions and where that chain can break.</p>
 <p>This guide follows all twelve sections of the supplied checklist. It assumes basic Linux, HTTP, and Kubernetes knowledge. Examples use hypothetical services and sizing numbers. Product features, defaults, and metric names vary by release; use the documentation and <code>promtool</code> shipped with your deployed version. Native histograms and Remote Write protocol compatibility deserve particular attention during upgrades.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-25">
 <li><a href="#1-metrics-fundamentals">Metrics Fundamentals</a></li>
 <li><a href="#2-prometheus-architecture--internals">Prometheus Architecture &amp; Internals</a></li>
 <li><a href="#3-metrics-collection--service-discovery">Metrics Collection &amp; Service Discovery</a></li>
@@ -17,33 +301,33 @@
 <li><a href="#11-observability--troubleshooting">Observability &amp; Troubleshooting</a></li>
 <li><a href="#12-expert-interview-scenarios">Expert Interview Scenarios</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-metrics-fundamentals"><h2 id="1-metrics-fundamentals">1. Metrics Fundamentals</h2><h3 id="metrics-logs-traces-and-observability">Metrics, logs, traces, and observability</h3>
+</section><section aria-labelledby="1-metrics-fundamentals" class="chapter"><h2 id="1-metrics-fundamentals">Metrics Fundamentals</h2><h3 id="metrics-logs-traces-and-observability">Metrics, logs, traces, and observability</h3>
 <p><strong>Metrics</strong> describe numerical measurements over time: requests, queue depth, CPU usage, latency distributions. Their aggregation makes fleet-wide questions inexpensive when dimensions remain bounded. <strong>Logs</strong> record individual events with contextual detail. <strong>Traces</strong> connect work across service boundaries, exposing the path and timing of a request. A metric can reveal rising latency, a trace can identify the slow dependency, and a log can explain its error.</p>
 <p><strong>Monitoring</strong> measures known conditions and detects deviations. <strong>Observability</strong> is the ability to infer internal behavior from a system's outputs, including investigating questions that were not anticipated when dashboards were built. Collecting all three signal types does not guarantee useful observability: missing context, inconsistent identities, and poor instrumentation can still prevent diagnosis.</p>
 <h3 id="white-box-and-black-box-monitoring">White-box and black-box monitoring</h3>
 <p>White-box monitoring inspects internal state, such as a worker queue or database connection pool. Black-box monitoring exercises externally visible behavior, such as completing an HTTPS request through DNS, routing, TLS, and the application. Internal metrics explain mechanisms; external probes identify failures that internal process health can miss. Run probes from relevant user locations and distinguish probe infrastructure failure from service failure.</p>
 <h3 id="golden-signals-red-and-use">Golden Signals, RED, and USE</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Golden Signals, RED, and USE — Method / Signals / How to use it" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Golden Signals, RED, and USE — Method / Signals / How to use it</caption>
 <thead>
 <tr>
-<th>Method</th>
-<th>Signals</th>
-<th>How to use it</th>
+<th scope="col">Method</th>
+<th scope="col">Signals</th>
+<th scope="col">How to use it</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Golden Signals</td>
+<th scope="row">Golden Signals</th>
 <td>Latency, traffic, errors, saturation</td>
 <td>Start with service health and user impact</td>
 </tr>
 <tr>
-<td>RED</td>
+<th scope="row">RED</th>
 <td>Rate, errors, duration</td>
 <td>Instrument request-driven services and RPC boundaries</td>
 </tr>
 <tr>
-<td>USE</td>
+<th scope="row">USE</th>
 <td>Utilization, saturation, errors</td>
 <td>Inspect each resource: CPUs, disks, network links, pools</td>
 </tr>
@@ -55,44 +339,44 @@
 <p>Define eligibility before calculating a ratio: whether client errors count, which routes matter, where measurement happens, and how retries are represented. Server-side instrumentation cannot observe requests that fail before reaching the server. A latency SLI should define whether failed requests also count as bad rather than allowing fast errors to qualify as good.</p>
 <p>For a request-based 99.9% SLO, the <strong>error budget</strong> permits a bad-event fraction of <code>1 - 0.999 = 0.001</code>. With ten million eligible requests, that permits ten thousand bad requests. <strong>Burn rate</strong> is observed bad-event fraction divided by the permitted fraction. A 1% error ratio burns this budget at 10 times its sustainable rate. A request budget is not automatically equivalent to a number of downtime minutes.</p>
 <h3 id="metric-types">Metric types</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Metric types — Type / Meaning / Typical query or trap" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Metric types — Type / Meaning / Typical query or trap</caption>
 <thead>
 <tr>
-<th>Type</th>
-<th>Meaning</th>
-<th>Typical query or trap</th>
+<th scope="col">Type</th>
+<th scope="col">Meaning</th>
+<th scope="col">Typical query or trap</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Counter</td>
+<th scope="row">Counter</th>
 <td>Accumulated events; normally increases until reset</td>
 <td>Apply <code>rate()</code> or <code>increase()</code>; restarts reset it</td>
 </tr>
 <tr>
-<td>Gauge</td>
+<th scope="row">Gauge</th>
 <td>Current level that can rise and fall</td>
 <td>Queue depth, temperature, in-flight requests; use levels or gauge functions</td>
 </tr>
 <tr>
-<td>Classic histogram</td>
+<th scope="row">Classic histogram</th>
 <td>Cumulative bucket counters plus count and sum</td>
 <td>Aggregate bucket rates before estimating quantiles</td>
 </tr>
 <tr>
-<td>Native histogram</td>
+<th scope="row">Native histogram</th>
 <td>Distribution encoded in histogram samples</td>
 <td>Check support across clients, transport, storage, and queries</td>
 </tr>
 <tr>
-<td>Summary</td>
+<th scope="row">Summary</th>
 <td>Count, sum, and optionally client-calculated quantiles</td>
 <td>Quantiles cannot generally be merged across instances</td>
 </tr>
 <tr>
-<td>Info metric</td>
+<th scope="row">Info metric</th>
 <td>Metadata convention, usually a value of <code>1</code> with descriptive labels</td>
-<td><code>build_info{version=&quot;1.2.3&quot;} 1</code>; useful for bounded metadata joins</td>
+<td><code>build_info{version="1.2.3"} 1</code>; useful for bounded metadata joins</td>
 </tr>
 </tbody>
 </table></div>
@@ -104,17 +388,17 @@
 <p>Pull collection lets Prometheus schedule requests and record scrape failure. Push collection sends measurements to a receiver, which helps when network direction or workload lifetime prevents scraping. Push introduces its own delivery, buffering, identity, and freshness questions. It does not inherently provide better reliability.</p>
 <p>A scrape usually reads cumulative state. If a counter increases 100 times between successful scrapes, those increments remain visible; individual event timing is lost. A brief gauge spike can disappear between scrapes. Logs or event streams are better when every event must be retained. A process restart between scrapes can also lose unobserved counter increments, so metrics are unsuitable as an exact billing ledger.</p>
 <p><strong>Instrumentation</strong> records application behavior using a client library. An <strong>exporter</strong> translates another system's state into metrics, such as operating-system counters. A <strong>collector</strong> receives or scrapes telemetry, transforms or batches it, and forwards it. Prefer application instrumentation for application semantics; infrastructure exporters cannot infer whether a checkout completed correctly.</p>
-</section><section class="chapter" aria-labelledby="2-prometheus-architecture--internals"><h2 id="2-prometheus-architecture--internals">2. Prometheus Architecture &amp; Internals</h2><h3 id="components-and-the-measurement-path">Components and the measurement path</h3>
+</section><section aria-labelledby="2-prometheus-architecture--internals" class="chapter"><h2 id="2-prometheus-architecture--internals">Prometheus Architecture &amp; Internals</h2><h3 id="components-and-the-measurement-path">Components and the measurement path</h3>
 <p>The Prometheus server discovers targets, scrapes endpoints, stores samples, evaluates PromQL and rules, and exposes an HTTP API. Exporters expose measurements. Alertmanager receives alerts and manages notifications. Pushgateway retains pushed groups for later scraping; it does not replace the Prometheus TSDB.</p>
-<figure class="lesson-diagram vector-figure" aria-labelledby="figure-1-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-1-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 1510" width="1240" height="1510" role="img" aria-labelledby="figure-1-title figure-1-desc"><title id="figure-1-title">Components and the measurement path</title><desc id="figure-1-desc">Service discovery → Scrape manager; Application or exporter → Scrape manager (scrape response); Batch job → Pushgateway; Pushgateway → Scrape manager; Scrape manager → Parse, relabel, validate; Parse, relabel, validate → Head, WAL, persisted chunks; Head, WAL, persisted chunks → Immutable TSDB blocks; Head, WAL, persisted chunks → PromQL and rules; Immutable TSDB blocks → PromQL and rules; PromQL and rules → Alertmanager; PromQL and rules → Dashboards and API clients; Head, WAL, persisted chunks → Remote Write</desc><defs><marker id="figure-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M180.0,128.0 L180.0,270.0 L400.0,270.0 L400.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M620.0,318.0 L620.0,365.0 L400.0,365.0 L400.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><text x="510.0" y="355.0" class="v-small" text-anchor="middle">scrape response</text><path d="M1060.0,128.0 L1060.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M1060.0,318.0 L1060.0,365.0 L400.0,365.0 L400.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M400.0,508.0 L400.0,602.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M400.0,698.0 L400.0,792.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M400.0,888.0 L400.0,935.0 L180.0,935.0 L180.0,982.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M400.0,888.0 L400.0,1172.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,1078.0 L180.0,1125.0 L400.0,1125.0 L400.0,1172.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M400.0,1268.0 L400.0,1315.0 L180.0,1315.0 L180.0,1362.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M400.0,1268.0 L400.0,1315.0 L620.0,1315.0 L620.0,1362.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M400.0,888.0 L400.0,935.0 L1060.0,935.0 L1060.0,982.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><rect x="40.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="85.0" class="v-small" text-anchor="middle">Service discovery</text><rect x="260.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="465.0" class="v-small" text-anchor="middle">Scrape manager</text><rect x="480.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="275.0" class="v-small" text-anchor="middle">Application or exporter</text><rect x="920.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="1060.0" y="85.0" class="v-small" text-anchor="middle">Batch job</text><rect x="920.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="1060.0" y="275.0" class="v-small" text-anchor="middle">Pushgateway</text><rect x="260.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="655.0" class="v-small" text-anchor="middle">Parse, relabel, validate</text><rect x="260.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="845.0" class="v-small" text-anchor="middle">Head, WAL, persisted chunks</text><rect x="40.0" y="982.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="1035.0" class="v-small" text-anchor="middle">Immutable TSDB blocks</text><rect x="260.0" y="1172.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="1225.0" class="v-small" text-anchor="middle">PromQL and rules</text><rect x="40.0" y="1362.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="1415.0" class="v-small" text-anchor="middle">Alertmanager</text><rect x="480.0" y="1362.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="1415.0" class="v-small" text-anchor="middle">Dashboards and API clients</text><rect x="920.0" y="982.0" width="280" height="96" rx="8" class="v-panel"/><text x="1060.0" y="1035.0" class="v-small" text-anchor="middle">Remote Write</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Service discovery → Scrape manager; Application or exporter → Scrape manager (scrape response); Batch job → Pushgateway; Pushgateway → Scrape manager; Scrape manager → Parse, relabel, validate; Parse, relabel, validate → Head, WAL, persisted chunks; Head, WAL, persisted chunks → Immutable TSDB blocks; Head, WAL, persisted chunks → PromQL and rules; Immutable TSDB blocks → PromQL and rules; PromQL and rules → Alertmanager; PromQL and rules → Dashboards and API clients; Head, WAL, persisted chunks → Remote Write</p><figcaption id="figure-1-caption">Components and the measurement path</figcaption></figure>
+<figure aria-labelledby="figure-1-caption" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-27"><div aria-labelledby="figure-1-caption" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="figure-1-title figure-1-desc" class="vector-diagram obj-svg" height="1510" role="img" viewBox="0 0 1240 1510" width="1240" xmlns="http://www.w3.org/2000/svg"><title id="figure-1-title">Components and the measurement path</title><desc id="figure-1-desc">Service discovery → Scrape manager; Application or exporter → Scrape manager (scrape response); Batch job → Pushgateway; Pushgateway → Scrape manager; Scrape manager → Parse, relabel, validate; Parse, relabel, validate → Head, WAL, persisted chunks; Head, WAL, persisted chunks → Immutable TSDB blocks; Head, WAL, persisted chunks → PromQL and rules; Immutable TSDB blocks → PromQL and rules; PromQL and rules → Alertmanager; PromQL and rules → Dashboards and API clients; Head, WAL, persisted chunks → Remote Write</desc><defs><marker id="figure-1-arrow" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker></defs><path class="v-wire" d="M180.0,128.0 L180.0,270.0 L400.0,270.0 L400.0,412.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M620.0,318.0 L620.0,365.0 L400.0,365.0 L400.0,412.0" marker-end="url(#figure-1-arrow)"></path><text class="v-small" text-anchor="middle" x="510.0" y="355.0">scrape response</text><path class="v-wire" d="M1060.0,128.0 L1060.0,222.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M1060.0,318.0 L1060.0,365.0 L400.0,365.0 L400.0,412.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M400.0,508.0 L400.0,602.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M400.0,698.0 L400.0,792.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M400.0,888.0 L400.0,935.0 L180.0,935.0 L180.0,982.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M400.0,888.0 L400.0,1172.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,1078.0 L180.0,1125.0 L400.0,1125.0 L400.0,1172.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M400.0,1268.0 L400.0,1315.0 L180.0,1315.0 L180.0,1362.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M400.0,1268.0 L400.0,1315.0 L620.0,1315.0 L620.0,1362.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M400.0,888.0 L400.0,935.0 L1060.0,935.0 L1060.0,982.0" marker-end="url(#figure-1-arrow)"></path><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="85.0">Service discovery</text><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="465.0">Scrape manager</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="275.0">Application or exporter</text><rect class="v-panel" height="96" rx="8" width="280" x="920.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="1060.0" y="85.0">Batch job</text><rect class="v-panel" height="96" rx="8" width="280" x="920.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="1060.0" y="275.0">Pushgateway</text><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="655.0">Parse, relabel, validate</text><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="792.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="845.0">Head, WAL, persisted chunks</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="982.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="1035.0">Immutable TSDB blocks</text><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="1172.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="1225.0">PromQL and rules</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="1362.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="1415.0">Alertmanager</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="1362.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="1415.0">Dashboards and API clients</text><rect class="v-panel" height="96" rx="8" width="280" x="920.0" y="982.0"></rect><text class="v-small" text-anchor="middle" x="1060.0" y="1035.0">Remote Write</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Service discovery → Scrape manager; Application or exporter → Scrape manager (scrape response); Batch job → Pushgateway; Pushgateway → Scrape manager; Scrape manager → Parse, relabel, validate; Parse, relabel, validate → Head, WAL, persisted chunks; Head, WAL, persisted chunks → Immutable TSDB blocks; Head, WAL, persisted chunks → PromQL and rules; Immutable TSDB blocks → PromQL and rules; PromQL and rules → Alertmanager; PromQL and rules → Dashboards and API clients; Head, WAL, persisted chunks → Remote Write</p><figcaption id="figure-1-caption">Components and the measurement path</figcaption></figure>
 <p>Discovery supplies candidate targets and metadata. Target relabeling selects targets and sets scrape identity. The scrape manager schedules requests, parses the negotiated exposition format, applies metric relabeling, and appends accepted samples. Invalid timestamps, duplicate identities, parsing failures, and configured limits can interrupt this path. Scrape health and metric correctness need separate checks.</p>
 <h3 id="time-series-identity-and-timestamps">Time-series identity and timestamps</h3>
-<p><code>http_requests_total{job=&quot;checkout&quot;,instance=&quot;10.0.1.4:8080&quot;,method=&quot;GET&quot;}</code> identifies one series. The metric name is represented internally by <code>__name__</code>. Changing any identifying label creates another series. A sample contains a timestamp and either a float value or a native histogram value. Prometheus normally supplies scrape timestamps; explicitly exported timestamps require careful clock and staleness handling. The <a href="https://prometheus.io/docs/concepts/data_model/">data model</a> defines these identities.</p>
+<p><code>http_requests_total{job="checkout",instance="10.0.1.4:8080",method="GET"}</code> identifies one series. The metric name is represented internally by <code>__name__</code>. Changing any identifying label creates another series. A sample contains a timestamp and either a float value or a native histogram value. Prometheus normally supplies scrape timestamps; explicitly exported timestamps require careful clock and staleness handling. The <a href="https://prometheus.io/docs/concepts/data_model/">data model</a> defines these identities.</p>
 <h3 id="head-wal-chunks-and-blocks">Head, WAL, chunks, and blocks</h3>
 <p>Recent data lives in the mutable <strong>Head</strong>, with in-memory structures and memory-mapped completed Head chunks. The <strong>write-ahead log (WAL)</strong> supports recovery after restart; it is not a second long-term database. Samples are compressed into chunks. Head compaction produces immutable blocks, conventionally starting with two-hour ranges, with chunk files, an index, and metadata.</p>
 <p>Background compaction merges blocks. Time or size retention removes eligible old blocks; deletion is asynchronous and needs disk headroom. Tombstones mark deleted time ranges before physical cleanup. Head garbage collection removes obsolete series structures after truncation; application garbage collection is a separate Go runtime concern. See <a href="https://prometheus.io/docs/prometheus/latest/storage/">local storage</a>.</p>
 <h3 id="inverted-index-postings-lists-and-retrieval">Inverted index, postings lists, and retrieval</h3>
-<p>An inverted index maps a label pair such as <code>job=&quot;checkout&quot;</code> to a <strong>postings list</strong> of series references. A selector intersects or combines relevant lists, resolves matching series, then reads chunks overlapping the requested time range. A <strong>symbol table</strong> stores repeated label strings compactly. This avoids scanning every sample just to identify a service, but a broad selector can still match millions of series.</p>
+<p>An inverted index maps a label pair such as <code>job="checkout"</code> to a <strong>postings list</strong> of series references. A selector intersects or combines relevant lists, resolves matching series, then reads chunks overlapping the requested time range. A <strong>symbol table</strong> stores repeated label strings compactly. This avoids scanning every sample just to identify a service, but a broad selector can still match millions of series.</p>
 <p>PromQL then decodes samples, calculates functions, matches vectors, and aggregates results. A query returning ten lines can process an enormous input set. The <a href="https://github.com/prometheus/prometheus/blob/main/tsdb/docs/format/index.md">TSDB index format</a> documents the on-disk structures.</p>
 <h3 id="staleness-gaps-and-lookback">Staleness, gaps, and lookback</h3>
 <p>An instant selector searches backward for a recent sample, with a default lookback of five minutes. A stale marker ends eligibility for that series before lookback would otherwise expire. Removed targets and series that disappear from scrape results become stale; range functions ignore stale markers and can still process real samples in their selected range. See <a href="https://prometheus.io/docs/prometheus/latest/querying/basics/#staleness">staleness behavior</a>.</p>
@@ -122,40 +406,40 @@
 <h3 id="scheduling-and-process-resources">Scheduling and process resources</h3>
 <p><code>scrape_interval</code> controls observation frequency; rule-group intervals control calculation frequency. They are independent schedules. Evaluating every five seconds against 30-second scrapes does not create new measurements. It can repeatedly evaluate the same samples and shorten the practical number of observations in a rate window.</p>
 <p>Prometheus runs many activities inside one Go process: discovery, per-target scrape loops, appends, query execution, rule groups, compaction, WAL work, and remote delivery. CPU contention in one subsystem can delay another. Memory includes series metadata, chunks, query working sets, remote-write queues, Go heap, and mapped files; resident memory is broader than heap alone. Persistent-volume latency can make ingestion or WAL replay the bottleneck even when CPU remains available.</p>
-</section><section class="chapter" aria-labelledby="3-metrics-collection--service-discovery"><h2 id="3-metrics-collection--service-discovery">3. Metrics Collection &amp; Service Discovery</h2><h3 id="http-exposition-and-protocol-negotiation">HTTP exposition and protocol negotiation</h3>
+</section><section aria-labelledby="3-metrics-collection--service-discovery" class="chapter"><h2 id="3-metrics-collection--service-discovery">Metrics Collection &amp; Service Discovery</h2><h3 id="http-exposition-and-protocol-negotiation">HTTP exposition and protocol negotiation</h3>
 <p>Applications commonly expose <code>/metrics</code> over HTTP. Prometheus text exposition includes metadata and samples, for example:</p>
-<pre><code class="language-text"># HELP http_requests_total Completed HTTP requests.
+<div class="obj-code" data-object="code" data-source="code-migration-9"><p class="obj-label">Example · HTTP exposition and protocol negotiation</p><pre aria-label="Example · HTTP exposition and protocol negotiation" tabindex="0"><code class="language-text"># HELP http_requests_total Completed HTTP requests.
 # TYPE http_requests_total counter
-http_requests_total{method=&quot;GET&quot;,code=&quot;200&quot;} 1234
-</code></pre>
+http_requests_total{method="GET",code="200"} 1234
+</code></pre></div>
 <p>This snippet is Prometheus text format. OpenMetrics adds a defined protocol with metadata, exemplars, and framing such as the <code># EOF</code> terminator in OpenMetrics 1.0 text. Set the correct content type and negotiate a format supported by both sides. Different text and protobuf formats carry different histogram capabilities; an HTTP 200 response with the wrong format can still fail ingestion. See <a href="https://prometheus.io/docs/instrumenting/exposition_formats/">exposition formats</a>.</p>
 <h3 id="discovery-options">Discovery options</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Discovery options — Discovery / Source of targets / Operational concern" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Discovery options — Discovery / Source of targets / Operational concern</caption>
 <thead>
 <tr>
-<th>Discovery</th>
-<th>Source of targets</th>
-<th>Operational concern</th>
+<th scope="col">Discovery</th>
+<th scope="col">Source of targets</th>
+<th scope="col">Operational concern</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Static</td>
+<th scope="row">Static</th>
 <td>Addresses in configuration</td>
 <td>Simple, but manual changes need deployment or reload</td>
 </tr>
 <tr>
-<td>File</td>
+<th scope="row">File</th>
 <td>Watched JSON/YAML target files</td>
 <td>Generate and replace files atomically</td>
 </tr>
 <tr>
-<td>DNS</td>
+<th scope="row">DNS</th>
 <td>Supported DNS records</td>
 <td>TTLs and DNS failure affect freshness; identity needs stable labels</td>
 </tr>
 <tr>
-<td>Kubernetes</td>
+<th scope="row">Kubernetes</th>
 <td>API watches for resource metadata</td>
 <td>RBAC, selectors, API reachability, and relabeling determine targets</td>
 </tr>
@@ -163,7 +447,7 @@ http_requests_total{method=&quot;GET&quot;,code=&quot;200&quot;} 1234
 </table></div>
 <p>Kubernetes pod discovery exposes pod-related targets and metadata. Service discovery can monitor a Service endpoint but does not necessarily scrape every backend. Endpoint and EndpointSlice discovery expose service backends; node discovery exposes node addresses. Prefer the resource and endpoint role supported by the cluster and deployed Prometheus version, including EndpointSlice migration where applicable.</p>
 <h3 id="scrape-configuration">Scrape configuration</h3>
-<pre><code class="language-yaml">global:
+<div class="obj-code" data-object="code" data-source="code-migration-10"><p class="obj-label">YAML · Scrape configuration</p><pre aria-label="YAML · Scrape configuration" tabindex="0"><code class="language-yaml">global:
   scrape_interval: 30s
   evaluation_interval: 30s
   external_labels:
@@ -174,7 +458,7 @@ scrape_configs:
   - job_name: checkout
     scrape_timeout: 10s
     static_configs:
-      - targets: [&quot;checkout-1.internal:8080&quot;, &quot;checkout-2.internal:8080&quot;]
+      - targets: ["checkout-1.internal:8080", "checkout-2.internal:8080"]
         labels:
           service: checkout
     relabel_configs:
@@ -182,32 +466,32 @@ scrape_configs:
         target_label: instance
     metric_relabel_configs:
       - source_labels: [__name__]
-        regex: &quot;debug_.*&quot;
+        regex: "debug_.*"
         action: drop
-</code></pre>
+</code></pre></div>
 <p>The timeout must not exceed the scrape interval. The example's target relabeling explicitly sets the address-based instance label; Prometheus also supplies that default when <code>instance</code> remains unset. Treat the debug-family drop as an example policy, not a filter to copy without checking consumers.</p>
 <h3 id="three-relabeling-boundaries">Three relabeling boundaries</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Three relabeling boundaries — Configuration / When it runs / Typical purpose" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Three relabeling boundaries — Configuration / When it runs / Typical purpose</caption>
 <thead>
 <tr>
-<th>Configuration</th>
-<th>When it runs</th>
-<th>Typical purpose</th>
+<th scope="col">Configuration</th>
+<th scope="col">When it runs</th>
+<th scope="col">Typical purpose</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>relabel_configs</code></td>
+<th scope="row"><code>relabel_configs</code></th>
 <td>Before scraping a discovered target</td>
 <td>Keep selected targets, change address/path, preserve discovery metadata</td>
 </tr>
 <tr>
-<td><code>metric_relabel_configs</code></td>
+<th scope="row"><code>metric_relabel_configs</code></th>
 <td>On scraped samples before local ingestion</td>
 <td>Drop unwanted metric families or transform labels</td>
 </tr>
 <tr>
-<td><code>write_relabel_configs</code></td>
+<th scope="row"><code>write_relabel_configs</code></th>
 <td>Before sending to a remote-write destination</td>
 <td>Select the remotely retained subset</td>
 </tr>
@@ -223,61 +507,61 @@ scrape_configs:
 <p><a href="https://grafana.com/docs/alloy/latest/introduction/">Grafana Alloy</a> combines OpenTelemetry collection with Prometheus pipelines. Choose a collector based on required signals, discovery, processing, delivery, and buffering semantics. Confirm how metric names, resource attributes, temporality, and histogram layouts survive conversions.</p>
 <p>Native histograms encode a distribution in each histogram sample. Their stable support starts with Prometheus 3.8, but scraping still requires explicit configuration in Prometheus 3.x. Check <code>scrape_native_histograms</code>, <code>always_scrape_classic_histograms</code>, and remote transport support for the deployed version. Do not assume exposing classic and native forms means both are stored. The <a href="https://prometheus.io/docs/specs/native_histograms/">native histogram specification</a> tracks these changes.</p>
 <p>An <strong>exemplar</strong> links a measurement to contextual data such as a trace ID without adding that ID to every series' identity. Exemplars are sampled context, not complete traces; enable compatible exposition, storage, and visualization, and apply privacy controls to exemplar labels too.</p>
-</section><section class="chapter" aria-labelledby="4-promql--query-language"><h2 id="4-promql--query-language">4. PromQL — Query Language</h2><h3 id="types-selectors-and-aggregation">Types, selectors, and aggregation</h3>
+</section><section aria-labelledby="4-promql--query-language" class="chapter"><h2 id="4-promql--query-language">PromQL — Query Language</h2><h3 id="types-selectors-and-aggregation">Types, selectors, and aggregation</h3>
 <p>An <strong>instant vector</strong> has one selected sample per matching series at an evaluation time. A <strong>range vector</strong> contains samples over a preceding interval for each series. A <strong>scalar</strong> is one number; strings have limited use in expressions. A range query evaluates an expression repeatedly at a configured step; it is different from the range-vector selector <code>metric[5m]</code>.</p>
-<pre><code class="language-promql">http_requests_total{job=&quot;checkout&quot;,code=~&quot;5..&quot;,method!=&quot;OPTIONS&quot;}
+<div class="obj-code" data-object="code" data-source="code-migration-11"><p class="obj-label">PromQL · Types, selectors, and aggregation</p><pre aria-label="PromQL · Types, selectors, and aggregation" tabindex="0"><code class="language-promql">http_requests_total{job="checkout",code=~"5..",method!="OPTIONS"}
 sum by (service) (rate(http_requests_total[5m]))
 topk(5, sum by (route) (rate(http_requests_total[5m])))
-</code></pre>
+</code></pre></div>
 <p>Matchers include <code>=</code>, <code>!=</code>, <code>=~</code>, and <code>!~</code>; regexes are fully anchored. A matcher that accepts an empty value can also select series where that label is absent. <code>by(...)</code> retains selected grouping labels; <code>without(...)</code> removes specified ones. Explicit grouping helps preserve tenant or cluster boundaries.</p>
 <p><code>sum</code>, <code>avg</code>, <code>min</code>, <code>max</code>, <code>count</code>, and <code>topk</code> aggregate across input series at each evaluation time. <code>count</code> counts series, not requests. Averages of instance averages usually misweight traffic: calculate a global numerator divided by a global denominator instead. See <a href="https://prometheus.io/docs/prometheus/latest/querying/basics/">PromQL basics</a> and <a href="https://prometheus.io/docs/prometheus/latest/querying/operators/">operators</a>.</p>
 <h3 id="changes-over-time">Changes over time</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Changes over time — Function / Intended input / Meaning" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Changes over time — Function / Intended input / Meaning</caption>
 <thead>
 <tr>
-<th>Function</th>
-<th>Intended input</th>
-<th>Meaning</th>
+<th scope="col">Function</th>
+<th scope="col">Intended input</th>
+<th scope="col">Meaning</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>rate(counter[5m])</code></td>
+<th scope="row"><code>rate(counter[5m])</code></th>
 <td>Counter</td>
 <td>Average per-second increase, accounting for observed resets</td>
 </tr>
 <tr>
-<td><code>irate(counter[5m])</code></td>
+<th scope="row"><code>irate(counter[5m])</code></th>
 <td>Counter</td>
 <td>Per-second change from the final two samples; more volatile</td>
 </tr>
 <tr>
-<td><code>increase(counter[1h])</code></td>
+<th scope="row"><code>increase(counter[1h])</code></th>
 <td>Counter</td>
 <td>Estimated increase across the selected interval</td>
 </tr>
 <tr>
-<td><code>delta(gauge[1h])</code></td>
+<th scope="row"><code>delta(gauge[1h])</code></th>
 <td>Gauge</td>
 <td>Extrapolated difference between first and last observations</td>
 </tr>
 <tr>
-<td><code>deriv(gauge[1h])</code></td>
+<th scope="row"><code>deriv(gauge[1h])</code></th>
 <td>Float gauge</td>
 <td>Per-second linear-regression slope</td>
 </tr>
 <tr>
-<td><code>avg_over_time(gauge[1h])</code></td>
+<th scope="row"><code>avg_over_time(gauge[1h])</code></th>
 <td>Range</td>
 <td>Mean of samples within each series</td>
 </tr>
 <tr>
-<td><code>max_over_time(gauge[1h])</code></td>
+<th scope="row"><code>max_over_time(gauge[1h])</code></th>
 <td>Range</td>
 <td>Maximum observed sample within each series</td>
 </tr>
 <tr>
-<td><code>quantile_over_time(0.95, gauge[1h])</code></td>
+<th scope="row"><code>quantile_over_time(0.95, gauge[1h])</code></th>
 <td>Float range</td>
 <td>Quantile of observed sample values within each series</td>
 </tr>
@@ -287,52 +571,52 @@ topk(5, sum by (route) (rate(http_requests_total[5m])))
 <p>Always calculate per-series counter rates before aggregating. If one instance resets while another grows, aggregating raw counters first can hide the reset or invent a larger one. For the usual rate functions, fewer than two usable samples produces no rate. Use a range containing several scrapes; around four scrape intervals is a useful starting heuristic, then account for jitter, gaps, traffic volume, and required responsiveness.</p>
 <h3 id="histogram-functions">Histogram functions</h3>
 <p>Classic histogram quantiles use <code>histogram_quantile()</code> over bucket rates while retaining <code>le</code>. For a native counter histogram, <code>rate()</code> produces a distribution of per-second observations; <code>histogram_count()</code> extracts its count and <code>histogram_sum()</code> extracts its sum. These functions operate on native histogram samples rather than classic <code>_count</code> or <code>_sum</code> float series.</p>
-<pre><code class="language-promql">histogram_count(rate(http_request_duration_seconds[5m]))
+<div class="obj-code" data-object="code" data-source="code-migration-12"><p class="obj-label">PromQL · Histogram functions</p><pre aria-label="PromQL · Histogram functions" tabindex="0"><code class="language-promql">histogram_count(rate(http_request_duration_seconds[5m]))
 histogram_sum(rate(http_request_duration_seconds[5m]))
-</code></pre>
+</code></pre></div>
 <p>The first expression measures requests per second; the second measures observed duration per second. Their ratio gives mean latency. Mixed float/histogram samples and incompatible histogram layouts can cause omitted results or query warnings; inspect API annotations during migrations.</p>
 <h3 id="binary-operators-and-vector-matching">Binary operators and vector matching</h3>
 <p>Arithmetic combines values; comparisons filter by default, while <code>bool</code> comparisons return zero or one for matched elements. Missing matches remain missing even with <code>bool</code>. Set operators <code>and</code>, <code>or</code>, and <code>unless</code> operate on series membership: intersection, union, and exclusion. They are not scalar Boolean shortcuts.</p>
 <p>Matching normally uses labels other than the metric name. <code>on(...)</code> selects the matching key; <code>ignoring(...)</code> removes labels from it. For arithmetic and comparison, <code>group_left</code> permits many left-side series to match one right-side series, and <code>group_right</code> permits the reverse. The one side must be unique for the key; these modifiers do not authorize arbitrary many-to-many arithmetic joins.</p>
-<pre><code class="language-promql">rate(http_requests_total[5m])
+<div class="obj-code" data-object="code" data-source="code-migration-13"><p class="obj-label">PromQL · Binary operators and vector matching</p><pre aria-label="PromQL · Binary operators and vector matching" tabindex="0"><code class="language-promql">rate(http_requests_total[5m])
   * on (cluster, instance) group_left (version)
     build_info
-</code></pre>
+</code></pre></div>
 <p>This enriches each request-rate series with a version only if <code>build_info</code> has exactly one matching series for each <code>(cluster, instance)</code> and its value is one. Check uniqueness before adding a join; excluding <code>cluster</code> can accidentally join unrelated instances.</p>
 <h3 id="historical-comparisons-and-subqueries">Historical comparisons and subqueries</h3>
-<pre><code class="language-promql">rate(http_requests_total[5m] offset 1w)
+<div class="obj-code" data-object="code" data-source="code-migration-14"><p class="obj-label">PromQL · Historical comparisons and subqueries</p><pre aria-label="PromQL · Historical comparisons and subqueries" tabindex="0"><code class="language-promql">rate(http_requests_total[5m] offset 1w)
 http_requests_total @ 1609459200
 max_over_time((sum by (service) (rate(http_requests_total[5m])))[1h:1m])
-</code></pre>
+</code></pre></div>
 <p><code>offset</code> shifts a selector in time. <code>@</code> fixes its evaluation timestamp. A subquery evaluates an inner instant expression over a range at a chosen resolution, allowing a range function over derived values. The last example finds the largest observed service request rate across a one-hour subquery. Nested subqueries can multiply work; record a frequently reused inner expression instead.</p>
 <h3 id="missing-metrics-and-aggregation-correctness">Missing metrics and aggregation correctness</h3>
-<p><code>absent(metric{job=&quot;checkout&quot;})</code> detects an empty selector; <code>absent_over_time(metric{job=&quot;checkout&quot;}[10m])</code> detects no samples across a window. <code>present_over_time(metric[10m])</code> returns one for each series with a sample in that window. These do not enumerate unknown identities that never existed. Compare observed inventory against expected inventory when detecting one missing member of a fleet.</p>
-<pre><code class="language-promql">sum by (service) (rate(http_requests_total{code=~&quot;5..&quot;}[5m]))
+<p><code>absent(metric{job="checkout"})</code> detects an empty selector; <code>absent_over_time(metric{job="checkout"}[10m])</code> detects no samples across a window. <code>present_over_time(metric[10m])</code> returns one for each series with a sample in that window. These do not enumerate unknown identities that never existed. Compare observed inventory against expected inventory when detecting one missing member of a fleet.</p>
+<div class="obj-code" data-object="code" data-source="code-migration-15"><p class="obj-label">PromQL · Missing metrics and aggregation correctness</p><pre aria-label="PromQL · Missing metrics and aggregation correctness" tabindex="0"><code class="language-promql">sum by (service) (rate(http_requests_total{code=~"5.."}[5m]))
 /
 sum by (service) (rate(http_requests_total[5m]))
-</code></pre>
+</code></pre></div>
 <p>This error ratio requires aligned populations and labels. If an error series is never initialized, the numerator can disappear. Where absence is defined as zero errors, a denominator-shaped zero can fill it: <code>(errors or on(service) (0 * requests)) / requests</code>, where <code>errors</code> and <code>requests</code> represent the corresponding recorded rates. If traffic is zero, explicitly define no-traffic behavior; do not manufacture healthy traffic by blindly clamping the denominator.</p>
 <p>Optimize by narrowing selectors, preserving only needed labels, and recording reusable expensive calculations. Retain dimensions needed for future ratios and histograms. Removing a label during aggregation is irreversible; a recording rule containing only the service total cannot later answer per-route questions.</p>
-</section><section class="chapter" aria-labelledby="5-histograms-latency--quantiles"><h2 id="5-histograms-latency--quantiles">5. Histograms, Latency &amp; Quantiles</h2><h3 id="classic-histogram-mechanics">Classic histogram mechanics</h3>
-<p>For each ordinary label combination, a classic histogram emits cumulative <code>_bucket{le=&quot;...&quot;}</code> counters, <code>_count</code>, and <code>_sum</code>. A 0.2-second observation increments every bucket whose boundary is at least 0.2, increments count, and adds 0.2 to sum. The <code>+Inf</code> bucket includes every observation. With <code>B</code> emitted bucket series, including <code>+Inf</code>, the usual representation uses <code>B + 2</code> series per label combination, before optional creation metadata.</p>
+</section><section aria-labelledby="5-histograms-latency--quantiles" class="chapter"><h2 id="5-histograms-latency--quantiles">Histograms, Latency &amp; Quantiles</h2><h3 id="classic-histogram-mechanics">Classic histogram mechanics</h3>
+<p>For each ordinary label combination, a classic histogram emits cumulative <code>_bucket{le="..."}</code> counters, <code>_count</code>, and <code>_sum</code>. A 0.2-second observation increments every bucket whose boundary is at least 0.2, increments count, and adds 0.2 to sum. The <code>+Inf</code> bucket includes every observation. With <code>B</code> emitted bucket series, including <code>+Inf</code>, the usual representation uses <code>B + 2</code> series per label combination, before optional creation metadata.</p>
 <p>For nonnegative durations, sum and count behave as counters. A sum that includes negative observations need not be monotonic. Summary count and sum can be aggregated for a mean, but its precomputed quantiles cannot generally produce a fleet quantile. Histograms move quantile estimation to query time; summaries calculate configured quantiles in the client. See <a href="https://prometheus.io/docs/practices/histograms/">histograms and summaries</a>.</p>
 <h3 id="correct-fleet-quantiles-and-means">Correct fleet quantiles and means</h3>
-<pre><code class="language-promql"># Classic histogram: combine observation populations before estimating p99.
+<div class="obj-code" data-object="code" data-source="code-migration-16"><p class="obj-label">PromQL · Correct fleet quantiles and means</p><pre aria-label="PromQL · Correct fleet quantiles and means" tabindex="0"><code class="language-promql"># Classic histogram: combine observation populations before estimating p99.
 histogram_quantile(
   0.99,
   sum by (service, le) (rate(http_request_duration_seconds_bucket[5m]))
 )
-</code></pre>
-<pre><code class="language-promql"># Native histogram: the histogram sample carries its bucket structure.
+</code></pre></div>
+<div class="obj-code" data-object="code" data-source="code-migration-17"><p class="obj-label">PromQL · Correct fleet quantiles and means</p><pre aria-label="PromQL · Correct fleet quantiles and means" tabindex="0"><code class="language-promql"># Native histogram: the histogram sample carries its bucket structure.
 histogram_quantile(
   0.99,
   sum by (service) (rate(http_request_duration_seconds[5m]))
 )
-</code></pre>
-<pre><code class="language-promql">sum by (service) (rate(http_request_duration_seconds_sum[5m]))
+</code></pre></div>
+<div class="obj-code" data-object="code" data-source="code-migration-18"><p class="obj-label">PromQL · Correct fleet quantiles and means</p><pre aria-label="PromQL · Correct fleet quantiles and means" tabindex="0"><code class="language-promql">sum by (service) (rate(http_request_duration_seconds_sum[5m]))
 /
 sum by (service) (rate(http_request_duration_seconds_count[5m]))
-</code></pre>
+</code></pre></div>
 <p>The third expression is a traffic-weighted mean from a classic histogram. Averaging instance p99 values or taking their maximum does not calculate the global p99. Classic bucket layouts must be compatible across the population; summing different boundary sets creates a misleading combined distribution.</p>
 <h3 id="resolution-and-approximation-error">Resolution and approximation error</h3>
 <p>Classic quantile estimation interpolates within the bucket containing the requested quantile. A large gap from 0.3 to 5 seconds allows a large value error around the tail. Place boundaries around operational thresholds, then add resolution where diagnosis requires it. A summary's configured error concerns quantile rank, while histogram resolution bounds where within a bucket the value can lie.</p>
@@ -342,12 +626,12 @@ sum by (service) (rate(http_request_duration_seconds_count[5m]))
 <p>For Apdex, classify requests as satisfied at or below <code>T</code>, tolerating above <code>T</code> through <code>4T</code>, and frustrated above <code>4T</code>. The score is <code>(satisfied + 0.5 * tolerating) / total</code>. With cumulative histogram buckets at both boundaries, this becomes <code>(bucket(T) + bucket(4T)) / (2 * count)</code>. Define how failed requests are counted; fast failures should not improve satisfaction.</p>
 <h3 id="latency-slos-from-bucket-ratios">Latency SLOs from bucket ratios</h3>
 <p>For a duration-only SLI with a boundary at exactly 0.3 seconds:</p>
-<pre><code class="language-promql">sum by (service) (rate(http_request_duration_seconds_bucket{le=&quot;0.3&quot;}[5m]))
+<div class="obj-code" data-object="code" data-source="code-migration-19"><p class="obj-label">PromQL · Latency SLOs from bucket ratios</p><pre aria-label="PromQL · Latency SLOs from bucket ratios" tabindex="0"><code class="language-promql">sum by (service) (rate(http_request_duration_seconds_bucket{le="0.3"}[5m]))
 /
 sum by (service) (rate(http_request_duration_seconds_count[5m]))
-</code></pre>
+</code></pre></div>
 <p>This directly estimates the fraction of observations at or below 300 ms without quantile interpolation. For an objective that also requires success, instrument or select a matching success population for the numerator while keeping all eligible requests in the denominator. Over the SLO window, divide good-event totals by eligible-event totals; an unweighted average of five-minute ratios biases windows with unequal traffic.</p>
-</section><section class="chapter" aria-labelledby="6-cardinality--performance"><h2 id="6-cardinality--performance">6. Cardinality &amp; Performance</h2><h3 id="series-count-sample-rate-and-churn">Series count, sample rate, and churn</h3>
+</section><section aria-labelledby="6-cardinality--performance" class="chapter"><h2 id="6-cardinality--performance">Cardinality &amp; Performance</h2><h3 id="series-count-sample-rate-and-churn">Series count, sample rate, and churn</h3>
 <p>Cardinality counts distinct series; ingestion rate counts samples per second. One million stable float series scraped every 15 seconds produces approximately 66,667 samples/second. At 60 seconds it produces about 16,667, but the system still maintains one million active identities. Increasing the interval therefore reduces sample work much more directly than series metadata cost.</p>
 <p><strong>Churn</strong> creates and retires identities rapidly, for example through pod UID or deployment-hash labels. A fixed simultaneous series count with high churn can still enlarge indexes, WAL traffic, replay time, and remote-write caches. Bound application dimensions and evaluate whether ephemeral infrastructure labels are necessary for each metric family.</p>
 <h3 id="resource-and-query-costs">Resource and query costs</h3>
@@ -358,35 +642,35 @@ sum by (service) (rate(http_request_duration_seconds_count[5m]))
 <p>Never delete <code>user_id</code> from a per-user counter and assume the remaining counters have been summed. They can collapse into duplicate identities in one scrape. Change instrumentation to aggregate before exposition, or drop the family and replace it with a bounded one.</p>
 <h3 id="capacity-planning-and-analysis">Capacity planning and analysis</h3>
 <p>Use observed active series, series creation/removal rates, sample ingestion, histogram sizes, label lengths, and query concurrency. Estimate a lower-level storage budget as:</p>
-<pre><code class="language-text">samples_per_second ≈ scraped_series / scrape_interval_seconds
+<div class="obj-code" data-object="code" data-source="code-migration-20"><p class="obj-label">Example · Capacity planning and analysis</p><pre aria-label="Example · Capacity planning and analysis" tabindex="0"><code class="language-text">samples_per_second ≈ scraped_series / scrape_interval_seconds
 compressed_sample_bytes ≈ samples_per_second × retention_seconds × measured_bytes_per_sample
 total_disk ≈ compressed samples + indexes + WAL + Head chunks + compaction headroom
-</code></pre>
+</code></pre></div>
 <p>Hypothetically, one million float series at 15 seconds retained for 15 days produces 86.4 billion samples. If measured compressed sample storage averages two bytes/sample, that component alone is about 172.8 GB in decimal units. This excludes indexes, WAL, and headroom; native histogram samples require their own measurements. Local retention settings are not a hard cap on filesystem use.</p>
-<pre><code class="language-bash">promtool tsdb analyze /path/to/offline-tsdb
+<div class="obj-code" data-object="code" data-source="code-migration-21"><p class="obj-label">Shell · Capacity planning and analysis</p><pre aria-label="Shell · Capacity planning and analysis" tabindex="0"><code class="language-bash">promtool tsdb analyze /path/to/offline-tsdb
 promtool tsdb list /path/to/offline-tsdb
-</code></pre>
+</code></pre></div>
 <p>Use a snapshot or offline copy for reproducible analysis and check command flags against the installed release. The TSDB status API also exposes useful label and series counts. Start with problematic jobs and families instead of running unbounded fleet-wide queries. See <a href="https://prometheus.io/docs/prometheus/latest/command-line/promtool/">promtool commands</a>.</p>
-</section><section class="chapter" aria-labelledby="7-recording--alerting-rules"><h2 id="7-recording--alerting-rules">7. Recording &amp; Alerting Rules</h2><h3 id="recording-rules-and-scheduling">Recording rules and scheduling</h3>
-<p>Recording rules evaluate expressions and store their results as new series. A name such as <code>service:http_requests:rate5m</code> communicates retained level, source, and operation. Load rule files through the main configuration's <code>rule_files</code> setting, for example <code>rule_files: [&quot;rules.yml&quot;]</code>. Every new output series has ingestion and retention cost; new rules do not automatically backfill history.</p>
+</section><section aria-labelledby="7-recording--alerting-rules" class="chapter"><h2 id="7-recording--alerting-rules">Recording &amp; Alerting Rules</h2><h3 id="recording-rules-and-scheduling">Recording rules and scheduling</h3>
+<p>Recording rules evaluate expressions and store their results as new series. A name such as <code>service:http_requests:rate5m</code> communicates retained level, source, and operation. Load rule files through the main configuration's <code>rule_files</code> setting, for example <code>rule_files: ["rules.yml"]</code>. Every new output series has ingestion and retention cost; new rules do not automatically backfill history.</p>
 <p>Rules in a group share a schedule and normally evaluate sequentially, allowing an earlier recording rule to feed a later rule. Separate groups do not provide dependency ordering. Long evaluations can miss scheduled iterations and leave gaps. Watch group duration relative to its interval. See <a href="https://prometheus.io/docs/prometheus/latest/configuration/recording_rules/">recording rules</a>.</p>
-<pre><code class="language-yaml">groups:
+<div class="obj-code" data-object="code" data-source="code-migration-22"><p class="obj-label">YAML · Recording rules and scheduling</p><pre aria-label="YAML · Recording rules and scheduling" tabindex="0"><code class="language-yaml">groups:
   - name: checkout
     interval: 30s
     rules:
       - record: service:http_requests:rate5m
         expr: sum by (service) (rate(http_requests_total[5m]))
       - alert: CheckoutTargetDown
-        expr: up{job=&quot;checkout&quot;} == 0
+        expr: up{job="checkout"} == 0
         for: 5m
         keep_firing_for: 2m
         labels:
           severity: warning
           team: checkout
         annotations:
-          summary: &quot;Checkout target {{ $labels.instance }} cannot be scraped&quot;
-          description: &quot;Scraping has failed for at least five minutes; inspect target health and networking.&quot;
-</code></pre>
+          summary: "Checkout target {{ $labels.instance }} cannot be scraped"
+          description: "Scraping has failed for at least five minutes; inspect target health and networking."
+</code></pre></div>
 <p>This is a scrape-health example, not proof of a user-facing outage. Production alerting should include user-impact signals and a real runbook location.</p>
 <h3 id="alert-state-identity-and-actionability">Alert state, identity, and actionability</h3>
 <p>An expression result creates an alert instance for its label set. Without <code>for</code>, it can fire on the first matching evaluation. With <code>for</code>, it remains pending until the condition persists across evaluations for that duration. <code>keep_firing_for</code> can keep a firing alert active after the expression stops matching, reducing premature resolution during brief gaps. It does not distinguish missing data from recovery. See <a href="https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/">alerting rules</a>.</p>
@@ -397,7 +681,7 @@ promtool tsdb list /path/to/offline-tsdb
 <p>A <strong>silence</strong> suppresses matching notifications for a bounded period. <strong>Inhibition</strong> suppresses dependent symptoms when a matching source alert is active, such as node loss suppressing individual pod symptoms. <strong>Mute intervals</strong> schedule quiet periods. Keep rules narrow enough that a broad cluster failure does not suppress an unrelated service incident. These controls are described in <a href="https://prometheus.io/docs/alerting/latest/alertmanager/">Alertmanager concepts</a>.</p>
 <h3 id="multi-window-multi-burn-rate-alerts">Multi-window, multi-burn-rate alerts</h3>
 <p>For a 99.9% availability SLO over 30 days, an illustrative page policy detects 14.4× burn in both one hour and five minutes, or 6× burn in both six hours and 30 minutes. The longer window detects meaningful budget consumption; the shorter window checks that the problem is continuing. Assuming roughly constant eligible traffic, these correspond to about 2% of the budget consumed in one hour and 5% in six hours. See Google's <a href="https://sre.google/workbook/alerting-on-slos/">SLO alerting workbook</a>.</p>
-<pre><code class="language-promql">(
+<div class="obj-code" data-object="code" data-source="code-migration-23"><p class="obj-label">PromQL · Multi-window, multi-burn-rate alerts</p><pre aria-label="PromQL · Multi-window, multi-burn-rate alerts" tabindex="0"><code class="language-promql">(
   service:http_error_ratio:rate1h &gt; 14.4 * 0.001
   and on (cluster, service)
   service:http_error_ratio:rate5m &gt; 14.4 * 0.001
@@ -408,12 +692,12 @@ or
   and on (cluster, service)
   service:http_error_ratio:rate30m &gt; 6 * 0.001
 )
-</code></pre>
+</code></pre></div>
 <p>The four names above are prerequisite recording rules, each computed from error rates divided by total eligible-request rates over the named window. Preserve the same <code>(cluster, service)</code> population in all four. Thresholds are examples, not universal policy. For sparse traffic, combine a deliberate minimum-event policy, synthetic probes, and an explicit no-traffic decision. Long <code>for</code> durations on top of long windows can delay detection unnecessarily.</p>
 <h3 id="flapping-hysteresis-and-no-data">Flapping, hysteresis, and No Data</h3>
 <p>Use smoothing and <code>for</code> where a transient threshold crossing has little meaning. <code>keep_firing_for</code> delays clearing but is not true amplitude hysteresis. True hysteresis has different entry and exit thresholds and needs a deliberate stateful design. Avoid hiding sustained harm with excessive smoothing.</p>
 <p>Prometheus alerting does not automatically turn an empty expression into a No Data alert. Use separate absence, expected-inventory, rule-failure, and scrape-health checks. A dead Prometheus cannot page about its own death; a continuously firing watchdog checked by an independent receiver or monitoring system can expose that blind spot.</p>
-</section><section class="chapter" aria-labelledby="8-high-availability--distributed-storage"><h2 id="8-high-availability--distributed-storage">8. High Availability &amp; Distributed Storage</h2><h3 id="independent-replicas-and-deduplication">Independent replicas and deduplication</h3>
+</section><section aria-labelledby="8-high-availability--distributed-storage" class="chapter"><h2 id="8-high-availability--distributed-storage">High Availability &amp; Distributed Storage</h2><h3 id="independent-replicas-and-deduplication">Independent replicas and deduplication</h3>
 <p>An HA pair normally scrapes the same targets independently, writes separate local disks, and evaluates rules independently. Use a shared cluster identity and a unique replica label when sending data outward. Neither replica replicates its local TSDB into the other. Place replicas across failure domains and avoid sharing one volume.</p>
 <p>Query or ingestion deduplication must understand the replica label. Summing both copies doubles request rates. Before alerts reach Alertmanager, remove only the replica identity from otherwise equivalent alert labels so they deduplicate. Preserve region and cluster identities. Send alerts to all relevant Alertmanager replicas; do not rely on a load balancer to deliver each alert to only one member.</p>
 <h3 id="federation-remote-read-and-distributed-queries">Federation, Remote Read, and distributed queries</h3>
@@ -427,27 +711,27 @@ or
 <h3 id="agent-mode">Agent mode</h3>
 <p>Prometheus Agent retains scraping, discovery, relabeling, and remote delivery with a specialized WAL, while omitting local PromQL querying, normal TSDB block storage, and rule evaluation. It reduces local responsibilities but depends on remote storage for queries and alert evaluation. Use server mode when local querying and alerting must survive a remote-backend outage. Confirm retention and launch flags in the deployed version's <a href="https://prometheus.io/docs/prometheus/latest/prometheus_agent/">Agent Mode documentation</a>.</p>
 <h3 id="long-term-storage-architectures">Long-term storage architectures</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Long-term storage architectures — System / Main components and path / Decision implications" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Long-term storage architectures — System / Main components and path / Decision implications</caption>
 <thead>
 <tr>
-<th>System</th>
-<th>Main components and path</th>
-<th>Decision implications</th>
+<th scope="col">System</th>
+<th scope="col">Main components and path</th>
+<th scope="col">Decision implications</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Thanos</td>
+<th scope="row">Thanos</th>
 <td>Sidecar exposes local Prometheus data and uploads blocks; Store Gateway serves object-storage blocks; Querier merges stores; Compactor compacts and can downsample; Receive ingests Remote Write</td>
 <td>Extends independent Prometheus servers; object upload delay and query deduplication matter</td>
 </tr>
 <tr>
-<td>Grafana Mimir</td>
+<th scope="row">Grafana Mimir</th>
 <td>Distributors validate/route ingestion; ingesters serve recent data and build blocks; queriers and store-gateways read recent/object data; query frontends schedule and accelerate queries</td>
 <td>Central multi-tenant platform with distributed operation and tenant limits</td>
 </tr>
 <tr>
-<td>VictoriaMetrics</td>
+<th scope="row">VictoriaMetrics</th>
 <td>Single-node deployment combines roles; cluster separates <code>vminsert</code>, <code>vmstorage</code>, and <code>vmselect</code></td>
 <td>Start with operational simplicity where appropriate; cluster adds independent role scaling and failure considerations</td>
 </tr>
@@ -458,42 +742,59 @@ or
 <p>Object storage provides economical durable history, but recent data can still depend on local disks or ingestion logs until uploaded. Define upload delay, recovery point objective, replication, bucket permissions, and deletion policies. Deduplication removes redundant observations according to a defined identity; it does not merge arbitrary independently measured business events.</p>
 <h3 id="regions-and-failure-isolation">Regions and failure isolation</h3>
 <p>Keep collection and critical alerting local to each region, with a global view for comparison. Bound cross-region dependencies so a central query outage does not stop local detection. Replicate or export the data needed for disaster investigation, but account for egress cost, identity consistency, delayed delivery, and remote throttling. Multi-region dashboards are not proof of multi-region alert availability.</p>
-</section><section class="chapter" aria-labelledby="9-kubernetes--cloud-native-monitoring"><h2 id="9-kubernetes--cloud-native-monitoring">9. Kubernetes &amp; Cloud-Native Monitoring</h2><h3 id="operator-resources-and-kube-prometheus-stack">Operator resources and kube-prometheus-stack</h3>
+<section class="obj-panel calc" data-object="custom" data-component="calculator" data-source="calc-remote" id="calc-remote"><h3>Estimate remote-write recovery</h3><p id="remote-assumptions">Illustrative defaults, not measured throughput. Use comparable ingestion and send rates in samples/s. This assumes steady rates and only covers samples still recoverable from retained data.</p>
+<form hidden aria-describedby="remote-assumptions" data-calc-form><div class="calc-fields">
+<label for="remote-backlog">Retained unsent samples (samples)<input type="number" id="remote-backlog" name="backlog" step="any" value="3600000" min="0" required></label>
+<label for="remote-incoming">Ongoing ingestion (samples/s)<input type="number" id="remote-incoming" name="incoming" step="any" value="1000" min="0" required></label>
+<label for="remote-send">Sustainable send rate (samples/s)<input type="number" id="remote-send" name="send" step="any" value="2000" min="0"></label>
+</div><button type="reset">Reset assumptions</button></form><noscript><p>JavaScript is disabled. Default scenario inputs:</p><dl class="calc-results">
+<div><dt>Retained unsent samples</dt><dd>3,600,000 samples</dd></div>
+<div><dt>Ongoing ingestion</dt><dd>1,000 samples/s</dd></div>
+<div><dt>Sustainable send rate</dt><dd>2,000 samples/s</dd></div>
+</dl></noscript><p data-calc-error role="status"></p><div data-calc-results><dl class="calc-results" aria-live="polite">
+<div><dt>Net drain</dt><dd id="remote-net">1,000 samples/s</dd></div>
+<div><dt>Estimated catch-up</dt><dd id="remote-hours">1 h</dd></div>
+</dl>
+<figure data-object="bars" data-source="calc-remote-bars-0" data-calc-bars="0"><ol class="obj-bars">
+<li><span>Ongoing ingestion</span><strong data-calc-label="incoming">1,000 samples/s</strong><meter aria-label="Ongoing ingestion samples/s" data-calc-meter="incoming" min="0" max="2000" value="1000"></meter></li>
+<li><span>Sustainable send rate</span><strong data-calc-label="send">2,000 samples/s</strong><meter aria-label="Sustainable send rate samples/s" data-calc-meter="send" min="0" max="2000" value="2000"></meter></li>
+</ol><figcaption>Ingestion and send rates · Common scale: 0–<span data-calc-scale>2000</span> samples/s</figcaption></figure>
+</div><script type="application/json" data-calc-spec>{"id":"remote","title":"Estimate remote-write recovery","assumptions":"Illustrative defaults, not measured throughput. Use comparable ingestion and send rates in samples/s. This assumes steady rates and only covers samples still recoverable from retained data.","inputs":[{"id":"backlog","label":"Retained unsent samples","unit":"samples","default":3600000,"optional":false,"integer":false,"min":0},{"id":"incoming","label":"Ongoing ingestion","unit":"samples/s","default":1000,"optional":false,"integer":false,"min":0},{"id":"send","label":"Sustainable send rate","unit":"samples/s","default":2000,"optional":true,"integer":false,"min":0}],"outputs":[{"id":"net","label":"Net drain","unit":"samples/s","expr":["-",["ref","send"],["ref","incoming"]],"unknown":"Unknown / not applicable"},{"id":"hours","label":"Estimated catch-up","unit":"h","expr":["if",["==",["ref","backlog"],["literal",0]],["literal",0],["if",["and",["known",["ref","net"]],[">",["ref","net"],["literal",0]]],["/",["/",["ref","backlog"],["ref","net"]],["literal",3600]],["literal",null]]],"unknown":"No finite estimate"}],"constraints":[],"bars":[{"label":"Ingestion and send rates","fields":["incoming","send"]}]}</script></section></section><section aria-labelledby="9-kubernetes--cloud-native-monitoring" class="chapter"><h2 id="9-kubernetes--cloud-native-monitoring">Kubernetes &amp; Cloud-Native Monitoring</h2><h3 id="operator-resources-and-kube-prometheus-stack">Operator resources and kube-prometheus-stack</h3>
 <p>The Prometheus Operator reconciles custom resources into workloads and configuration. <code>Prometheus</code> describes servers; <code>PrometheusAgent</code> describes collection agents. <code>ServiceMonitor</code> selects Services and scrape endpoints; <code>PodMonitor</code> selects pods directly; <code>Probe</code> configures probes through a prober; <code>PrometheusRule</code> defines recording and alerting rules. Creating a monitor does nothing unless an applicable instance selects it. See the <a href="https://prometheus-operator.dev/docs/getting-started/design/">Operator design</a>.</p>
 <p><code>kube-prometheus-stack</code> packages the Operator and a monitoring stack, typically including Prometheus, Alertmanager, Grafana, Node Exporter, kube-state-metrics, rules, and dashboards. Enabled components depend on chart values. Treat Helm chart version, CRD compatibility, and rule changes as part of the upgrade surface.</p>
 <p>Selection has several layers: Prometheus selects monitor objects and their namespaces; monitors select Services or pods and their namespaces; endpoint configuration selects ports and paths. A ServiceMonitor's port commonly refers to the named Service port, which must map correctly to the target. RBAC controls API discovery, while network policy and endpoint credentials control actual scraping.</p>
 <h3 id="kubernetes-measurement-sources">Kubernetes measurement sources</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Kubernetes measurement sources — Question / Useful source / Interpretation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Kubernetes measurement sources — Question / Useful source / Interpretation</caption>
 <thead>
 <tr>
-<th>Question</th>
-<th>Useful source</th>
-<th>Interpretation</th>
+<th scope="col">Question</th>
+<th scope="col">Useful source</th>
+<th scope="col">Interpretation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Is a node under CPU, memory, or disk pressure?</td>
+<th scope="row">Is a node under CPU, memory, or disk pressure?</th>
 <td>Node Exporter, kubelet metrics</td>
 <td>Physical resource pressure and host behavior</td>
 </tr>
 <tr>
-<td>What CPU/memory does a container consume?</td>
+<th scope="row">What CPU/memory does a container consume?</th>
 <td>Kubelet/cAdvisor</td>
 <td>Runtime consumption, throttling, working set</td>
 </tr>
 <tr>
-<td>Are desired deployment replicas available?</td>
+<th scope="row">Are desired deployment replicas available?</th>
 <td>kube-state-metrics</td>
 <td>Desired and observed Kubernetes object state</td>
 </tr>
 <tr>
-<td>Is HPA making sensible decisions?</td>
+<th scope="row">Is HPA making sensible decisions?</th>
 <td>HPA object state plus metrics API/adapter data</td>
 <td>Desired/current replicas, limits, missing metrics</td>
 </tr>
 <tr>
-<td>Is KEDA scaling from the expected trigger?</td>
+<th scope="row">Is KEDA scaling from the expected trigger?</th>
 <td>KEDA operator/scaler metrics plus source backlog</td>
 <td>Trigger health, lag, desired scaling, external dependency</td>
 </tr>
@@ -506,7 +807,7 @@ or
 <h3 id="managed-services-and-collection-choices">Managed services and collection choices</h3>
 <p><a href="https://learn.microsoft.com/en-us/azure/azure-monitor/metrics/prometheus-metrics-overview">Azure Monitor managed service for Prometheus</a> provides managed ingestion, storage, and querying integrated with Azure monitoring. <a href="https://docs.aws.amazon.com/prometheus/latest/userguide/what-is-Amazon-Managed-Service-Prometheus.html">Amazon Managed Service for Prometheus</a> provides managed Prometheus-compatible workspaces integrated with AWS identity. Both reduce backend operation while leaving collection configuration, useful instrumentation, access policy, quotas, and cost control with the customer. Check regional availability, supported protocols, histogram handling, retention, and alerting integration for the chosen service.</p>
 <p>Choose Prometheus Agent for a focused scrape-and-forward role; OpenTelemetry Collector for pipelines spanning telemetry signals and transformations; Alloy when its combined Prometheus and OpenTelemetry components fit the environment. A full Prometheus server remains useful for autonomous local rules. Compare buffering and target ownership explicitly before replacing one collector with another.</p>
-</section><section class="chapter" aria-labelledby="10-security--production-operations"><h2 id="10-security--production-operations">10. Security &amp; Production Operations</h2><h3 id="protect-collection-queries-and-administrative-endpoints">Protect collection, queries, and administrative endpoints</h3>
+</section><section aria-labelledby="10-security--production-operations" class="chapter"><h2 id="10-security--production-operations">Security &amp; Production Operations</h2><h3 id="protect-collection-queries-and-administrative-endpoints">Protect collection, queries, and administrative endpoints</h3>
 <p>Use TLS for transport confidentiality and server identity, mTLS where client certificate identity is required, and suitable authentication at scrapers and APIs. Authentication does not by itself authorize a tenant to read only its own series. Prometheus is not a native fine-grained multi-tenant authorization boundary; enforce that boundary in an appropriate gateway and storage/query platform. See the <a href="https://prometheus.io/docs/operating/security/">Prometheus security model</a>.</p>
 <p>Restrict network reachability to scrape endpoints, query APIs, reload endpoints, and administrative APIs. Expensive queries can exhaust resources even for read-only users. Protect tokens in secrets and mounted files rather than metric labels or repository configuration. Avoid exposing raw user identifiers, URLs with credentials, or sensitive operational metadata through metrics and exemplars.</p>
 <p>Treat target discovery and probe configuration as trusted input: arbitrary destinations can cause collectors to contact internal endpoints. Constrain discovery writers, permitted probe targets, outbound network access, and authoritative labels. In a multi-tenant backend, authenticate tenants before injecting tenant headers and strip client-supplied headers at the trust boundary.</p>
@@ -518,73 +819,73 @@ or
 <p>Use a supported TSDB snapshot for a consistent local backup; snapshot creation requires the administrative API to be enabled and protected. A snapshot on the same failed disk is not a disaster-recovery copy. Store copies in another failure domain and separately back up configuration, rules, credentials references, and notification routing. Test restore against an isolated instance.</p>
 <p>Define recovery point and recovery time objectives for both recent and historical data. Reserve disk for WAL growth, Head data, compaction overlap, and cleanup delay. Decreasing retention destroys eligible history after cleanup; increasing it cannot recover already deleted blocks. Maintain independent external checks and an incident access path when the cluster, identity provider, DNS, or monitoring backend fails.</p>
 <h3 id="validation-tools">Validation tools</h3>
-<pre><code class="language-bash">promtool check config prometheus.yml
+<div class="obj-code" data-object="code" data-source="code-migration-24"><p class="obj-label">Shell · Validation tools</p><pre aria-label="Shell · Validation tools" tabindex="0"><code class="language-bash">promtool check config prometheus.yml
 promtool check rules rules.yml
 promtool test rules rules.test.yml
-</code></pre>
+</code></pre></div>
 <p>The first two validate configuration/rule syntax and related checks. Rule tests exercise expected results at specified evaluation times. Include resets, absent input, zero traffic, label preservation, and pending/firing timing where they affect an alert. Parsing a rule does not establish that its SLI measures the intended user experience.</p>
-</section><section class="chapter" aria-labelledby="11-observability--troubleshooting"><h2 id="11-observability--troubleshooting">11. Observability &amp; Troubleshooting</h2><h3 id="monitor-the-pipeline-itself">Monitor the pipeline itself</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="11-observability--troubleshooting" class="chapter"><h2 id="11-observability--troubleshooting">Observability &amp; Troubleshooting</h2><h3 id="monitor-the-pipeline-itself">Monitor the pipeline itself</h3>
+<div aria-label="Monitor the pipeline itself — Signal / What to inspect" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Monitor the pipeline itself — Signal / What to inspect</caption>
 <thead>
 <tr>
-<th>Signal</th>
-<th>What to inspect</th>
+<th scope="col">Signal</th>
+<th scope="col">What to inspect</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>up</code></td>
+<th scope="row"><code>up</code></th>
 <td>Scrape success per target; not overall application health</td>
 </tr>
 <tr>
-<td><code>scrape_duration_seconds</code></td>
+<th scope="row"><code>scrape_duration_seconds</code></th>
 <td>Timeouts, exporter slowness, and proximity to interval</td>
 </tr>
 <tr>
-<td><code>scrape_samples_scraped</code></td>
+<th scope="row"><code>scrape_samples_scraped</code></th>
 <td>Unexpected growth or disappearance before metric relabeling</td>
 </tr>
 <tr>
-<td><code>scrape_samples_post_metric_relabeling</code></td>
+<th scope="row"><code>scrape_samples_post_metric_relabeling</code></th>
 <td>Difference caused by ingestion filtering</td>
 </tr>
 <tr>
-<td><code>prometheus_tsdb_head_series</code></td>
+<th scope="row"><code>prometheus_tsdb_head_series</code></th>
 <td>Active Head population and abrupt cardinality changes</td>
 </tr>
 <tr>
-<td><code>prometheus_tsdb_head_series_created_total</code> / <code>prometheus_tsdb_head_series_removed_total</code></td>
+<th scope="row"><code>prometheus_tsdb_head_series_created_total</code> / <code>prometheus_tsdb_head_series_removed_total</code></th>
 <td>Churn rates and identity lifecycle</td>
 </tr>
 <tr>
-<td>WAL/compaction metrics and storage logs</td>
+<th scope="row">WAL/compaction metrics and storage logs</th>
 <td>Persistence failures, corruption, slow checkpoints, failed compactions</td>
 </tr>
 <tr>
-<td><code>prometheus_rule_evaluation_failures_total</code></td>
+<th scope="row"><code>prometheus_rule_evaluation_failures_total</code></th>
 <td>Failed recording or alert expressions</td>
 </tr>
 <tr>
-<td><code>prometheus_rule_group_iterations_missed_total</code></td>
+<th scope="row"><code>prometheus_rule_group_iterations_missed_total</code></th>
 <td>Groups unable to meet their schedule</td>
 </tr>
 <tr>
-<td><code>prometheus_engine_query_duration_seconds</code></td>
+<th scope="row"><code>prometheus_engine_query_duration_seconds</code></th>
 <td>Query latency and pressure; combine with query logs</td>
 </tr>
 <tr>
-<td><code>prometheus_remote_storage_samples_pending</code></td>
+<th scope="row"><code>prometheus_remote_storage_samples_pending</code></th>
 <td>Queued unsent samples; interpret with send lag and throughput</td>
 </tr>
 <tr>
-<td>Remote-write retried/failed sample counters</td>
+<th scope="row">Remote-write retried/failed sample counters</th>
 <td>Transient delivery problems versus permanent rejection</td>
 </tr>
 </tbody>
 </table></div>
 <p>Use the actual process <code>/metrics</code> output to confirm names, labels, and types for the deployed release. Not every WAL or remote-write problem has the same metric across versions. Rate cumulative failure counters and correlate them with logs, receiver responses, disk latency, and changes.</p>
 <h3 id="missing-targets-versus-missing-metrics">Missing targets versus missing metrics</h3>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-26">
 <li>Check discovery: does the candidate exist, and can the service account list/watch its resource?</li>
 <li>Check target relabeling: was it dropped, or did address/path/port transformation point elsewhere?</li>
 <li>Check the target page and last scrape error, including TLS, authentication, timeout, parsing, and limits.</li>
@@ -604,7 +905,7 @@ promtool test rules rules.test.yml
 <p>Use <code>/api/v1/query</code> and <code>/api/v1/query_range</code> for evaluated expressions, <code>/api/v1/targets</code> for target state, <code>/api/v1/rules</code> for rules, and <code>/api/v1/status/tsdb</code> for TSDB statistics. Inspect warnings and response status, not just returned values. The <a href="https://prometheus.io/docs/prometheus/latest/querying/api/">HTTP API reference</a> defines these interfaces.</p>
 <p>UI routes vary by release. Target, service-discovery, rule, and status views are commonly known as <code>/targets</code>, <code>/service-discovery</code>, <code>/rules</code>, and <code>/status</code>; use the running UI's navigation when routes differ. Cross-check an empty global dashboard against regional sources and external probes before concluding that the fleet is idle.</p>
 <p>Self-scraping helps observe Prometheus while it runs. Independent monitoring must detect Prometheus loss, Alertmanager failure, notification delivery failure, and regional isolation. Test the full alert-to-notification path periodically, including whether the on-call team can access runbooks when the primary platform is down.</p>
-</section><section class="chapter" aria-labelledby="12-expert-interview-scenarios"><h2 id="12-expert-interview-scenarios">12. Expert Interview Scenarios</h2><h3 id="1-explain-a-metrics-complete-lifecycle">1. Explain a metric's complete lifecycle</h3>
+</section><section aria-labelledby="12-expert-interview-scenarios" class="chapter"><h2 id="12-expert-interview-scenarios">Expert Interview Scenarios</h2><h3 id="1-explain-a-metrics-complete-lifecycle">1. Explain a metric's complete lifecycle</h3>
 <p>Start with the event definition: the application increments a bounded counter or observes a duration. A client library exposes it; discovery finds the endpoint; target relabeling establishes identity; a scheduled scrape negotiates and parses the response. Metric relabeling and validation determine accepted samples. Head, WAL, and chunks retain recent data; compaction creates blocks. Queries select series through indexes and evaluate samples. Rules record derived series or produce alerts, and Remote Write optionally forwards measurements. Name the failure boundaries: emission, discovery, scrape, ingestion, storage, query, and notification.</p>
 <h3 id="2-explain-storage-and-retrieval-for-millions-of-series">2. Explain storage and retrieval for millions of series</h3>
 <p>Separate identity lookup from sample decoding. Postings lists identify matching series; time ranges identify relevant blocks and chunks. Compression reduces sample storage, while label metadata and active structures still consume memory. Query cost depends on matched inputs and time coverage, not only output count. A million stable series and a million rapidly changing series have different operational costs.</p>
@@ -635,4 +936,177 @@ promtool test rules rules.test.yml
 <p>Preserve logs and an untouched copy of damaged data before attempting repairs. Fail over to a healthy independent replica for operational visibility. Determine whether corruption affects WAL, a block, or the underlying filesystem; follow recovery procedures for the exact release on a copy. Restore a tested snapshot or remote history where possible. Removing a corrupt block or WAL segment can restore availability but loses its data, so scope that loss and document it. An empty replacement instance restores scraping, not history.</p>
 <h3 id="15-keep-monitoring-operational-during-regional-failure">15. Keep monitoring operational during regional failure</h3>
 <p>Run external probes and notification paths outside the affected region. Retain local collection and alerting in surviving regions with independent credentials, DNS access, and sufficient capacity. Provide a global data path whose availability does not require the failed region, while explicitly surfacing partial-query results. Replicate critical configuration, runbooks, and required history across failure domains. Test the loss of network routes, identity systems, and the central dashboard together; a regional application outage often affects the monitoring dependencies too.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer>
+<script>
+/* Restricted expression tree interpreter. Never evaluates arbitrary source text. */
+(function () {
+  'use strict';
+  const finite = x => typeof x === 'number' && Number.isFinite(x);
+  function evaluate(tree, values) {
+    const [op, ...args] = tree;
+    if (op === 'literal') return args[0];
+    if (op === 'ref') return Object.hasOwn(values,args[0]) ? values[args[0]] : null;
+    const get = i => evaluate(args[i],values);
+    const a = get(0);
+    if (op === 'known') return a !== null;
+    if (op === 'if') return a === null ? null : get(a ? 1 : 2);
+    if (op === 'and' || op === 'or') {
+      for (let i=0;i<args.length;i++) { const v=get(i); if(v===null) return null; if(op==='and'&&!v) return false; if(op==='or'&&v) return true; }
+      return op==='and';
+    }
+    if (a === null) return null;
+    if(op==='not') return !a;
+    if(op==='neg') return -a;
+    if(op==='pos') return +a;
+    if(op==='ceil') return Math.ceil(a);
+    if(op==='floor') return Math.floor(a);
+    if(op==='abs') return Math.abs(a);
+    const b=get(1); if(b===null) return null;
+    switch(op) {
+      case '+': return a+b; case '-': return a-b; case '*': return a*b; case '/': return a/b;
+      case '%': return ((a%b)+b)%b;
+      case '<': return a<b; case '<=': return a<=b; case '>': return a>b; case '>=': return a>=b;
+      case '==': return a===b; case '!=': return a!==b; case 'min': return Math.min(a,b); case 'max': return Math.max(a,b);
+      default: throw new Error('Invalid expression operation');
+    }
+  }
+  const format = (v,unit) => (Math.abs(v)>=1e12 || (v!==0&&Math.abs(v)<0.0001) ? v.toExponential(4) : new Intl.NumberFormat('en',{maximumSignificantDigits:5}).format(v))+(unit?' '+unit:'');
+  function compute(s,input) {
+    const values=Object.create(null), formatted=Object.create(null);
+    for (const f of s.inputs) {
+      const v=input[f.id];
+      if(v===null&&f.optional) { values[f.id]=null; formatted[f.id]='Unknown'; continue; }
+      if(!finite(v)||v<(f.min??-Infinity)||v>(f.max??Infinity)||(f.integer&&!Number.isInteger(v))) return {error:'Invalid input: '+f.label};
+      values[f.id]=v; formatted[f.id]=format(v,f.unit);
+    }
+    for (const c of s.constraints) if(evaluate(c.expr,values)!==true) return {error:c.message};
+    for (const f of s.outputs) {
+      const v=evaluate(f.expr,values);
+      if(v!==null&&!finite(v)) return {error:'Result outside numeric range: '+f.label};
+      values[f.id]=v; formatted[f.id]=v===null?f.unknown:format(v,f.unit);
+    }
+    return {values,formatted};
+  }
+  if(typeof module!=='undefined'&&module.exports) {
+    module.exports={compute,evaluate};
+    if(require.main===module&&process.argv.includes('--defaults')) {
+      const specs=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
+      const results=specs.map(s=>compute(s,Object.fromEntries(s.inputs.map(f=>[f.id,f.default]))));
+      if(results.some(r=>r.error)) { console.error(results.filter(r=>r.error)); process.exitCode=1; }
+      else process.stdout.write(JSON.stringify(results));
+    }
+    return;
+  }
+  for(const root of document.querySelectorAll('[data-component="calculator"]')) {
+    const spec=JSON.parse(root.querySelector('[data-calc-spec]').textContent), form=root.querySelector('[data-calc-form]');
+    const results=root.querySelector('[data-calc-results]'), error=root.querySelector('[data-calc-error]');
+    function update() {
+      const data=Object.fromEntries(spec.inputs.map(f=>{const el=form.elements.namedItem(f.id); return [f.id,el.value===''&&!el.validity.badInput?null:el.valueAsNumber];}));
+      const r=compute(spec,data); error.textContent=r.error??''; results.hidden=!!r.error;
+      if(r.error) return;
+      for(const f of spec.outputs) root.querySelector('#'+spec.id+'-'+f.id).textContent=r.formatted[f.id];
+      spec.bars.forEach((b,i)=>{
+        const fig=root.querySelector('[data-calc-bars="'+i+'"]'), vals=b.fields.map(k=>r.values[k]);
+        fig.hidden=vals.some(v=>!finite(v)||v<0); if(fig.hidden)return;
+        const max=Math.max(1,...vals); fig.querySelector('[data-calc-scale]').textContent=format(max,'');
+        for(const k of b.fields){const m=fig.querySelector('[data-calc-meter="'+k+'"]'); m.max=max; m.value=r.values[k]; fig.querySelector('[data-calc-label="'+k+'"]').textContent=r.formatted[k];}
+      });
+    }
+    form.addEventListener('input',update); form.addEventListener('submit',e=>{e.preventDefault();update();}); form.addEventListener('reset',()=>requestAnimationFrame(update));
+    update(); form.hidden=false;
+  }
+})();
+
+</script></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

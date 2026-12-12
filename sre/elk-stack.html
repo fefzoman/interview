@@ -1,10 +1,289 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="ELK Stack — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>ELK Stack — SRE Expert Checklist</title><script src="../assets/theme.js"></script><link rel="stylesheet" href="../assets/design-system.css"><script src="../assets/design-system.js" defer></script><link rel="stylesheet" href="../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-fundamentals--architecture"><span>02</span>1. Fundamentals &amp; Architecture</a></li><li><a href="#2-elasticsearch-architecture--internals"><span>03</span>2. Elasticsearch Architecture &amp; Internals</a></li><li><a href="#3-elasticsearch-data-management"><span>04</span>3. Elasticsearch Data Management</a></li><li><a href="#4-elasticsearch-search--querying"><span>05</span>4. Elasticsearch Search &amp; Querying</a></li><li><a href="#5-logstash--ingestion-pipelines"><span>06</span>5. Logstash &amp; Ingestion Pipelines</a></li><li><a href="#6-beats-elastic-agent--log-collection"><span>07</span>6. Beats, Elastic Agent &amp; Log Collection</a></li><li><a href="#7-kibana--visualization"><span>08</span>7. Kibana &amp; Visualization</a></li><li><a href="#8-performance--capacity-planning"><span>09</span>8. Performance &amp; Capacity Planning</a></li><li><a href="#9-high-availability--disaster-recovery"><span>10</span>9. High Availability &amp; Disaster Recovery</a></li><li><a href="#10-kubernetes--cloud-native-deployment"><span>11</span>10. Kubernetes &amp; Cloud-Native Deployment</a></li><li><a href="#11-security--access-control"><span>12</span>11. Security &amp; Access Control</a></li><li><a href="#12-monitoring--troubleshooting"><span>13</span>12. Monitoring &amp; Troubleshooting</a></li><li><a href="#13-expert-interview-scenarios"><span>14</span>13. Expert Interview Scenarios</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="elk-stack--sre-expert-checklist">ELK Stack — SRE Expert Checklist</h1></header><p>A log line can exist on an application node, be acknowledged by a collector, and still be absent from Kibana. Each stage has its own durability, visibility, and failure behavior. An expert SRE should be able to explain those boundaries, measure the gaps between them, and recover without silently discarding evidence.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="ELK Stack — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>ELK Stack — SRE Expert Checklist</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-fundamentals--architecture"><span>02</span>Fundamentals &amp; Architecture</a></li><li><a href="#2-elasticsearch-architecture--internals"><span>03</span>Elasticsearch Architecture &amp; Internals</a></li><li><a href="#3-elasticsearch-data-management"><span>04</span>Elasticsearch Data Management</a></li><li><a href="#4-elasticsearch-search--querying"><span>05</span>Elasticsearch Search &amp; Querying</a></li><li><a href="#5-logstash--ingestion-pipelines"><span>06</span>Logstash &amp; Ingestion Pipelines</a></li><li><a href="#6-beats-elastic-agent--log-collection"><span>07</span>Beats, Elastic Agent &amp; Log Collection</a></li><li><a href="#7-kibana--visualization"><span>08</span>Kibana &amp; Visualization</a></li><li><a href="#8-performance--capacity-planning"><span>09</span>Performance &amp; Capacity Planning</a></li><li><a href="#9-high-availability--disaster-recovery"><span>10</span>High Availability &amp; Disaster Recovery</a></li><li><a href="#10-kubernetes--cloud-native-deployment"><span>11</span>Kubernetes &amp; Cloud-Native Deployment</a></li><li><a href="#11-security--access-control"><span>12</span>Security &amp; Access Control</a></li><li><a href="#12-monitoring--troubleshooting"><span>13</span>Monitoring &amp; Troubleshooting</a></li><li><a href="#13-expert-interview-scenarios"><span>14</span>Expert Interview Scenarios</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="elk-stack--sre-expert-checklist">ELK Stack — SRE Expert Checklist</h1></header><p>A log line can exist on an application node, be acknowledged by a collector, and still be absent from Kibana. Each stage has its own durability, visibility, and failure behavior. An expert SRE should be able to explain those boundaries, measure the gaps between them, and recover without silently discarding evidence.</p>
 <p>This guide covers all thirteen sections of the supplied checklist. It assumes familiarity with Linux, HTTP, distributed systems, and Kubernetes. Examples target modern self-managed Elastic Stack deployments unless stated otherwise; they are teaching examples, not production defaults. No project version is pinned. Check the exact release, deployment type, integration version, and subscription before applying settings: Elastic Cloud Serverless exposes different operational controls from a self-managed cluster.</p>
 <p>Use each section as a study checklist: explain the mechanism, identify a failure mode, and describe the evidence that would confirm your diagnosis. Elasticsearch requests in <code>http</code> blocks use Kibana Dev Tools syntax and require appropriate privileges.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-13">
 <li><a href="#1-fundamentals--architecture">Fundamentals &amp; Architecture</a></li>
 <li><a href="#2-elasticsearch-architecture--internals">Elasticsearch Architecture &amp; Internals</a></li>
 <li><a href="#3-elasticsearch-data-management">Elasticsearch Data Management</a></li>
@@ -19,88 +298,88 @@
 <li><a href="#12-monitoring--troubleshooting">Monitoring &amp; Troubleshooting</a></li>
 <li><a href="#13-expert-interview-scenarios">Expert Interview Scenarios</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-fundamentals--architecture"><h2 id="1-fundamentals--architecture">1. Fundamentals &amp; Architecture</h2><h3 id="elk-elastic-stack-and-centralized-logging">ELK, Elastic Stack, and centralized logging</h3>
+</section><section aria-labelledby="1-fundamentals--architecture" class="chapter"><h2 id="1-fundamentals--architecture">Fundamentals &amp; Architecture</h2><h3 id="elk-elastic-stack-and-centralized-logging">ELK, Elastic Stack, and centralized logging</h3>
 <p><strong>ELK</strong> names Elasticsearch, Logstash, and Kibana. Elasticsearch stores and searches indexed documents; Logstash receives and transforms events; Kibana provides investigation, visualization, and management interfaces backed by Elasticsearch. <strong>Elastic Stack</strong> includes the broader ecosystem, including Beats, Elastic Agent, Fleet, and integrations. A deployment can use Elasticsearch and Kibana without Logstash when agents and ingest pipelines supply the required processing.</p>
 <p>Centralized logging preserves searchable evidence beyond individual process and machine lifetimes. It also creates a shared dependency: a noisy application or expensive investigation can affect everyone. Define tenant boundaries, retention, ingestion budgets, access controls, and failure isolation before selecting components.</p>
 <p>An <strong>unstructured</strong> message such as <code>checkout failed for order 42</code> requires parsing to recover fields. A <strong>structured</strong> JSON event gives stable fields such as <code>service.name</code>, <code>log.level</code>, and <code>trace.id</code>. JSON syntax alone does not establish consistent semantics: the same field must have a compatible type and meaning across services.</p>
 <h3 id="the-event-path">The event path</h3>
-<figure class="lesson-diagram vector-figure" aria-labelledby="figure-1-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-1-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 1130" width="680" height="1130" role="img" aria-labelledby="figure-1-title figure-1-desc"><title id="figure-1-title">The event path</title><desc id="figure-1-desc">Application: JSON logs → Agent: read, enrich, buffer; Agent: read, enrich, buffer → Kafka: optional durable buffer; Kafka: optional durable buffer → Logstash: parse and route; Agent: read, enrich, buffer → Logstash: parse and route; Logstash: parse and route → Elasticsearch: ingest, index, retain; Agent: read, enrich, buffer → Elasticsearch: ingest, index, retain; Elasticsearch: ingest, index, retain → Kibana: query and visualize</desc><defs><marker id="figure-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M180.0,128.0 L180.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,318.0 L180.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,508.0 L180.0,602.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M40.0,270.0 L20,270.0 L20,650.0 L40.0,650.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,698.0 L180.0,792.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M320.0,270.0 L660,270.0 L660,840.0 L320.0,840.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,888.0 L180.0,982.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><rect x="40.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="85.0" class="v-small" text-anchor="middle">Application: JSON logs</text><rect x="40.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="275.0" class="v-small" text-anchor="middle">Agent: read, enrich, buffer</text><rect x="40.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="465.0" class="v-small" text-anchor="middle">Kafka: optional durable buffer</text><rect x="40.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="655.0" class="v-small" text-anchor="middle">Logstash: parse and route</text><rect x="40.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="835.0" class="v-small" text-anchor="middle">Elasticsearch: ingest, index,</text><text x="180.0" y="855.0" class="v-small" text-anchor="middle">retain</text><rect x="40.0" y="982.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="1035.0" class="v-small" text-anchor="middle">Kibana: query and visualize</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Application: JSON logs → Agent: read, enrich, buffer; Agent: read, enrich, buffer → Kafka: optional durable buffer; Kafka: optional durable buffer → Logstash: parse and route; Agent: read, enrich, buffer → Logstash: parse and route; Logstash: parse and route → Elasticsearch: ingest, index, retain; Agent: read, enrich, buffer → Elasticsearch: ingest, index, retain; Elasticsearch: ingest, index, retain → Kibana: query and visualize</p><figcaption id="figure-1-caption">The event path</figcaption></figure>
+<figure aria-labelledby="figure-1-caption" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-15"><div aria-labelledby="figure-1-caption" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="figure-1-title figure-1-desc" class="vector-diagram obj-svg" height="1130" role="img" viewBox="0 0 680 1130" width="680" xmlns="http://www.w3.org/2000/svg"><title id="figure-1-title">The event path</title><desc id="figure-1-desc">Application: JSON logs → Agent: read, enrich, buffer; Agent: read, enrich, buffer → Kafka: optional durable buffer; Kafka: optional durable buffer → Logstash: parse and route; Agent: read, enrich, buffer → Logstash: parse and route; Logstash: parse and route → Elasticsearch: ingest, index, retain; Agent: read, enrich, buffer → Elasticsearch: ingest, index, retain; Elasticsearch: ingest, index, retain → Kibana: query and visualize</desc><defs><marker id="figure-1-arrow" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker></defs><path class="v-wire" d="M180.0,128.0 L180.0,222.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,318.0 L180.0,412.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,508.0 L180.0,602.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M40.0,270.0 L20,270.0 L20,650.0 L40.0,650.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,698.0 L180.0,792.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M320.0,270.0 L660,270.0 L660,840.0 L320.0,840.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,888.0 L180.0,982.0" marker-end="url(#figure-1-arrow)"></path><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="85.0">Application: JSON logs</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="275.0">Agent: read, enrich, buffer</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="465.0">Kafka: optional durable buffer</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="655.0">Logstash: parse and route</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="792.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="835.0">Elasticsearch: ingest, index,</text><text class="v-small" text-anchor="middle" x="180.0" y="855.0">retain</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="982.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="1035.0">Kibana: query and visualize</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Application: JSON logs → Agent: read, enrich, buffer; Agent: read, enrich, buffer → Kafka: optional durable buffer; Kafka: optional durable buffer → Logstash: parse and route; Agent: read, enrich, buffer → Logstash: parse and route; Logstash: parse and route → Elasticsearch: ingest, index, retain; Agent: read, enrich, buffer → Elasticsearch: ingest, index, retain; Elasticsearch: ingest, index, retain → Kibana: query and visualize</p><figcaption id="figure-1-caption">The event path</figcaption></figure>
 <p>The arrows show alternative deployment paths, not a requirement to send each event along every branch. Collection reads files or accepts network events. Processing decodes, validates, redacts, enriches, and routes them. Indexing builds searchable structures. Storage retains those structures and original document content according to policy. Querying retrieves and aggregates events; visualization presents the results. Acknowledgment at one stage does not prove successful completion of later stages.</p>
 <p>An <strong>agent</strong> runs near the source and understands local files, process identity, and container metadata. A <strong>collector</strong> centralizes receipt, transformation, or forwarding and can serve many agents. A <strong>push</strong> path sends events to a receiver; a <strong>pull</strong> path retrieves them from a source API or storage system. File tailing locally reads a file, but Filebeat normally pushes the resulting events downstream. Pulling an API requires checkpointing and pagination; pushing requires receiver availability, buffering, and sender backpressure handling.</p>
 <h3 id="ecs-json-logging-and-correlation">ECS, JSON logging, and correlation</h3>
 <p>The <a href="https://www.elastic.co/docs/reference/ecs">Elastic Common Schema</a> defines shared field names and types. Keep business-specific fields in controlled namespaces. For example:</p>
-<pre><code class="language-json">{
-  &quot;@timestamp&quot;: &quot;2026-10-31T12:00:00.000Z&quot;,
-  &quot;message&quot;: &quot;Payment provider timed out&quot;,
-  &quot;log&quot;: { &quot;level&quot;: &quot;error&quot; },
-  &quot;service&quot;: { &quot;name&quot;: &quot;checkout&quot;, &quot;environment&quot;: &quot;production&quot; },
-  &quot;event&quot;: { &quot;id&quot;: &quot;evt-7842&quot;, &quot;dataset&quot;: &quot;checkout.application&quot; },
-  &quot;trace&quot;: { &quot;id&quot;: &quot;0af7651916cd43dd8448eb211c80319c&quot; },
-  &quot;transaction&quot;: { &quot;id&quot;: &quot;b7ad6b7169203331&quot; }
+<div class="obj-code" data-object="code" data-source="code-migration-9"><p class="obj-label">JSON · ECS, JSON logging, and correlation</p><pre aria-label="JSON · ECS, JSON logging, and correlation" tabindex="0"><code class="language-json">{
+  "@timestamp": "2026-10-31T12:00:00.000Z",
+  "message": "Payment provider timed out",
+  "log": { "level": "error" },
+  "service": { "name": "checkout", "environment": "production" },
+  "event": { "id": "evt-7842", "dataset": "checkout.application" },
+  "trace": { "id": "0af7651916cd43dd8448eb211c80319c" },
+  "transaction": { "id": "b7ad6b7169203331" }
 }
-</code></pre>
+</code></pre></div>
 <p>Propagate trace context across HTTP, RPC, and asynchronous messages, then emit its identifiers in logs. A request ID can correlate a local workflow, but it is not automatically a distributed trace. Retain event time separately from ingest time, commonly <code>@timestamp</code> and <code>event.ingested</code>, so ingestion lag remains measurable. Validate client-supplied identifiers and never treat them as authorization or put credentials into them.</p>
 <h3 id="elk-efk-loki-and-opensearch">ELK, EFK, Loki, and OpenSearch</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="ELK, EFK, Loki, and OpenSearch — Stack / Architecture and useful fit / Trade-off to explain" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>ELK, EFK, Loki, and OpenSearch — Stack / Architecture and useful fit / Trade-off to explain</caption>
 <thead>
 <tr>
-<th>Stack</th>
-<th>Architecture and useful fit</th>
-<th>Trade-off to explain</th>
+<th scope="col">Stack</th>
+<th scope="col">Architecture and useful fit</th>
+<th scope="col">Trade-off to explain</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>ELK / Elastic Stack</td>
+<th scope="row">ELK / Elastic Stack</th>
 <td>Lucene-based search, field analytics, Kibana, broad integrations</td>
 <td>Indexing, mappings, lifecycle, and subscription choices require operational care</td>
 </tr>
 <tr>
-<td>EFK</td>
+<th scope="row">EFK</th>
 <td>Elasticsearch and Kibana with Fluentd, often Fluent Bit at the edge</td>
 <td>Changes collection and processing; Elasticsearch storage and search constraints remain</td>
 </tr>
 <tr>
-<td>Grafana Loki</td>
+<th scope="row">Grafana Loki</th>
 <td>Log streams selected by labels, with log content stored in compressed chunks</td>
 <td>Query cost depends on selected streams and scanned content; label cardinality matters</td>
 </tr>
 <tr>
-<td>OpenSearch</td>
+<th scope="row">OpenSearch</th>
 <td>Independent Lucene-based search and analytics engine with OpenSearch Dashboards</td>
 <td>Plugins, APIs, clients, security, and upgrade paths diverge from Elasticsearch</td>
 </tr>
 </tbody>
 </table></div>
 <p>Loki supports content filtering and parsing even though its core index is based on stream labels; it is not limited to searching label values. OpenSearch is not a drop-in replacement for every modern Elastic feature. Compare actual workloads and operating requirements rather than assuming a universally cheaper or faster engine. See <a href="https://grafana.com/docs/loki/latest/get-started/">Loki's architecture overview</a> and <a href="https://docs.opensearch.org/latest/getting-started/">OpenSearch's introduction</a>.</p>
-</section><section class="chapter" aria-labelledby="2-elasticsearch-architecture--internals"><h2 id="2-elasticsearch-architecture--internals">2. Elasticsearch Architecture &amp; Internals</h2><h3 id="nodes-indices-documents-and-shards">Nodes, indices, documents, and shards</h3>
+</section><section aria-labelledby="2-elasticsearch-architecture--internals" class="chapter"><h2 id="2-elasticsearch-architecture--internals">Elasticsearch Architecture &amp; Internals</h2><h3 id="nodes-indices-documents-and-shards">Nodes, indices, documents, and shards</h3>
 <p>A cluster consists of nodes sharing a cluster identity and coordinated metadata. An <strong>index</strong> groups documents with mappings and settings. It is partitioned into <strong>primary shards</strong>, each an independent Lucene index. A <strong>replica shard</strong> is another copy of a primary's data, placed on another node. Two primaries with one replica each produce four shard copies. Replicas improve availability and can serve searches; they also consume disk, indexing CPU, and network bandwidth.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Nodes, indices, documents, and shards — Role / Responsibility / Operational implication" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Nodes, indices, documents, and shards — Role / Responsibility / Operational implication</caption>
 <thead>
 <tr>
-<th>Role</th>
-<th>Responsibility</th>
-<th>Operational implication</th>
+<th scope="col">Role</th>
+<th scope="col">Responsibility</th>
+<th scope="col">Operational implication</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Master-eligible</td>
+<th scope="row">Master-eligible</th>
 <td>Participate in elections; an elected master manages cluster state</td>
 <td>Protect CPU, heap, disk latency, and connectivity from application workloads</td>
 </tr>
 <tr>
-<td>Data</td>
+<th scope="row">Data</th>
 <td>Hold shards and execute indexing/search work</td>
 <td>Capacity depends on storage, shard distribution, and workload</td>
 </tr>
 <tr>
-<td>Ingest</td>
+<th scope="row">Ingest</th>
 <td>Execute ingest pipeline processors</td>
 <td>Heavy parsing competes for CPU unless isolated</td>
 </tr>
 <tr>
-<td>Coordinating</td>
+<th scope="row">Coordinating</th>
 <td>Route requests and combine results</td>
 <td>Large bulk requests and aggregations can exhaust coordinator resources</td>
 </tr>
@@ -111,7 +390,7 @@
 <p>An <strong>inverted index</strong> maps a term to documents containing it. A <strong>postings list</strong> stores matching document identifiers and, depending on field options, frequencies and positions. An analyzer might turn <code>Payment provider timed out</code> into searchable tokens. Exact values and numeric/date queries use appropriate field-specific structures; Elasticsearch is not simply a hash table of JSON documents.</p>
 <p>Lucene writes immutable <strong>segments</strong>. Searches inspect the relevant segments, and background merges combine segments while reclaiming deleted-document space. An update generally marks the old Lucene document deleted and indexes a replacement; it is not an in-place field edit. Sorting and aggregations commonly use <strong>doc values</strong>, a column-oriented on-disk representation, while <code>_source</code> supplies document content. Avoid enabling heap-heavy fielddata on <code>text</code> as a substitute for a properly mapped <code>keyword</code> field.</p>
 <h3 id="indexing-routing-replication-acknowledgment-refresh-and-flush">Indexing: routing, replication, acknowledgment, refresh, and flush</h3>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-14">
 <li>A receiving node resolves the write target and arranges any configured ingest processing before indexing. Processors can transform fields and, where supported, change the destination.</li>
 <li>Each document is routed to a primary shard, normally using a hash of its ID or supplied routing value. The primary validates the operation against mappings, indexes it locally, and forwards it to replicas in the replication group.</li>
 <li>Each participating copy records operations in its translog. With default <code>request</code> durability, success waits for the required translog persistence on the primary and participating replicas. Replica failures must be handled through the replication protocol; inspect operation results rather than assuming the configured replica count was available.</li>
@@ -126,27 +405,27 @@
 <p>Discovery seed hosts locate potential peers. <code>cluster.initial_master_nodes</code> bootstraps a new cluster once; remove it after formation and never reintroduce it during ordinary restarts or recovery. Accidentally bootstrapping a replacement cluster can create an incompatible cluster UUID and serious data-loss risk. See <a href="https://www.elastic.co/docs/deploy-manage/distributed-architecture/discovery-cluster-formation/modules-discovery-bootstrap-cluster">cluster bootstrapping</a>.</p>
 <h3 id="allocation-recovery-and-health">Allocation, recovery, and health</h3>
 <p><strong>Allocation</strong> chooses nodes for shard copies subject to roles, disk watermarks, awareness rules, filters, and limits. <strong>Rebalancing</strong> redistributes work and storage. <strong>Recovery</strong> builds or catches up a copy from another copy or a snapshot. <strong>Relocation</strong> transfers a shard to another node while maintaining service through the protocol. All consume resources, so excessive concurrent recovery can slow both ingestion and queries.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Allocation, recovery, and health — Health / Meaning / First interpretation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Allocation, recovery, and health — Health / Meaning / First interpretation</caption>
 <thead>
 <tr>
-<th>Health</th>
-<th>Meaning</th>
-<th>First interpretation</th>
+<th scope="col">Health</th>
+<th scope="col">Meaning</th>
+<th scope="col">First interpretation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Green</td>
+<th scope="row">Green</th>
 <td>All primary and replica shards assigned</td>
 <td>Redundancy is assigned; latency and completeness still need separate checks</td>
 </tr>
 <tr>
-<td>Yellow</td>
+<th scope="row">Yellow</th>
 <td>All primaries assigned; at least one replica unassigned</td>
 <td>Data is available, but some redundancy is missing</td>
 </tr>
 <tr>
-<td>Red</td>
+<th scope="row">Red</th>
 <td>At least one primary unassigned</td>
 <td>Some data is unavailable; identify affected indices immediately</td>
 </tr>
@@ -156,50 +435,50 @@
 <h3 id="heap-gc-and-the-filesystem-cache">Heap, GC, and the filesystem cache</h3>
 <p>JVM heap holds structures such as indexing buffers, cluster metadata, and query state. Garbage collection reclaims unreachable objects; sustained high old-generation occupancy and long pauses indicate pressure. Elasticsearch also needs native memory, thread stacks, and filesystem cache for Lucene data. Giving nearly all RAM to heap can make disk access and overall latency worse.</p>
 <p>Prefer automatic heap sizing when appropriate. If overriding it, keep equal minimum and maximum heap, allocate no more than 50% of memory available to the node, and account for container limits and compressed object pointer thresholds. An old universal claim such as “always set 31 GB” is not a sizing method. See <a href="https://www.elastic.co/docs/reference/elasticsearch/jvm-settings">JVM settings</a>.</p>
-</section><section class="chapter" aria-labelledby="3-elasticsearch-data-management"><h2 id="3-elasticsearch-data-management">3. Elasticsearch Data Management</h2><h3 id="mappings-and-field-types">Mappings and field types</h3>
+</section><section aria-labelledby="3-elasticsearch-data-management" class="chapter"><h2 id="3-elasticsearch-data-management">Elasticsearch Data Management</h2><h3 id="mappings-and-field-types">Mappings and field types</h3>
 <p>A mapping determines how a JSON field is indexed. <strong>Dynamic mapping</strong> adds fields from incoming documents, which helps discovery but lets unexpected payloads change the schema. <strong>Explicit mapping</strong> establishes types before ingestion. Once indexed, incompatible type changes generally require a new index and reindexing; editing a template affects future indices, not all existing data.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Mappings and field types — Type / Appropriate use / Common mistake" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Mappings and field types — Type / Appropriate use / Common mistake</caption>
 <thead>
 <tr>
-<th>Type</th>
-<th>Appropriate use</th>
-<th>Common mistake</th>
+<th scope="col">Type</th>
+<th scope="col">Appropriate use</th>
+<th scope="col">Common mistake</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>text</code></td>
+<th scope="row"><code>text</code></th>
 <td>Analyzed human language such as <code>message</code></td>
 <td>Expecting a <code>term</code> query to analyze the supplied phrase</td>
 </tr>
 <tr>
-<td><code>keyword</code></td>
+<th scope="row"><code>keyword</code></th>
 <td>Service names, IDs, status labels, exact filtering</td>
 <td>Using unconstrained values for huge aggregations</td>
 </tr>
 <tr>
-<td>Numeric</td>
+<th scope="row">Numeric</th>
 <td>Counts, durations, byte sizes</td>
 <td>Storing values as strings and losing numerical semantics</td>
 </tr>
 <tr>
-<td><code>date</code></td>
+<th scope="row"><code>date</code></th>
 <td>Event and ingestion timestamps</td>
 <td>Ignoring timezone, units, or malformed date formats</td>
 </tr>
 <tr>
-<td><code>object</code></td>
+<th scope="row"><code>object</code></th>
 <td>Ordinary structured fields</td>
 <td>Assuming arrays of objects preserve pairwise associations</td>
 </tr>
 <tr>
-<td><code>nested</code></td>
+<th scope="row"><code>nested</code></th>
 <td>Arrays whose fields must match within the same array element</td>
 <td>Forgetting extra internal documents and nested query cost</td>
 </tr>
 </tbody>
 </table></div>
-<p>For <code>[{&quot;name&quot;:&quot;alice&quot;,&quot;role&quot;:&quot;reader&quot;},{&quot;name&quot;:&quot;bob&quot;,&quot;role&quot;:&quot;admin&quot;}]</code>, a plain object representation can match <code>alice</code> and <code>admin</code> across different elements. A nested mapping preserves the association when queried with a nested query. Use it when that relationship is required, not for every JSON object.</p>
+<p>For <code>[{"name":"alice","role":"reader"},{"name":"bob","role":"admin"}]</code>, a plain object representation can match <code>alice</code> and <code>admin</code> across different elements. A nested mapping preserves the association when queried with a nested query. Use it when that relationship is required, not for every JSON object.</p>
 <h3 id="analyzers-tokenizers-and-normalizers">Analyzers, tokenizers, and normalizers</h3>
 <p>An analyzer applies character filters, a tokenizer, and token filters to <code>text</code>. Index and search analysis must produce compatible tokens. A tokenizer defines boundaries; filters can lowercase, remove terms, or apply language processing. A normalizer transforms a <code>keyword</code> value while keeping it a single token, such as case normalization for exact matching. Validate examples with <code>_analyze</code>; analyzer behavior can explain a “missing” document even when ingestion succeeded.</p>
 <h3 id="templates-aliases-and-data-streams">Templates, aliases, and data streams</h3>
@@ -207,32 +486,32 @@
 <p>A <strong>data stream</strong> presents one logical name over backing indices for append-oriented time-series data. Events require <code>@timestamp</code>; new writes normally target the current write index. <strong>Rollover</strong> creates the next backing index based on size, age, or document conditions. Data streams simplify log retention without forcing one daily index per service. Frequent updates or last-write-wins document workflows may fit ordinary indices and aliases better. See <a href="https://www.elastic.co/docs/manage-data/data-store/data-streams">data streams</a>.</p>
 <h3 id="lifecycle-tiers-and-retention">Lifecycle, tiers, and retention</h3>
 <p><strong>Index Lifecycle Management (ILM)</strong> moves indices through configured hot, warm, cold, frozen, and delete phases and can perform rollover and other actions. Phase age after rollover is generally based on rollover time rather than the timestamp inside each event. <strong>Data stream lifecycle</strong> provides a stream-oriented mechanism for rollover, retention, and supported lifecycle operations. They are distinct managers; configure which owns each backing index rather than assuming both policies independently execute. ILM availability also differs by deployment type. See <a href="https://www.elastic.co/docs/manage-data/lifecycle/index-lifecycle-management">ILM</a> and <a href="https://www.elastic.co/docs/manage-data/lifecycle/data-stream">data stream lifecycle</a>.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Lifecycle, tiers, and retention — Tier / Typical workload / Design consequence" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Lifecycle, tiers, and retention — Tier / Typical workload / Design consequence</caption>
 <thead>
 <tr>
-<th>Tier</th>
-<th>Typical workload</th>
-<th>Design consequence</th>
+<th scope="col">Tier</th>
+<th scope="col">Typical workload</th>
+<th scope="col">Design consequence</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Hot</td>
+<th scope="row">Hot</th>
 <td>Active writes and frequent recent searches</td>
 <td>Prioritize indexing throughput and low storage latency</td>
 </tr>
 <tr>
-<td>Warm</td>
+<th scope="row">Warm</th>
 <td>Older, less frequently queried indices</td>
 <td>Favor capacity while retaining acceptable search performance</td>
 </tr>
 <tr>
-<td>Cold</td>
+<th scope="row">Cold</th>
 <td>Infrequent historical searches</td>
 <td>Consider fully mounted searchable snapshots where supported</td>
 </tr>
 <tr>
-<td>Frozen</td>
+<th scope="row">Frozen</th>
 <td>Rare historical investigation</td>
 <td>Partially mounted searchable snapshots trade cache misses and repository access for lower local storage</td>
 </tr>
@@ -243,58 +522,58 @@
 <h3 id="sizing-shards-and-preventing-mapping-explosion">Sizing shards and preventing mapping explosion</h3>
 <p>Too many small shards waste metadata, heap, file handles, and scheduling work. Very large shards prolong recovery and can concentrate load. Elastic's general starting guidance is roughly 10–50 GB per shard and fewer than 200 million documents, but benchmarks and recovery requirements determine the final choice. Do not use obsolete universal shards-per-GB-of-heap rules. See <a href="https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards">shard sizing</a>.</p>
 <p><strong>Mapping explosion</strong> occurs when arbitrary keys become fields, for example an object keyed by user ID. Each new field expands mappings and can increase cluster-state and memory costs. Use explicit schemas, appropriate <code>dynamic</code> behavior, field-count limits, and <code>flattened</code> for suitable arbitrary key-value collections. <code>dynamic: false</code> keeps unknown fields in source without indexing them; <code>dynamic: strict</code> rejects unexpected fields. Monitor rejections and quarantine them. Raising the field limit alone postpones the problem.</p>
-</section><section class="chapter" aria-labelledby="4-elasticsearch-search--querying"><h2 id="4-elasticsearch-search--querying">4. Elasticsearch Search &amp; Querying</h2><h3 id="query-dsl-and-search-semantics">Query DSL and search semantics</h3>
+</section><section aria-labelledby="4-elasticsearch-search--querying" class="chapter"><h2 id="4-elasticsearch-search--querying">Elasticsearch Search &amp; Querying</h2><h3 id="query-dsl-and-search-semantics">Query DSL and search semantics</h3>
 <p>The Query DSL is Elasticsearch's JSON query interface. A <code>bool</code> combines clauses: <code>must</code> requires matches with scoring, <code>should</code> expresses optional or required alternatives depending on the surrounding bool, <code>filter</code> requires matches without scoring, and <code>must_not</code> excludes them. Set <code>minimum_should_match</code> explicitly when alternatives must match; <code>should</code> clauses do not always mean a required OR.</p>
-<pre><code class="language-http">GET logs-checkout-*/_search
+<div class="obj-code" data-object="code" data-source="code-migration-10"><p class="obj-label">HTTP · Query DSL and search semantics</p><pre aria-label="HTTP · Query DSL and search semantics" tabindex="0"><code class="language-http">GET logs-checkout-*/_search
 {
-  &quot;size&quot;: 20,
-  &quot;query&quot;: {
-    &quot;bool&quot;: {
-      &quot;filter&quot;: [
-        { &quot;term&quot;: { &quot;service.name&quot;: &quot;checkout&quot; } },
-        { &quot;range&quot;: { &quot;@timestamp&quot;: { &quot;gte&quot;: &quot;now-15m&quot;, &quot;lt&quot;: &quot;now&quot; } } }
+  "size": 20,
+  "query": {
+    "bool": {
+      "filter": [
+        { "term": { "service.name": "checkout" } },
+        { "range": { "@timestamp": { "gte": "now-15m", "lt": "now" } } }
       ],
-      &quot;must&quot;: [
-        { &quot;match&quot;: { &quot;message&quot;: &quot;payment timeout&quot; } }
+      "must": [
+        { "match": { "message": "payment timeout" } }
       ]
     }
   }
 }
-</code></pre>
+</code></pre></div>
 <p><code>term</code> searches an exact indexed term and is appropriate for a correctly mapped <code>keyword</code>; <code>match</code> analyzes input for full-text search. <code>range</code> selects ordered values such as timestamps. Exact filtering on <code>log.level</code> and a full-text search of <code>message</code> solve different questions. Inspect the mapping before changing the query.</p>
 <p>In <strong>query context</strong>, Elasticsearch computes relevance scores where applicable. In <strong>filter context</strong>, it only evaluates whether a document matches; qualifying results can benefit from query caching, subject to eligibility and segment reuse. This does not mean every filter is cached. The shard request cache is separate and can cache eligible whole-shard responses, often aggregation requests with <code>size: 0</code>. Frequently changing indices, refreshes, and moving time boundaries affect reuse.</p>
 <h3 id="aggregations">Aggregations</h3>
 <p><strong>Terms</strong> aggregations group values, <strong>date histograms</strong> group time intervals, <strong>metric</strong> aggregations calculate values such as count, average, or percentiles, and <strong>pipeline</strong> aggregations derive results from other buckets or metrics. For incident analysis, group errors by service over time before examining example documents.</p>
 <p>Distributed terms aggregations may return approximate top-bucket counts, and cardinality/percentile implementations also have accuracy trade-offs. Bound bucket counts and inspect documented error information. A calendar-day histogram has different behavior from a fixed 24-hour interval across daylight saving changes. Set timezones deliberately. Aggregating a keyword is generally preferable to loading fielddata on text. See <a href="https://www.elastic.co/docs/explore-analyze/query-filter/aggregations">aggregations</a>.</p>
 <h3 id="esql-kql-and-lucene-query-syntax">ES|QL, KQL, and Lucene query syntax</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="ES|QL, KQL, and Lucene query syntax — Language / Execution model / Example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>ES|QL, KQL, and Lucene query syntax — Language / Execution model / Example</caption>
 <thead>
 <tr>
-<th>Language</th>
-<th>Execution model</th>
-<th>Example</th>
+<th scope="col">Language</th>
+<th scope="col">Execution model</th>
+<th scope="col">Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Query DSL</td>
+<th scope="row">Query DSL</th>
 <td>JSON API for queries, filters, and aggregations</td>
 <td>The <code>_search</code> request above</td>
 </tr>
 <tr>
-<td>KQL</td>
+<th scope="row">KQL</th>
 <td>Kibana filter language; no independent aggregation pipeline</td>
-<td><code>service.name: &quot;checkout&quot; and log.level: &quot;error&quot;</code></td>
+<td><code>service.name: "checkout" and log.level: "error"</code></td>
 </tr>
 <tr>
-<td>Lucene query syntax</td>
+<th scope="row">Lucene query syntax</th>
 <td>Text query syntax exposed in supported interfaces; supports features such as fuzzy and regex searches</td>
 <td><code>service.name:checkout AND log.level:error</code></td>
 </tr>
 <tr>
-<td>ES|QL</td>
+<th scope="row">ES|QL</th>
 <td>Elasticsearch piped language for filtering, transforming, and aggregating tabular results</td>
-<td><code>FROM logs-* | WHERE log.level == &quot;error&quot; | STATS errors = COUNT(*) BY service.name</code></td>
+<td><code>FROM logs-* | WHERE log.level == "error" | STATS errors = COUNT(*) BY service.name</code></td>
 </tr>
 </tbody>
 </table></div>
@@ -304,39 +583,39 @@
 <p>Deep <code>from</code>/<code>size</code> pagination makes shards retain candidates that will be discarded. Use <strong><code>search_after</code></strong> with a stable sort and tie-breaker for sequential traversal. Add a <strong>Point in Time (PIT)</strong> to keep a consistent view across refreshes; use the latest returned PIT ID and sort values, and close the PIT when finished. PITs retain resources and can delay reclamation of old segments. They do not provide arbitrary random page access. See <a href="https://www.elastic.co/docs/reference/elasticsearch/rest-apis/paginate-search-results">pagination</a>.</p>
 <p>Narrow index and time selection first. Custom <strong>routing</strong> can reduce fan-out when all operations use the same routing key, but a dominant tenant can create a hot shard and a missing routing value can omit expected results. <strong>Index sorting</strong> can accelerate compatible searches and filters at the cost of indexing work and reduced flexibility. Use <code>_profile</code> on a bounded representative query; its overhead means it is not a faithful end-to-end latency measurement.</p>
 <p>Leading wildcards, broad regular expressions, scripts, large bucket trees, and unbounded high-cardinality aggregations can be expensive. Restrict workload shape and concurrency before increasing limits. Circuit breakers reject estimated memory-heavy work but do not account for every allocation or guarantee protection from out-of-memory failure. See <a href="https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/circuit-breaker-settings">circuit breakers</a>.</p>
-</section><section class="chapter" aria-labelledby="5-logstash--ingestion-pipelines"><h2 id="5-logstash--ingestion-pipelines">5. Logstash &amp; Ingestion Pipelines</h2><h3 id="inputs-filters-outputs-and-codecs">Inputs, filters, outputs, and codecs</h3>
+</section><section aria-labelledby="5-logstash--ingestion-pipelines" class="chapter"><h2 id="5-logstash--ingestion-pipelines">Logstash &amp; Ingestion Pipelines</h2><h3 id="inputs-filters-outputs-and-codecs">Inputs, filters, outputs, and codecs</h3>
 <p>A Logstash pipeline accepts events through <strong>inputs</strong>, transforms them through <strong>filters</strong>, and sends them through <strong>outputs</strong>. <strong>Codecs</strong> encode or decode the representation at an input or output boundary. Inputs include Beats protocol, Kafka, TCP, and HTTP, with plugin-specific acknowledgment and concurrency behavior. TCP provides a byte stream, so define framing; a successful socket write does not prove durable indexing. HTTP receivers need authentication, payload limits, and meaningful response handling.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Inputs, filters, outputs, and codecs — Filter / Use / Failure or cost to anticipate" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Inputs, filters, outputs, and codecs — Filter / Use / Failure or cost to anticipate</caption>
 <thead>
 <tr>
-<th>Filter</th>
-<th>Use</th>
-<th>Failure or cost to anticipate</th>
+<th scope="col">Filter</th>
+<th scope="col">Use</th>
+<th scope="col">Failure or cost to anticipate</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Grok</td>
+<th scope="row">Grok</th>
 <td>Extract fields from irregular text using patterns</td>
 <td>Expensive regex and mismatch failures</td>
 </tr>
 <tr>
-<td>Dissect</td>
+<th scope="row">Dissect</th>
 <td>Split predictable delimiter-based records</td>
 <td>Breakage when the input layout varies</td>
 </tr>
 <tr>
-<td>Mutate</td>
+<th scope="row">Mutate</th>
 <td>Rename, remove, or convert fields</td>
 <td>Invalid conversion and accidental destructive edits</td>
 </tr>
 <tr>
-<td>Date</td>
+<th scope="row">Date</th>
 <td>Parse event time into the intended timestamp field</td>
 <td>Wrong timezone, missing year, or format mismatch</td>
 </tr>
 <tr>
-<td>JSON</td>
+<th scope="row">JSON</th>
 <td>Decode JSON stored in a field</td>
 <td>Malformed JSON and conflicts with existing fields</td>
 </tr>
@@ -356,7 +635,7 @@
 <h3 id="kafka-as-an-outage-buffer">Kafka as an outage buffer</h3>
 <p>Kafka decouples collection from processing using durable, retained partitions. Partition keys distribute load and preserve order only within a partition. A consumer group shares partitions among consumers, so adding consumers beyond partition count does not increase active readers. Partitioning solely by a huge tenant can create a hot partition.</p>
 <p>Set producer acknowledgments, replication, minimum in-sync replicas, retention, and consumer offset behavior according to the loss budget. A committed Kafka offset is not proof of Elasticsearch indexing unless the consumer's handoff and acknowledgment behavior establish that guarantee. Even a Kafka-to-PQ handoff depends on PQ durability. Kafka transactions do not automatically make writes to an external Elasticsearch destination exactly once. Retention must cover the outage, delayed consumers, and recovery time; monitor both byte growth and age of the oldest unread event.</p>
-</section><section class="chapter" aria-labelledby="6-beats-elastic-agent--log-collection"><h2 id="6-beats-elastic-agent--log-collection">6. Beats, Elastic Agent &amp; Log Collection</h2><h3 id="collector-choices-and-management">Collector choices and management</h3>
+</section><section aria-labelledby="6-beats-elastic-agent--log-collection" class="chapter"><h2 id="6-beats-elastic-agent--log-collection">Beats, Elastic Agent &amp; Log Collection</h2><h3 id="collector-choices-and-management">Collector choices and management</h3>
 <p><strong>Filebeat</strong> ships logs, <strong>Metricbeat</strong> gathers metrics, and <strong>Auditbeat</strong> collects supported audit and integrity telemetry. Their modules and platform requirements vary. <strong>Elastic Agent</strong> packages multiple collection capabilities and integrations under one agent. <strong>Fleet-managed mode</strong> distributes policies and integration assets through Fleet infrastructure; <strong>standalone mode</strong> uses locally managed configuration. Fleet Server manages agents and is not a mandatory proxy for every data event. Check supported outputs and integration behavior for the chosen mode. See <a href="https://www.elastic.co/docs/reference/fleet">Elastic Agent</a>.</p>
 <p>Consolidating agents reduces configuration fragmentation but increases the importance of policy testing, staged rollout, and resource isolation. Avoid simultaneously running old and new collectors over the same paths unless duplicates are an intentional migration trade-off.</p>
 <h3 id="harvesting-offsets-registries-and-multiline-events">Harvesting, offsets, registries, and multiline events</h3>
@@ -370,7 +649,7 @@
 <p>An <strong>OpenTelemetry Collector</strong> can receive, process, and export logs alongside metrics and traces. OTLP export and Elasticsearch-oriented exporters have version-specific schemas, supported fields, and retry behavior; validate compatibility instead of assuming arbitrary OTLP is ECS-shaped. Bound batch processors and sending queues, configure persistence where supported, and check whether upstream acknowledgment occurs before or after durable storage. See <a href="https://opentelemetry.io/docs/collector/resiliency/">OpenTelemetry Collector resiliency</a>.</p>
 <h3 id="buffering-and-recovery">Buffering and recovery</h3>
 <p>Agents have finite memory or disk queues, configured per product and version. Full queues cause blocking, backoff, or dropping depending on the source and receiver. Provision buffer disk separately from application safety margins. Watch file descriptors, CPU, queue age, disk space, retransmissions, and dropped-event counters. An agent can recover perfectly from a restart and still lose logs if the application rotated them away during the outage.</p>
-</section><section class="chapter" aria-labelledby="7-kibana--visualization"><h2 id="7-kibana--visualization">7. Kibana &amp; Visualization</h2><h3 id="architecture-discover-and-data-views">Architecture, Discover, and data views</h3>
+</section><section aria-labelledby="7-kibana--visualization" class="chapter"><h2 id="7-kibana--visualization">Kibana &amp; Visualization</h2><h3 id="architecture-discover-and-data-views">Architecture, Discover, and data views</h3>
 <p>Kibana is a server application that queries Elasticsearch and stores internal configuration in Elasticsearch system indices. Multiple Kibana instances need compatible configuration, shared encryption keys where required, and suitable session/load-balancer behavior. Browser-to-Kibana success does not establish Kibana-to-Elasticsearch connectivity or authorization.</p>
 <p><strong>Discover</strong> explores documents through a <strong>data view</strong> selecting indices, aliases, or data streams and optionally a time field. A wrong time range, timezone assumption, field mapping, or data view can hide successfully indexed events. Verify the document directly in Elasticsearch before debugging chart rendering. Runtime fields can simplify exploration but move computation into query execution.</p>
 <h3 id="queries-lens-dashboards-and-drilldowns">Queries, Lens, dashboards, and drilldowns</h3>
@@ -382,15 +661,15 @@
 <h3 id="alerting-rules-connectors-and-actions">Alerting, rules, connectors, and actions</h3>
 <p>A <strong>rule</strong> evaluates a condition on a schedule. A <strong>connector</strong> configures an external service, and an <strong>action</strong> invokes it when the rule's action conditions match. Rule execution depends on Kibana task processing, Elasticsearch availability, credentials/API-key privileges, and connector reachability. Detect late or failed execution separately from the monitored condition.</p>
 <p>Configure grouping, recovery notifications, suppression, and action frequency so one incident does not create thousands of messages. Protect connector secrets and restrict outbound destinations. An alert about “no logs” must distinguish an idle application from a broken pipeline using an independent signal. See <a href="https://www.elastic.co/docs/explore-analyze/alerts-cases/alerts">Kibana alerting</a>.</p>
-</section><section class="chapter" aria-labelledby="8-performance--capacity-planning"><h2 id="8-performance--capacity-planning">8. Performance &amp; Capacity Planning</h2><h3 id="measure-the-workload-before-sizing">Measure the workload before sizing</h3>
+</section><section aria-labelledby="8-performance--capacity-planning" class="chapter"><h2 id="8-performance--capacity-planning">Performance &amp; Capacity Planning</h2><h3 id="measure-the-workload-before-sizing">Measure the workload before sizing</h3>
 <p>Measure events per second, raw bytes per second, event-size distribution, indexed primary bytes, replicas, query concurrency, and retention by dataset. Track p95/p99 indexing and search latency alongside <strong>event-to-searchable latency</strong>. An Elasticsearch indexing timer excludes time waiting in an agent, Kafka, or Logstash queue.</p>
 <p>Large bursts, stack traces, extra fields, and parsing expansion matter more than average event size alone. Sample representative production-shaped data to measure the indexed-to-raw storage ratio; compression does not imply indexed storage is always smaller than source logs.</p>
 <h3 id="a-worked-storage-estimate">A worked storage estimate</h3>
 <p>For ordinary replicated indices, estimate:</p>
-<pre><code class="language-text">retained_primary_bytes = raw_bytes_per_day × indexed_primary_to_raw_ratio × retention_days
+<div class="obj-code" data-object="code" data-source="code-migration-11"><p class="obj-label">Example · A worked storage estimate</p><pre aria-label="Example · A worked storage estimate" tabindex="0"><code class="language-text">retained_primary_bytes = raw_bytes_per_day × indexed_primary_to_raw_ratio × retention_days
 retained_copy_bytes    = retained_primary_bytes × (1 + replica_count)
 provisioned_disk       = retained_copy_bytes / target_utilization
-</code></pre>
+</code></pre></div>
 <p>Hypothetically, 2 TB/day × 0.8 × 30 days gives 48 TB of primary data. One replica gives 96 TB of shard data; a planned 70% utilization gives roughly 137 TB of provisioned disk. All units here are decimal. This is a baseline for this assumed storage model, not a complete bill: add recovery space, merges, translogs, growth, skew, and other disk consumers. Calculate each tier separately when replicas, compression, or snapshot mounting differ.</p>
 <p>If nodes must survive one zone's loss without exceeding safe utilization, model the remaining zones explicitly. Disk headroom alone does not prove that surviving CPU, I/O, network, or shard placement can sustain peak ingestion. Derive node count from the strongest of storage, write throughput, query throughput, and recovery constraints.</p>
 <h3 id="indexing-and-search-trade-offs">Indexing and search trade-offs</h3>
@@ -403,7 +682,7 @@ provisioned_disk       = retained_copy_bytes / target_utilization
 <h3 id="disk-watermarks-and-blocked-writes">Disk watermarks and blocked writes</h3>
 <p>The low watermark restricts some allocations, the high watermark triggers relocation pressure, and flood stage protects a nearly full disk by setting <code>index.blocks.read_only_allow_delete</code> on affected indices. Exact thresholds, headroom caps, tier exceptions, and release behavior must be checked. Relocation cannot succeed if all eligible nodes are also full or awareness rules leave nowhere to move.</p>
 <p>Stop the growth cause, add usable capacity, or delete approved expired <strong>whole indices</strong> through supported APIs. Document deletion can require more space before merges reclaim bytes; never remove Lucene files manually. In modern releases flood-stage blocks normally clear after usage falls below the appropriate threshold; verify rather than repeatedly clearing blocks on a still-full disk. See <a href="https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/cluster-level-shard-allocation-routing-settings">disk allocation settings</a>.</p>
-</section><section class="chapter" aria-labelledby="9-high-availability--disaster-recovery"><h2 id="9-high-availability--disaster-recovery">9. High Availability &amp; Disaster Recovery</h2><h3 id="quorum-and-fault-domains">Quorum and fault domains</h3>
+</section><section aria-labelledby="9-high-availability--disaster-recovery" class="chapter"><h2 id="9-high-availability--disaster-recovery">High Availability &amp; Disaster Recovery</h2><h3 id="quorum-and-fault-domains">Quorum and fault domains</h3>
 <p>For a substantial production cluster, a common design uses three dedicated master-eligible nodes spread across three failure domains. Separate their control-plane workload from bulk indexing and queries. A majority of the voting configuration must remain connected; three nodes spread 2–1 across two zones do not tolerate loss of either zone symmetrically.</p>
 <p>Use shard allocation awareness to reflect zones, and enough replicas and capacity to survive the stated failure. Ordinary node separation does not imply zone separation. <strong>Forced awareness</strong> can deliberately leave replicas unassigned rather than concentrate all copies in the surviving zone. That protects placement expectations but does not create missing capacity. Test real loss and recovery, including network, DNS, storage, and certificate dependencies.</p>
 <p>Frequent mapping changes, shard creation, node churn, and slow master disks can destabilize cluster-state publication even when data-node CPU looks healthy. Protect the control plane and control schema churn. During a network partition, restore connectivity to the existing voting majority; do not try to make both partitions independently writable.</p>
@@ -419,7 +698,7 @@ provisioned_disk       = retained_copy_bytes / target_utilization
 <p>For planned removal, use supported node shutdown or allocation controls as appropriate to the platform. Confirm enough eligible capacity and wait for relocation before deleting storage. A restart and a permanent removal have different allocation objectives; blindly draining every restart can create avoidable I/O.</p>
 <p>Plan upgrades with the exact version compatibility matrix, supported path, plugins, clients, index creation versions, and deprecation checks. Back up and test restores first. For supported rolling upgrades, follow the documented order—typically tiered data nodes from frozen through hot, other relevant data nodes, non-master nodes, and master-eligible nodes last—and validate each step. Mixed versions are temporary; downgrade is unsupported. See <a href="https://www.elastic.co/docs/deploy-manage/upgrade/deployment-or-cluster/elasticsearch">the rolling upgrade procedure</a>.</p>
 <p>“Zero downtime” is an objective that requires redundancy, spare capacity, compatible clients, retries, and tested behavior. It is not a guarantee for every upgrade path or every request. A failed upgrade may require a fresh compatible cluster restored from the pre-upgrade snapshot rather than reusing upgraded data paths with old binaries.</p>
-</section><section class="chapter" aria-labelledby="10-kubernetes--cloud-native-deployment"><h2 id="10-kubernetes--cloud-native-deployment">10. Kubernetes &amp; Cloud-Native Deployment</h2><h3 id="eck-and-kubernetes-primitives">ECK and Kubernetes primitives</h3>
+</section><section aria-labelledby="10-kubernetes--cloud-native-deployment" class="chapter"><h2 id="10-kubernetes--cloud-native-deployment">Kubernetes &amp; Cloud-Native Deployment</h2><h3 id="eck-and-kubernetes-primitives">ECK and Kubernetes primitives</h3>
 <p><strong>Elastic Cloud on Kubernetes (ECK)</strong> is an operator that reconciles Elastic resources and handles operations such as TLS setup, rolling configuration changes, and cluster orchestration. It reduces manual coordination but does not remove storage, sizing, backup, or failure-domain responsibilities. See <a href="https://www.elastic.co/docs/deploy-manage/deploy/cloud-on-k8s">ECK</a>.</p>
 <p>Elasticsearch needs stable data storage and node identity; StatefulSets and PVCs provide Kubernetes building blocks. Headless services can expose individual pod DNS identities for discovery. With ECK, manage desired behavior through supported custom resources rather than editing operator-generated StatefulSets. A running pod with a fresh empty volume is not a recovered shard copy.</p>
 <p><strong>PodDisruptionBudgets</strong> constrain cooperating voluntary disruptions, not node crashes, every eviction, or every controller action. Anti-affinity and topology spread distribute pods across hosts and zones, while Elasticsearch awareness distributes shard copies. Both layers must agree. Overly strict scheduling can leave replacement pods pending when a zone is lost.</p>
@@ -432,7 +711,7 @@ provisioned_disk       = retained_copy_bytes / target_utilization
 <p>Run Filebeat or Elastic Agent DaemonSets with Kubernetes metadata enrichment and narrowly scoped RBAC. Bound enrichment labels and annotations to avoid field growth and leaked secrets. Handle new nodes, taints, log path changes, collector upgrades, and durable state placement deliberately.</p>
 <p>Helm can package installation and configuration; Argo CD can reconcile reviewed Git state. Keep operator-managed resources under operator ownership, avoid competing reconcilers, protect secrets, and stage disruptive changes. Pin compatible operator, stack, integration, and chart versions. Separate orchestration upgrades from application version changes when that improves observability of failures.</p>
 <p>Self-managed clusters expose OS, JVM, storage, and lifecycle responsibilities. Elastic Cloud Hosted manages more of that infrastructure; Serverless uses a different operational model. Compare control requirements, regional availability, workload limits, network access, subscription cost, and the team's ability to operate the system, rather than assuming identical settings apply everywhere.</p>
-</section><section class="chapter" aria-labelledby="11-security--access-control"><h2 id="11-security--access-control">11. Security &amp; Access Control</h2><h3 id="secure-every-connection-and-identity">Secure every connection and identity</h3>
+</section><section aria-labelledby="11-security--access-control" class="chapter"><h2 id="11-security--access-control">Security &amp; Access Control</h2><h3 id="secure-every-connection-and-identity">Secure every connection and identity</h3>
 <p>Use TLS on the Elasticsearch <strong>transport layer</strong> between nodes and the <strong>HTTP layer</strong> used by clients. Mutual TLS authenticates both parties where configured; verify trust roots and hostnames rather than disabling verification to fix a certificate error. Secure agent-to-collector, collector-to-Elasticsearch, and Kibana connections as well. Encryption on one hop does not protect the others.</p>
 <p><strong>RBAC</strong> assigns users or service identities roles containing cluster, index/data-stream, and application privileges. Use separate identities for ingestion, lifecycle administration, dashboards, and recovery. Prefer scoped, expiring API keys for workloads where supported; revoke and rotate them. Template or pipeline management privileges should not be granted to every log producer merely for convenience.</p>
 <p>LDAP can integrate enterprise directory authentication, while OIDC and SAML support identity-provider-based login. Authentication establishes identity; role mappings establish authorization. Check realm, Kibana, API, and subscription support and preserve an emergency access method independent of the failing identity provider. See <a href="https://www.elastic.co/docs/deploy-manage/security">Elastic security</a>.</p>
@@ -444,9 +723,9 @@ provisioned_disk       = retained_copy_bytes / target_utilization
 <p>Enable supported <strong>audit logging</strong> and monitor authentication failures, privilege changes, and unusual access. Route security evidence to protected storage with independent retention. Audit events can contain sensitive information and add volume, so scope collection according to documented behavior and compliance needs.</p>
 <p>Redact or tokenize sensitive data before it enters the durable pipeline whenever possible. Redaction after Kafka or a PQ does not remove the original secret from those buffers. Apply limits and parsers defensively to untrusted logs; arbitrary JSON fields, oversized events, pathological regex input, and forged routing metadata all cross trust boundaries.</p>
 <p>Enforce authenticated ingestion, payload/rate limits, network policies, and narrow egress. Allow only required traffic such as agent-to-collector and Kibana-to-Elasticsearch. Retention compliance must account for primary storage, replicas, snapshots, quarantine, exports, and legal holds. Test controls with representative restricted identities rather than only an administrator.</p>
-</section><section class="chapter" aria-labelledby="12-monitoring--troubleshooting"><h2 id="12-monitoring--troubleshooting">12. Monitoring &amp; Troubleshooting</h2><h3 id="start-with-scope-and-read-only-evidence">Start with scope and read-only evidence</h3>
+</section><section aria-labelledby="12-monitoring--troubleshooting" class="chapter"><h2 id="12-monitoring--troubleshooting">Monitoring &amp; Troubleshooting</h2><h3 id="start-with-scope-and-read-only-evidence">Start with scope and read-only evidence</h3>
 <p>Establish whether the failure affects all data, one index, one tenant, one zone, or only the Kibana view. Compare event time, source volume, queue age, accepted writes, indexing errors, and search visibility. Preserve logs and cluster identity before making changes. The following requests are diagnostic; the allocation example uses a hypothetical index and should be replaced with an affected one:</p>
-<pre><code class="language-http">GET /_cluster/health
+<div class="obj-code" data-object="code" data-source="code-migration-12"><p class="obj-label">HTTP · Start with scope and read-only evidence</p><pre aria-label="HTTP · Start with scope and read-only evidence" tabindex="0"><code class="language-http">GET /_cluster/health
 GET /_cat/nodes?v&amp;h=name,ip,node.role,master,heap.percent,cpu,load_1m
 GET /_cat/shards?v&amp;h=index,shard,prirep,state,unassigned.reason,node
 GET /_cluster/pending_tasks
@@ -454,59 +733,59 @@ GET /_nodes/stats/jvm,process,fs,thread_pool,indices,breaker
 GET /_nodes/hot_threads
 GET /_cluster/allocation/explain
 {
-  &quot;index&quot;: &quot;logs-checkout-000123&quot;,
-  &quot;shard&quot;: 0,
-  &quot;primary&quot;: true
+  "index": "logs-checkout-000123",
+  "shard": 0,
+  "primary": true
 }
-</code></pre>
+</code></pre></div>
 <p>CAT APIs suit interactive human inspection; use structured JSON APIs for automation. Scope heavy statistics and hot-thread requests when the cluster is already stressed. Allocation explain reports decision reasons such as disk limits, placement filters, or missing valid copies; <code>unassigned.reason</code> alone is not a complete diagnosis.</p>
 <h3 id="symptoms-evidence-and-next-steps">Symptoms, evidence, and next steps</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Symptoms, evidence, and next steps — Symptom / Evidence to inspect / Likely next step" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Symptoms, evidence, and next steps — Symptom / Evidence to inspect / Likely next step</caption>
 <thead>
 <tr>
-<th>Symptom</th>
-<th>Evidence to inspect</th>
-<th>Likely next step</th>
+<th scope="col">Symptom</th>
+<th scope="col">Evidence to inspect</th>
+<th scope="col">Likely next step</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Unassigned replica</td>
+<th scope="row">Unassigned replica</th>
 <td>Eligible nodes, awareness, disk, allocation explain</td>
 <td>Restore eligible capacity or correct placement rules</td>
 </tr>
 <tr>
-<td>Unassigned primary</td>
+<th scope="row">Unassigned primary</th>
 <td>Valid shard copies, node history, recovery status, snapshots</td>
 <td>Recover a valid copy or restore; avoid destructive allocation</td>
 </tr>
 <tr>
-<td>High heap and GC pauses</td>
+<th scope="row">High heap and GC pauses</th>
 <td>Post-GC occupancy, fielddata, shards, buckets, breakers</td>
 <td>Reduce memory-heavy work and unnecessary metadata</td>
 </tr>
 <tr>
-<td>High search latency</td>
+<th scope="row">High search latency</th>
 <td>Slow logs, shard fan-out, queues, hot threads, disk latency</td>
 <td>Narrow queries and resolve the actual saturated resource</td>
 </tr>
 <tr>
-<td>High ingestion latency, low CPU</td>
+<th scope="row">High ingestion latency, low CPU</th>
 <td>Queue age, Kafka lag, output retries, disk/network latency</td>
 <td>Resolve waiting, throttling, or constrained concurrency</td>
 </tr>
 <tr>
-<td>Flood-stage block</td>
+<th scope="row">Flood-stage block</th>
 <td>Disk by eligible node, watermarks, growth source</td>
 <td>Restore headroom before verifying block removal</td>
 </tr>
 <tr>
-<td>Missing events in Kibana</td>
+<th scope="row">Missing events in Kibana</th>
 <td>Direct search, time filter, mappings, permissions, parsing failures</td>
 <td>Fix the first stage at which evidence disappears</td>
 </tr>
 <tr>
-<td>Duplicate events</td>
+<th scope="row">Duplicate events</th>
 <td>Stable event IDs, collector overlap, registry history, retries</td>
 <td>Correct identity/checkpoint handling and replay semantics</td>
 </tr>
@@ -520,7 +799,7 @@ GET /_cluster/allocation/explain
 <h3 id="lag-skew-loss-and-duplicates">Lag, skew, loss, and duplicates</h3>
 <p>Compute ingestion lag from a trustworthy event timestamp to ingest/visibility time and inspect its distribution by source. Clock skew can produce negative lag or put events outside dashboards; compare NTP health and collection timestamps. Track Kafka offsets, agent/PQ age, and stage rates to locate accumulated delay rather than inferring it from one global average.</p>
 <p>Inject a low-volume identifiable canary through the production collection path and verify its searchable arrival within an objective. Compare source and destination counts over closed windows with allowance for late data and retries. A canary proves that path works for that event, not that every source is complete. Use per-source sequence numbers or durable source records when stronger loss detection is required.</p>
-</section><section class="chapter" aria-labelledby="13-expert-interview-scenarios"><h2 id="13-expert-interview-scenarios">13. Expert Interview Scenarios</h2><p>An effective answer names assumptions and user impact, gathers evidence, chooses a reversible mitigation, and then validates recovery and data completeness. Explain what could be lost before proposing any destructive operation.</p>
+</section><section aria-labelledby="13-expert-interview-scenarios" class="chapter"><h2 id="13-expert-interview-scenarios">Expert Interview Scenarios</h2><p>An effective answer names assumptions and user impact, gathers evidence, chooses a reversible mitigation, and then validates recovery and data completeness. Explain what could be lost before proposing any destructive operation.</p>
 <h3 id="1-explain-the-complete-lifecycle-of-a-log-event">1. Explain the complete lifecycle of a log event</h3>
 <p>Start with application buffering and structured emission, then describe local file persistence, collector framing and multiline handling, enrichment, queueing, parsing/redaction, and optional Kafka. Follow the event through index selection, ingest processing, shard routing, replication, translog persistence, refresh, and Kibana's time-filtered query. At each acknowledgment, state exactly which later failures can still lose or hide the event. End with correlation and an event-to-searchable latency objective.</p>
 <h3 id="2-explain-indexing-and-searching-internally">2. Explain indexing and searching internally</h3>
@@ -556,4 +835,96 @@ GET /_cluster/allocation/explain
 <p>Determine the lost range and latest complete usable snapshot, protect the repository, and provision a compatible recovery target. Restore selected indices under separate names or into an isolated cluster first where possible; choose global and feature state explicitly. Recover templates, policies, pipelines, security, and Kibana configuration through the appropriate mechanisms, with external secrets restored separately. Validate counts, sample events, mappings, time coverage, permissions, and query behavior. Replay retained events with a deliberate duplicate policy, then switch aliases or clients and measure achieved RPO/RTO. Follow the <a href="https://www.elastic.co/docs/deploy-manage/tools/snapshot-and-restore/restore-snapshot">snapshot restore procedure</a> for target-version prerequisites and naming conflicts.</p>
 <h3 id="17-compare-elk-opensearch-and-loki-at-scale">17. Compare ELK, OpenSearch, and Loki at scale</h3>
 <p>Start with required full-text and field analytics, query selectivity, retention, tenant isolation, integrations, operational staffing, and commercial constraints. Elastic and OpenSearch both require disciplined Lucene shard/mapping management, while their features and operational APIs have diverged. Loki's stream-label model can reduce index footprint but broad content scans and high-cardinality streams still cost resources. Benchmark ingestion, representative investigations, cold historical access, failure recovery, and total operating cost. Choose the system whose measured behavior meets the requirements, including the team's ability to operate it during an incident.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

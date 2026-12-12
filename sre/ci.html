@@ -1,9 +1,288 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Continuous Integration (CI) — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>Continuous Integration (CI) — SRE Expert Checklist</title><script src="../assets/theme.js"></script><link rel="stylesheet" href="../assets/design-system.css"><script src="../assets/design-system.js" defer></script><link rel="stylesheet" href="../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-fundamentals--architecture"><span>02</span>1. Fundamentals &amp; Architecture</a></li><li><a href="#2-ci-platforms--runners"><span>03</span>2. CI Platforms &amp; Runners</a></li><li><a href="#3-pipeline-design--execution"><span>04</span>3. Pipeline Design &amp; Execution</a></li><li><a href="#4-build-systems--artifact-management"><span>05</span>4. Build Systems &amp; Artifact Management</a></li><li><a href="#5-testing--quality-gates"><span>06</span>5. Testing &amp; Quality Gates</a></li><li><a href="#6-ci-security--supply-chain"><span>07</span>6. CI Security &amp; Supply Chain</a></li><li><a href="#7-performance--scalability"><span>08</span>7. Performance &amp; Scalability</a></li><li><a href="#8-reliability--high-availability"><span>09</span>8. Reliability &amp; High Availability</a></li><li><a href="#9-kubernetes-based-ci"><span>10</span>9. Kubernetes-Based CI</a></li><li><a href="#10-observability--troubleshooting"><span>11</span>10. Observability &amp; Troubleshooting</a></li><li><a href="#11-expert-interview-scenarios"><span>12</span>11. Expert Interview Scenarios</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="continuous-integration-ci--sre-expert-checklist">Continuous Integration (CI) — SRE Expert Checklist</h1></header><p>A green pipeline is useful only if it tested the intended change, produced a traceable artifact, and ran within a trustworthy environment. When CI slows down or fails, engineers lose feedback and incident fixes wait in a queue. An SRE must understand both the developer workflow and the distributed system that executes it.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Continuous Integration (CI) — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>Continuous Integration (CI) — SRE Expert Checklist</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-fundamentals--architecture"><span>02</span>Fundamentals &amp; Architecture</a></li><li><a href="#2-ci-platforms--runners"><span>03</span>CI Platforms &amp; Runners</a></li><li><a href="#3-pipeline-design--execution"><span>04</span>Pipeline Design &amp; Execution</a></li><li><a href="#4-build-systems--artifact-management"><span>05</span>Build Systems &amp; Artifact Management</a></li><li><a href="#5-testing--quality-gates"><span>06</span>Testing &amp; Quality Gates</a></li><li><a href="#6-ci-security--supply-chain"><span>07</span>CI Security &amp; Supply Chain</a></li><li><a href="#7-performance--scalability"><span>08</span>Performance &amp; Scalability</a></li><li><a href="#8-reliability--high-availability"><span>09</span>Reliability &amp; High Availability</a></li><li><a href="#9-kubernetes-based-ci"><span>10</span>Kubernetes-Based CI</a></li><li><a href="#10-observability--troubleshooting"><span>11</span>Observability &amp; Troubleshooting</a></li><li><a href="#11-expert-interview-scenarios"><span>12</span>Expert Interview Scenarios</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="continuous-integration-ci--sre-expert-checklist">Continuous Integration (CI) — SRE Expert Checklist</h1></header><p>A green pipeline is useful only if it tested the intended change, produced a traceable artifact, and ran within a trustworthy environment. When CI slows down or fails, engineers lose feedback and incident fixes wait in a queue. An SRE must understand both the developer workflow and the distributed system that executes it.</p>
 <p>This guide follows the supplied checklist and assumes familiarity with Git, containers, Linux, and Kubernetes. Each section explains mechanisms, trade-offs, and operational consequences. The interview scenarios turn those ideas into diagnostic and design answers. Platform syntax and capabilities vary by version, hosting model, and subscription; verify them against the deployed release. Linked official documentation supports details that change over time.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-11">
 <li><a href="#1-fundamentals--architecture">Fundamentals &amp; Architecture</a></li>
 <li><a href="#2-ci-platforms--runners">CI Platforms &amp; Runners</a></li>
 <li><a href="#3-pipeline-design--execution">Pipeline Design &amp; Execution</a></li>
@@ -16,31 +295,31 @@
 <li><a href="#10-observability--troubleshooting">Observability &amp; Troubleshooting</a></li>
 <li><a href="#11-expert-interview-scenarios">Expert Interview Scenarios</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-fundamentals--architecture"><h2 id="1-fundamentals--architecture">1. Fundamentals &amp; Architecture</h2><h3 id="ci-principles-goals-benefits-and-limitations">CI principles, goals, benefits, and limitations</h3>
+</section><section aria-labelledby="1-fundamentals--architecture" class="chapter"><h2 id="1-fundamentals--architecture">Fundamentals &amp; Architecture</h2><h3 id="ci-principles-goals-benefits-and-limitations">CI principles, goals, benefits, and limitations</h3>
 <p>Continuous Integration means integrating small changes frequently into a shared mainline and validating the integrated result automatically. A pipeline attached to a branch that lives for months provides automation, but still delays integration risk. Good CI keeps the mainline usable, makes failures visible, and gives developers feedback quickly enough to act before switching context.</p>
 <p>The benefits are earlier defect discovery, smaller debugging scopes, consistent checks, and repeatable artifact production. The limits follow from what the checks can observe: passing tests cannot prove correctness, vulnerability scans cannot detect every threat, and an isolated test environment cannot reproduce all production behavior. CI also becomes infrastructure that needs ownership, capacity, security, and recovery procedures.</p>
 <h3 id="ci-continuous-delivery-and-continuous-deployment">CI, Continuous Delivery, and Continuous Deployment</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="CI, Continuous Delivery, and Continuous Deployment — Practice / Result / Production decision" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>CI, Continuous Delivery, and Continuous Deployment — Practice / Result / Production decision</caption>
 <thead>
 <tr>
-<th>Practice</th>
-<th>Result</th>
-<th>Production decision</th>
+<th scope="col">Practice</th>
+<th scope="col">Result</th>
+<th scope="col">Production decision</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Continuous Integration</td>
+<th scope="row">Continuous Integration</th>
 <td>Changes integrate frequently and receive automated validation</td>
 <td>Production deployment is outside the definition</td>
 </tr>
 <tr>
-<td>Continuous Delivery</td>
+<th scope="row">Continuous Delivery</th>
 <td>Validated changes remain ready for release through an automated delivery path</td>
 <td>A person or policy can choose when to deploy</td>
 </tr>
 <tr>
-<td>Continuous Deployment</td>
+<th scope="row">Continuous Deployment</th>
 <td>Every qualifying change automatically reaches production</td>
 <td>Automated checks and rollout policy make the decision</td>
 </tr>
@@ -51,44 +330,44 @@
 <p>The common path is <strong>trigger → checkout → build → test → scan → publish</strong>. The trigger identifies an event and revision; checkout materializes that exact source and required submodules or large files. Build resolves inputs and compiles or packages them. Tests and scans evaluate the source and resulting artifact. Publishing stores approved outputs with identifiers and metadata.</p>
 <p>This is a logical lifecycle, not a requirement to serialize everything. Linting and source scans can start before compilation; image scans need the built image. Publication to a private staging location can precede scanning, while release promotion must wait for required checks. Retain logs and reports even when a job fails, and distinguish producing an artifact from approving it for release.</p>
 <h3 id="pipeline-terminology">Pipeline terminology</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Pipeline terminology — Term / Meaning and important boundary" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Pipeline terminology — Term / Meaning and important boundary</caption>
 <thead>
 <tr>
-<th>Term</th>
-<th>Meaning and important boundary</th>
+<th scope="col">Term</th>
+<th scope="col">Meaning and important boundary</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Pipeline / workflow</td>
+<th scope="row">Pipeline / workflow</th>
 <td>A run of an automation graph for a revision and event</td>
 </tr>
 <tr>
-<td>Stage</td>
+<th scope="row">Stage</th>
 <td>A logical grouping, sometimes also a scheduling barrier</td>
 </tr>
 <tr>
-<td>Job</td>
+<th scope="row">Job</th>
 <td>A scheduling unit assigned an execution environment</td>
 </tr>
 <tr>
-<td>Step</td>
+<th scope="row">Step</th>
 <td>An operation within a job; steps usually share its workspace</td>
 </tr>
 <tr>
-<td>Task / action</td>
+<th scope="row">Task / action</th>
 <td>A reusable operation or packaged script; terminology varies</td>
 </tr>
 <tr>
-<td>Artifact</td>
+<th scope="row">Artifact</th>
 <td>An output intentionally retained or passed to consumers</td>
 </tr>
 <tr>
-<td>Runner / agent</td>
+<th scope="row">Runner / agent</th>
 <td>Software or a machine that receives and executes jobs</td>
 </tr>
 <tr>
-<td>Executor</td>
+<th scope="row">Executor</th>
 <td>The mechanism used to execute work, such as shell, Docker, or Kubernetes</td>
 </tr>
 </tbody>
@@ -109,33 +388,33 @@
 <p>GitOps stores declarative desired state in version control and uses a reconciler to apply it. CI can publish an immutable image and propose an update to its digest in a configuration repository. The reconciler handles deployment and drift correction. Avoid making the build identity a production cluster administrator.</p>
 <h3 id="ci-in-delivery-and-supply-chain-security">CI in delivery and supply-chain security</h3>
 <p>CI connects source, dependencies, build tools, tests, registries, and deployment identities. Compromising that connection can turn a small repository change into a trusted malicious release. Protect pipeline definitions like application code, record exactly what produced each artifact, and require downstream verification before promotion. Supply-chain trust depends on the builder and its inputs as well as the final binary.</p>
-</section><section class="chapter" aria-labelledby="2-ci-platforms--runners"><h2 id="2-ci-platforms--runners">2. CI Platforms &amp; Runners</h2><h3 id="platform-comparison">Platform comparison</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="2-ci-platforms--runners" class="chapter"><h2 id="2-ci-platforms--runners">CI Platforms &amp; Runners</h2><h3 id="platform-comparison">Platform comparison</h3>
+<div aria-label="Platform comparison — Platform / Execution model / SRE considerations" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Platform comparison — Platform / Execution model / SRE considerations</caption>
 <thead>
 <tr>
-<th>Platform</th>
-<th>Execution model</th>
-<th>SRE considerations</th>
+<th scope="col">Platform</th>
+<th scope="col">Execution model</th>
+<th scope="col">SRE considerations</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>GitLab CI/CD</td>
+<th scope="row">GitLab CI/CD</th>
 <td>Repository YAML, GitLab coordination, GitLab Runner executors</td>
 <td>Runner matching, artifact storage, GitLab service dependencies</td>
 </tr>
 <tr>
-<td>GitHub Actions</td>
+<th scope="row">GitHub Actions</th>
 <td>Event-triggered workflows with hosted or self-hosted runners</td>
 <td>Token permissions, action dependencies, runner access policies</td>
 </tr>
 <tr>
-<td>Jenkins</td>
+<th scope="row">Jenkins</th>
 <td>Controllers schedule agents; Jenkinsfiles define pipelines</td>
 <td>Controller state, plugin compatibility, credentials, operational ownership</td>
 </tr>
 <tr>
-<td>Azure Pipelines</td>
+<th scope="row">Azure Pipelines</th>
 <td>YAML or other supported definitions, agent pools, tasks</td>
 <td>Agent pool access, service connections, approvals, parallel job entitlement</td>
 </tr>
@@ -152,32 +431,32 @@
 <p>The controller stores configuration and scheduling state; agents run build work. A <code>Jenkinsfile</code> expresses a Pipeline using Groovy-based DSL. Declarative Pipeline provides a structured model; Scripted Pipeline permits more imperative control. Both can execute dangerous operations, so syntax choice is not a sandbox guarantee.</p>
 <p>Keep build executors off the controller, restrict credentials and script approvals, and maintain a tested plugin set. Shared libraries are executable dependencies. Jenkins scales execution through agents and can divide ownership across controllers, but multiple controllers do not automatically form an active-active service for one job namespace. See <a href="https://www.jenkins.io/doc/book/scaling/architecting-for-scale/">Jenkins architecture and scaling</a>.</p>
 <h3 id="shell-docker-kubernetes-and-vm-execution">Shell, Docker, Kubernetes, and VM execution</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Shell, Docker, Kubernetes, and VM execution — Environment / Advantage / Main constraint" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Shell, Docker, Kubernetes, and VM execution — Environment / Advantage / Main constraint</caption>
 <thead>
 <tr>
-<th>Environment</th>
-<th>Advantage</th>
-<th>Main constraint</th>
+<th scope="col">Environment</th>
+<th scope="col">Advantage</th>
+<th scope="col">Main constraint</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Shell on host</td>
+<th scope="row">Shell on host</th>
 <td>Simple and fast access to installed tools</td>
 <td>Jobs can affect host state and other jobs</td>
 </tr>
 <tr>
-<td>Docker container</td>
+<th scope="row">Docker container</th>
 <td>Repeatable user space and quick startup</td>
 <td>Shared kernel; mounts and privileges can defeat isolation</td>
 </tr>
 <tr>
-<td>Kubernetes pod</td>
+<th scope="row">Kubernetes pod</th>
 <td>Scheduling, quotas, service containers, disposable workspaces</td>
 <td>API, networking, storage, and node behavior affect execution</td>
 </tr>
 <tr>
-<td>Dedicated VM</td>
+<th scope="row">Dedicated VM</th>
 <td>Separate guest kernel and broad workload compatibility</td>
 <td>Provisioning time, image maintenance, and cost</td>
 </tr>
@@ -192,15 +471,15 @@
 <p>Shared pools improve utilization but require tenant quotas, fair scheduling, and separate trust domains. Dedicated pools serve sensitive releases or unusual hardware at the cost of idle capacity. Bound concurrency at platform, pool, manager, and tenant levels; a large runner limit cannot override cloud quotas or platform entitlements.</p>
 <h3 id="runner-lifecycle-and-compatibility">Runner lifecycle and compatibility</h3>
 <p>Provision from reviewed images, register securely, execute work, upload results, clean up, and deregister or recycle. During upgrades, stop new assignments, allow running work to finish within a drain deadline, and terminate remaining jobs with a recorded reason. Upgrade a canary pool first and test artifact upload, cancellation, caches, and service containers. Check platform, runner, helper image, runtime, plugin, and Kubernetes compatibility together.</p>
-</section><section class="chapter" aria-labelledby="3-pipeline-design--execution"><h2 id="3-pipeline-design--execution">3. Pipeline Design &amp; Execution</h2><h3 id="pipeline-as-code-and-declarative-versus-scripted-design">Pipeline-as-code and declarative versus scripted design</h3>
-<p>Versioned pipeline definitions allow review, rollback, and attribution. Declarative configuration makes dependencies and policy visible; scripts handle operations that are awkward to express in YAML. Put substantive build logic in versioned repository scripts that can also run locally, and keep orchestration readable. Protect changes to scripts, templates, and included definitions as well as the top-level file.</p>
+</section><section aria-labelledby="3-pipeline-design--execution" class="chapter"><h2 id="3-pipeline-design--execution">Pipeline Design &amp; Execution</h2><h3 id="pipeline-as-code-and-declarative-versus-scripted-design">Pipeline-as-code and declarative versus scripted design</h3>
+<p>Versioned pipeline definitions allow review, rollback, and attribution. Declarative configuration makes dependencies and policy visible; scripts handle operations that are awkward to express in YAML. Put substantive build logic in versioned repository scripts that can also run locally, and keep orchestration readable. Protect changes to scripts, templates, and included definitions as well as the top-level file.</p><figure data-object="flow" data-source="flow-migration-12"><ol class="obj-flow"><li><div class="obj-panel"><strong>Reviewed revision</strong></div><span class="obj-edge">↓ build from a known source revision</span></li><li><div class="obj-panel"><strong>Build outputs</strong></div><span class="obj-edge">↓ test the same output</span></li><li><div class="obj-panel"><strong>Test and quality gates</strong></div><span class="obj-edge">↓ promote only after required gates pass</span></li><li><div class="obj-panel"><strong>Promoted artifact</strong></div></li></ol><figcaption>Build once, pass the artifact forward. Keep the link between revision, test evidence and the artifact being promoted.</figcaption></figure>
 <h3 id="dags-stages-dependencies-and-conditions">DAGs, stages, dependencies, and conditions</h3>
 <p>A directed acyclic graph (DAG) lets a job start once its prerequisites finish. Stage barriers are easier to visualize but may force unrelated jobs to wait. Dependencies express both control flow and data flow: waiting for a build does not necessarily download its artifact.</p>
 <p>GitLab <code>needs</code> can bypass stage barriers; GitHub uses job <code>needs</code>, while Azure uses <code>dependsOn</code>. Their conditions and artifact behavior differ. If a conditional job can be absent, align downstream rules or use the platform's optional-dependency mechanism when omission is valid. Never make a security gate optional merely to avoid graph errors. See <a href="https://docs.gitlab.com/ci/yaml/needs/">GitLab DAG behavior</a>.</p>
-<pre><code class="language-text">                  +--&gt; unit tests --------+
+<div class="obj-code" data-object="code" data-source="code-migration-9"><p class="obj-label">Example · DAGs, stages, dependencies, and conditions</p><pre aria-label="Example · DAGs, stages, dependencies, and conditions" tabindex="0"><code class="language-text">                  +--&gt; unit tests --------+
 checkout -&gt; build +--&gt; integration tests -+--&gt; quality gate -&gt; publish
          \-------&gt; lint / source scan ---+
-</code></pre>
+</code></pre></div>
 <h3 id="triggers-and-duplicate-runs">Triggers and duplicate runs</h3>
 <p>Use branch events for integration, PR/MR events for proposed changes, tags for controlled releases, path filters for relevant components, schedules for periodic verification, and explicit dispatch for operator actions. Validate the exact revision being tested: a branch head and a synthetic merge commit answer different questions.</p>
 <p>Design event rules together so one push does not accidentally create both an unnecessary branch pipeline and an MR pipeline. Ensure required checks report a deliberate result when path selection skips work; otherwise merge protection may wait indefinitely. Validate release authorization even when the trigger is a tag.</p>
@@ -220,41 +499,41 @@ checkout -&gt; build +--&gt; integration tests -+--&gt; quality gate -&gt; publi
 <h3 id="concurrency-controls-and-races">Concurrency controls and races</h3>
 <p>Limit simultaneous access to mutable targets using mechanisms such as GitLab <code>resource_group</code> or GitHub concurrency groups. Define whether new work should wait, replace pending work, or cancel running work. Cancellation is dangerous during a non-atomic release step.</p>
 <p>A platform lock may cover only one project or workflow scope. If several repositories publish the same release, enforce immutability or conditional writes at the registry too. Locks reduce collisions; the target storage system must still reject unintended overwrites.</p>
-</section><section class="chapter" aria-labelledby="4-build-systems--artifact-management"><h2 id="4-build-systems--artifact-management">4. Build Systems &amp; Artifact Management</h2><h3 id="reproducible-and-deterministic-builds">Reproducible and deterministic builds</h3>
+</section><section aria-labelledby="4-build-systems--artifact-management" class="chapter"><h2 id="4-build-systems--artifact-management">Build Systems &amp; Artifact Management</h2><h3 id="reproducible-and-deterministic-builds">Reproducible and deterministic builds</h3>
 <p>A deterministic build produces the same output from the same complete inputs. Reproducibility means another execution can recreate those outputs under the documented conditions. Source code alone is not the input set: compiler, base image, dependencies, locale, time, filesystem ordering, generated files, and architecture can all matter.</p>
 <p>Pin toolchains and dependencies, normalize timestamps and paths, isolate undeclared network access, and compare artifact digests across clean builds. A hermetic build restricts inputs to declared dependencies; it helps reproducibility but does not prove the build logic is benign.</p>
 <h3 id="make-gradle-maven-npm-and-bazel">Make, Gradle, Maven, npm, and Bazel</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Make, Gradle, Maven, npm, and Bazel — Tool / Useful model / CI issue to understand" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Make, Gradle, Maven, npm, and Bazel — Tool / Useful model / CI issue to understand</caption>
 <thead>
 <tr>
-<th>Tool</th>
-<th>Useful model</th>
-<th>CI issue to understand</th>
+<th scope="col">Tool</th>
+<th scope="col">Useful model</th>
+<th scope="col">CI issue to understand</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Make</td>
+<th scope="row">Make</th>
 <td>Targets and prerequisites</td>
 <td>Missing dependencies or timestamp assumptions can reuse stale results</td>
 </tr>
 <tr>
-<td>Gradle</td>
+<th scope="row">Gradle</th>
 <td>Tasks, incremental execution, build cache</td>
 <td>Cache correctness depends on accurately declared inputs and outputs</td>
 </tr>
 <tr>
-<td>Maven</td>
+<th scope="row">Maven</th>
 <td>Lifecycle phases and dependency resolution</td>
 <td>Mutable snapshots and repository changes weaken reproducibility</td>
 </tr>
 <tr>
-<td>npm</td>
+<th scope="row">npm</th>
 <td>Package scripts and lockfile-based installation</td>
 <td><code>npm ci</code> enforces lockfile consistency; lifecycle scripts still execute code</td>
 </tr>
 <tr>
-<td>Bazel</td>
+<th scope="row">Bazel</th>
 <td>Explicit build graph and action caching</td>
 <td>Undeclared inputs and toolchain configuration affect correctness and cache reuse</td>
 </tr>
@@ -281,38 +560,38 @@ checkout -&gt; build +--&gt; integration tests -+--&gt; quality gate -&gt; publi
 <p>Test native dependencies and runtime behavior on supported targets. Keep architecture-specific caches separate. Publish the aggregate image index only after every required platform image is present and validated; record both index and child digests when diagnosing platform-specific failures.</p>
 <h3 id="provenance-traceability-and-promotion">Provenance, traceability, and promotion</h3>
 <p>Record artifact digest, source revision, builder identity, workflow revision, dependency information, and verification results. Promote the tested bytes between environments by digest instead of rebuilding for production. Supply environment-specific configuration separately. Rebuilding from the same source can change dependencies and invalidates the claim that production runs the tested artifact.</p>
-</section><section class="chapter" aria-labelledby="5-testing--quality-gates"><h2 id="5-testing--quality-gates">5. Testing &amp; Quality Gates</h2><h3 id="test-layers">Test layers</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="5-testing--quality-gates" class="chapter"><h2 id="5-testing--quality-gates">Testing &amp; Quality Gates</h2><h3 id="test-layers">Test layers</h3>
+<div aria-label="Test layers — Test type / Main question / Typical trade-off" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Test layers — Test type / Main question / Typical trade-off</caption>
 <thead>
 <tr>
-<th>Test type</th>
-<th>Main question</th>
-<th>Typical trade-off</th>
+<th scope="col">Test type</th>
+<th scope="col">Main question</th>
+<th scope="col">Typical trade-off</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Unit</td>
+<th scope="row">Unit</th>
 <td>Does a small unit behave correctly in isolation?</td>
 <td>Fast feedback with limited integration realism</td>
 </tr>
 <tr>
-<td>Component</td>
+<th scope="row">Component</th>
 <td>Does a bounded service or component work through its interface?</td>
 <td>Dependencies may be simulated or local</td>
 </tr>
 <tr>
-<td>Integration</td>
+<th scope="row">Integration</th>
 <td>Do real components interact correctly?</td>
 <td>More setup, state, and failure sources</td>
 </tr>
 <tr>
-<td>End-to-end</td>
+<th scope="row">End-to-end</th>
 <td>Does a complete user or system path work?</td>
 <td>High realism, slower and harder diagnosis</td>
 </tr>
 <tr>
-<td>Acceptance</td>
+<th scope="row">Acceptance</th>
 <td>Does behavior satisfy agreed requirements?</td>
 <td>A purpose, potentially implemented at several test layers</td>
 </tr>
@@ -341,7 +620,7 @@ checkout -&gt; build +--&gt; integration tests -+--&gt; quality gate -&gt; publi
 <p>Set TTLs, cost limits, restricted network access, and a cleanup reconciler. Avoid copying sensitive production data into test environments. Shared environments save setup cost but create ordering and contention problems that are easily mistaken for application defects.</p>
 <h3 id="fail-fast-versus-comprehensive-execution">Fail-fast versus comprehensive execution</h3>
 <p>Fail-fast saves resources when an expensive matrix is already invalid. Comprehensive execution collects all failures and helps during broad refactoring or release qualification. Use fast checks for early feedback, while deciding explicitly whether independent diagnostics continue after failure. Always retain enough evidence to explain why the required gate failed.</p>
-</section><section class="chapter" aria-labelledby="6-ci-security--supply-chain"><h2 id="6-ci-security--supply-chain">6. CI Security &amp; Supply Chain</h2><h3 id="threat-model-and-trust-boundaries">Threat model and trust boundaries</h3>
+</section><section aria-labelledby="6-ci-security--supply-chain" class="chapter"><h2 id="6-ci-security--supply-chain">CI Security &amp; Supply Chain</h2><h3 id="threat-model-and-trust-boundaries">Threat model and trust boundaries</h3>
 <p>Assume untrusted repository code can execute arbitrary commands, including through dependency installation, test configuration, and build plugins. Identify boundaries between forks and trusted branches, jobs and hosts, repositories and shared storage, and build identities and production identities. Review who can edit the workflow, provide inputs, modify an included template, or publish a consumed artifact.</p>
 <p>Enforce sensitive policy outside configuration that the contributor can freely change. A YAML condition is insufficient if the same actor can remove it or request a more privileged runner.</p>
 <h3 id="secrets-management-masking-and-rotation">Secrets management, masking, and rotation</h3>
@@ -369,7 +648,7 @@ checkout -&gt; build +--&gt; integration tests -+--&gt; quality gate -&gt; publi
 <p>Sigstore/Cosign can sign artifacts and attestations, including keyless signing tied to OIDC identity. Consumers must verify the digest, trusted issuer, expected signer identity, and relevant attestation policy. A valid signature from an unauthorized workflow must be rejected. Signing a malicious build accurately records an authorized signature; it does not establish benign behavior. See <a href="https://docs.sigstore.dev/cosign/verifying/verify/">Cosign verification</a>.</p>
 <h3 id="cache-poisoning-artifact-tampering-and-isolation">Cache poisoning, artifact tampering, and isolation</h3>
 <p>Treat restored cache content as potentially executable: compiled objects, package hooks, and tool binaries can affect later builds. Separate write permissions and namespaces by trust domain; untrusted PRs must not seed caches later trusted by a release. Protect artifact storage, verify content digests, and authenticate provenance before consumption. Checksums supplied alongside an attacker's artifact prove consistency, not authenticity.</p>
-</section><section class="chapter" aria-labelledby="7-performance--scalability"><h2 id="7-performance--scalability">7. Performance &amp; Scalability</h2><h3 id="critical-path-and-parallelism">Critical path and parallelism</h3>
+</section><section aria-labelledby="7-performance--scalability" class="chapter"><h2 id="7-performance--scalability">Performance &amp; Scalability</h2><h3 id="critical-path-and-parallelism">Critical path and parallelism</h3>
 <p>Pipeline duration is bounded by the longest dependency path, including queue and setup delays. Speeding a noncritical job may save compute without changing developer wait time. Measure per-job queue, provisioning, checkout, dependency resolution, execution, and upload times before changing the graph.</p>
 <p>Parallelism helps independent work until shared CPU, storage, databases, or API limits become bottlenecks. Ten shards contending on one saturated database can be slower and less reliable than four balanced shards.</p>
 <h3 id="cache-hit-and-miss-analysis">Cache hit and miss analysis</h3>
@@ -389,7 +668,7 @@ checkout -&gt; build +--&gt; integration tests -+--&gt; quality gate -&gt; publi
 <h3 id="cost-transfer-overhead-and-redundant-work">Cost, transfer overhead, and redundant work</h3>
 <p>Measure cost per useful verified change alongside latency and reliability. Right-size workers, remove duplicate pipelines, cancel obsolete verification jobs, and avoid oversized matrices. Incremental compilation and content-addressed caches eliminate repeated work when their input models are correct.</p>
 <p>Artifact compression, transfer, and registry access can dominate small jobs. Keep runners near registries, use trusted mirrors or dependency proxies, and transfer only necessary outputs. Test sharding should balance historical runtime without paying excessive setup cost for each shard. Optimize the measured bottleneck rather than maximizing cache hit rate or runner utilization in isolation.</p>
-</section><section class="chapter" aria-labelledby="8-reliability--high-availability"><h2 id="8-reliability--high-availability">8. Reliability &amp; High Availability</h2><h3 id="control-plane-and-execution-failure-domains">Control plane and execution failure domains</h3>
+</section><section aria-labelledby="8-reliability--high-availability" class="chapter"><h2 id="8-reliability--high-availability">Reliability &amp; High Availability</h2><h3 id="control-plane-and-execution-failure-domains">Control plane and execution failure domains</h3>
 <p>The control plane manages scheduling, identity, configuration, and state. The runner/data plane executes jobs and moves logs, caches, and artifacts. Their failures differ: a failed runner affects assigned work; a failed coordinator may stop dispatch and result reporting across the fleet. Registry, object storage, DNS, identity, and network services can affect both.</p>
 <p>Separate pools by trust and workload, spread capacity across failure domains, and avoid coupling artifact durability to disposable runners. Document what existing jobs can continue doing during a control-plane outage; continuation depends on the platform and remaining dependencies.</p>
 <h3 id="highly-available-services">Highly available services</h3>
@@ -410,7 +689,7 @@ checkout -&gt; build +--&gt; integration tests -+--&gt; quality gate -&gt; publi
 <h3 id="draining-upgrades-and-overload-protection">Draining, upgrades, and overload protection</h3>
 <p>Stop assigning new jobs before terminating a runner; allow enough time for upload and cleanup as well as script execution. Roll upgrades through canary pools and avoid replacing all warm capacity simultaneously. Define an upper drain deadline so a stuck build cannot block maintenance forever.</p>
 <p>Bound queues and expensive admission operations, apply tenant limits, and expose rejection or delay clearly. Use circuit breakers or reduced dispatch during downstream outages. Overload protection should preserve the control plane and critical workflows while allowing the system to recover without a retry avalanche.</p>
-</section><section class="chapter" aria-labelledby="9-kubernetes-based-ci"><h2 id="9-kubernetes-based-ci">9. Kubernetes-Based CI</h2><h3 id="executor-architecture-and-pod-lifecycle">Executor architecture and pod lifecycle</h3>
+</section><section aria-labelledby="9-kubernetes-based-ci" class="chapter"><h2 id="9-kubernetes-based-ci">Kubernetes-Based CI</h2><h3 id="executor-architecture-and-pod-lifecycle">Executor architecture and pod lifecycle</h3>
 <p>With GitLab's Kubernetes executor, the runner manager requests a job from GitLab, prepares its execution specification, and asks the Kubernetes API to create a pod. The scheduler places the pod; the kubelet pulls images and starts containers. The pod usually includes a build container, a runner helper, and requested service containers. The manager coordinates execution and reporting.</p>
 <p>Source preparation, cache restore, script execution, artifact/cache upload, and cleanup happen through the executor's lifecycle. Exact ordering, containers, and attach/exec behavior depend on runner configuration and version. The manager is not itself the build pod, and a healthy manager does not prove that new job pods can schedule. See the <a href="https://docs.gitlab.com/runner/executors/kubernetes/">Kubernetes executor documentation</a>.</p>
 <h3 id="pod-templates-identity-rbac-and-security-contexts">Pod templates, identity, RBAC, and security contexts</h3>
@@ -420,32 +699,32 @@ checkout -&gt; build +--&gt; integration tests -+--&gt; quality gate -&gt; publi
 <p>ResourceQuotas bound aggregate namespace consumption; LimitRanges provide defaults or constraints for individual containers. Node selectors and affinity constrain placement; taints repel pods unless a matching toleration allows them. A toleration permits placement but does not reserve a node or force the pod there.</p>
 <p>Use dedicated CI node pools and placement rules for costly or privileged builds. A namespace is a useful administrative boundary, but isolation also depends on RBAC, network policy, storage, admission controls, and host security. Do not place untrusted privileged builds beside production services merely because namespaces differ.</p>
 <h3 id="dind-host-socket-rootless-buildkit-and-buildah">DinD, host socket, rootless BuildKit, and Buildah</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="DinD, host socket, rootless BuildKit, and Buildah — Approach / Mechanism / Operational/security concern" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>DinD, host socket, rootless BuildKit, and Buildah — Approach / Mechanism / Operational/security concern</caption>
 <thead>
 <tr>
-<th>Approach</th>
-<th>Mechanism</th>
-<th>Operational/security concern</th>
+<th scope="col">Approach</th>
+<th scope="col">Mechanism</th>
+<th scope="col">Operational/security concern</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Docker-in-Docker (DinD)</td>
+<th scope="row">Docker-in-Docker (DinD)</th>
 <td>A Docker daemon runs inside the job environment</td>
 <td>Common configurations require privilege; nested storage and networking add complexity</td>
 </tr>
 <tr>
-<td>Host Docker socket</td>
+<th scope="row">Host Docker socket</th>
 <td>Job sends commands to the node's daemon</td>
 <td>Job can often create host mounts or privileged containers and gain host control</td>
 </tr>
 <tr>
-<td>Rootless BuildKit</td>
+<th scope="row">Rootless BuildKit</th>
 <td>Build processes run without host root privileges</td>
 <td>Requires compatible user namespaces, filesystem, and security configuration</td>
 </tr>
 <tr>
-<td>Buildah</td>
+<th scope="row">Buildah</th>
 <td>Builds OCI images without a Docker daemon</td>
 <td>Rootless support and required kernel/storage settings must be verified</td>
 </tr>
@@ -460,7 +739,7 @@ checkout -&gt; build +--&gt; integration tests -+--&gt; quality gate -&gt; publi
 <h3 id="api-throttling-concurrency-and-cleanup">API throttling, concurrency, and cleanup</h3>
 <p>Each job can create pods, secrets, watches, log streams, and cleanup calls. Raising runner concurrency may overload the Kubernetes API or admission webhooks before nodes are full. Observe API request latency, 429 responses, admission latency, and manager resource use; tune concurrency and request rates together.</p>
 <p>For ephemeral runners, remove both execution resources and platform registration. Use constrained cleanup automation with ownership labels and age thresholds so it cannot delete active jobs. A separate reconciler should find orphaned pods, volumes, and test environments after manager crashes.</p>
-</section><section class="chapter" aria-labelledby="10-observability--troubleshooting"><h2 id="10-observability--troubleshooting">10. Observability &amp; Troubleshooting</h2><h3 id="pipeline-and-runner-metrics">Pipeline and runner metrics</h3>
+</section><section aria-labelledby="10-observability--troubleshooting" class="chapter"><h2 id="10-observability--troubleshooting">Observability &amp; Troubleshooting</h2><h3 id="pipeline-and-runner-metrics">Pipeline and runner metrics</h3>
 <p>Measure queue time, provisioning time, execution duration, upload duration, throughput, and success rate with explicit start/end events. Separate application failures, infrastructure failures, cancellations, and retries. Report user-visible first-attempt reliability alongside eventual success so retries cannot conceal platform problems.</p>
 <p>Runner metrics include active jobs, available slots, CPU/memory/disk use, registration failures, dispatch failures, and pool saturation. Break down stage latency, critical-path time, cache effectiveness, and flaky-test frequency. Use distributions such as p50/p95/p99: an average can hide starvation in a smaller pool.</p>
 <h3 id="dora-metrics-and-cis-contribution">DORA metrics and CI's contribution</h3>
@@ -471,59 +750,59 @@ checkout -&gt; build +--&gt; integration tests -+--&gt; quality gate -&gt; publi
 <p>Tracing can connect webhook reception, queueing, runner provisioning, registry requests, and storage upload when those systems propagate context. Build a timeline from logs where propagation is unavailable. Sampling should preserve enough slow and failed executions to diagnose tail latency.</p>
 <h3 id="troubleshooting-decision-path">Troubleshooting decision path</h3>
 <p>Start by identifying the last successful transition. A platform-pending job with no assigned runner has a different owner from a Kubernetes Pending pod or a running pod with a stalled script.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Troubleshooting decision path — Symptom / First evidence / Likely directions" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Troubleshooting decision path — Symptom / First evidence / Likely directions</caption>
 <thead>
 <tr>
-<th>Symptom</th>
-<th>First evidence</th>
-<th>Likely directions</th>
+<th scope="col">Symptom</th>
+<th scope="col">First evidence</th>
+<th scope="col">Likely directions</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Job remains queued; no pod exists</td>
+<th scope="row">Job remains queued; no pod exists</th>
 <td>Eligibility, runner heartbeat, tags/labels, pool limits</td>
 <td>Protected scope mismatch, offline manager, dispatch or entitlement limits</td>
 </tr>
 <tr>
-<td>Pod exists but is Pending</td>
+<th scope="row">Pod exists but is Pending</th>
 <td>Pod events and scheduling conditions</td>
 <td>Requests, taints, affinity, quotas, PVC binding, admission, pool limits</td>
 </tr>
 <tr>
-<td>Pod starts but build does not</td>
+<th scope="row">Pod starts but build does not</th>
 <td>Container state, helper logs, readiness, startup timing</td>
 <td>Image pulls, missing shell, service startup, attach/exec permissions</td>
 </tr>
 <tr>
-<td>Script hangs</td>
+<th scope="row">Script hangs</th>
 <td>Last output, process tree, network timeouts</td>
 <td>Deadlock, unavailable dependency, interactive prompt, exhausted connection pool</td>
 </tr>
 <tr>
-<td>Failures occur intermittently</td>
+<th scope="row">Failures occur intermittently</th>
 <td>Attempt history and runner/node correlation</td>
 <td>Flaky tests, resource contention, DNS, shared mutable state</td>
 </tr>
 <tr>
-<td>Same source produces different output</td>
+<th scope="row">Same source produces different output</th>
 <td>Toolchain, dependency, environment and artifact diffs</td>
 <td>Mutable inputs, timestamps, architecture, undeclared input, cache contamination</td>
 </tr>
 <tr>
-<td>Upload fails after tests pass</td>
+<th scope="row">Upload fails after tests pass</th>
 <td>Storage response, token validity, payload size</td>
 <td>Permission, expiry, proxy timeout, disk or object-store outage</td>
 </tr>
 </tbody>
 </table></div>
 <p>For a known Kubernetes job pod, these commands collect a bounded starting point. Replace the uppercase placeholders and use an authorized context; logs can contain sensitive data.</p>
-<pre><code class="language-bash">kubectl -n CI_NAMESPACE get pod JOB_POD -o wide
+<div class="obj-code" data-object="code" data-source="code-migration-10"><p class="obj-label">Shell · Troubleshooting decision path</p><pre aria-label="Shell · Troubleshooting decision path" tabindex="0"><code class="language-bash">kubectl -n CI_NAMESPACE get pod JOB_POD -o wide
 kubectl -n CI_NAMESPACE describe pod JOB_POD
 kubectl -n CI_NAMESPACE logs JOB_POD -c build --tail=100
 kubectl -n CI_NAMESPACE logs JOB_POD -c helper --tail=100
 kubectl -n CI_NAMESPACE top pod JOB_POD --containers
-</code></pre>
+</code></pre></div>
 <p><code>top</code> requires metrics support. Container names vary by executor. Capture previous container logs with <code>--previous</code> when a restart occurred, and retain evidence before the pod is cleaned up.</p>
 <h3 id="cache-dependency-oom-disk-and-network-failures">Cache, dependency, OOM, disk, and network failures</h3>
 <p>For cache suspicion, compare a clean rebuild against a cached run, preserve the problematic key and metadata, then invalidate the affected scope. Broad cache deletion destroys diagnostic evidence and can cause a dependency-download surge. Check lockfile, registry, proxy, and checksum behavior before attributing all inconsistent builds to cache corruption.</p>
@@ -531,7 +810,7 @@ kubectl -n CI_NAMESPACE top pod JOB_POD --containers
 <h3 id="ci-slis-slos-and-alerting">CI SLIs, SLOs, and alerting</h3>
 <p>Define an availability SLI around a useful outcome, such as eligible verification jobs reaching a trustworthy terminal result without infrastructure failure within a deadline. Define a latency SLI such as the fraction of eligible jobs that start within 60 seconds. State how application failures, cancellations, maintenance, and retries enter the numerator and denominator; exclusions should remain visible in separate metrics.</p>
 <p>Hypothetical targets might be 99.9% infrastructure reliability and 95% of standard jobs starting within 60 seconds over 28 days. These are examples, not universal standards. At 100,000 eligible jobs, a 99.9% success target allows 100 bad jobs in that window. Alert on fast and sustained error-budget burn, then use queue, storage, and saturation signals for diagnosis. Detect missing telemetry so an unavailable coordinator cannot appear perfectly healthy because it stopped emitting failures.</p>
-</section><section class="chapter" aria-labelledby="11-expert-interview-scenarios"><h2 id="11-expert-interview-scenarios">11. Expert Interview Scenarios</h2><p>For design questions, establish workload, trust levels, latency targets, quotas, and recovery requirements before choosing components. For incidents, build a timeline and preserve evidence before changing state. A strong answer explains how the proposed fix will be verified.</p>
+</section><section aria-labelledby="11-expert-interview-scenarios" class="chapter"><h2 id="11-expert-interview-scenarios">Expert Interview Scenarios</h2><p>For design questions, establish workload, trust levels, latency targets, quotas, and recovery requirements before choosing components. For incidents, build a timeline and preserve evidence before changing state. A strong answer explains how the proposed fix will be verified.</p>
 <h3 id="1-design-a-highly-available-ci-platform-for-1000-concurrent-jobs">1. Design a highly available CI platform for 1,000+ concurrent jobs</h3>
 <p>Separate orchestration, execution, artifact storage, and cache storage. Use the platform's supported HA topology for its stateful dependencies, then distribute runner pools across zones and trust domains. Bound tenant concurrency and reserve capacity for urgent workflows. Make artifact durability independent of runner lifetime.</p>
 <p>Size by workload distributions. If each job hypothetically requests 2 CPU and 4 GiB memory, 1,000 concurrent jobs request 2,000 CPU and about 3.9 TiB memory before helper/service overhead and headroom. Validate Kubernetes API load, registry throughput, database/queue capacity, network egress, and cloud quotas. Test burst admission, a zone loss, artifact-store degradation, and recovery; measure tail queue time and infrastructure failure rate.</p>
@@ -577,4 +856,96 @@ kubectl -n CI_NAMESPACE top pod JOB_POD --containers
 <h3 id="15-compromised-runner-with-production-credentials">15. Compromised runner with production credentials</h3>
 <p>Contain the runner's access and stop new assignments; preserve disks, logs, process information, and cloud audit evidence through the incident procedure. Revoke exposed credentials and active sessions where supported, restrict affected federation trust, and investigate access to production. Coordinate containment so evidence collection does not unnecessarily extend attacker access.</p>
 <p>Trace every repository, secret, cache, artifact, and deployment the runner could access. Quarantine suspect outputs, identify downstream consumers, and rebuild releases on clean trusted infrastructure after verifying source and dependencies. Replace the runner image and credentials; wiping the workspace alone is insufficient. Close the original trust-boundary failure and verify that low-trust jobs can no longer acquire production authority.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

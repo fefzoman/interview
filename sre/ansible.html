@@ -1,9 +1,288 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Ansible — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>Ansible — SRE Expert Checklist</title><script src="../assets/theme.js"></script><link rel="stylesheet" href="../assets/design-system.css"><script src="../assets/design-system.js" defer></script><link rel="stylesheet" href="../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-fundamentals--architecture"><span>02</span>1. Fundamentals &amp; Architecture</a></li><li><a href="#2-inventory--configuration"><span>03</span>2. Inventory &amp; Configuration</a></li><li><a href="#3-playbooks--task-execution"><span>04</span>3. Playbooks &amp; Task Execution</a></li><li><a href="#4-roles-collections--reusability"><span>05</span>4. Roles, Collections &amp; Reusability</a></li><li><a href="#5-execution-internals--performance"><span>06</span>5. Execution Internals &amp; Performance</a></li><li><a href="#6-security--secrets"><span>07</span>6. Security &amp; Secrets</a></li><li><a href="#7-infrastructure--sre-automation"><span>08</span>7. Infrastructure &amp; SRE Automation</a></li><li><a href="#8-reliability--failure-handling"><span>09</span>8. Reliability &amp; Failure Handling</a></li><li><a href="#9-testing-cicd--observability"><span>10</span>9. Testing, CI/CD &amp; Observability</a></li><li><a href="#10-expert-interview-scenarios"><span>11</span>10. Expert Interview Scenarios</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="ansible--sre-expert-checklist">Ansible — SRE Expert Checklist</h1></header><p>A configuration rollout succeeds on most servers, fails on a few, and disconnects the controller from one availability zone. Knowing Ansible syntax is only the beginning of handling that incident. An SRE must explain which operations actually completed, whether retrying is safe, and how to restore service without widening the outage.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Ansible — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>Ansible — SRE Expert Checklist</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-fundamentals--architecture"><span>02</span>Fundamentals &amp; Architecture</a></li><li><a href="#2-inventory--configuration"><span>03</span>Inventory &amp; Configuration</a></li><li><a href="#3-playbooks--task-execution"><span>04</span>Playbooks &amp; Task Execution</a></li><li><a href="#4-roles-collections--reusability"><span>05</span>Roles, Collections &amp; Reusability</a></li><li><a href="#5-execution-internals--performance"><span>06</span>Execution Internals &amp; Performance</a></li><li><a href="#6-security--secrets"><span>07</span>Security &amp; Secrets</a></li><li><a href="#7-infrastructure--sre-automation"><span>08</span>Infrastructure &amp; SRE Automation</a></li><li><a href="#8-reliability--failure-handling"><span>09</span>Reliability &amp; Failure Handling</a></li><li><a href="#9-testing-cicd--observability"><span>10</span>Testing, CI/CD &amp; Observability</a></li><li><a href="#10-expert-interview-scenarios"><span>11</span>Expert Interview Scenarios</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="ansible--sre-expert-checklist">Ansible — SRE Expert Checklist</h1></header><p>A configuration rollout succeeds on most servers, fails on a few, and disconnects the controller from one availability zone. Knowing Ansible syntax is only the beginning of handling that incident. An SRE must explain which operations actually completed, whether retrying is safe, and how to restore service without widening the outage.</p>
 <p>This guide follows the interview checklist and assumes basic Linux, SSH, YAML, and infrastructure experience. Examples target Linux unless stated otherwise. YAML snippets are fragments unless introduced as complete files; application paths, service names, and endpoints are illustrative. Confirm behavior against the installed <code>ansible-core</code>, collection, Python, and operating-system versions. In particular, the <a href="https://docs.ansible.com/projects/ansible-core/2.19/porting_guides/porting_guide_core_2.19.html">ansible-core 2.19 porting guide</a> documents significant templating and conditional changes; an engine upgrade requires compatibility testing.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-16">
 <li><a href="#1-fundamentals--architecture">Fundamentals &amp; Architecture</a></li>
 <li><a href="#2-inventory--configuration">Inventory &amp; Configuration</a></li>
 <li><a href="#3-playbooks--task-execution">Playbooks &amp; Task Execution</a></li>
@@ -15,7 +294,7 @@
 <li><a href="#9-testing-cicd--observability">Testing, CI/CD &amp; Observability</a></li>
 <li><a href="#10-expert-interview-scenarios">Expert Interview Scenarios</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-fundamentals--architecture"><h2 id="1-fundamentals--architecture">1. Fundamentals &amp; Architecture</h2><h3 id="agentless-automation-and-push-versus-pull">Agentless automation and push versus pull</h3>
+</section><section aria-labelledby="1-fundamentals--architecture" class="chapter"><h2 id="1-fundamentals--architecture">Fundamentals &amp; Architecture</h2><h3 id="agentless-automation-and-push-versus-pull">Agentless automation and push versus pull</h3>
 <p>Ansible normally runs on a <strong>control node</strong>, connects to <strong>managed nodes</strong>, and executes work without a permanently installed Ansible agent. Agentless does not mean dependency-free: typical Linux modules require a supported remote Python interpreter, SSH access, and suitable permissions. Windows commonly uses PowerShell through WinRM or PSRP; network devices can use persistent CLI or API connections. Cloud modules often execute on the controller against an API rather than inside a virtual machine.</p>
 <p>In the usual <strong>push</strong> model, a controller initiates a run and selects its targets. This fits deployments, coordinated maintenance, and incident response. In a <strong>pull</strong> model, nodes periodically retrieve and apply configuration. <code>ansible-pull</code> can fetch a repository and execute locally, but scheduling, trusted revisions, credentials, locking, and reporting still need design. A completed push run does not continuously reconcile subsequent drift.</p>
 <h3 id="core-components">Core components</h3>
@@ -26,7 +305,7 @@
 <p>Collection releases have independent versions and may declare <code>requires_ansible</code>; modules can also require SDKs and supported remote runtimes. Pin the engine, collections, controller libraries, and image together. Check controller Python and managed-node Python support separately; neither compatibility nor security maintenance follows merely from a successful installation. Consult the <a href="https://docs.ansible.com/projects/ansible/latest/reference_appendices/release_and_maintenance.html">release and maintenance policy</a>.</p>
 <h3 id="what-happens-during-a-task">What happens during a task</h3>
 <p>For a typical Python module over SSH, execution follows this path:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-17">
 <li>The controller loads configuration and inventory, resolves the play's host set, and prepares tasks.</li>
 <li>For each host, it resolves variables, evaluates conditions, and templates arguments. Lookups and filters generally run on the controller.</li>
 <li>The strategy schedules a worker; the action plugin prepares the operation and invokes connection and become plugins as needed.</li>
@@ -39,46 +318,46 @@
 <p>An idempotent operation reaches a desired state and makes no additional change when repeated against that state. <code>package: state=present</code> expresses a state; <code>shell: echo value &gt;&gt; file</code> repeats an action. Module selection helps, but input stability and external systems determine whether the whole playbook converges. Timestamps in templates, moving package targets, or unconditional restarts can change every run.</p>
 <p>Ansible mixes declarative module arguments with imperative task ordering. It does not calculate and atomically commit a complete infrastructure transaction. <code>changed_when: false</code> changes reporting and handler notifications; it cannot make a destructive command safe to repeat.</p>
 <h3 id="comparing-configuration-tools">Comparing configuration tools</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Comparing configuration tools — Tool / Typical operating model / Interview distinction" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Comparing configuration tools — Tool / Typical operating model / Interview distinction</caption>
 <thead>
 <tr>
-<th>Tool</th>
-<th>Typical operating model</th>
-<th>Interview distinction</th>
+<th scope="col">Tool</th>
+<th scope="col">Typical operating model</th>
+<th scope="col">Interview distinction</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Ansible</td>
+<th scope="row">Ansible</th>
 <td>Controller initiates ordered tasks over connections or APIs</td>
 <td>Strong fit for orchestration and configuration; periodic reconciliation must be arranged</td>
 </tr>
 <tr>
-<td>Terraform</td>
+<th scope="row">Terraform</th>
 <td>Providers manage resource lifecycle using configuration and state</td>
 <td>Strong fit for provisioning and dependency planning; state and resource ownership matter</td>
 </tr>
 <tr>
-<td>Puppet</td>
+<th scope="row">Puppet</th>
 <td>Commonly agents periodically apply compiled catalogs</td>
 <td>Ongoing policy convergence is central; orchestration is a separate concern</td>
 </tr>
 <tr>
-<td>Chef</td>
+<th scope="row">Chef</th>
 <td>Commonly clients execute recipes and converge resources</td>
 <td>Configuration logic is code; client runs and server services shape operations</td>
 </tr>
 <tr>
-<td>Salt</td>
+<th scope="row">Salt</th>
 <td>Commonly master/minion execution and state convergence</td>
 <td>Event-driven operation and fast remote execution; agentless modes also exist</td>
 </tr>
 </tbody>
 </table></div>
 <p>These are typical deployments, not absolute product limits. Choose by lifecycle, orchestration, connectivity, operating model, and existing investment rather than by whether a tool can technically create a VM.</p>
-</section><section class="chapter" aria-labelledby="2-inventory--configuration"><h2 id="2-inventory--configuration">2. Inventory &amp; Configuration</h2><h3 id="static-inventory-groups-and-targeting">Static inventory, groups, and targeting</h3>
+</section><section aria-labelledby="2-inventory--configuration" class="chapter"><h2 id="2-inventory--configuration">Inventory &amp; Configuration</h2><h3 id="static-inventory-groups-and-targeting">Static inventory, groups, and targeting</h3>
 <p>An INI inventory can express hosts and nested groups:</p>
-<pre><code class="language-ini">[web]
+<div class="obj-code" data-object="code" data-source="code-migration-7"><p class="obj-label">ini · Static inventory, groups, and targeting</p><pre aria-label="ini · Static inventory, groups, and targeting" tabindex="0"><code class="language-ini">[web]
 web01 ansible_host=192.0.2.11
 web02 ansible_host=192.0.2.12
 
@@ -88,9 +367,9 @@ db01 ansible_host=192.0.2.21
 [production:children]
 web
 db
-</code></pre>
+</code></pre></div>
 <p>The equivalent YAML structure uses <code>hosts</code>, <code>children</code>, and <code>vars</code>:</p>
-<pre><code class="language-yaml">all:
+<div class="obj-code" data-object="code" data-source="code-migration-8"><p class="obj-label">YAML · Static inventory, groups, and targeting</p><pre aria-label="YAML · Static inventory, groups, and targeting" tabindex="0"><code class="language-yaml">all:
   children:
     production:
       children:
@@ -104,11 +383,11 @@ db
           hosts:
             db01:
               ansible_host: 192.0.2.21
-</code></pre>
+</code></pre></div>
 <p>A child host belongs to its parent groups. Hosts may belong to multiple groups, but group membership does not create isolated copies of a host. An inventory alias such as <code>web01</code> is the identity used for targeting; <code>ansible_host</code> is its connection address. Duplicate aliases for one machine can cause unintended repeated work. YAML also avoids some INI inline-value typing surprises. See <a href="https://docs.ansible.com/projects/ansible/latest/inventory_guide/intro_inventory.html">inventory construction</a>.</p>
 <p>Patterns select that host set: <code>web:db</code> is a union, <code>web:&amp;production</code> an intersection, and <code>production:!db</code> an exclusion. Quote patterns at the shell. A play's <code>hosts</code> and CLI <code>--limit</code> intersect; <code>--limit</code> does not add hosts absent from the inventory. Preview targets before a rollout:</p>
-<pre><code class="language-bash">ansible-playbook -i inventories/production/hosts.yml site.yml --list-hosts --limit 'web:&amp;production'
-</code></pre>
+<div class="obj-code" data-object="code" data-source="code-migration-9"><p class="obj-label">Shell · Static inventory, groups, and targeting</p><pre aria-label="Shell · Static inventory, groups, and targeting" tabindex="0"><code class="language-bash">ansible-playbook -i inventories/production/hosts.yml site.yml --list-hosts --limit 'web:&amp;production'
+</code></pre></div>
 <h3 id="variables-facts-and-scope">Variables, facts, and scope</h3>
 <p>Keep environment configuration under <code>inventories/production/group_vars/</code> and host exceptions under <code>host_vars/</code>. Role defaults provide overridable behavior; ordinary inventory variables describe the deployment. Avoid defining the same setting in many places just because precedence permits it.</p>
 <p><strong>Facts</strong> are discovered properties such as OS details and interfaces, normally gathered at play start. Access them explicitly, for example <code>ansible_facts['distribution']</code>. Cached facts can be stale. <code>hostvars</code> exposes host variables, but another host's gathered facts exist only if gathered or loaded from cache. Magic variables describe Ansible's execution: <code>inventory_hostname</code>, <code>groups</code>, <code>group_names</code>, <code>ansible_play_batch</code>, <code>ansible_play_hosts</code>, and <code>ansible_play_hosts_all</code>. The batch is the current serial group; the all-host list represents the play's original targets.</p>
@@ -116,52 +395,52 @@ db
 <h3 id="precedence-separate-settings-from-variables">Precedence: separate settings from variables</h3>
 <p>For behavior settings, the broad order from low to high is configuration, ordinary CLI options, playbook keywords, variables, then applicable direct assignments. Thus <code>-u deploy</code> does not necessarily beat inventory <code>ansible_user</code>; <code>-e ansible_user=incident</code> supplies an extra variable and can override it. Direct module arguments belong to that module's option system, rather than being a universal way to override unrelated variables. See <a href="https://docs.ansible.com/projects/ansible/latest/reference_appendices/general_precedence.html">general precedence rules</a>.</p>
 <p>For common variable sources, a useful low-to-high summary is:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Precedence: separate settings from variables — Source / Consequence" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Precedence: separate settings from variables — Source / Consequence</caption>
 <thead>
 <tr>
-<th>Source</th>
-<th>Consequence</th>
+<th scope="col">Source</th>
+<th scope="col">Consequence</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Role defaults</td>
+<th scope="row">Role defaults</th>
 <td>Intended for consumer overrides</td>
 </tr>
 <tr>
-<td>Inventory group variables, then host variables</td>
+<th scope="row">Inventory group variables, then host variables</th>
 <td>More specific inventory information generally wins</td>
 </tr>
 <tr>
-<td>Facts and cached facts</td>
+<th scope="row">Facts and cached facts</th>
 <td>Can override ordinary inventory values</td>
 </tr>
 <tr>
-<td>Play vars, vars prompts, vars files</td>
+<th scope="row">Play vars, vars prompts, vars files</th>
 <td>Override those earlier sources</td>
 </tr>
 <tr>
-<td>Role vars</td>
+<th scope="row">Role vars</th>
 <td>Strong defaults; poor place for normal user configuration</td>
 </tr>
 <tr>
-<td>Block vars, then task vars</td>
+<th scope="row">Block vars, then task vars</th>
 <td>Scope-specific overrides</td>
 </tr>
 <tr>
-<td><code>include_vars</code></td>
+<th scope="row"><code>include_vars</code></th>
 <td>Runtime variable loading</td>
 </tr>
 <tr>
-<td>Registered variables and <code>set_fact</code></td>
+<th scope="row">Registered variables and <code>set_fact</code></th>
 <td>High-precedence host-associated results</td>
 </tr>
 <tr>
-<td>Role/include-role parameters, then include parameters</td>
+<th scope="row">Role/include-role parameters, then include parameters</th>
 <td>Explicit invocation inputs</td>
 </tr>
 <tr>
-<td>Extra variables (<code>-e</code>)</td>
+<th scope="row">Extra variables (<code>-e</code>)</th>
 <td>Highest variable precedence</td>
 </tr>
 </tbody>
@@ -174,40 +453,40 @@ db
 <p>Dynamic inventory plugins query sources such as AWS, Azure, VMware, or a CMDB. Examples include <code>amazon.aws.aws_ec2</code> and <code>azure.azcollection.azure_rm</code>; VMware plugin choice depends on the installed collection and migration status. Credentials and controller-side SDK requirements belong to the plugin's execution context. Custom plugins should provide stable identifiers, validate source data, and fail clearly if discovery is incomplete.</p>
 <p>The <code>ansible.builtin.constructed</code> plugin derives variables and groups from existing inventory values using expressions, <code>groups</code>, or <code>keyed_groups</code>. Load source inventory before constructed inventory; constructed groups cannot depend on facts that have not been made available. Inventory caching reduces discovery API calls; fact caching avoids repeated host inspection. Their contents, freshness requirements, and invalidation policies differ even if they share backend infrastructure. See <a href="https://docs.ansible.com/projects/ansible/latest/plugins/inventory/constructed.html">inventory plugins and caching</a>.</p>
 <p>Inspect dynamic inventory with <code>ansible-inventory --graph</code> and a specific <code>--host</code>. Restrict tags, subscriptions/accounts, regions, and expected host counts. If an inventory query unexpectedly returns zero or ten times the usual targets, fail the deployment preflight rather than silently treating discovery as correct.</p>
-</section><section class="chapter" aria-labelledby="3-playbooks--task-execution"><h2 id="3-playbooks--task-execution">3. Playbooks &amp; Task Execution</h2><h3 id="plays-conditions-loops-and-results">Plays, conditions, loops, and results</h3>
-<p>A play selects hosts and defines execution context; its tasks call modules in an order shaped by the strategy. Roles provide reusable task sets, while collections distribute those roles and modules. This fragment installs packages only on a known OS family:</p>
-<pre><code class="language-yaml">- name: Install diagnostic tools
+</section><section aria-labelledby="3-playbooks--task-execution" class="chapter"><h2 id="3-playbooks--task-execution">Playbooks &amp; Task Execution</h2><h3 id="plays-conditions-loops-and-results">Plays, conditions, loops, and results</h3>
+<p>A play selects hosts and defines execution context; its tasks call modules in an order shaped by the strategy. Roles provide reusable task sets, while collections distribute those roles and modules. This fragment installs packages only on a known OS family:</p><figure data-object="flow" data-source="flow-migration-18"><ol class="obj-flow"><li><div class="obj-panel"><strong>Inventory and play</strong></div><span class="obj-edge">↓ resolve target hosts and variables</span></li><li><div class="obj-panel"><strong>Selected hosts</strong></div><span class="obj-edge">↓ execute work under the configured connection and privilege</span></li><li><div class="obj-panel"><strong>Module execution</strong></div><span class="obj-edge">↓ report changed, ok or failure</span></li><li><div class="obj-panel"><strong>Task result</strong></div></li></ol><figcaption>Follow a task from the control node. Task output is the evidence; a reported change can trigger a notified handler.</figcaption></figure>
+<div class="obj-code" data-object="code" data-source="code-migration-10"><p class="obj-label">YAML · Plays, conditions, loops, and results</p><pre aria-label="YAML · Plays, conditions, loops, and results" tabindex="0"><code class="language-yaml">- name: Install diagnostic tools
   ansible.builtin.package:
-    name: &quot;{{ item }}&quot;
+    name: "{{ item }}"
     state: present
   loop:
     - curl
     - jq
   when: ansible_facts['os_family'] == 'Debian'
   register: diagnostic_packages
-</code></pre>
+</code></pre></div>
 <p>For modules accepting a package list, pass the list directly to reduce calls. A registered loop result contains a <code>results</code> list; it is not a single module response. Use <code>loop_control.loop_var</code> for nested reusable task files to avoid overwriting <code>item</code>. Skipped tasks can still produce registered results, so test <code>is skipped</code>, <code>is failed</code>, or expected keys before reading fields.</p>
 <p><code>set_fact</code> computes host-associated values for subsequent tasks. It is useful for derived data but should not become an improvised shared state database. Expressions within one <code>set_fact</code> task should not rely on another value being assigned earlier in that same mapping.</p>
 <h3 id="jinja2-filters-tests-and-lookups">Jinja2, filters, tests, and lookups</h3>
 <p>Templates render configuration and module arguments. Filters transform values (<code>default</code>, <code>combine</code>, <code>to_json</code>); tests evaluate properties (<code>defined</code>, <code>match</code>, <code>version</code>); lookups retrieve external data. <code>lookup('ansible.builtin.env', 'NAME')</code> reads the controller's environment, not the target's. Prefer <code>query()</code> when a lookup should return a list.</p>
-<p>Quote a YAML value beginning with a template, such as <code>port: &quot;{{ service_port }}&quot;</code>. In <code>when</code>, <code>until</code>, <code>failed_when</code>, and <code>changed_when</code>, write expressions without <code>{{ }}</code>. Convert string inputs explicitly with filters such as <code>int</code> or <code>bool</code> where appropriate, and validate required inputs with assertions. Newer templating behavior enforces boolean conditions more strictly; do not rely on nonempty strings being treated as boolean policy. Never build executable template expressions from untrusted inventory or API text.</p>
+<p>Quote a YAML value beginning with a template, such as <code>port: "{{ service_port }}"</code>. In <code>when</code>, <code>until</code>, <code>failed_when</code>, and <code>changed_when</code>, write expressions without <code>{{ }}</code>. Convert string inputs explicitly with filters such as <code>int</code> or <code>bool</code> where appropriate, and validate required inputs with assertions. Newer templating behavior enforces boolean conditions more strictly; do not rely on nonempty strings being treated as boolean policy. Never build executable template expressions from untrusted inventory or API text.</p>
 <h3 id="static-imports-and-dynamic-includes">Static imports and dynamic includes</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Static imports and dynamic includes — Operation / When content is expanded / Practical consequence" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Static imports and dynamic includes — Operation / When content is expanded / Practical consequence</caption>
 <thead>
 <tr>
-<th>Operation</th>
-<th>When content is expanded</th>
-<th>Practical consequence</th>
+<th scope="col">Operation</th>
+<th scope="col">When content is expanded</th>
+<th scope="col">Practical consequence</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>import_tasks</code> / <code>import_role</code></td>
+<th scope="row"><code>import_tasks</code> / <code>import_role</code></th>
 <td>Static preprocessing</td>
 <td>Child tasks appear in task listings; imported child tasks inherit applicable tags and conditions</td>
 </tr>
 <tr>
-<td><code>include_tasks</code> / <code>include_role</code></td>
+<th scope="row"><code>include_tasks</code> / <code>include_role</code></th>
 <td>Runtime when reached</td>
 <td>Supports runtime selection and loops; child content may be absent from pre-run listings</td>
 </tr>
@@ -227,7 +506,7 @@ db
 <p><code>become: true</code> enables privilege escalation; <code>become_user</code> selects the destination account but does not itself enable escalation. Scope privilege to the operations requiring it and remember that delegated local tasks can inherit escalation settings too.</p>
 <h3 id="async-execution-and-bounded-retries">Async execution and bounded retries</h3>
 <p><code>async</code> sets a remote job's allowed runtime. With positive <code>poll</code>, Ansible polls completion before continuing that host's task sequence. With <code>poll: 0</code>, it launches work and continues; later collect its result with <code>async_status</code>:</p>
-<pre><code class="language-yaml">- name: Start application maintenance
+<div class="obj-code" data-object="code" data-source="code-migration-11"><p class="obj-label">YAML · Async execution and bounded retries</p><pre aria-label="YAML · Async execution and bounded retries" tabindex="0"><code class="language-yaml">- name: Start application maintenance
   ansible.builtin.command:
     argv:
       - /usr/local/bin/app-maintenance
@@ -238,18 +517,18 @@ db
 
 - name: Wait for maintenance
   ansible.builtin.async_status:
-    jid: &quot;{{ maintenance_job.ansible_job_id }}&quot;
+    jid: "{{ maintenance_job.ansible_job_id }}"
   register: maintenance_result
   until: maintenance_result is finished
   retries: 90
   delay: 10
-</code></pre>
+</code></pre></div>
 <p>This assumes an application command safe to reconcile. <code>async</code> is not a durable job queue; retain job IDs and account for controller interruption and status-file cleanup. Do not launch dependent package operations concurrently because they compete for locks. Cleanup of a status file is not cancellation. See <a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_async.html">asynchronous actions</a>.</p>
 <p>Use <code>until</code>, <code>retries</code>, and <code>delay</code> to bound retries of a transient condition. Poll a read-only readiness endpoint rather than repeatedly performing a migration. Retry safety depends on the underlying operation, including whether it completed before the connection failed.</p>
 <h3 id="check-and-diff-mode">Check and diff mode</h3>
 <p><code>--check</code> asks supporting modules to predict changes; it does not prove the complete deployment will succeed. Unsupported tasks may skip, registered values may differ, and future state may be unavailable. A task with <code>check_mode: false</code> can make real changes even during a check run. <code>--diff</code> exposes supported before/after content and can reveal secrets; use <code>diff: false</code> for sensitive files. Neither mode replaces testing on representative hosts. See <a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_checkmode.html">check and diff mode</a>.</p>
-</section><section class="chapter" aria-labelledby="4-roles-collections--reusability"><h2 id="4-roles-collections--reusability">4. Roles, Collections &amp; Reusability</h2><h3 id="role-structure-and-interfaces">Role structure and interfaces</h3>
-<pre><code class="language-text">roles/web/
+</section><section aria-labelledby="4-roles-collections--reusability" class="chapter"><h2 id="4-roles-collections--reusability">Roles, Collections &amp; Reusability</h2><h3 id="role-structure-and-interfaces">Role structure and interfaces</h3>
+<div class="obj-code" data-object="code" data-source="code-migration-12"><p class="obj-label">Example · Role structure and interfaces</p><pre aria-label="Example · Role structure and interfaces" tabindex="0"><code class="language-text">roles/web/
 ├── defaults/main.yml
 ├── vars/main.yml
 ├── tasks/main.yml
@@ -259,7 +538,7 @@ db
 └── meta/
     ├── main.yml
     └── argument_specs.yml
-</code></pre>
+</code></pre></div>
 <p>Put consumer-tunable inputs in <code>defaults/main.yml</code>; reserve <code>vars/main.yml</code> for values that intentionally have stronger precedence. Tasks implement convergence, handlers perform notified changes, templates render configuration, and files hold static content. <code>meta/main.yml</code> declares role metadata and dependencies. Keep dependencies understandable: hidden package installations or restarts inside dependency chains complicate debugging.</p>
 <p>Static <code>import_role</code> supports pre-expanded execution; dynamic <code>include_role</code> supports runtime decisions and loops. Variable exposure depends on the action's <code>public</code> behavior and applicable core configuration/version; explicitly define the intended interface rather than depending on variables leaking from roles. <code>meta/argument_specs.yml</code> validates entry-point arguments such as types, required fields, and choices before role work. Assertions still handle semantic constraints such as mutually compatible settings. See <a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_reuse_roles.html">roles and argument validation</a>.</p>
 <p>Design a role around one operational responsibility, namespace its variables, document supported platforms, and make restart and check-mode behavior explicit. Avoid roles that silently provision cloud resources, modify database schemas, and restart clusters as one inseparable operation.</p>
@@ -267,28 +546,28 @@ db
 <p>A fully qualified collection name such as <code>ansible.builtin.template</code> or <code>kubernetes.core.k8s</code> identifies <code>namespace.collection.plugin</code>. It avoids ambiguous short-name resolution and makes ownership visible. A collection can include roles, modules, plugins, shared utilities, and documentation.</p>
 <p>Ansible Galaxy distributes community content; private Galaxy-compatible repositories or automation hubs can distribute approved content. Version-pin roles and collections in requirements manifests, including Git roles by immutable commit when appropriate. Validate transitive dependencies too: pinning one top-level collection does not freeze Python SDKs or every dependency resolver result. Keep internal content names and configured servers explicit to avoid accidentally resolving an internal dependency from a public source.</p>
 <h3 id="custom-modules-and-plugins">Custom modules and plugins</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Custom modules and plugins — Extension / Appropriate responsibility" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Custom modules and plugins — Extension / Appropriate responsibility</caption>
 <thead>
 <tr>
-<th>Extension</th>
-<th>Appropriate responsibility</th>
+<th scope="col">Extension</th>
+<th scope="col">Appropriate responsibility</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Module</td>
+<th scope="row">Module</th>
 <td>Inspect/manage a resource, validate arguments, report <code>changed</code>, support check mode when possible</td>
 </tr>
 <tr>
-<td>Action plugin</td>
+<th scope="row">Action plugin</th>
 <td>Coordinate controller-side preparation and module execution</td>
 </tr>
 <tr>
-<td>Filter plugin</td>
+<th scope="row">Filter plugin</th>
 <td>Transform data; preferably deterministic and free of side effects</td>
 </tr>
 <tr>
-<td>Lookup plugin</td>
+<th scope="row">Lookup plugin</th>
 <td>Retrieve controller-accessible data, files, or secrets</td>
 </tr>
 </tbody>
@@ -297,43 +576,43 @@ db
 <h3 id="execution-environments-and-ansible-builder">Execution Environments and <code>ansible-builder</code></h3>
 <p>An Execution Environment (EE) is a container image containing the controller runtime and automation dependencies. Builder's version 3 definition can specify the base image, core/runner packages, Galaxy requirements, Python packages, and system packages. Builder can discover collection-declared controller dependencies; it does not install required libraries on managed nodes. See the <a href="https://docs.ansible.com/projects/builder/en/latest/definition/">Builder 3 definition</a>.</p>
 <p>For reproducibility, pin the base image by digest, pin core, runner, collections, and Python dependencies, and use controlled package repositories. Build once, test the image, then promote the same digest through environments. Record both the automation Git revision and image digest for each job. An image alone is insufficient if runtime dependencies or remote package versions still float. Inject credentials at execution time rather than baking them into image layers.</p>
-</section><section class="chapter" aria-labelledby="5-execution-internals--performance"><h2 id="5-execution-internals--performance">5. Execution Internals &amp; Performance</h2><h3 id="strategies-and-concurrency-controls">Strategies and concurrency controls</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="5-execution-internals--performance" class="chapter"><h2 id="5-execution-internals--performance">Execution Internals &amp; Performance</h2><h3 id="strategies-and-concurrency-controls">Strategies and concurrency controls</h3>
+<div aria-label="Strategies and concurrency controls — Control / Meaning / Operational consequence" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Strategies and concurrency controls — Control / Meaning / Operational consequence</caption>
 <thead>
 <tr>
-<th>Control</th>
-<th>Meaning</th>
-<th>Operational consequence</th>
+<th scope="col">Control</th>
+<th scope="col">Meaning</th>
+<th scope="col">Operational consequence</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>linear</code> strategy</td>
+<th scope="row"><code>linear</code> strategy</th>
 <td>Hosts in the current batch advance task by task</td>
 <td>Slow hosts create task barriers</td>
 </tr>
 <tr>
-<td><code>free</code> strategy</td>
+<th scope="row"><code>free</code> strategy</th>
 <td>Each host advances independently</td>
 <td>Fast hosts proceed; cross-host task ordering is lost</td>
 </tr>
 <tr>
-<td><code>host_pinned</code> strategy</td>
+<th scope="row"><code>host_pinned</code> strategy</th>
 <td>Active hosts retain a worker slot through their play work</td>
 <td>Limits hosts in progress; consult installed plugin behavior</td>
 </tr>
 <tr>
-<td><code>forks</code></td>
+<th scope="row"><code>forks</code></th>
 <td>Controller worker concurrency</td>
 <td>More workers consume controller and downstream capacity</td>
 </tr>
 <tr>
-<td><code>serial</code></td>
+<th scope="row"><code>serial</code></th>
 <td>Hosts admitted into a play batch</td>
 <td>Limits rollout scope and availability impact</td>
 </tr>
 <tr>
-<td><code>throttle</code></td>
+<th scope="row"><code>throttle</code></th>
 <td>Concurrency limit for selected work</td>
 <td>Can restrict a bottleneck but cannot exceed forks/batch capacity</td>
 </tr>
@@ -349,7 +628,7 @@ db
 <p>Mitogen is a third-party execution optimization with its own support and compatibility constraints. Evaluate it against the exact core/Python/module set, including become, async, and failure paths. Benchmark built-in SSH reuse and pipelining first. Treat claims of universal speedup as hypotheses; the <a href="https://mitogen.networkgenomics.com/ansible_detailed.html">Mitogen Ansible documentation</a> describes its integration and limitations.</p>
 <h3 id="callbacks-and-profiling">Callbacks and profiling</h3>
 <p>Callbacks format output or consume task events for logging and metrics. Large results, excessive verbosity, and synchronous log delivery can themselves become bottlenecks. Use a compatible profiling callback, such as <code>ansible.posix.profile_tasks</code> when available, to identify slow tasks, then distinguish transport time from actual remote work. Preserve event context while redacting sensitive values. See the <a href="https://docs.ansible.com/projects/ansible/latest/collections/ansible/posix/profile_tasks_callback.html">profile_tasks callback</a>.</p>
-</section><section class="chapter" aria-labelledby="6-security--secrets"><h2 id="6-security--secrets">6. Security &amp; Secrets</h2><h3 id="ansible-vault-and-external-secret-stores">Ansible Vault and external secret stores</h3>
+</section><section aria-labelledby="6-security--secrets" class="chapter"><h2 id="6-security--secrets">Security &amp; Secrets</h2><h3 id="ansible-vault-and-external-secret-stores">Ansible Vault and external secret stores</h3>
 <p>Ansible Vault encrypts files or individual variable values at rest. Vault IDs label password sources so environments can use different keys; they do not grant RBAC or make possession of the password harmless. Enable matching restrictions when relying on labels for separation. Use <code>ansible-vault rekey</code> for supported file rekeying; encrypted variable values need an appropriate decrypt/re-encrypt workflow. Rotating a Vault password does not rotate a database credential embedded inside the encrypted content. See <a href="https://docs.ansible.com/projects/ansible/latest/vault_guide/vault.html">Ansible Vault</a>.</p>
 <p>External stores such as HashiCorp Vault or cloud secret managers allow short-lived, scoped retrieval with audit trails. Authenticate the automation identity through a workload identity or carefully controlled bootstrap credential, then retrieve only the required secret. Account for secret-store outages, token expiry during long jobs, and how applications receive rotated values. A lookup normally retrieves the secret on the controller, so it still becomes plaintext in process memory and potentially in rendered files.</p>
 <h3 id="ssh-bastions-and-privilege-escalation">SSH, bastions, and privilege escalation</h3>
@@ -361,10 +640,10 @@ db
 <h3 id="supply-chain-rbac-and-credential-isolation">Supply chain, RBAC, and credential isolation</h3>
 <p>Review roles, plugins, collections, SDKs, and base images as executable code. Pin approved artifacts, scan images, verify signatures where supported, and control registry/repository access. A signed dependency still needs review for suitability and privilege. Never expose production credentials to untrusted pull-request automation.</p>
 <p>AWX and Automation Platform can authorize job templates, inventories, projects, and credentials separately. Limit who can launch a job, edit its source, change inventory/limits, supply extra variables, select an EE, or attach a credential. An encrypted credential store does not stop a malicious authorized playbook from exfiltrating injected secrets. Restrict code authority and execution egress as well as credential visibility. See <a href="https://docs.ansible.com/projects/awx/en/24.6.1/userguide/rbac.html">AWX role-based access control</a>; consult the deployed release's documentation for its permission model.</p>
-</section><section class="chapter" aria-labelledby="7-infrastructure--sre-automation"><h2 id="7-infrastructure--sre-automation">7. Infrastructure &amp; SRE Automation</h2><h3 id="os-configuration-and-service-lifecycle">OS configuration and service lifecycle</h3>
+</section><section aria-labelledby="7-infrastructure--sre-automation" class="chapter"><h2 id="7-infrastructure--sre-automation">Infrastructure &amp; SRE Automation</h2><h3 id="os-configuration-and-service-lifecycle">OS configuration and service lifecycle</h3>
 <p>Use package modules for software, <code>user</code>/<code>group</code> for accounts, <code>file</code> for ownership and permissions, and <code>systemd_service</code> for systemd units. Generic <code>package</code> and <code>service</code> modules help portability, but operating-system package names and service semantics still differ. Provision a minimal image or cloud-init bootstrap first when remote Python and connectivity are absent; <code>raw</code> can help bootstrap, but then normal validation and idempotency must be supplied deliberately.</p>
 <p>For configuration deployment, render deterministically, validate before replacement, and notify a handler only on change. This fragment assumes an installed NGINX binary and a complete configuration template:</p>
-<pre><code class="language-yaml">- name: Install validated NGINX configuration
+<div class="obj-code" data-object="code" data-source="code-migration-13"><p class="obj-label">YAML · OS configuration and service lifecycle</p><pre aria-label="YAML · OS configuration and service lifecycle" tabindex="0"><code class="language-yaml">- name: Install validated NGINX configuration
   ansible.builtin.template:
     src: nginx.conf.j2
     dest: /etc/nginx/nginx.conf
@@ -373,7 +652,7 @@ db
     mode: '0644'
     validate: '/usr/sbin/nginx -t -c %s'
   notify: Reload nginx
-</code></pre>
+</code></pre></div>
 <p><code>validate</code> substitutes a temporary filename before installing it. Include paths and application behavior must work with that temporary candidate; validation does not prove dependency or traffic health. Use atomic writes where the module/filesystem supports them. For SSH or firewall changes, preserve a tested administrative path and arrange recovery before applying a rule that could sever control access. See <a href="https://docs.ansible.com/projects/ansible/latest/collections/ansible/builtin/template_module.html">template validation</a>.</p>
 <h3 id="rolling-deployments-and-health-gates">Rolling deployments and health gates</h3>
 <p>A safe rollout follows a state machine: check spare capacity, drain one failure domain, wait for connections to finish, deploy an immutable release, validate and activate it, check local readiness and external behavior, then restore traffic. A process being active is weaker evidence than successful requests through the load balancer. Monitor error rate, latency, saturation, and dependencies before admitting another batch.</p>
@@ -387,12 +666,12 @@ db
 <h3 id="immutable-infrastructure-and-day-2-operations">Immutable infrastructure and day-2 operations</h3>
 <p>Immutable infrastructure rebuilds and replaces an image rather than repeatedly mutating hosts. Ansible can create those images and orchestrate replacement. In-place configuration remains useful for long-lived systems and urgent operations, but record the change so subsequent rebuilds do not remove it.</p>
 <p>Day-2 work includes patching with reboot detection and <code>reboot</code>/<code>wait_for_connection</code>, certificate rotation with trust overlap and expiry checks, backup verification, and disaster-recovery orchestration. A successful recovery playbook must restore data, dependencies, access, and traffic within RTO/RPO goals; merely recreating servers is insufficient.</p>
-</section><section class="chapter" aria-labelledby="8-reliability--failure-handling"><h2 id="8-reliability--failure-handling">8. Reliability &amp; Failure Handling</h2><h3 id="partial-failures-and-unreachable-hosts">Partial failures and unreachable hosts</h3>
+</section><section aria-labelledby="8-reliability--failure-handling" class="chapter"><h2 id="8-reliability--failure-handling">Reliability &amp; Failure Handling</h2><h3 id="partial-failures-and-unreachable-hosts">Partial failures and unreachable hosts</h3>
 <p>A failed task normally removes that host from later ordinary tasks while other hosts continue. An unreachable result means Ansible could not perform execution through its connection path; it is distinct from a module reporting failure. Neither result proves that no remote side effect occurred. Inspect actual state before retrying an operation whose response was lost.</p>
 <p><code>ignore_errors</code> continues after ordinary task failure; it does not cover undefined variables, syntax problems, or unreachable hosts. <code>ignore_unreachable</code> handles the connection case. <code>meta: clear_host_errors</code> can reactivate hosts for subsequent work, but it repairs neither connectivity nor state. <code>any_errors_fatal</code> stops across hosts after the failing task finishes for the current batch. <code>max_fail_percentage</code> triggers only when its threshold is exceeded, and with <code>serial</code> it applies to the batch: two failures out of four exceed 49%, but do not exceed 50%. See <a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_error_handling.html">error handling</a>.</p>
 <h3 id="compensation-rollback-and-keeping-failed-nodes-isolated">Compensation, rollback, and keeping failed nodes isolated</h3>
 <p>The following <strong>task fragment</strong> assumes the host is already drained, a previous release is recorded, and each referenced task file implements an idempotent action. It deliberately leaves an unverified host out of traffic:</p>
-<pre><code class="language-yaml">- name: Deploy the drained host
+<div class="obj-code" data-object="code" data-source="code-migration-14"><p class="obj-label">YAML · Compensation, rollback, and keeping failed nodes isolated</p><pre aria-label="YAML · Compensation, rollback, and keeping failed nodes isolated" tabindex="0"><code class="language-yaml">- name: Deploy the drained host
   block:
     - name: Activate candidate release
       ansible.builtin.include_tasks: activate-release.yml
@@ -416,7 +695,7 @@ db
     - name: Stop rollout for investigation
       ansible.builtin.fail:
         msg: Release failed; host remains drained pending recovery verification.
-</code></pre>
+</code></pre></div>
 <p>Use this inside a play with explicit batch and abort settings, such as <code>serial: 1</code> and <code>any_errors_fatal: true</code>. The included files must own restart/handler timing, validate the restored release, and make load-balancer state changes safe to repeat. A production workflow also needs an external recovery path for unreachable hosts because rescue cannot handle disconnection. See <a href="https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_blocks.html">block failure semantics</a>.</p>
 <h3 id="retry-safety-quorum-and-consistency">Retry safety, quorum, and consistency</h3>
 <p>Use idempotency keys for APIs that support them, inspect resource state before creation, and check migration/version markers before repeating destructive operations. A local <code>creates</code> guard is useful for some commands but cannot prove a distributed database operation completed correctly. Avoid blindly retrying disk formatting, database initialization, membership changes, or irreversible schema operations.</p>
@@ -425,48 +704,48 @@ db
 <h3 id="checkpoints-and-resumable-automation">Checkpoints and resumable automation</h3>
 <p>Record the target release, observed version, drained status, backup identifiers, job revision, and verification outcome in a durable system appropriate to the operation. On resume, rediscover actual state and compare it with checkpoints; controller-local facts may be gone or stale. Release activation can often be reversed; destructive data transformations require backups, forward repair, or a separately designed migration plan.</p>
 <p><code>--start-at-task</code> is a convenience, not a durable checkpoint. It can bypass prerequisite facts, variables, authentication, and safety checks, and it cannot reliably enter dynamically included tasks. Prefer a named, tested recovery entry point or an idempotent rerun with explicit targets and current-state preflight.</p>
-</section><section class="chapter" aria-labelledby="9-testing-cicd--observability"><h2 id="9-testing-cicd--observability">9. Testing, CI/CD &amp; Observability</h2><h3 id="validation-layers">Validation layers</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="9-testing-cicd--observability" class="chapter"><h2 id="9-testing-cicd--observability">Testing, CI/CD &amp; Observability</h2><h3 id="validation-layers">Validation layers</h3>
+<div aria-label="Validation layers — Layer / What it establishes / What it leaves unresolved" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Validation layers — Layer / What it establishes / What it leaves unresolved</caption>
 <thead>
 <tr>
-<th>Layer</th>
-<th>What it establishes</th>
-<th>What it leaves unresolved</th>
+<th scope="col">Layer</th>
+<th scope="col">What it establishes</th>
+<th scope="col">What it leaves unresolved</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>yamllint</code></td>
+<th scope="row"><code>yamllint</code></th>
 <td>YAML style and configured structural rules</td>
 <td>Module behavior and operational safety</td>
 </tr>
 <tr>
-<td><code>ansible-lint</code></td>
+<th scope="row"><code>ansible-lint</code></th>
 <td>Known automation-quality problems</td>
 <td>Correctness of the desired state</td>
 </tr>
 <tr>
-<td><code>ansible-playbook --syntax-check</code></td>
+<th scope="row"><code>ansible-playbook --syntax-check</code></th>
 <td>Basic playbook loading and syntax</td>
 <td>Runtime includes, connectivity, and real outcomes</td>
 </tr>
 <tr>
-<td>Unit tests</td>
+<th scope="row">Unit tests</th>
 <td>Custom module/plugin logic, mocked edge cases</td>
 <td>Real API and operating-system behavior</td>
 </tr>
 <tr>
-<td>Integration tests</td>
+<th scope="row">Integration tests</th>
 <td>Behavior on representative systems</td>
 <td>Untested platform combinations and production scale</td>
 </tr>
 <tr>
-<td>Idempotency run</td>
+<th scope="row">Idempotency run</th>
 <td>Second convergence avoids unexpected changes</td>
 <td>Whether the first run achieved a useful, safe state</td>
 </tr>
 <tr>
-<td>Failure/recovery tests</td>
+<th scope="row">Failure/recovery tests</th>
 <td>Response to selected failure paths</td>
 <td>Every possible partial completion</td>
 </tr>
@@ -476,12 +755,12 @@ db
 <h3 id="a-practical-cicd-flow">A practical CI/CD flow</h3>
 <p>Lint and syntax-check first, then test roles against representative supported platforms using pinned content. Converge again to detect unintended changes, verify service behavior, and inject failures around restart, health checking, and rollback. Build the execution image and promote its tested digest with the reviewed playbook revision.</p>
 <p>Before a production job, inspect resolved inventory and targets, use <code>--check --diff</code> where safe and meaningful, then run a canary and progressively larger batches. Example commands assume the repository contains the named playbook and inventory:</p>
-<pre><code class="language-bash">yamllint .
+<div class="obj-code" data-object="code" data-source="code-migration-15"><p class="obj-label">Shell · A practical CI/CD flow</p><pre aria-label="Shell · A practical CI/CD flow" tabindex="0"><code class="language-bash">yamllint .
 ansible-lint site.yml
 ansible-playbook -i inventories/staging/hosts.yml site.yml --syntax-check
 ansible-inventory -i inventories/staging/hosts.yml --graph
 ansible-playbook -i inventories/staging/hosts.yml site.yml --check --diff --limit web01
-</code></pre>
+</code></pre></div>
 <p>Diff mode should be used only after sensitive tasks suppress their diffs. <code>--limit</code> reduces scope; <code>--start-at-task</code> requires the prerequisite analysis described above. GitOps can trigger Ansible jobs from reviewed changes or scheduled reconciliation, but a push-only playbook does not become a continuous controller merely because its source is in Git.</p>
 <h3 id="awx-automation-platform-and-auditability">AWX, Automation Platform, and auditability</h3>
 <p>Job templates bind approved projects, inventories, credentials, EEs, and launch settings. Workflow templates link jobs through success/failure paths and can provide gates and recovery actions. Schedules support routine patching or drift checks; inventory synchronization and project updates also need monitored failure behavior. Workflow branches are orchestration, not automatic transactional rollback. See <a href="https://docs.ansible.com/projects/awx/en/24.6.1/userguide/workflows.html">AWX workflows</a>, with UI and permission details checked against the deployed release.</p>
@@ -489,7 +768,7 @@ ansible-playbook -i inventories/staging/hosts.yml site.yml --check --diff --limi
 <h3 id="debugging-and-monitoring">Debugging and monitoring</h3>
 <p>Start with <code>ansible --version</code>, <code>ansible-config dump --only-changed</code>, a bounded inventory inspection, and a single representative host. <code>-vvv</code> helps expose connection, become, and module execution details, but review secret exposure before sharing output. Use <code>debug</code> for selected nonsecret values, <code>assert</code> for assumptions, and <code>ansible-doc</code> for the installed module's options and check-mode support.</p>
 <p>Track queue time separately from execution time, per-task latency distributions, host failure/unreachable rates, unexpected change counts, inventory discovery failures, and rollout health. Compare against estate size so growth is not mistaken for regression. Scheduled read-only checks or check-mode jobs can detect some drift, but unsupported modules and mutable external services leave gaps. Define who investigates drift instead of automatically overwriting every difference.</p>
-</section><section class="chapter" aria-labelledby="10-expert-interview-scenarios"><h2 id="10-expert-interview-scenarios">10. Expert Interview Scenarios</h2><h3 id="1-explain-the-complete-internal-lifecycle-of-an-ansible-task">1. Explain the complete internal lifecycle of an Ansible task</h3>
+</section><section aria-labelledby="10-expert-interview-scenarios" class="chapter"><h2 id="10-expert-interview-scenarios">Expert Interview Scenarios</h2><h3 id="1-explain-the-complete-internal-lifecycle-of-an-ansible-task">1. Explain the complete internal lifecycle of an Ansible task</h3>
 <p>Begin with configuration discovery, inventory, host selection, and variable resolution. Explain task expansion, condition evaluation, controller templating, strategy scheduling, action plugins, connection reuse, become, module packaging/transfer or pipelining, interpreter execution, structured results, failure/change overrides, registration, handlers, callbacks, and cleanup. Then name exceptions: controller-only actions, API tasks, network connections, and <code>raw</code>. A strong answer distinguishes where code executes from which host receives the result.</p>
 <h3 id="2-design-configuration-management-for-10000-servers">2. Design configuration management for 10,000+ servers</h3>
 <p>Define convergence frequency, target duration, network boundaries, available capacity, and disruption budgets first. Use authoritative inventory, controlled caching, pinned EEs, regional execution placement, independent partitions, and small mutation batches. Prevent overlapping ownership. Benchmark representative tasks and measure controller CPU/memory, SSH/bastion saturation, mirrors, and API quotas. Increase concurrency only while useful throughput rises and health remains stable. Preserve per-host outcomes and a recovery path for disconnected segments.</p>
@@ -514,4 +793,96 @@ ansible-playbook -i inventories/staging/hosts.yml site.yml --check --diff --limi
 <h3 id="12-recover-after-automation-changes-production-networking">12. Recover after automation changes production networking</h3>
 <p>Stop competing jobs and preserve logs, last-known-good configurations, and the target list. Use an independent path such as cloud console, serial console, or an established out-of-band management network. Restore routing/firewall/DNS configuration on a canary through that path, verify control and application traffic from outside, then recover remaining hosts in bounded groups. Handle unreachable nodes explicitly; ordinary rescue cannot fix the transport it needs to execute through.</p>
 <p>For future runs, arrange a platform-native timed rollback or out-of-band recovery before mutation, validate candidate configuration, preserve a tested management path, and cancel rollback only after independent reachability and service checks. Schedule the recovery mechanism so it survives SSH and controller failure. A backup file is useful evidence, but it cannot restore itself when the only connection is gone.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

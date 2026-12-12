@@ -1,12 +1,291 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Apache Iceberg: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Apache Iceberg: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-architecture--metadata"><span>02</span>1. Architecture &amp; Metadata</a></li><li><a href="#2-partitioning--data-layout"><span>03</span>2. Partitioning &amp; Data Layout</a></li><li><a href="#3-transactions--concurrency"><span>04</span>3. Transactions &amp; Concurrency</a></li><li><a href="#4-read--write-operations"><span>05</span>4. Read &amp; Write Operations</a></li><li><a href="#5-snapshots--time-travel"><span>06</span>5. Snapshots &amp; Time Travel</a></li><li><a href="#6-maintenance--optimization"><span>07</span>6. Maintenance &amp; Optimization</a></li><li><a href="#7-catalogs--integrations"><span>08</span>7. Catalogs &amp; Integrations</a></li><li><a href="#8-production--advanced-topics"><span>09</span>8. Production &amp; Advanced Topics</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="apache-iceberg-data-engineer-interview-guide">Apache Iceberg: Data Engineer Interview Guide</h1></header><p>Documentation reviewed: 2026-10-21. Engine capabilities can change between releases.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Apache Iceberg: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Apache Iceberg: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-architecture--metadata"><span>02</span>Architecture &amp; Metadata</a></li><li><a href="#2-partitioning--data-layout"><span>03</span>Partitioning &amp; Data Layout</a></li><li><a href="#3-transactions--concurrency"><span>04</span>Transactions &amp; Concurrency</a></li><li><a href="#4-read--write-operations"><span>05</span>Read &amp; Write Operations</a></li><li><a href="#5-snapshots--time-travel"><span>06</span>Snapshots &amp; Time Travel</a></li><li><a href="#6-maintenance--optimization"><span>07</span>Maintenance &amp; Optimization</a></li><li><a href="#7-catalogs--integrations"><span>08</span>Catalogs &amp; Integrations</a></li><li><a href="#8-production--advanced-topics"><span>09</span>Production &amp; Advanced Topics</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="apache-iceberg-data-engineer-interview-guide">Apache Iceberg: Data Engineer Interview Guide</h1></header><p>Documentation reviewed: 2026-10-21. Engine capabilities can change between releases.</p>
 <p>Imagine a job writes new Parquet files, then fails before publishing its result. Which files should a reader treat as part of the table? Iceberg answers that question by adding a transactional table structure to lake files: it defines membership, helps readers find the right files, and lets writers publish a consistent new state. Spark, Flink, Trino, and other engines still execute the work. <a href="https://iceberg.apache.org/docs/latest/">Iceberg introduction</a></p>
 <p><strong>A useful interview answer:</strong> “Parquet describes a file; Iceberg describes a table made from files. Iceberg combines versioned metadata, snapshots, and atomic commits to support reliable writes, schema and partition evolution, and efficient reads.”</p>
 <p>This guide covers table format versions <strong>v1, v2, and v3</strong>. A table's format version is different from an Iceberg library version, Spark version, or Athena engine version. Engine support must be checked separately.</p>
 <p>SQL examples use <strong>Spark SQL with Iceberg SQL extensions and a configured catalog named <code>lake</code></strong>. The namespace is <code>interview</code>. Examples are independent teaching examples, not a script to run in order. Replace example snapshot IDs and retention cutoffs with values appropriate to your table. The examples have not been executed against a cluster. <a href="https://iceberg.apache.org/docs/latest/spark-configuration/">Spark configuration</a></p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-30">
 <li><a href="#1-architecture--metadata">Architecture &amp; Metadata</a></li>
 <li><a href="#2-partitioning--data-layout">Partitioning &amp; Data Layout</a></li>
 <li><a href="#3-transactions--concurrency">Transactions &amp; Concurrency</a></li>
@@ -16,39 +295,39 @@
 <li><a href="#7-catalogs--integrations">Catalogs &amp; Integrations</a></li>
 <li><a href="#8-production--advanced-topics">Production &amp; Advanced Topics</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-architecture--metadata"><h2 id="1-architecture--metadata">1. Architecture &amp; Metadata</h2><h3 id="table-format-vs-file-format">Table format vs. file format</h3>
+</section><section aria-labelledby="1-architecture--metadata" class="chapter"><h2 id="1-architecture--metadata">Architecture &amp; Metadata</h2><h3 id="table-format-vs-file-format">Table format vs. file format</h3>
 <p>A Parquet file can tell a reader how its columns are encoded. It cannot, by itself, tell the reader whether a failed job committed that file or whether a newer job replaced it. Understanding Iceberg starts with separating file contents from table state, then identifying who stores, publishes, and executes that state.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Table format vs. file format — Layer / Responsibility / Example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Table format vs. file format — Layer / Responsibility / Example</caption>
 <thead>
 <tr>
-<th>Layer</th>
-<th>Responsibility</th>
-<th>Example</th>
+<th scope="col">Layer</th>
+<th scope="col">Responsibility</th>
+<th scope="col">Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>File format</td>
+<th scope="row">File format</th>
 <td>Encodes rows, columns, compression, and file-level structures</td>
 <td>Parquet, ORC, Avro</td>
 </tr>
 <tr>
-<td>Table format</td>
+<th scope="row">Table format</th>
 <td>Defines table membership, evolution, snapshots, and commit rules</td>
 <td>Iceberg</td>
 </tr>
 <tr>
-<td>Catalog</td>
+<th scope="row">Catalog</th>
 <td>Resolves table identities and coordinates publication of table metadata</td>
 <td>REST catalog, Glue, Hive Metastore</td>
 </tr>
 <tr>
-<td>Compute engine</td>
+<th scope="row">Compute engine</th>
 <td>Plans and executes SQL, scans, shuffles, and writes</td>
 <td>Spark, Flink, Trino</td>
 </tr>
 <tr>
-<td>Storage</td>
+<th scope="row">Storage</th>
 <td>Persists data and metadata objects</td>
 <td>Object storage or a filesystem</td>
 </tr>
@@ -57,41 +336,41 @@
 <p>A directory of Parquet files alone does not say whether a failed job's files are committed, whether another job replaced them, or which files represented yesterday's table. Iceberg supplies that table state. It still relies on an engine for execution and a suitable catalog/storage implementation for commit correctness. <a href="https://iceberg.apache.org/docs/latest/">Iceberg introduction</a></p>
 <h3 id="catalog-metadata-files-manifest-lists-manifests-data-files">Catalog, metadata files, manifest lists, manifests, data files</h3>
 <p>For the v1–v3 layout, follow the metadata references downward:</p>
-<figure class="lesson-diagram vector-figure" aria-labelledby="figure-1-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-1-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1130" width="800" height="1130" role="img" aria-labelledby="figure-1-title figure-1-desc"><title id="figure-1-title">Catalog, metadata files, manifest lists, manifests, data files</title><desc id="figure-1-desc">Catalog: table identity and current metadata location → Table metadata JSON: schemas, specs, properties, refs, snapshots; Table metadata JSON: schemas, specs, properties, refs, snapshots → Selected snapshot record in table metadata; Selected snapshot record in table metadata → Manifest list: Avro file; Manifest list: Avro file → Data manifest: Avro file; Data manifest: Avro file → Data files: Parquet, ORC, or Avro; Manifest list: Avro file → Delete manifest: Avro file; Delete manifest: Avro file → Delete files or v3 deletion-vector blobs</desc><defs><marker id="figure-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M400.0,128.0 L400.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M400.0,318.0 L400.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M400.0,508.0 L400.0,602.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M400.0,698.0 L400.0,745.0 L180.0,745.0 L180.0,792.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,888.0 L180.0,982.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M400.0,698.0 L400.0,745.0 L620.0,745.0 L620.0,792.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M620.0,888.0 L620.0,982.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><rect x="260.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="75.0" class="v-small" text-anchor="middle">Catalog: table identity and</text><text x="400.0" y="95.0" class="v-small" text-anchor="middle">current metadata location</text><rect x="260.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="255.0" class="v-small" text-anchor="middle">Table metadata JSON: schemas,</text><text x="400.0" y="275.0" class="v-small" text-anchor="middle">specs, properties, refs,</text><text x="400.0" y="295.0" class="v-small" text-anchor="middle">snapshots</text><rect x="260.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="455.0" class="v-small" text-anchor="middle">Selected snapshot record in</text><text x="400.0" y="475.0" class="v-small" text-anchor="middle">table metadata</text><rect x="260.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="655.0" class="v-small" text-anchor="middle">Manifest list: Avro file</text><rect x="40.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="845.0" class="v-small" text-anchor="middle">Data manifest: Avro file</text><rect x="480.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="845.0" class="v-small" text-anchor="middle">Delete manifest: Avro file</text><rect x="40.0" y="982.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="1025.0" class="v-small" text-anchor="middle">Data files: Parquet, ORC, or</text><text x="180.0" y="1045.0" class="v-small" text-anchor="middle">Avro</text><rect x="480.0" y="982.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="1025.0" class="v-small" text-anchor="middle">Delete files or v3 deletion-</text><text x="620.0" y="1045.0" class="v-small" text-anchor="middle">vector blobs</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Catalog: table identity and current metadata location → Table metadata JSON: schemas, specs, properties, refs, snapshots; Table metadata JSON: schemas, specs, properties, refs, snapshots → Selected snapshot record in table metadata; Selected snapshot record in table metadata → Manifest list: Avro file; Manifest list: Avro file → Data manifest: Avro file; Data manifest: Avro file → Data files: Parquet, ORC, or Avro; Manifest list: Avro file → Delete manifest: Avro file; Delete manifest: Avro file → Delete files or v3 deletion-vector blobs</p><figcaption id="figure-1-caption">Catalog, metadata files, manifest lists, manifests, data files</figcaption></figure>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<figure aria-labelledby="figure-1-caption" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-34"><div aria-labelledby="figure-1-caption" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="figure-1-title figure-1-desc" class="vector-diagram obj-svg" height="1130" role="img" viewBox="0 0 800 1130" width="800" xmlns="http://www.w3.org/2000/svg"><title id="figure-1-title">Catalog, metadata files, manifest lists, manifests, data files</title><desc id="figure-1-desc">Catalog: table identity and current metadata location → Table metadata JSON: schemas, specs, properties, refs, snapshots; Table metadata JSON: schemas, specs, properties, refs, snapshots → Selected snapshot record in table metadata; Selected snapshot record in table metadata → Manifest list: Avro file; Manifest list: Avro file → Data manifest: Avro file; Data manifest: Avro file → Data files: Parquet, ORC, or Avro; Manifest list: Avro file → Delete manifest: Avro file; Delete manifest: Avro file → Delete files or v3 deletion-vector blobs</desc><defs><marker id="figure-1-arrow" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker></defs><path class="v-wire" d="M400.0,128.0 L400.0,222.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M400.0,318.0 L400.0,412.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M400.0,508.0 L400.0,602.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M400.0,698.0 L400.0,745.0 L180.0,745.0 L180.0,792.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,888.0 L180.0,982.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M400.0,698.0 L400.0,745.0 L620.0,745.0 L620.0,792.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M620.0,888.0 L620.0,982.0" marker-end="url(#figure-1-arrow)"></path><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="75.0">Catalog: table identity and</text><text class="v-small" text-anchor="middle" x="400.0" y="95.0">current metadata location</text><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="255.0">Table metadata JSON: schemas,</text><text class="v-small" text-anchor="middle" x="400.0" y="275.0">specs, properties, refs,</text><text class="v-small" text-anchor="middle" x="400.0" y="295.0">snapshots</text><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="455.0">Selected snapshot record in</text><text class="v-small" text-anchor="middle" x="400.0" y="475.0">table metadata</text><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="655.0">Manifest list: Avro file</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="792.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="845.0">Data manifest: Avro file</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="792.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="845.0">Delete manifest: Avro file</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="982.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="1025.0">Data files: Parquet, ORC, or</text><text class="v-small" text-anchor="middle" x="180.0" y="1045.0">Avro</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="982.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="1025.0">Delete files or v3 deletion-</text><text class="v-small" text-anchor="middle" x="620.0" y="1045.0">vector blobs</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Catalog: table identity and current metadata location → Table metadata JSON: schemas, specs, properties, refs, snapshots; Table metadata JSON: schemas, specs, properties, refs, snapshots → Selected snapshot record in table metadata; Selected snapshot record in table metadata → Manifest list: Avro file; Manifest list: Avro file → Data manifest: Avro file; Data manifest: Avro file → Data files: Parquet, ORC, or Avro; Manifest list: Avro file → Delete manifest: Avro file; Delete manifest: Avro file → Delete files or v3 deletion-vector blobs</p><figcaption id="figure-1-caption">Catalog, metadata files, manifest lists, manifests, data files</figcaption></figure>
+<div aria-label="Catalog, metadata files, manifest lists, manifests, data files — Object / What it contains" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Catalog, metadata files, manifest lists, manifests, data files — Object / What it contains</caption>
 <thead>
 <tr>
-<th>Object</th>
-<th>What it contains</th>
+<th scope="col">Object</th>
+<th scope="col">What it contains</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Catalog entry</td>
+<th scope="row">Catalog entry</th>
 <td>The table's authoritative metadata location, with catalog-specific commit coordination</td>
 </tr>
 <tr>
-<td>Table metadata JSON</td>
+<th scope="row">Table metadata JSON</th>
 <td>Table UUID, schemas, partition specs, sort orders, properties, snapshots, and named snapshot references</td>
 </tr>
 <tr>
-<td>Snapshot record</td>
+<th scope="row">Snapshot record</th>
 <td>Snapshot ID, parent ID, timestamp, operation summary, and manifest-list location</td>
 </tr>
 <tr>
-<td>Manifest list</td>
+<th scope="row">Manifest list</th>
 <td>Manifest locations, partition summaries, and manifest-level counts</td>
 </tr>
 <tr>
-<td>Manifest</td>
+<th scope="row">Manifest</th>
 <td>File paths, partition tuples, record counts, column metrics, and file tracking information</td>
 </tr>
 <tr>
-<td>Data file</td>
+<th scope="row">Data file</th>
 <td>Stored table rows</td>
 </tr>
 <tr>
-<td>Delete information</td>
+<th scope="row">Delete information</th>
 <td>Row removals that readers apply to relevant data files</td>
 </tr>
 </tbody>
@@ -107,7 +386,7 @@
 <p>For example, adding a column changes metadata while the current data snapshot may stay the same. Appending records publishes a new snapshot. Rolling back changes the current reference to an existing snapshot; it does not copy its rows into new files. <a href="https://iceberg.apache.org/spec/">Table specification</a>, <a href="https://iceberg.apache.org/docs/latest/branching/">branching and tagging</a></p>
 <h3 id="metadata-tree-and-query-planning">Metadata tree and query planning</h3>
 <p>For a query filtering <code>event_ts</code> and <code>customer_id</code>, planning proceeds approximately as follows:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-31">
 <li>Resolve the table through its catalog and select a snapshot.</li>
 <li>Project the row predicate onto the applicable partition transforms.</li>
 <li>Use manifest-list partition summaries to eliminate irrelevant manifests.</li>
@@ -117,9 +396,9 @@
 </ol>
 <p>This avoids discovering table membership through directory listings. The metadata tree enables pruning before data files are opened; the file reader may then skip Parquet row groups or pages. A poorly organized table can still have expensive planning. <a href="https://iceberg.apache.org/docs/latest/performance/">Scan planning and filtering</a></p>
 <p><strong>Interview check:</strong> Why does Iceberg help a table with millions of files? It makes file membership explicit and uses hierarchical metadata to avoid examining every object for every query. Small files and fragmented metadata still need maintenance.</p>
-</section><section class="chapter" aria-labelledby="2-partitioning--data-layout"><h2 id="2-partitioning--data-layout">2. Partitioning &amp; Data Layout</h2><h3 id="hidden-partitioning-and-partition-transforms">Hidden partitioning and partition transforms</h3>
+</section><section aria-labelledby="2-partitioning--data-layout" class="chapter"><h2 id="2-partitioning--data-layout">Partitioning &amp; Data Layout</h2><h3 id="hidden-partitioning-and-partition-transforms">Hidden partitioning and partition transforms</h3>
 <p>A user filtering orders by <code>event_ts</code> should not have to remember an extra partition-date condition just to make the query efficient. <strong>Hidden partitioning</strong> derives partition values from ordinary columns and lets users filter those original columns. Iceberg uses the declared transform to derive a safe partition filter. The table below uses a day transform over the event timestamp. <a href="https://iceberg.apache.org/docs/latest/partitioning/">Partitioning</a></p>
-<pre><code class="language-sql">CREATE TABLE lake.interview.orders (
+<div class="obj-code" data-object="code" data-source="code-migration-16"><p class="obj-label">SQL · Hidden partitioning and partition transforms</p><pre aria-label="SQL · Hidden partitioning and partition transforms" tabindex="0"><code class="language-sql">CREATE TABLE lake.interview.orders (
     order_id BIGINT,
     customer_id BIGINT,
     event_ts TIMESTAMP,
@@ -135,34 +414,34 @@ SELECT order_id, amount
 FROM lake.interview.orders
 WHERE event_ts &gt;= TIMESTAMP '2026-10-01 00:00:00'
   AND event_ts &lt; TIMESTAMP '2026-10-02 00:00:00';
-</code></pre>
+</code></pre></div>
 <p>The query can prune daily partitions through <code>event_ts</code>. There is no user-maintained <code>event_date</code> column to keep synchronized. Partition metadata is authoritative; directory naming is not the table's partition definition.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Hidden partitioning and partition transforms — Transform / Purpose / Tradeoff" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Hidden partitioning and partition transforms — Transform / Purpose / Tradeoff</caption>
 <thead>
 <tr>
-<th>Transform</th>
-<th>Purpose</th>
-<th>Tradeoff</th>
+<th scope="col">Transform</th>
+<th scope="col">Purpose</th>
+<th scope="col">Tradeoff</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Identity</td>
+<th scope="row">Identity</th>
 <td>Keep the source value</td>
 <td>High-cardinality values can create too many partitions</td>
 </tr>
 <tr>
-<td>Year/month/day/hour</td>
+<th scope="row">Year/month/day/hour</th>
 <td>Group temporal values</td>
 <td>Finer granularity increases partition and file counts</td>
 </tr>
 <tr>
-<td><code>bucket(N, column)</code></td>
+<th scope="row"><code>bucket(N, column)</code></th>
 <td>Map values to a bounded number of hash buckets</td>
 <td>Useful for equality predicates; generally weak for ranges</td>
 </tr>
 <tr>
-<td><code>truncate(W, column)</code></td>
+<th scope="row"><code>truncate(W, column)</code></th>
 <td>Group numeric ranges or string prefixes</td>
 <td>Coarser groups reduce selectivity</td>
 </tr>
@@ -171,25 +450,25 @@ WHERE event_ts &gt;= TIMESTAMP '2026-10-01 00:00:00'
 <p>Spark accepts temporal expressions such as <code>days(event_ts)</code>; other engines may use different SQL spellings. A bucket partition is not a general-purpose row index and does not guarantee that a join avoids shuffling. <a href="https://iceberg.apache.org/docs/latest/spark-ddl/">Spark partition DDL</a></p>
 <h3 id="partition-evolution">Partition evolution</h3>
 <p>Suppose daily partitions become too large:</p>
-<pre><code class="language-sql">ALTER TABLE lake.interview.orders
+<div class="obj-code" data-object="code" data-source="code-migration-17"><p class="obj-label">SQL · Partition evolution</p><pre aria-label="SQL · Partition evolution" tabindex="0"><code class="language-sql">ALTER TABLE lake.interview.orders
 REPLACE PARTITION FIELD days(event_ts) WITH hours(event_ts);
-</code></pre>
+</code></pre></div>
 <p>New writes use the new spec. Historical files keep their original layout, and planning handles both specs. Evolution changes metadata without eagerly rewriting history. Rewriting old data is a separate optimization. <a href="https://iceberg.apache.org/docs/latest/evolution/">Partition evolution</a></p>
 <p><strong>Practical consequence:</strong> dynamic partition overwrite is defined by partition boundaries. Changing those boundaries can change which records a later overwrite replaces. For stable business semantics, express the intended row predicate and use a supported operation that validates it.</p>
 <h3 id="schema-evolution-and-field-ids">Schema evolution and field IDs</h3>
 <p>Iceberg identifies fields by stable IDs, including nested fields. Renaming or reordering a column preserves its identity. Dropping <code>status</code> and later adding another column named <code>status</code> creates a new identity; old values must not silently reappear. <a href="https://iceberg.apache.org/docs/latest/evolution/">Schema evolution</a></p>
-<pre><code class="language-sql">ALTER TABLE lake.interview.orders
+<div class="obj-code" data-object="code" data-source="code-migration-18"><p class="obj-label">SQL · Schema evolution and field IDs</p><pre aria-label="SQL · Schema evolution and field IDs" tabindex="0"><code class="language-sql">ALTER TABLE lake.interview.orders
 RENAME COLUMN amount TO total_amount;
 
 ALTER TABLE lake.interview.orders
 ADD COLUMN currency STRING;
-</code></pre>
+</code></pre></div>
 <p>Supported type promotions preserve values, such as <code>int</code> to <code>long</code>, <code>float</code> to <code>double</code>, or increasing decimal precision while keeping its scale. Arbitrary narrowing or incompatible conversions require a different migration strategy. Added optional columns normally read as null in old files unless an applicable default is defined. A dropped column's bytes can remain in historical files until retention and cleanup remove them. <a href="https://iceberg.apache.org/docs/latest/schemas/">Schemas and type compatibility</a></p>
 <h3 id="sort-orders-clustering-and-file-sizing">Sort orders, clustering, and file sizing</h3>
 <p>Partitioning chooses groups. Sorting or clustering places related values near each other within the physical layout, improving the usefulness of file bounds.</p>
-<pre><code class="language-sql">ALTER TABLE lake.interview.orders
+<div class="obj-code" data-object="code" data-source="code-migration-19"><p class="obj-label">SQL · Sort orders, clustering, and file sizing</p><pre aria-label="SQL · Sort orders, clustering, and file sizing" tabindex="0"><code class="language-sql">ALTER TABLE lake.interview.orders
 WRITE ORDERED BY customer_id, event_ts;
-</code></pre>
+</code></pre></div>
 <p>This establishes a write sort order; it does not immediately sort historical files. Apply the desired layout through subsequent writes or a supported rewrite. A table sort order also does not replace <code>ORDER BY</code> in a query. <a href="https://iceberg.apache.org/docs/latest/spark-ddl/">Sort-order DDL</a></p>
 <p>For example, if every file contains customers across the full customer-ID range, <code>customer_id = 42</code> may skip little data. Files clustered into narrower ranges can make the same predicate selective without creating one partition per customer.</p>
 <p>File size balances object-open overhead, parallelism, memory, and rewrite cost. <code>write.target-file-size-bytes</code> is a target, not a guarantee: a Spark task cannot combine data from other tasks into its output file, and files cannot cross partition boundaries. Compression and sparse partitions also produce smaller files. <a href="https://iceberg.apache.org/docs/latest/spark-writes/#controlling-file-sizes">Spark file sizing</a></p>
@@ -197,30 +476,30 @@ WRITE ORDERED BY customer_id, event_ts;
 <p>Partition pruning excludes incompatible partition values. File-level data skipping uses metrics such as lower/upper bounds and null counts. A file whose <code>customer_id</code> bounds are <code>[100, 200]</code> cannot satisfy <code>customer_id = 42</code>.</p>
 <p>These are conservative exclusions. Overlapping bounds mean “possibly matches,” not “definitely contains a matching row.” Missing or truncated statistics can reduce pruning effectiveness without changing query correctness. <a href="https://iceberg.apache.org/docs/latest/performance/#data-filtering">Data filtering</a></p>
 <p><strong>Interview check:</strong> Why not partition by every commonly filtered column? The combinations can create many sparse partitions and small files. Choose partition granularity from data volume and access patterns; use clustering and statistics for additional selectivity.</p>
-</section><section class="chapter" aria-labelledby="3-transactions--concurrency"><h2 id="3-transactions--concurrency">3. Transactions &amp; Concurrency</h2><h3 id="acid-transactions-and-atomic-commits">ACID transactions and atomic commits</h3>
+</section><section aria-labelledby="3-transactions--concurrency" class="chapter"><h2 id="3-transactions--concurrency">Transactions &amp; Concurrency</h2><h3 id="acid-transactions-and-atomic-commits">ACID transactions and atomic commits</h3>
 <p>A writer may produce several data and metadata files before it can publish an update. Readers need a coherent table state throughout that work, and competing writers need a safe way to publish their changes. Iceberg's transaction guarantees describe that table boundary; the catalog and storage implementation are part of making it work.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="ACID transactions and atomic commits — Property / Meaning for an Iceberg table" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>ACID transactions and atomic commits — Property / Meaning for an Iceberg table</caption>
 <thead>
 <tr>
-<th>Property</th>
-<th>Meaning for an Iceberg table</th>
+<th scope="col">Property</th>
+<th scope="col">Meaning for an Iceberg table</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Atomicity</td>
+<th scope="row">Atomicity</th>
 <td>A committed state exposes all changes in the operation together</td>
 </tr>
 <tr>
-<td>Consistency</td>
+<th scope="row">Consistency</th>
 <td>Validated metadata and file references describe a coherent table state</td>
 </tr>
 <tr>
-<td>Isolation</td>
+<th scope="row">Isolation</th>
 <td>Readers use a stable snapshot; write validation controls concurrent-operation guarantees</td>
 </tr>
 <tr>
-<td>Durability</td>
+<th scope="row">Durability</th>
 <td>Committed metadata and referenced objects persist through the storage system</td>
 </tr>
 </tbody>
@@ -229,12 +508,12 @@ WRITE ORDERED BY customer_id, event_ts;
 <p>The normal guarantee is scoped to one table. Multi-table atomicity requires explicit catalog and engine support; it does not follow from making two separate Iceberg commits. REST defines an optional multi-table transaction endpoint, but server support and client use must both be verified. <a href="https://iceberg.apache.org/docs/latest/rest-protocol/">REST catalog protocol</a></p>
 <h3 id="optimistic-concurrency-control">Optimistic concurrency control</h3>
 <p>Iceberg generally lets writers prepare changes concurrently, then validates them at commit:</p>
-<pre><code class="language-text">Writer A loads metadata M0 and prepares append A.
+<div class="obj-code" data-object="code" data-source="code-migration-20"><p class="obj-label">Example · Optimistic concurrency control</p><pre aria-label="Example · Optimistic concurrency control" tabindex="0"><code class="language-text">Writer A loads metadata M0 and prepares append A.
 Writer B loads metadata M0 and prepares append B.
 A publishes M1 using M0 as its expected base.
 B's attempt using M0 fails because the base changed.
 B refreshes, validates its operation, and can publish M2 containing A and B.
-</code></pre>
+</code></pre></div>
 <p>A compatible append can often reuse its data files during a retry. A rewrite cannot safely remove files that another operation already replaced. This is why a pointer conflict and a conflicting data operation require different responses. <a href="https://iceberg.apache.org/docs/latest/reliability/#concurrent-write-operations">Concurrent writes and retry validation</a></p>
 <h3 id="snapshot-isolation-and-serializable-isolation">Snapshot isolation and serializable isolation</h3>
 <p>Do not confuse <strong>a reader's consistent snapshot</strong> with <strong>the isolation level used to validate a modifying operation</strong>.</p>
@@ -245,82 +524,82 @@ B refreshes, validates its operation, and can publish M2 containing A and B.
 <p>Consider a merge that inserts key <code>42</code> when absent. Two writers may both see that key as absent. Under a weaker validation policy, both can potentially insert it. Serializable validation can reject overlapping additions, depending on the engine and operation. Neither Iceberg identifier fields nor an unenforced primary-key declaration provide a universal uniqueness constraint.</p>
 <p>Iceberg Spark properties include <code>write.delete.isolation-level</code>, <code>write.update.isolation-level</code>, and <code>write.merge.isolation-level</code>; the documented defaults are <code>serializable</code>. Other engines can impose different behavior. <a href="https://iceberg.apache.org/docs/latest/configuration/">Isolation configuration</a></p>
 <h3 id="concurrent-writes-conflict-detection-and-commit-retries">Concurrent writes, conflict detection, and commit retries</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Concurrent writes, conflict detection, and commit retries — Situation / Typical handling" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Concurrent writes, conflict detection, and commit retries — Situation / Typical handling</caption>
 <thead>
 <tr>
-<th>Situation</th>
-<th>Typical handling</th>
+<th scope="col">Situation</th>
+<th scope="col">Typical handling</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Two compatible appends</td>
+<th scope="row">Two compatible appends</th>
 <td>Refresh and retry metadata publication</td>
 </tr>
 <tr>
-<td>Rewrite of disjoint files</td>
+<th scope="row">Rewrite of disjoint files</th>
 <td>May succeed after validation</td>
 </tr>
 <tr>
-<td>Two operations replace the same file</td>
+<th scope="row">Two operations replace the same file</th>
 <td>Validation can fail; recompute from a fresh state</td>
 </tr>
 <tr>
-<td>Concurrent addition overlaps a serializable operation's predicate</td>
+<th scope="row">Concurrent addition overlaps a serializable operation's predicate</th>
 <td>Reject if it violates the operation's assumptions</td>
 </tr>
 <tr>
-<td>Schema changes invalidate a writer's assumptions</td>
+<th scope="row">Schema changes invalidate a writer's assumptions</th>
 <td>Refresh and rebuild or fail, depending on compatibility</td>
 </tr>
 <tr>
-<td>Commit response is lost</td>
+<th scope="row">Commit response is lost</th>
 <td>Determine whether publication succeeded before replaying</td>
 </tr>
 </tbody>
 </table></div>
 <p>Retry limits and backoff help transient catalog contention. They do not make a stale merge plan valid. On a data validation failure, rerun the logical operation using fresh metadata and a reproducible source batch. On an unknown commit outcome, blindly appending the batch again can duplicate records.</p>
 <p><strong>Interview check:</strong> Does optimistic concurrency mean there are no locks anywhere? No. It describes how writers prepare and validate work. The catalog may use database transactions, conditional updates, or short critical sections to implement atomic publication.</p>
-</section><section class="chapter" aria-labelledby="4-read--write-operations"><h2 id="4-read--write-operations">4. Read &amp; Write Operations</h2><h3 id="append-overwrite-delete-update-and-merge">Append, overwrite, DELETE, UPDATE, and MERGE</h3>
+</section><section aria-labelledby="4-read--write-operations" class="chapter"><h2 id="4-read--write-operations">Read &amp; Write Operations</h2><h3 id="append-overwrite-delete-update-and-merge">Append, overwrite, DELETE, UPDATE, and MERGE</h3>
 <p>Adding new orders and rebuilding yesterday's orders sound similar until the input is empty or contains duplicate keys. Each write operation defines a different scope of change. Choose it by the intended table effect, then verify the engine's overwrite, matching, and concurrency behavior.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Append, overwrite, DELETE, UPDATE, and MERGE — Operation / Logical effect / Important detail" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Append, overwrite, DELETE, UPDATE, and MERGE — Operation / Logical effect / Important detail</caption>
 <thead>
 <tr>
-<th>Operation</th>
-<th>Logical effect</th>
-<th>Important detail</th>
+<th scope="col">Operation</th>
+<th scope="col">Logical effect</th>
+<th scope="col">Important detail</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Append</td>
+<th scope="row">Append</th>
 <td>Add rows</td>
 <td>Does not automatically deduplicate business keys</td>
 </tr>
 <tr>
-<td>Overwrite</td>
+<th scope="row">Overwrite</th>
 <td>Replace a defined set of existing data</td>
 <td>Static, dynamic-partition, and predicate overwrite have different scopes</td>
 </tr>
 <tr>
-<td><code>DELETE</code></td>
+<th scope="row"><code>DELETE</code></th>
 <td>Remove matching rows</td>
 <td>Can remove whole files through metadata when all rows qualify</td>
 </tr>
 <tr>
-<td><code>UPDATE</code></td>
+<th scope="row"><code>UPDATE</code></th>
 <td>Replace values in matching rows</td>
 <td>Implemented through replacement data and/or delete information</td>
 </tr>
 <tr>
-<td><code>MERGE</code></td>
+<th scope="row"><code>MERGE</code></th>
 <td>Apply conditional inserts, updates, and deletes</td>
 <td>Match semantics and source uniqueness matter</td>
 </tr>
 </tbody>
 </table></div>
 <p>In Spark, a <strong>static partition overwrite</strong> replaces the scope selected by its partition clause; without a restricting clause, that can mean the whole table. A <strong>dynamic partition overwrite</strong> replaces only partitions represented in the incoming rows. A <strong>predicate overwrite</strong> replaces data selected by an explicit condition through a supported API. Dynamic overwrite is therefore not “replace this business-day range”: missing output for a partition can leave its previous contents intact. Verify both the intended scope and how empty output is handled. <a href="https://iceberg.apache.org/docs/latest/spark-writes/#overwrite-behavior">Overwrite behavior</a></p>
-<pre><code class="language-sql">INSERT INTO lake.interview.orders
+<div class="obj-code" data-object="code" data-source="code-migration-21"><p class="obj-label">SQL · Append, overwrite, DELETE, UPDATE, and MERGE</p><pre aria-label="SQL · Append, overwrite, DELETE, UPDATE, and MERGE" tabindex="0"><code class="language-sql">INSERT INTO lake.interview.orders
 VALUES (1, 42, TIMESTAMP '2026-10-01 09:00:00', 100.00, 'NEW', 1);
 
 UPDATE lake.interview.orders
@@ -329,9 +608,9 @@ WHERE order_id = 1;
 
 DELETE FROM lake.interview.orders
 WHERE order_id = 1;
-</code></pre>
+</code></pre></div>
 <p>For a merge, assume <code>orders_changes</code> is a prepared source relation containing the table columns plus <code>op</code>, with one applicable record per <code>order_id</code>:</p>
-<pre><code class="language-sql">MERGE INTO lake.interview.orders t
+<div class="obj-code" data-object="code" data-source="code-migration-22"><p class="obj-label">SQL · Append, overwrite, DELETE, UPDATE, and MERGE</p><pre aria-label="SQL · Append, overwrite, DELETE, UPDATE, and MERGE" tabindex="0"><code class="language-sql">MERGE INTO lake.interview.orders t
 USING orders_changes s
 ON t.order_id = s.order_id
 WHEN MATCHED AND s.op = 'D' THEN DELETE
@@ -345,40 +624,40 @@ WHEN MATCHED AND s.op &lt;&gt; 'D' THEN
 WHEN NOT MATCHED AND s.op &lt;&gt; 'D' THEN
   INSERT (order_id, customer_id, event_ts, amount, status, source_seq)
   VALUES (s.order_id, s.customer_id, s.event_ts, s.amount, s.status, s.source_seq);
-</code></pre>
+</code></pre></div>
 <p>This demonstrates operation semantics, not a complete out-of-order CDC policy. Multiple source records that modify the same target row can make a merge fail; resolve source ordering first. A broad overwrite can remove more data than intended, so verify its replacement scope explicitly. <a href="https://iceberg.apache.org/docs/latest/spark-writes/">Spark writes</a></p>
 <h3 id="copy-on-write-vs-merge-on-read">Copy-on-Write vs. Merge-on-Read</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Copy-on-Write vs. Merge-on-Read — Dimension / Copy-on-Write (COW) / Merge-on-Read (MOR)" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Copy-on-Write vs. Merge-on-Read — Dimension / Copy-on-Write (COW) / Merge-on-Read (MOR)</caption>
 <thead>
 <tr>
-<th>Dimension</th>
-<th>Copy-on-Write (COW)</th>
-<th>Merge-on-Read (MOR)</th>
+<th scope="col">Dimension</th>
+<th scope="col">Copy-on-Write (COW)</th>
+<th scope="col">Merge-on-Read (MOR)</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Modification</td>
+<th scope="row">Modification</th>
 <td>Rewrite affected data files with their surviving/updated rows</td>
 <td>Write delete information and any replacement rows</td>
 </tr>
 <tr>
-<td>Immediate write cost</td>
+<th scope="row">Immediate write cost</th>
 <td>Can be high for sparse changes</td>
 <td>Often lower when few rows change</td>
 </tr>
 <tr>
-<td>Read cost</td>
+<th scope="row">Read cost</th>
 <td>Less outstanding delete application</td>
 <td>Readers merge base data with applicable deletes</td>
 </tr>
 <tr>
-<td>Maintenance need</td>
+<th scope="row">Maintenance need</th>
 <td>File sizing and layout still matter</td>
 <td>Delete accumulation adds maintenance pressure</td>
 </tr>
 <tr>
-<td>Good fit</td>
+<th scope="row">Good fit</th>
 <td>Read-heavy workloads with less frequent changes</td>
 <td>Frequent changes where readers support the delete representation</td>
 </tr>
@@ -387,27 +666,27 @@ WHEN NOT MATCHED AND s.op &lt;&gt; 'D' THEN
 <p>If ten rows change across ten large files, COW may rewrite all ten files. MOR can avoid that immediate rewrite, but subsequent readers must apply deletes, and later compaction can pay the rewrite cost.</p>
 <p>Spark exposes separate <code>write.delete.mode</code>, <code>write.update.mode</code>, and <code>write.merge.mode</code> properties. Setting them does not force every engine to use the same strategy. <a href="https://iceberg.apache.org/docs/latest/configuration/">Write-mode properties</a></p>
 <h3 id="position-deletes-equality-deletes-and-deletion-vectors">Position deletes, equality deletes, and deletion vectors</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Position deletes, equality deletes, and deletion vectors — Representation / How it identifies a removed row / Main consequence" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Position deletes, equality deletes, and deletion vectors — Representation / How it identifies a removed row / Main consequence</caption>
 <thead>
 <tr>
-<th>Representation</th>
-<th>How it identifies a removed row</th>
-<th>Main consequence</th>
+<th scope="col">Representation</th>
+<th scope="col">How it identifies a removed row</th>
+<th scope="col">Main consequence</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Position delete, v2</td>
+<th scope="row">Position delete, v2</th>
 <td>Data-file path plus zero-based row position</td>
 <td>Writer must identify physical rows</td>
 </tr>
 <tr>
-<td>Equality delete, v2/v3</td>
+<th scope="row">Equality delete, v2/v3</th>
 <td>Matching values for specified field IDs</td>
 <td>Can delete by key without first locating row positions</td>
 </tr>
 <tr>
-<td>Deletion vector, v3</td>
+<th scope="row">Deletion vector, v3</th>
 <td>Bitmap of deleted positions for one referenced data file</td>
 <td>Compact positional representation stored in Puffin</td>
 </tr>
@@ -425,52 +704,52 @@ WHEN NOT MATCHED AND s.op &lt;&gt; 'D' THEN
 <p>Distribution does not guarantee a precise file count or target size. Fanout can avoid sorting in some streaming writes while keeping more writers and file handles open. <a href="https://iceberg.apache.org/docs/latest/spark-writes/#writing-distribution-modes">Write distribution</a></p>
 <p><strong>Write amplification</strong> is physical data written relative to logical data changed. COW can amplify sparse updates; MOR shifts some work into reads and maintenance. Measure ingestion, rewrites, metadata, and storage together rather than comparing only the initial write duration.</p>
 <p><strong>Interview check:</strong> Does an update edit a Parquet row in place? No. A new committed table state references replacement files and/or delete information. Existing files remain available to snapshots that still need them.</p>
-</section><section class="chapter" aria-labelledby="5-snapshots--time-travel"><h2 id="5-snapshots--time-travel">5. Snapshots &amp; Time Travel</h2><h3 id="snapshot-lifecycle-and-lineage">Snapshot lifecycle and lineage</h3>
+</section><section aria-labelledby="5-snapshots--time-travel" class="chapter"><h2 id="5-snapshots--time-travel">Snapshots &amp; Time Travel</h2><h3 id="snapshot-lifecycle-and-lineage">Snapshot lifecycle and lineage</h3>
 <p>To ask what a table looked like before the latest correction, you need an identity for its earlier state. A data-changing commit normally creates a <strong>snapshot</strong> with a parent. Branches can form separate lineages, while rollback changes the current snapshot. Snapshot IDs identify states; the sequence numbers in v2 and v3 order table changes and help determine which deletes apply.</p>
-<pre><code class="language-text">S1 --&gt; S2 --&gt; S3        main
+<div class="obj-code" data-object="code" data-source="code-migration-23"><p class="obj-label">Example · Snapshot lifecycle and lineage</p><pre aria-label="Example · Snapshot lifecycle and lineage" tabindex="0"><code class="language-text">S1 --&gt; S2 --&gt; S3        main
         \--&gt; S4         staging
-</code></pre>
+</code></pre></div>
 <p>Both branches may reuse files from S2. Removing one snapshot does not imply that all its files can be removed: another retained snapshot may still reference them. <a href="https://iceberg.apache.org/docs/latest/branching/">Snapshot references and retention</a></p>
 <h3 id="time-travel-rollback-branching-and-tagging">Time travel, rollback, branching, and tagging</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Time travel, rollback, branching, and tagging — Operation / Purpose / Does it change current data visibility?" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>Time travel, rollback, branching, and tagging — Operation / Purpose / Does it change current data visibility?</caption>
 <thead>
 <tr>
-<th>Operation</th>
-<th>Purpose</th>
-<th>Does it change current data visibility?</th>
+<th scope="col">Operation</th>
+<th scope="col">Purpose</th>
+<th scope="col">Does it change current data visibility?</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Time-travel query</td>
+<th scope="row">Time-travel query</th>
 <td>Read a historical state</td>
 <td>No</td>
 </tr>
 <tr>
-<td>Rollback</td>
+<th scope="row">Rollback</th>
 <td>Move a branch/current reference back to an existing ancestor</td>
 <td>Yes, for that reference</td>
 </tr>
 <tr>
-<td>Branch</td>
+<th scope="row">Branch</th>
 <td>Maintain an independent writable snapshot lineage</td>
 <td>Only when that branch is changed or published</td>
 </tr>
 <tr>
-<td>Tag</td>
+<th scope="row">Tag</th>
 <td>Name a historical snapshot for retention and lookup</td>
 <td>No</td>
 </tr>
 </tbody>
 </table></div>
-<pre><code class="language-sql">SELECT * FROM lake.interview.orders
+<div class="obj-code" data-object="code" data-source="code-migration-24"><p class="obj-label">SQL · Time travel, rollback, branching, and tagging</p><pre aria-label="SQL · Time travel, rollback, branching, and tagging" tabindex="0"><code class="language-sql">SELECT * FROM lake.interview.orders
 VERSION AS OF 123456789;
 
 SELECT * FROM lake.interview.orders
 TIMESTAMP AS OF '2026-10-01 12:00:00';
-</code></pre>
+</code></pre></div>
 <p>A timestamp query resolves to a suitable historical snapshot; it does not reconstruct row-by-row state between commits. Schema selection differs between snapshot-ID/time-travel reads and branch reads, so specify it when reproducibility matters. <a href="https://iceberg.apache.org/docs/latest/spark-queries/#time-travel-queries-with-sql">Time-travel queries</a></p>
-<pre><code class="language-sql">CALL lake.system.rollback_to_snapshot(
+<div class="obj-code" data-object="code" data-source="code-migration-25"><p class="obj-label">SQL · Time travel, rollback, branching, and tagging</p><pre aria-label="SQL · Time travel, rollback, branching, and tagging" tabindex="0"><code class="language-sql">CALL lake.system.rollback_to_snapshot(
     table =&gt; 'interview.orders',
     snapshot_id =&gt; 123456789
 );
@@ -480,74 +759,74 @@ CREATE BRANCH staging;
 
 ALTER TABLE lake.interview.orders
 CREATE TAG month_end AS OF VERSION 123456789;
-</code></pre>
+</code></pre></div>
 <p>Use an existing ancestor ID for <code>rollback_to_snapshot</code>. These examples change references, not individual rows. A write-audit-publish workflow can write to a branch, validate it, and publish through an appropriate procedure. A fast-forward requires ancestry; it is not an arbitrary row-level merge. Table branches share table-level schema rather than owning independent schemas. <a href="https://iceberg.apache.org/docs/latest/spark-procedures/">Snapshot procedures</a>, <a href="https://iceberg.apache.org/docs/latest/spark-ddl/">branch and tag DDL</a></p>
 <h3 id="snapshot-expiration-and-retention-policies">Snapshot expiration and retention policies</h3>
 <p>Retention should cover recovery objectives, audits, long-running readers, and the maximum lag of incremental consumers. References can protect snapshots; branches also define history-retention settings. Policies take effect when expiration runs, rather than physically deleting files at a wall-clock deadline. <a href="https://iceberg.apache.org/docs/latest/branching/">Branch retention</a></p>
 <p>Expiration removes eligible snapshots and can delete files no retained snapshot needs. A tag can therefore retain substantial storage. An active query does not universally register a retention lease, so an aggressive cleanup can break a long-running reader. <a href="https://iceberg.apache.org/docs/latest/maintenance/">Snapshot maintenance</a></p>
 <h3 id="incremental-reads-and-change-data-capture">Incremental reads and change data capture</h3>
 <p>An incremental <strong>append scan</strong> reads added data over a snapshot range, commonly with an exclusive start and inclusive end:</p>
-<pre><code class="language-python">added_rows = (
-    spark.read.format(&quot;iceberg&quot;)
-    .option(&quot;start-snapshot-id&quot;, &quot;123456789&quot;)
-    .option(&quot;end-snapshot-id&quot;, &quot;987654321&quot;)
-    .load(&quot;lake.interview.orders&quot;)
+<div class="obj-code" data-object="code" data-source="code-migration-26"><p class="obj-label">Python · Incremental reads and change data capture</p><pre aria-label="Python · Incremental reads and change data capture" tabindex="0"><code class="language-python">added_rows = (
+    spark.read.format("iceberg")
+    .option("start-snapshot-id", "123456789")
+    .option("end-snapshot-id", "987654321")
+    .load("lake.interview.orders")
 )
-</code></pre>
+</code></pre></div>
 <p>This is not a complete stream of inserts, updates, and deletes. The documented Spark incremental interface is append-oriented and does not support all snapshot operations. Snapshot IDs must describe a valid retained range on the intended lineage. <a href="https://iceberg.apache.org/docs/latest/spark-queries/#incremental-read">Incremental reads</a></p>
 <p>For CDC, distinguish the database's source change log from changes reconstructed from an Iceberg table. Spark's <code>create_changelog_view</code> can expose row changes, remove unchanged carry-over rows from COW rewrites, and infer update pairs using identifier columns. Supported delete representations and runtime versions still constrain what can be reconstructed. Row lineage alone does not supply every before-image. <a href="https://iceberg.apache.org/docs/latest/spark-procedures/#create_changelog_view">Changelog views</a></p>
 <p><strong>Interview check:</strong> Why isn't comparing added and removed files sufficient for business CDC? A rewrite can move unchanged rows into different files. File changes describe physical work; business CDC needs logical row changes.</p>
-</section><section class="chapter" aria-labelledby="6-maintenance--optimization"><h2 id="6-maintenance--optimization">6. Maintenance &amp; Optimization</h2><h3 id="data-file-compaction-and-manifest-rewriting">Data-file compaction and manifest rewriting</h3>
+</section><section aria-labelledby="6-maintenance--optimization" class="chapter"><h2 id="6-maintenance--optimization">Maintenance &amp; Optimization</h2><h3 id="data-file-compaction-and-manifest-rewriting">Data-file compaction and manifest rewriting</h3>
 <p>A table can remain correct while becoming expensive to plan or read. Many small data files, fragmented metadata, accumulated delete information, and retained history are different sources of overhead. Maintenance is most useful when it targets the one you have measured; the operations below are not interchangeable cleanup commands.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Data-file compaction and manifest rewriting — Maintenance / Changes / Intended benefit" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-10" role="region" tabindex="0"><table><caption>Data-file compaction and manifest rewriting — Maintenance / Changes / Intended benefit</caption>
 <thead>
 <tr>
-<th>Maintenance</th>
-<th>Changes</th>
-<th>Intended benefit</th>
+<th scope="col">Maintenance</th>
+<th scope="col">Changes</th>
+<th scope="col">Intended benefit</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Data-file rewrite/compaction</td>
+<th scope="row">Data-file rewrite/compaction</th>
 <td>Replaces selected data files</td>
 <td>Fewer small files, better layout, application of relevant deletes</td>
 </tr>
 <tr>
-<td>Manifest rewrite</td>
+<th scope="row">Manifest rewrite</th>
 <td>Reorganizes file metadata</td>
 <td>Less metadata overhead and better planning locality</td>
 </tr>
 <tr>
-<td>Position-delete rewrite</td>
+<th scope="row">Position-delete rewrite</th>
 <td>Consolidates eligible delete files and removes dangling entries</td>
 <td>Less delete-processing overhead</td>
 </tr>
 <tr>
-<td>Snapshot expiration</td>
+<th scope="row">Snapshot expiration</th>
 <td>Removes eligible historical states</td>
 <td>Controls history and releases unreachable files</td>
 </tr>
 <tr>
-<td>Orphan-file removal</td>
+<th scope="row">Orphan-file removal</th>
 <td>Finds sufficiently old unreferenced objects</td>
 <td>Cleans failed/staged write leftovers</td>
 </tr>
 </tbody>
 </table></div>
 <p>Data compaction creates replacement files; manifest rewriting reorganizes metadata. They solve different bottlenecks. Position-delete cleanup is also distinct from applying deletes to data files. <a href="https://iceberg.apache.org/docs/latest/maintenance/">Maintenance operations</a></p>
-<pre><code class="language-sql">CALL lake.system.rewrite_data_files(
+<div class="obj-code" data-object="code" data-source="code-migration-27"><p class="obj-label">SQL · Data-file compaction and manifest rewriting</p><pre aria-label="SQL · Data-file compaction and manifest rewriting" tabindex="0"><code class="language-sql">CALL lake.system.rewrite_data_files(
     table =&gt; 'interview.orders'
 );
 
 CALL lake.system.rewrite_manifests(
     table =&gt; 'interview.orders'
 );
-</code></pre>
+</code></pre></div>
 <p>These operations consume compute and can contend with modifying writes. A rewrite creates a new committed state; historical files can remain physically present until retention permits cleanup. <a href="https://iceberg.apache.org/docs/latest/spark-procedures/">Rewrite procedures</a></p>
 <h3 id="snapshot-expiration-and-orphan-file-removal">Snapshot expiration and orphan-file removal</h3>
 <p>Do not delete storage objects simply because their filenames look old. They may support retained snapshots, tags, or a write in progress.</p>
-<pre><code class="language-sql">CALL lake.system.expire_snapshots(
+<div class="obj-code" data-object="code" data-source="code-migration-28"><p class="obj-label">SQL · Snapshot expiration and orphan-file removal</p><pre aria-label="SQL · Snapshot expiration and orphan-file removal" tabindex="0"><code class="language-sql">CALL lake.system.expire_snapshots(
     table =&gt; 'interview.orders',
     older_than =&gt; TIMESTAMP '2026-10-01 00:00:00',
     retain_last =&gt; 10
@@ -557,44 +836,44 @@ CALL lake.system.remove_orphan_files(
     table =&gt; 'interview.orders',
     dry_run =&gt; true
 );
-</code></pre>
+</code></pre></div>
 <p>The expiration cutoff above is illustrative and destructive if applied. Set it from the actual recovery and consumer requirements. Orphan removal has a dry-run mode; inspect candidates before enabling deletion. Its age threshold must exceed the longest possible in-flight write, including retries and recovery. Use a table-owned location and account for equivalent URI schemes/authorities to avoid misclassifying referenced files. <a href="https://iceberg.apache.org/docs/latest/spark-procedures/">Cleanup procedures</a></p>
 <h3 id="metadata-growth-and-planning-overhead">Metadata growth and planning overhead</h3>
 <p>Frequent micro-batches produce snapshots, manifests, and metadata versions even when they add little data. More retained history increases metadata and storage pressure; many tiny manifests can increase planning overhead.</p>
 <p>Tune commit frequency together with freshness, compact files based on observed size distribution, and rewrite manifests when planning metrics justify it. Snapshot retention and old metadata-JSON retention are separate controls. Properties such as <code>write.metadata.delete-after-commit.enabled</code> and <code>write.metadata.previous-versions-max</code> manage previous metadata files, not a replacement for snapshot expiration. <a href="https://iceberg.apache.org/docs/latest/spark-structured-streaming/#maintenance-for-streaming-tables">Streaming maintenance</a>, <a href="https://iceberg.apache.org/docs/latest/maintenance/#remove-old-metadata-files">metadata retention</a></p>
 <h3 id="readwrite-performance-and-delete-file-accumulation">Read/write performance and delete-file accumulation</h3>
 <p>Diagnose the phase before choosing maintenance:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Read/write performance and delete-file accumulation — Observation / Investigate / Possible response" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-11" role="region" tabindex="0"><table><caption>Read/write performance and delete-file accumulation — Observation / Investigate / Possible response</caption>
 <thead>
 <tr>
-<th>Observation</th>
-<th>Investigate</th>
-<th>Possible response</th>
+<th scope="col">Observation</th>
+<th scope="col">Investigate</th>
+<th scope="col">Possible response</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Long delay before scan tasks start</td>
+<th scope="row">Long delay before scan tasks start</th>
 <td>Planning duration, manifests scanned, catalog latency</td>
 <td>Improve metadata layout or resolve catalog bottleneck</td>
 </tr>
 <tr>
-<td>Many short scan tasks and object opens</td>
+<th scope="row">Many short scan tasks and object opens</th>
 <td>File count and size distribution</td>
 <td>Compact small files</td>
 </tr>
 <tr>
-<td>Many bytes read for selective predicates</td>
+<th scope="row">Many bytes read for selective predicates</th>
 <td>Partition filters, bounds, sort layout</td>
 <td>Improve clustering or partition strategy</td>
 </tr>
 <tr>
-<td>MOR scans get slower over time</td>
+<th scope="row">MOR scans get slower over time</th>
 <td>Applicable delete files/entries and deleted-row density</td>
 <td>Consolidate deletes or rewrite affected data</td>
 </tr>
 <tr>
-<td>Writes spend most time shuffling</td>
+<th scope="row">Writes spend most time shuffling</th>
 <td>Distribution, skew, partition cardinality</td>
 <td>Adjust write layout and task sizing</td>
 </tr>
@@ -602,39 +881,39 @@ CALL lake.system.remove_orphan_files(
 </table></div>
 <p>Compare these measurements on the same query and data scope. Compaction will not fix a missing filter; changing partition metadata alone will not reorganize historical files. <a href="https://iceberg.apache.org/docs/latest/metrics-reporting/">Scan and commit metrics</a></p>
 <p><strong>Interview check:</strong> Why is deleting every “unused” file immediately unsafe? A file may still be needed by history, an active reader, or an unfinished writer. Snapshot reachability and a conservative age threshold address different parts of that problem.</p>
-</section><section class="chapter" aria-labelledby="7-catalogs--integrations"><h2 id="7-catalogs--integrations">7. Catalogs &amp; Integrations</h2><h3 id="rest-hive-glue-jdbc-and-nessie-catalogs">REST, Hive, Glue, JDBC, and Nessie catalogs</h3>
+</section><section aria-labelledby="7-catalogs--integrations" class="chapter"><h2 id="7-catalogs--integrations">Catalogs &amp; Integrations</h2><h3 id="rest-hive-glue-jdbc-and-nessie-catalogs">REST, Hive, Glue, JDBC, and Nessie catalogs</h3>
 <p>Two writers can safely publish to the same table only if they agree on how publication is coordinated. That makes the <strong>catalog</strong> part of the table's correctness path, beyond its role in resolving names. When choosing a catalog, inspect its commit mechanism and the requirements every writer must satisfy.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="REST, Hive, Glue, JDBC, and Nessie catalogs — Catalog / What it provides / Operational consideration" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-12" role="region" tabindex="0"><table><caption>REST, Hive, Glue, JDBC, and Nessie catalogs — Catalog / What it provides / Operational consideration</caption>
 <thead>
 <tr>
-<th>Catalog</th>
-<th>What it provides</th>
-<th>Operational consideration</th>
+<th scope="col">Catalog</th>
+<th scope="col">What it provides</th>
+<th scope="col">Operational consideration</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>REST</td>
+<th scope="row">REST</th>
 <td>A common HTTP catalog protocol backed by a server implementation</td>
 <td>Authentication, capabilities, credentials, and server guarantees vary</td>
 </tr>
 <tr>
-<td>Hive</td>
+<th scope="row">Hive</th>
 <td>Table registration and metadata pointers in Hive Metastore</td>
 <td>Requires a compatible metastore and commit coordination</td>
 </tr>
 <tr>
-<td>Glue</td>
+<th scope="row">Glue</th>
 <td>AWS catalog integration and version-based optimistic locking</td>
 <td>All writers need compatible Glue coordination and permissions</td>
 </tr>
 <tr>
-<td>JDBC</td>
+<th scope="row">JDBC</th>
 <td>Catalog state in a relational database</td>
 <td>Requires suitable atomic database transactions</td>
 </tr>
 <tr>
-<td>Nessie</td>
+<th scope="row">Nessie</th>
 <td>Versioned catalog state with Git-like branches and tags</td>
 <td>Catalog-wide references differ from table snapshot references</td>
 </tr>
@@ -643,32 +922,32 @@ CALL lake.system.remove_orphan_files(
 <p>REST describes an API, not a particular storage backend. JDBC stores catalog records; it does not move table rows into that database. Using HiveCatalog does not turn Iceberg partition tracking into Hive directory discovery. <a href="https://iceberg.apache.org/docs/latest/rest-protocol/">REST protocol</a>, <a href="https://iceberg.apache.org/docs/latest/hive/">Hive catalog integration</a>, <a href="https://iceberg.apache.org/docs/latest/jdbc/">JDBC catalog</a></p>
 <p>Glue commits use a table version to prevent stale writers from overwriting a newer metadata pointer. Nessie can coordinate catalog-level changes across tables when the integration uses its transaction model; two independent engine statements are not automatically one transaction. <a href="https://iceberg.apache.org/docs/latest/aws/#optimistic-locking">Glue locking</a>, <a href="https://iceberg.apache.org/docs/latest/nessie/">Nessie integration</a></p>
 <h3 id="spark-flink-trino-and-athena-integration">Spark, Flink, Trino, and Athena integration</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Spark, Flink, Trino, and Athena integration — Engine / Typical role / What to verify" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-13" role="region" tabindex="0"><table><caption>Spark, Flink, Trino, and Athena integration — Engine / Typical role / What to verify</caption>
 <thead>
 <tr>
-<th>Engine</th>
-<th>Typical role</th>
-<th>What to verify</th>
+<th scope="col">Engine</th>
+<th scope="col">Typical role</th>
+<th scope="col">What to verify</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Spark</td>
+<th scope="row">Spark</th>
 <td>Batch transforms, row-level operations, maintenance</td>
 <td>Matching runtime artifact, catalog, SQL extensions, and write modes</td>
 </tr>
 <tr>
-<td>Flink</td>
+<th scope="row">Flink</th>
 <td>Continuous ingestion and upserts</td>
 <td>Checkpointing/recovery, sink version, equality fields, and partition constraints</td>
 </tr>
 <tr>
-<td>Trino</td>
+<th scope="row">Trino</th>
 <td>Interactive SQL and supported modifications</td>
 <td>Connector version, catalog type, format/delete support, and procedure syntax</td>
 </tr>
 <tr>
-<td>Athena</td>
+<th scope="row">Athena</th>
 <td>Managed SQL over cataloged Iceberg data</td>
 <td>AWS-documented format support, Glue locking, and supported DML semantics</td>
 </tr>
@@ -684,10 +963,10 @@ CALL lake.system.remove_orphan_files(
 <p>Two engines can safely share a table only when they agree on the same authoritative table registration, commit coordination, object access, and supported table features. Registering identical files independently in two mutable catalogs creates separate authorities that can diverge.</p>
 <p>Before enabling a feature, check every required reader and writer for its format version, data types, delete representation, schema/partition evolution, and catalog authentication support. A generic “supports Iceberg” claim is insufficient. <a href="https://iceberg.apache.org/docs/latest/spark-configuration/">Spark catalog integration</a>, <a href="https://trino.io/docs/current/connector/iceberg.html">Trino compatibility</a></p>
 <p><strong>Interview check:</strong> Can Spark read the table but still be an unsafe writer? Yes. Reading metadata does not prove that its catalog configuration and commit mechanism coordinate correctly with other writers.</p>
-</section><section class="chapter" aria-labelledby="8-production--advanced-topics"><h2 id="8-production--advanced-topics">8. Production &amp; Advanced Topics</h2><h3 id="streaming-ingestion-cdc-and-idempotent-writes">Streaming ingestion, CDC, and idempotent writes</h3>
+</section><section aria-labelledby="8-production--advanced-topics" class="chapter"><h2 id="8-production--advanced-topics">Production &amp; Advanced Topics</h2><h3 id="streaming-ingestion-cdc-and-idempotent-writes">Streaming ingestion, CDC, and idempotent writes</h3>
 <p>An append can be atomic and still add the same business event twice after a retry. To design reliable CDC into Iceberg, separate three requirements: delivery guarantees, business-key uniqueness, and applying events in source order. The table commit addresses a publication boundary; the pipeline must still define how replayed and out-of-order changes become the intended rows.</p>
 <p>A practical CDC design should define:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-32">
 <li>A stable business key and source ordering token, such as a log sequence plus a deterministic tie-breaker.</li>
 <li>How to reduce multiple events for one key while preserving the required business semantics.</li>
 <li>A rule that prevents an older event from overwriting a newer applied state.</li>
@@ -699,7 +978,7 @@ CALL lake.system.remove_orphan_files(
 <h3 id="concurrent-merge-operations-and-conflict-troubleshooting">Concurrent MERGE operations and conflict troubleshooting</h3>
 <p>Two merges on different keys can still touch the same data file. Large COW files and broad predicates can enlarge the conflict domain. MOR changes the physical work but does not remove all validation conflicts.</p>
 <p>Use this diagnostic sequence:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-33">
 <li>Capture the engine/connector versions, catalog, starting snapshot, operation mode, and isolation level.</li>
 <li>Classify the failure: stale catalog commit, data validation conflict, or unknown commit outcome.</li>
 <li>Identify overlapping files/predicates and concurrent maintenance or writers.</li>
@@ -710,7 +989,7 @@ CALL lake.system.remove_orphan_files(
 <p><strong>Example:</strong> jobs for different customers may conflict because both rewrite one mixed-customer file. Better clustering can reduce overlap; a blind increase in commit retries cannot restore a file already replaced by another job.</p>
 <h3 id="metadata-tables-observability-and-recovery">Metadata tables, observability, and recovery</h3>
 <p>Metadata tables expose the table's internal state through the engine:</p>
-<pre><code class="language-sql">SELECT committed_at, snapshot_id, parent_id, operation
+<div class="obj-code" data-object="code" data-source="code-migration-29"><p class="obj-label">SQL · Metadata tables, observability, and recovery</p><pre aria-label="SQL · Metadata tables, observability, and recovery" tabindex="0"><code class="language-sql">SELECT committed_at, snapshot_id, parent_id, operation
 FROM lake.interview.orders.snapshots
 ORDER BY committed_at DESC;
 
@@ -725,32 +1004,32 @@ GROUP BY content;
 
 SELECT * FROM lake.interview.orders.manifests;
 SELECT * FROM lake.interview.orders.partitions;
-</code></pre>
+</code></pre></div>
 <p><code>snapshots</code> lists retained states; <code>history</code> shows when snapshots became current. <code>refs</code> shows named references, and <code>metadata_log_entries</code> helps inspect metadata versions. <code>files</code> describes current file entries, including deletes; <code>all_*</code> tables span retained snapshots and can repeat references to a shared file. Physical file record counts do not necessarily equal live row counts after deletes. <a href="https://iceberg.apache.org/docs/latest/spark-queries/#inspecting-tables">Metadata queries</a></p>
 <p>Monitor planning time separately from scan time, selected/skipped manifests and files, delete overhead, commit attempts, and ingestion freshness. File-size percentiles and bytes retained by historical references often explain storage growth better than the current table's logical size. <a href="https://iceberg.apache.org/docs/latest/metrics-reporting/">Metrics reporting</a></p>
 <p>For a bad committed write, stop the faulty writer, inspect history, protect the recovery snapshot, and use a supported reference-changing procedure. Rollback cannot restore objects already physically deleted. If a catalog entry is lost, recovery requires identifying a verified committed metadata state and registering it through supported tooling; the newest-looking JSON filename is not proof that a commit succeeded. Avoid hand-editing metadata. <a href="https://iceberg.apache.org/docs/latest/spark-procedures/">Recovery procedures</a></p>
 <h3 id="iceberg-v1v2v3-differences-and-row-lineage">Iceberg v1/v2/v3 differences and row lineage</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Iceberg v1/v2/v3 differences and row lineage — Format version / Key capabilities / Interview implication" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-14" role="region" tabindex="0"><table><caption>Iceberg v1/v2/v3 differences and row lineage — Format version / Key capabilities / Interview implication</caption>
 <thead>
 <tr>
-<th>Format version</th>
-<th>Key capabilities</th>
-<th>Interview implication</th>
+<th scope="col">Format version</th>
+<th scope="col">Key capabilities</th>
+<th scope="col">Interview implication</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>v1</td>
+<th scope="row">v1</th>
 <td>Snapshot-based tables, evolution, atomic file-set changes</td>
 <td>Row changes can be achieved through file replacement; no v2 row-level delete files</td>
 </tr>
 <tr>
-<td>v2</td>
+<th scope="row">v2</th>
 <td>Position/equality delete files and sequence-based delete applicability</td>
 <td>Supports MOR row-level changes in compatible engines</td>
 </tr>
 <tr>
-<td>v3</td>
+<th scope="row">v3</th>
 <td>Deletion vectors, row lineage, column defaults, and types such as variant and nanosecond timestamps</td>
 <td>Requires compatible readers and writers; upgrade does not rewrite all historical data</td>
 </tr>
@@ -761,42 +1040,42 @@ SELECT * FROM lake.interview.orders.partitions;
 <p>This helps engines reason about changes but does not independently provide a portable, indefinitely retained CDC feed with before-images. That still depends on the engine's API, operation semantics, and retained history.</p>
 <h3 id="iceberg-vs-delta-lake">Iceberg vs. Delta Lake</h3>
 <p>Both are open table formats supporting transactional updates and historical reads. Neither is a query engine or a substitute for physical layout and maintenance.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Iceberg vs. Delta Lake — Dimension / Iceberg / Delta Lake" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-15" role="region" tabindex="0"><table><caption>Iceberg vs. Delta Lake — Dimension / Iceberg / Delta Lake</caption>
 <thead>
 <tr>
-<th>Dimension</th>
-<th>Iceberg</th>
-<th>Delta Lake</th>
+<th scope="col">Dimension</th>
+<th scope="col">Iceberg</th>
+<th scope="col">Delta Lake</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Authoritative table state</td>
+<th scope="row">Authoritative table state</th>
 <td>Catalog-coordinated metadata with snapshots and manifests</td>
 <td>Delta transaction-log protocol, commonly <code>_delta_log</code>, with checkpoints; catalog-managed variants also exist</td>
 </tr>
 <tr>
-<td>Data layout</td>
+<th scope="row">Data layout</th>
 <td>Hidden partition transforms, partition evolution, sort orders</td>
 <td>Partitioned tables and feature-dependent clustering, including liquid clustering</td>
 </tr>
 <tr>
-<td>Row changes</td>
+<th scope="row">Row changes</th>
 <td>COW, v2 deletes, v3 deletion vectors, depending on engine</td>
 <td>Rewrites and deletion vectors where supported/enabled</td>
 </tr>
 <tr>
-<td>Change capture</td>
+<th scope="row">Change capture</th>
 <td>Engine-specific changelog/incremental APIs and v3 lineage</td>
 <td>Explicit Change Data Feed feature with retention and compatibility constraints</td>
 </tr>
 <tr>
-<td>Version compatibility</td>
+<th scope="row">Version compatibility</th>
 <td>Table format version plus engine/catalog feature support</td>
 <td>Reader/writer protocol requirements and enabled table features</td>
 </tr>
 <tr>
-<td>Ecosystem decision</td>
+<th scope="row">Ecosystem decision</th>
 <td>Evaluate the required engines and catalog integration</td>
 <td>Evaluate the required engines, platform integration, and enabled features</td>
 </tr>
@@ -805,4 +1084,96 @@ SELECT * FROM lake.interview.orders.partitions;
 <p>The log-versus-manifest distinction describes metadata organization; it does not prove that one format is universally faster. Both use optimistic concurrency techniques and need compatible commit coordination. <a href="https://github.com/delta-io/delta/blob/master/PROTOCOL.md">Delta protocol</a>, <a href="https://docs.delta.io/concurrency-control/">Delta concurrency</a></p>
 <p>Delta CDF is an explicit feature and does not retain every change forever. Liquid clustering is also a specific feature with its own protocol requirements. Avoid claims that “Delta cannot evolve layout” or “only Iceberg works outside one platform.” Compare actual reader/writer support and workload measurements. <a href="https://docs.delta.io/delta-change-data-feed/">Delta CDF</a>, <a href="https://docs.delta.io/delta-clustering/">liquid clustering</a>, <a href="https://docs.delta.io/versioning/">Delta feature compatibility</a></p>
 <p><strong>Interview check:</strong> Which format would you choose? Start with the required engines, catalog/governance environment, update and streaming behavior, operational tooling, and compatibility constraints. Then compare representative read/write/maintenance workloads. The format name alone does not answer the question.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

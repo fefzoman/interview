@@ -1,9 +1,288 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="YAML — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>YAML — SRE Expert Checklist</title><script src="../assets/theme.js"></script><link rel="stylesheet" href="../assets/design-system.css"><script src="../assets/design-system.js" defer></script><link rel="stylesheet" href="../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-fundamentals--syntax"><span>02</span>1. Fundamentals &amp; Syntax</a></li><li><a href="#2-advanced-yaml"><span>03</span>2. Advanced YAML</a></li><li><a href="#3-parsing--serialization"><span>04</span>3. Parsing &amp; Serialization</a></li><li><a href="#4-validation--tooling"><span>05</span>4. Validation &amp; Tooling</a></li><li><a href="#5-yaml-in-sre-infrastructure"><span>06</span>5. YAML in SRE Infrastructure</a></li><li><a href="#6-security"><span>07</span>6. Security</a></li><li><a href="#7-production-troubleshooting"><span>08</span>7. Production Troubleshooting</a></li><li><a href="#8-expert-interview-scenarios"><span>09</span>8. Expert Interview Scenarios</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="yaml--sre-expert-checklist">YAML — SRE Expert Checklist</h1></header><p>A deployment can fail even when its YAML parses successfully. A parser may turn a string into a boolean, Helm may replace a list, or Kubernetes may reject a field that a linter accepts. Preparing for an SRE interview means explaining where each transformation happens and proving what the receiving system actually sees.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="YAML — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>YAML — SRE Expert Checklist</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-fundamentals--syntax"><span>02</span>Fundamentals &amp; Syntax</a></li><li><a href="#2-advanced-yaml"><span>03</span>Advanced YAML</a></li><li><a href="#3-parsing--serialization"><span>04</span>Parsing &amp; Serialization</a></li><li><a href="#4-validation--tooling"><span>05</span>Validation &amp; Tooling</a></li><li><a href="#5-yaml-in-sre-infrastructure"><span>06</span>YAML in SRE Infrastructure</a></li><li><a href="#6-security"><span>07</span>Security</a></li><li><a href="#7-production-troubleshooting"><span>08</span>Production Troubleshooting</a></li><li><a href="#8-expert-interview-scenarios"><span>09</span>Expert Interview Scenarios</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="yaml--sre-expert-checklist">YAML — SRE Expert Checklist</h1></header><p>A deployment can fail even when its YAML parses successfully. A parser may turn a string into a boolean, Helm may replace a list, or Kubernetes may reject a field that a linter accepts. Preparing for an SRE interview means explaining where each transformation happens and proving what the receiving system actually sees.</p>
 <p>This guide follows configuration from source text through parsing, rendering, validation, admission, and reconciliation. It assumes familiarity with basic infrastructure tooling. Examples are standalone fragments unless described as complete resources. Parser behavior depends on the library version, resolver, loader, and destination type; record those details when reproducing a problem. Helm merging examples use Helm 3 behavior; check the deployed major version before applying them elsewhere.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-35">
 <li><a href="#1-fundamentals--syntax">Fundamentals &amp; Syntax</a></li>
 <li><a href="#2-advanced-yaml">Advanced YAML</a></li>
 <li><a href="#3-parsing--serialization">Parsing &amp; Serialization</a></li>
@@ -13,45 +292,45 @@
 <li><a href="#7-production-troubleshooting">Production Troubleshooting</a></li>
 <li><a href="#8-expert-interview-scenarios">Expert Interview Scenarios</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-fundamentals--syntax"><h2 id="1-fundamentals--syntax">1. Fundamentals &amp; Syntax</h2><h3 id="yaml-11-vs-12-json-compatibility-and-schemas">YAML 1.1 vs 1.2, JSON compatibility, and schemas</h3>
+</section><section aria-labelledby="1-fundamentals--syntax" class="chapter"><h2 id="1-fundamentals--syntax">Fundamentals &amp; Syntax</h2><h3 id="yaml-11-vs-12-json-compatibility-and-schemas">YAML 1.1 vs 1.2, JSON compatibility, and schemas</h3>
 <p>YAML is a serialization language. A configuration product adds its own allowed fields, defaults, interpolation, and execution behavior. Understanding YAML does not establish whether a Kubernetes Deployment or a CI workflow is meaningful.</p>
 <p>YAML 1.2 changed implicit typing to align better with JSON. Its <strong>Core schema</strong> recognizes common scalar types, while its <strong>JSON schema</strong> uses narrower JSON-like resolution. The <strong>Failsafe schema</strong> resolves untagged scalars as strings and provides mappings and sequences. These YAML schemas determine node tags; they are different from JSON Schema documents that validate application fields. See the <a href="https://yaml.org/spec/1.2.2/ext/changes/">YAML specification changes</a>.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="YAML 1.1 vs 1.2, JSON compatibility, and schemas — Plain scalar / Typical YAML 1.1 resolution / YAML 1.2 Core resolution" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>YAML 1.1 vs 1.2, JSON compatibility, and schemas — Plain scalar / Typical YAML 1.1 resolution / YAML 1.2 Core resolution</caption>
 <thead>
 <tr>
-<th>Plain scalar</th>
-<th>Typical YAML 1.1 resolution</th>
-<th>YAML 1.2 Core resolution</th>
+<th scope="col">Plain scalar</th>
+<th scope="col">Typical YAML 1.1 resolution</th>
+<th scope="col">YAML 1.2 Core resolution</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>yes</code>, <code>on</code>, <code>off</code></td>
+<th scope="row"><code>yes</code>, <code>on</code>, <code>off</code></th>
 <td>Boolean</td>
 <td>String</td>
 </tr>
 <tr>
-<td><code>true</code>, <code>false</code></td>
+<th scope="row"><code>true</code>, <code>false</code></th>
 <td>Boolean</td>
 <td>Boolean</td>
 </tr>
 <tr>
-<td><code>0123</code></td>
+<th scope="row"><code>0123</code></th>
 <td>Octal integer, decimal 83</td>
 <td>Decimal integer 123</td>
 </tr>
 <tr>
-<td><code>0o123</code></td>
+<th scope="row"><code>0o123</code></th>
 <td>Not the standard 1.1 octal notation</td>
 <td>Octal integer, decimal 83</td>
 </tr>
 <tr>
-<td><code>null</code>, <code>~</code>, an empty value</td>
+<th scope="row"><code>null</code>, <code>~</code>, an empty value</th>
 <td>Null</td>
 <td>Null</td>
 </tr>
 <tr>
-<td><code>2026-10-31</code></td>
+<th scope="row"><code>2026-10-31</code></th>
 <td>Often a timestamp/date</td>
 <td>String under Core</td>
 </tr>
@@ -60,7 +339,7 @@
 <p>YAML 1.2 aims to accept JSON documents, but full YAML contains features JSON cannot represent directly. Practical parsers can still have compatibility gaps. A <code>%YAML 1.2</code> directive declares intent; it cannot make a parser implement unsupported rules. For portable infrastructure, use explicit <code>true</code>/<code>false</code> and quote identifiers, dates, and leading-zero strings. The <a href="https://yaml.org/type/index.html">YAML 1.1 type definitions</a> explain the older resolution rules.</p>
 <h3 id="scalars-mappings-sequences-and-nesting">Scalars, mappings, sequences, and nesting</h3>
 <p>A <strong>scalar</strong> is a single value. A <strong>mapping</strong> associates unique keys with values. A <strong>sequence</strong> is an ordered collection. Values can themselves contain mappings and sequences:</p>
-<pre><code class="language-yaml">service:
+<div class="obj-code" data-object="code" data-source="code-migration-7"><p class="obj-label">YAML · Scalars, mappings, sequences, and nesting</p><pre aria-label="YAML · Scalars, mappings, sequences, and nesting" tabindex="0"><code class="language-yaml">service:
   name: checkout
   replicas: 3
   enabled: true
@@ -72,109 +351,109 @@
   annotations: {}
   owners: []
   maintenance: null
-</code></pre>
+</code></pre></div>
 <p>Here, <code>service</code> contains a mapping, <code>ports</code> contains a sequence of mappings, and <code>name</code> contains a string scalar. Empty mappings <code>{}</code>, empty sequences <code>[]</code>, null, and a missing field carry different information. A consumer may default a missing field but reject null, or treat an empty list as an explicit request to remove entries.</p>
 <h3 id="block-vs-flow-style-and-indentation">Block vs flow style and indentation</h3>
 <p>Block style expresses nesting through indentation. Flow style uses braces and brackets; these two fragments describe the same ordinary data:</p>
-<pre><code class="language-yaml">service:
+<div class="obj-code" data-object="code" data-source="code-migration-8"><p class="obj-label">YAML · Block vs flow style and indentation</p><pre aria-label="YAML · Block vs flow style and indentation" tabindex="0"><code class="language-yaml">service:
   ports: [8080, 9090]
   labels: {team: sre, tier: backend}
-</code></pre>
-<pre><code class="language-yaml">service:
+</code></pre></div>
+<div class="obj-code" data-object="code" data-source="code-migration-9"><p class="obj-label">YAML · Block vs flow style and indentation</p><pre aria-label="YAML · Block vs flow style and indentation" tabindex="0"><code class="language-yaml">service:
   ports:
     - 8080
     - 9090
   labels:
     team: sre
     tier: backend
-</code></pre>
+</code></pre></div>
 <p>Use spaces for indentation; tabs cannot serve as YAML indentation. Two spaces is a convention, not a language requirement. Siblings must align and nested content must follow the grammar's indentation rules. A sequence beneath a mapping can legally use an indentless style, but a consistent repository convention reduces mistakes.</p>
-<p>A colon followed by separation introduces a mapping value, and a separated <code>#</code> starts a comment. Quote strings containing those combinations: <code>message: &quot;status: ready # verified&quot;</code>. Flow collections add punctuation constraints, so avoid relying on borderline plain-scalar syntax. The <a href="https://yaml.org/spec/1.2.2/">YAML 1.2.2 specification</a> defines the grammar and data model.</p>
+<p>A colon followed by separation introduces a mapping value, and a separated <code>#</code> starts a comment. Quote strings containing those combinations: <code>message: "status: ready # verified"</code>. Flow collections add punctuation constraints, so avoid relying on borderline plain-scalar syntax. The <a href="https://yaml.org/spec/1.2.2/">YAML 1.2.2 specification</a> defines the grammar and data model.</p>
 <h3 id="strings-integers-floats-booleans-and-null">Strings, integers, floats, booleans, and null</h3>
-<pre><code class="language-yaml">name: checkout
+<div class="obj-code" data-object="code" data-source="code-migration-10"><p class="obj-label">YAML · Strings, integers, floats, booleans, and null</p><pre aria-label="YAML · Strings, integers, floats, booleans, and null" tabindex="0"><code class="language-yaml">name: checkout
 replicas: 3
 ratio: 0.75
 enabled: false
 optional: null
-empty_string: &quot;&quot;
-build_id: &quot;0123&quot;
-</code></pre>
+empty_string: ""
+build_id: "0123"
+</code></pre></div>
 <p>Types matter at the destination. Kubernetes environment variable values and ConfigMap <code>data</code> values are strings, while <code>spec.replicas</code> is an integer. Quoting every field is therefore as incorrect as quoting none of them.</p>
-<pre><code class="language-yaml">env:
+<div class="obj-code" data-object="code" data-source="code-migration-11"><p class="obj-label">YAML · Strings, integers, floats, booleans, and null</p><pre aria-label="YAML · Strings, integers, floats, booleans, and null" tabindex="0"><code class="language-yaml">env:
   - name: FEATURE_ENABLED
-    value: &quot;true&quot;
-</code></pre>
+    value: "true"
+</code></pre></div>
 <p>A scalar's textual appearance does not reveal its final runtime type. Validate the parsed value against the receiving field's contract. This matters especially when configuration crosses YAML, JSON, a language runtime, and an API.</p>
 <h3 id="quoting-escaping-and-explicit-tags">Quoting, escaping, and explicit tags</h3>
-<p>Single quotes preserve backslashes literally; write an embedded single quote twice. Double quotes interpret YAML escapes such as <code>\n</code>, <code>\t</code>, <code>\&quot;</code>, and <code>\\</code>. An unsupported escape such as <code>\d</code> inside double quotes is an error.</p>
-<pre><code class="language-yaml">single: 'it''s ready'
+<p>Single quotes preserve backslashes literally; write an embedded single quote twice. Double quotes interpret YAML escapes such as <code>\n</code>, <code>\t</code>, <code>\"</code>, and <code>\\</code>. An unsupported escape such as <code>\d</code> inside double quotes is an error.</p>
+<div class="obj-code" data-object="code" data-source="code-migration-12"><p class="obj-label">YAML · Quoting, escaping, and explicit tags</p><pre aria-label="YAML · Quoting, escaping, and explicit tags" tabindex="0"><code class="language-yaml">single: 'it''s ready'
 regex: '^\d+$'
-message: &quot;first line\nsecond line&quot;
-path: &quot;C:\\logs\\app&quot;
-literal_null: &quot;null&quot;
-</code></pre>
+message: "first line\nsecond line"
+path: "C:\\logs\\app"
+literal_null: "null"
+</code></pre></div>
 <p>Quoting prevents ordinary implicit scalar resolution, but an explicit tag requests a type:</p>
-<pre><code class="language-yaml">identifier: !!str 0123
-replicas: !!int &quot;3&quot;
-enabled: !!bool &quot;true&quot;
-</code></pre>
+<div class="obj-code" data-object="code" data-source="code-migration-13"><p class="obj-label">YAML · Quoting, escaping, and explicit tags</p><pre aria-label="YAML · Quoting, escaping, and explicit tags" tabindex="0"><code class="language-yaml">identifier: !!str 0123
+replicas: !!int "3"
+enabled: !!bool "true"
+</code></pre></div>
 <p>Tags identify node types; they are not comments. Not every downstream format or loader accepts them, and serialization can discard their presentation once a native value has been constructed. Prefer ordinary quoted strings for interoperability, and use tags when the complete processing chain supports them.</p>
 <h3 id="multiline-strings---and-chomping">Multiline strings: <code>|</code>, <code>&gt;</code>, and chomping</h3>
 <p><strong>Literal style</strong> (<code>|</code>) preserves content line breaks. <strong>Folded style</strong> (<code>&gt;</code>) generally turns breaks between ordinary adjacent lines into spaces. Folding preserves paragraph separation and treats more-indented lines specially; it is not equivalent to replacing every newline with a space.</p>
 <p>For the following two content lines, each terminated by a line break, the values are:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Multiline strings: | , &gt; , and chomping — Header / Result shown with escapes / Trailing behavior" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Multiline strings: | , &gt; , and chomping — Header / Result shown with escapes / Trailing behavior</caption>
 <thead>
 <tr>
-<th>Header</th>
-<th>Result shown with escapes</th>
-<th>Trailing behavior</th>
+<th scope="col">Header</th>
+<th scope="col">Result shown with escapes</th>
+<th scope="col">Trailing behavior</th>
 </tr>
 </thead>
 <tbody>
 <tr>
+<th scope="row">`</th>
 <td>`</td>
-<td>`</td>
-<td><code>&quot;alpha\nbeta\n&quot;</code></td>
+<td><code>"alpha\nbeta\n"</code></td>
 </tr>
 <tr>
-<td>`</td>
+<th scope="row">`</th>
 <td>-`</td>
-<td><code>&quot;alpha\nbeta&quot;</code></td>
+<td><code>"alpha\nbeta"</code></td>
 </tr>
 <tr>
-<td>`</td>
+<th scope="row">`</th>
 <td>+`</td>
-<td><code>&quot;alpha\nbeta\n&quot;</code></td>
+<td><code>"alpha\nbeta\n"</code></td>
 </tr>
 <tr>
-<td><code>&gt;</code></td>
-<td><code>&quot;alpha beta\n&quot;</code></td>
+<th scope="row"><code>&gt;</code></th>
+<td><code>"alpha beta\n"</code></td>
 <td>Fold and clip</td>
 </tr>
 <tr>
-<td><code>&gt;-</code></td>
-<td><code>&quot;alpha beta&quot;</code></td>
+<th scope="row"><code>&gt;-</code></th>
+<td><code>"alpha beta"</code></td>
 <td>Fold and strip</td>
 </tr>
 </tbody>
 </table></div>
 <p><code>|+</code> differs from <code>|</code> when trailing empty lines exist. An explicit indentation indicator such as <code>|2</code> helps when leading content spaces would otherwise make indentation detection ambiguous.</p>
 <p>Use literal style for scripts whose command boundaries depend on newlines:</p>
-<pre><code class="language-yaml">script: |-
+<div class="obj-code" data-object="code" data-source="code-migration-14"><p class="obj-label">YAML · Multiline strings: | , &gt; , and chomping</p><pre aria-label="YAML · Multiline strings: | , &gt; , and chomping" tabindex="0"><code class="language-yaml">script: |-
   set -eu
   printf '%s\n' 'starting'
   printf '%s\n' 'finished'
-</code></pre>
+</code></pre></div>
 <p>YAML quoting does not apply inside block scalar content: the shell receives those quotes and backslashes. Indentation removes the common content prefix; unintended extra spaces can break a heredoc terminator or change embedded Python. Inspect the resulting string, not just the source alignment.</p>
 <h3 id="multiple-documents-----and-">Multiple documents: <code>---</code> and <code>...</code></h3>
 <p><code>---</code> starts a document, and <code>...</code> explicitly ends one. A stream can contain multiple documents; each has its own anchors and may construct a separate native object. Consumers differ in whether they accept a stream or require exactly one document.</p>
-<pre><code class="language-yaml">---
+<div class="obj-code" data-object="code" data-source="code-migration-15"><p class="obj-label">YAML · Multiple documents: --- and ...</p><pre aria-label="YAML · Multiple documents: --- and ..." tabindex="0"><code class="language-yaml">---
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: checkout-settings
 data:
-  mode: &quot;safe&quot;
+  mode: "safe"
 ...
 ---
 apiVersion: v1
@@ -185,86 +464,86 @@ spec:
   ports:
     - port: 80
       targetPort: 8080
-</code></pre>
+</code></pre></div>
 <p>A single-document loader should reject additional documents rather than silently selecting one. For Python streams, use a multi-document API and actually consume its iterator so errors in later documents are detected.</p>
-</section><section class="chapter" aria-labelledby="2-advanced-yaml"><h2 id="2-advanced-yaml">2. Advanced YAML</h2><h3 id="anchors-aliases-and-the-representation-graph">Anchors, aliases, and the representation graph</h3>
+</section><section aria-labelledby="2-advanced-yaml" class="chapter"><h2 id="2-advanced-yaml">Advanced YAML</h2><h3 id="anchors-aliases-and-the-representation-graph">Anchors, aliases, and the representation graph</h3>
 <p>An anchor names a node with <code>&amp;</code>; an alias refers to that node with <code>*</code>:</p>
-<pre><code class="language-yaml">labels: &amp;shared_labels
+<div class="obj-code" data-object="code" data-source="code-migration-16"><p class="obj-label">YAML · Anchors, aliases, and the representation graph</p><pre aria-label="YAML · Anchors, aliases, and the representation graph" tabindex="0"><code class="language-yaml">labels: &amp;shared_labels
   team: sre
   service: checkout
 primary:
   labels: *shared_labels
 secondary:
   labels: *shared_labels
-</code></pre>
+</code></pre></div>
 <p>An alias is a reference, not textual substitution or a parameterized template. The YAML representation graph can contain shared nodes and cycles, whereas JSON represents a tree. Depending on construction, modifying one aliased mapping in memory can affect another reference to the same object. Do not assume the loader made independent copies.</p>
 <p>Aliases refer to anchors already encountered in the same document. They cannot import another file or cross <code>---</code>. Anchor names and comments belong to serialization/presentation rather than the ordinary application data model. A dump/load operation can change or lose them.</p>
 <h3 id="merge-keys-precedence-and-shallow-merging">Merge keys, precedence, and shallow merging</h3>
 <p>The <code>&lt;&lt;</code> merge key is a YAML 1.1 draft feature supported by many parsers as an extension; it is not part of YAML 1.2 Core. Confirm support in the actual consumer.</p>
-<pre><code class="language-yaml">defaults: &amp;defaults
+<div class="obj-code" data-object="code" data-source="code-migration-17"><p class="obj-label">YAML · Merge keys, precedence, and shallow merging</p><pre aria-label="YAML · Merge keys, precedence, and shallow merging" tabindex="0"><code class="language-yaml">defaults: &amp;defaults
   retries: 3
   resources:
-    cpu: &quot;100m&quot;
-    memory: &quot;128Mi&quot;
+    cpu: "100m"
+    memory: "128Mi"
 production:
   &lt;&lt;: *defaults
   retries: 5
   resources:
-    memory: &quot;256Mi&quot;
-</code></pre>
+    memory: "256Mi"
+</code></pre></div>
 <p>With merge support, <code>production.retries</code> is 5 and <code>production.resources</code> contains only <code>memory</code>. The explicit <code>resources</code> mapping replaces the inherited value as a whole: this is a shallow merge. It does not recursively add <code>cpu</code>.</p>
 <p>Explicit keys in the receiving mapping win over merged keys, regardless of placement. In <code>&lt;&lt;: [*first, *second]</code>, overlapping keys from the first mapping win. That ordering differs from many override-file systems. Avoid repeating <code>&lt;&lt;</code> keys; use a merge sequence. These rules come from the <a href="https://yaml.org/type/merge.html">merge key draft</a>, and do not define Helm or Kustomize merging.</p>
 <h3 id="duplicate-keys-and-complex-mapping-keys">Duplicate keys and complex mapping keys</h3>
 <p>Mappings require unique keys. Nevertheless, some loaders accept duplicates and keep the first or last value, while others reject them. Treat acceptance as a compatibility hazard:</p>
-<pre><code class="language-yaml">replicas: 2
+<div class="obj-code" data-object="code" data-source="code-migration-18"><p class="obj-label">YAML · Duplicate keys and complex mapping keys</p><pre aria-label="YAML · Duplicate keys and complex mapping keys" tabindex="0"><code class="language-yaml">replicas: 2
 replicas: 10
-</code></pre>
+</code></pre></div>
 <p>Once a loader has discarded one entry, subsequent JSON Schema validation cannot recover the evidence. Reject duplicates before constructing an ordinary dictionary. Type resolution can also create collisions: keys such as <code>true</code> and <code>on</code> may both resolve to a boolean under 1.1-style rules.</p>
 <p>YAML also permits complex keys:</p>
-<pre><code class="language-yaml">? [region, zone]
+<div class="obj-code" data-object="code" data-source="code-migration-19"><p class="obj-label">YAML · Duplicate keys and complex mapping keys</p><pre aria-label="YAML · Duplicate keys and complex mapping keys" tabindex="0"><code class="language-yaml">? [region, zone]
 : location
 unset:
 explicit_null: null
-empty: &quot;&quot;
-</code></pre>
+empty: ""
+</code></pre></div>
 <p>A sequence key cannot be represented directly as a JSON object member name and may be unhashable in a host language. The last three values are null, null, and an empty string. An omitted key is different again. Keep infrastructure mapping keys as strings unless the consuming format explicitly allows something else.</p>
 <h3 id="custom-tags-and-schema-resolution">Custom tags and schema resolution</h3>
 <p>A tag such as <code>!SecretRef</code> or <code>!Duration</code> requires application-defined interpretation. A safe loader can reject an unknown tag; another loader may preserve it as a node or invoke a registered constructor. A tag alone does not fetch a secret or validate a duration.</p>
 <p>Resolution chooses a tag for an untagged scalar; construction turns the tagged node into a native value. Custom resolvers can therefore change types without visible tags in the input. Register only narrow, audited constructors, validate their inputs, and avoid constructors that perform arbitrary imports or side effects.</p>
-</section><section class="chapter" aria-labelledby="3-parsing--serialization"><h2 id="3-parsing--serialization">3. Parsing &amp; Serialization</h2><h3 id="from-bytes-to-application-objects">From bytes to application objects</h3>
+</section><section aria-labelledby="3-parsing--serialization" class="chapter"><h2 id="3-parsing--serialization">Parsing &amp; Serialization</h2><h3 id="from-bytes-to-application-objects">From bytes to application objects</h3>
 <p>It helps to identify which layer failed:</p>
-<pre><code class="language-text">bytes → tokens → parsing events → representation graph → native objects
+<div class="obj-code" data-object="code" data-source="code-migration-20"><p class="obj-label">Example · From bytes to application objects</p><pre aria-label="Example · From bytes to application objects" tabindex="0"><code class="language-text">bytes → tokens → parsing events → representation graph → native objects
         scanning    parsing          composition         construction
-</code></pre>
+</code></pre></div>
 <p>Scanning recognizes indicators and scalar text; parsing establishes document and collection structure. Composition resolves aliases into nodes. Construction applies tags and produces language objects. An indentation error occurs before an application's field validation; an unknown custom tag may fail during construction.</p>
 <p>Serialization reverses the direction: represent native values as nodes, serialize the graph, and emit text. Ordinary native dictionaries usually contain no original comments or quote style, so an emitter cannot reconstruct them accurately.</p>
 <h3 id="parser-compatibility-pyyaml-ruamelyaml-go-yaml-snakeyaml">Parser compatibility: PyYAML, ruamel.yaml, go-yaml, SnakeYAML</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Parser compatibility: PyYAML, ruamel.yaml, go-yaml, SnakeYAML — Library/family / Behavior to remember / Production implication" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Parser compatibility: PyYAML, ruamel.yaml, go-yaml, SnakeYAML — Library/family / Behavior to remember / Production implication</caption>
 <thead>
 <tr>
-<th>Library/family</th>
-<th>Behavior to remember</th>
-<th>Production implication</th>
+<th scope="col">Library/family</th>
+<th scope="col">Behavior to remember</th>
+<th scope="col">Production implication</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>PyYAML</td>
+<th scope="row">PyYAML</th>
 <td>Common loaders use 1.1-style implicit resolution, including <code>on</code> and <code>yes</code>; safe loading supports standard tags</td>
 <td><code>safe_load</code> prevents ordinary arbitrary Python object construction, but does not mean YAML 1.2 typing or duplicate-key rejection</td>
 </tr>
 <tr>
-<td>ruamel.yaml</td>
+<th scope="row">ruamel.yaml</th>
 <td>Defaults toward YAML 1.2; offers round-trip structures and comment/style preservation</td>
 <td>Choose loader mode deliberately and test pure Python versus accelerated paths</td>
 </tr>
 <tr>
-<td>go-yaml v3</td>
+<th scope="row">go-yaml v3</th>
 <td>Supports much of 1.2 with selected 1.1 compatibility; <code>yes</code>/<code>on</code> can decode as booleans into typed boolean destinations</td>
 <td>Generic-map decoding and typed-struct decoding can differ; identify the exact module/version</td>
 </tr>
 <tr>
-<td>SnakeYAML</td>
+<th scope="row">SnakeYAML</th>
 <td>Classic library implements YAML 1.1; SnakeYAML Engine targets YAML 1.2</td>
 <td>Library family, constructor, and loader options all affect compatibility and security</td>
 </tr>
@@ -274,63 +553,63 @@ empty: &quot;&quot;
 <p>Create small fixtures containing booleans, numeric-looking strings, timestamps, duplicates, aliases, and multiple documents. Run them through the exact consumer path: a standalone parser may behave differently from a wrapper that converts YAML to JSON before decoding an API object.</p>
 <h3 id="safe-loading-and-round-trip-editing">Safe loading and round-trip editing</h3>
 <p>For a Python application that expects ordinary YAML data:</p>
-<pre><code class="language-python">import yaml
+<div class="obj-code" data-object="code" data-source="code-migration-21"><p class="obj-label">Python · Safe loading and round-trip editing</p><pre aria-label="Python · Safe loading and round-trip editing" tabindex="0"><code class="language-python">import yaml
 
-with open(&quot;config.yaml&quot;, encoding=&quot;utf-8&quot;) as stream:
+with open("config.yaml", encoding="utf-8") as stream:
     documents = list(yaml.safe_load_all(stream))
-</code></pre>
+</code></pre></div>
 <p>This example consumes all documents, but it does not enforce input size, duplicate rejection, an application schema, or a document-count policy. Add those at the application's boundary. Never select <code>UnsafeLoader</code> for untrusted configuration. Do not assume <code>FullLoader</code> is interchangeable with a minimal safe-data loader.</p>
 <p>When a tool must edit human-maintained files while retaining comments and style, use a round-trip representation rather than a plain dictionary:</p>
-<pre><code class="language-python">from pathlib import Path
+<div class="obj-code" data-object="code" data-source="code-migration-22"><p class="obj-label">Python · Safe loading and round-trip editing</p><pre aria-label="Python · Safe loading and round-trip editing" tabindex="0"><code class="language-python">from pathlib import Path
 from ruamel.yaml import YAML
 
-path = Path(&quot;values.yaml&quot;)
+path = Path("values.yaml")
 yaml = YAML()
 yaml.preserve_quotes = True
-with path.open(encoding=&quot;utf-8&quot;) as stream:
+with path.open(encoding="utf-8") as stream:
     data = yaml.load(stream)
-data[&quot;replicas&quot;] = 3
-with path.open(&quot;w&quot;, encoding=&quot;utf-8&quot;) as stream:
+data["replicas"] = 3
+with path.open("w", encoding="utf-8") as stream:
     yaml.dump(data, stream)
-</code></pre>
+</code></pre></div>
 <p>This illustrates serialization, not a production-safe file replacement routine. Automation should write a temporary file, validate it, and atomically replace the original while preserving required metadata. Round-trip support preserves much more presentation than ordinary loading, but is not a promise of byte-for-byte preservation. See <a href="https://yaml.dev/doc/ruamel.yaml/detail/">ruamel.yaml round-trip details</a>.</p>
 <h3 id="yaml-to-json-limits-coercion-precision-and-timestamps">YAML-to-JSON limits, coercion, precision, and timestamps</h3>
 <p>Conversion can lose comments, formatting, tags, alias identity, and key type information. Cycles cannot become ordinary JSON trees. Non-string keys need rejection or an explicit conversion policy; blindly stringifying them can create collisions. Multi-document streams need a chosen envelope, such as a JSON array or one JSON document per line.</p>
 <p>Integers can be exact in one runtime and rounded in another. For example, JavaScript's ordinary <code>Number</code> cannot exactly represent every integer above <code>2^53 - 1</code>. Quote identifiers that must preserve every digit. Binary floating-point also cannot represent every decimal fraction exactly; monetary or precision-sensitive values need a contract such as decimal strings plus application validation.</p>
 <p>A 1.1-style loader may construct a date object from <code>2026-10-31</code>; a 1.2 Core resolver treats it as a string. A later JSON serializer may reject the date object or convert it using a framework-specific format. Quote date-like strings when the application expects strings, and test the full conversion path. For concrete conversion behavior, see <a href="https://mikefarah.gitbook.io/yq/usage/convert">yq's JSON conversion documentation</a>.</p>
-</section><section class="chapter" aria-labelledby="4-validation--tooling"><h2 id="4-validation--tooling">4. Validation &amp; Tooling</h2><h3 id="structural-vs-semantic-validation">Structural vs semantic validation</h3>
-<p>Validation should answer progressively stronger questions:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="4-validation--tooling" class="chapter"><h2 id="4-validation--tooling">Validation &amp; Tooling</h2><h3 id="structural-vs-semantic-validation">Structural vs semantic validation</h3>
+<p>Validation should answer progressively stronger questions:</p><figure data-object="flow" data-source="flow-migration-37"><ol class="obj-flow"><li><div class="obj-panel"><strong>Source configuration</strong></div><span class="obj-edge">↓ render templates and overlays</span></li><li><div class="obj-panel"><strong>Rendered YAML</strong></div><span class="obj-edge">↓ resolve scalars and collections in the target parser</span></li><li><div class="obj-panel"><strong>Parsed values</strong></div><span class="obj-edge">↓ validate fields, types and policy</span></li><li><div class="obj-panel"><strong>Application schema</strong></div></li></ol><figcaption>Check what the receiving system sees. Valid YAML is not proof that a deployment object is valid. Inspect the rendered and parsed representation.</figcaption></figure>
+<div aria-label="Structural vs semantic validation — Layer / What it establishes / What it does not establish" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Structural vs semantic validation — Layer / What it establishes / What it does not establish</caption>
 <thead>
 <tr>
-<th>Layer</th>
-<th>What it establishes</th>
-<th>What it does not establish</th>
+<th scope="col">Layer</th>
+<th scope="col">What it establishes</th>
+<th scope="col">What it does not establish</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Syntax and lint</td>
+<th scope="row">Syntax and lint</th>
 <td>Text parses; selected style and ambiguity rules pass</td>
 <td>Correct application fields or runtime behavior</td>
 </tr>
 <tr>
-<td>Schema</td>
+<th scope="row">Schema</th>
 <td>Required fields, types, enums, and selected constraints match</td>
 <td>All relationships, permissions, or reachable dependencies</td>
 </tr>
 <tr>
-<td>Native application validation</td>
+<th scope="row">Native application validation</th>
 <td>The product accepts its own configuration</td>
 <td>Successful operation under production conditions</td>
 </tr>
 <tr>
-<td>Policy/admission</td>
+<th scope="row">Policy/admission</th>
 <td>Organizational and cluster restrictions accept the request</td>
 <td>Sufficient capacity or healthy dependencies</td>
 </tr>
 <tr>
-<td>Runtime verification</td>
+<th scope="row">Runtime verification</th>
 <td>Deployment becomes healthy and serves correctly</td>
 <td>Future reliability under every failure mode</td>
 </tr>
@@ -339,24 +618,24 @@ with path.open(&quot;w&quot;, encoding=&quot;utf-8&quot;) as stream:
 <p>JSON Schema can constrain application data after parsing, including required properties and rejection of unknown fields. OpenAPI describes APIs and their schemas; supported schema dialects differ by OpenAPI version and consumer. Kubernetes CRDs use structural OpenAPI schemas with Kubernetes-specific extensions and may add CEL validation. Do not assume an arbitrary JSON Schema validator exactly reproduces API-server behavior.</p>
 <h3 id="syntax-checks-with-yamllint-and-yq">Syntax checks with yamllint and yq</h3>
 <p>The following <code>yq</code> commands use <strong>Mike Farah's yq v4</strong>, not the unrelated Python <code>yq</code> wrapper:</p>
-<pre><code class="language-bash">yamllint -d '{extends: default, rules: {key-duplicates: enable, truthy: enable}}' config.yaml
+<div class="obj-code" data-object="code" data-source="code-migration-23"><p class="obj-label">Shell · Syntax checks with yamllint and yq</p><pre aria-label="Shell · Syntax checks with yamllint and yq" tabindex="0"><code class="language-bash">yamllint -d '{extends: default, rules: {key-duplicates: enable, truthy: enable}}' config.yaml
 yq eval '.' config.yaml &gt; /dev/null
 yq -o=json '.' config.yaml
-</code></pre>
+</code></pre></div>
 <p>Lint source files before a loader can discard duplicate keys. Enable rules for truthy ambiguity, octal values, and indentation where appropriate. Helm templates contain Go template syntax and cannot generally be linted as ordinary YAML until rendered. <code>yq</code> is useful for parsing and inspecting data, but does not by itself validate the application's schema. See <a href="https://yamllint.readthedocs.io/en/stable/rules.html">yamllint rules</a>.</p>
 <h3 id="kubernetes-and-helm-validation">Kubernetes and Helm validation</h3>
-<pre><code class="language-bash">helm lint ./chart -f values-prod.yaml
+<div class="obj-code" data-object="code" data-source="code-migration-24"><p class="obj-label">Shell · Kubernetes and Helm validation</p><pre aria-label="Shell · Kubernetes and Helm validation" tabindex="0"><code class="language-bash">helm lint ./chart -f values-prod.yaml
 helm template checkout ./chart -f values-prod.yaml &gt; rendered.yaml
 kubeconform -strict -summary -kubernetes-version 1.34.0 rendered.yaml
 kubectl --context staging apply --dry-run=client --validate=strict -f rendered.yaml
 kubectl --context staging apply --dry-run=server --validate=strict -f rendered.yaml
-</code></pre>
+</code></pre></div>
 <p>The Kubernetes version above is an example target, not a claim about the current release. Pin it to the supported target cluster and supply schemas for CRDs. Do not silently skip unknown kinds in a release gate. Kubeconform validates against schemas, but cannot reproduce every server-side semantic rule or admission policy. See <a href="https://github.com/yannh/kubeconform">kubeconform</a>.</p>
 <p>Client dry run avoids submitting a write but can still need API discovery or schema access. Server dry run uses the target API server's request handling, defaulting, validation, and compatible admission chain without persisting the requested object. It needs credentials and connectivity; it does not schedule pods or prove controllers will succeed. Webhooks must declare compatible dry-run behavior. See <a href="https://kubernetes.io/docs/reference/using-api/api-concepts/#dry-run">Kubernetes API dry-run semantics</a>.</p>
 <p><code>helm lint</code> checks a chart and its conventions; <code>helm template</code> exposes generated manifests. Neither alone proves acceptance by the target cluster. Supply the intended release name, namespace, Kubernetes version, API capabilities, dependencies, and values when rendering. Templates using <code>lookup</code> or cluster-dependent capabilities need special attention because a local render may differ from an actual operation.</p>
 <h3 id="cicd-validation-policy-and-normalization">CI/CD validation, policy, and normalization</h3>
 <p>For thousands of files, classify inputs by consumer and render boundary rather than treating every <code>.yaml</code> file identically. A scalable pipeline should:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-36">
 <li>Detect affected charts, overlays, and consumers, including reverse dependencies when shared inputs change.</li>
 <li>Lint plain source YAML and reject duplicates; scan source for credentials.</li>
 <li>Render every supported affected environment with pinned tools, dependencies, and inputs.</li>
@@ -367,14 +646,14 @@ kubectl --context staging apply --dry-run=server --validate=strict -f rendered.y
 </ol>
 <p>Cache schemas and chart dependencies by immutable version or digest, parallelize independent validation, and run broader checks periodically to catch dependency-analysis gaps. Do not give untrusted pull requests production credentials: rendering itself may invoke plugins, subprocesses, or external dependencies.</p>
 <p>For a single JSON-compatible document, a normalized comparison can reduce formatting noise:</p>
-<pre><code class="language-bash">yq -o=json '.' before.yaml | jq -S . &gt; before.json
+<div class="obj-code" data-object="code" data-source="code-migration-25"><p class="obj-label">Shell · CI/CD validation, policy, and normalization</p><pre aria-label="Shell · CI/CD validation, policy, and normalization" tabindex="0"><code class="language-bash">yq -o=json '.' before.yaml | jq -S . &gt; before.json
 yq -o=json '.' after.yaml | jq -S . &gt; after.json
 diff -u before.json after.json
-</code></pre>
+</code></pre></div>
 <p>Sort mapping keys, but do not sort lists indiscriminately: order may be meaningful. Preserve types, resolve aliases consistently, and choose an explicit policy for null versus absent fields. Normalization after permissive parsing cannot reveal duplicate entries already lost.</p>
-</section><section class="chapter" aria-labelledby="5-yaml-in-sre-infrastructure"><h2 id="5-yaml-in-sre-infrastructure">5. YAML in SRE Infrastructure</h2><h3 id="kubernetes-resources-crds-and-api-versions">Kubernetes resources, CRDs, and API versions</h3>
+</section><section aria-labelledby="5-yaml-in-sre-infrastructure" class="chapter"><h2 id="5-yaml-in-sre-infrastructure">YAML in SRE Infrastructure</h2><h3 id="kubernetes-resources-crds-and-api-versions">Kubernetes resources, CRDs, and API versions</h3>
 <p>A resource's <code>apiVersion</code> and <code>kind</code> choose an API contract. <code>metadata</code> identifies the object; <code>spec</code> usually declares desired state, while controllers generally maintain <code>status</code>. The YAML parser does not know whether an API version exists, a selector matches pod labels, or an update changes an immutable field.</p>
-<pre><code class="language-yaml">apiVersion: apps/v1
+<div class="obj-code" data-object="code" data-source="code-migration-26"><p class="obj-label">YAML · Kubernetes resources, CRDs, and API versions</p><pre aria-label="YAML · Kubernetes resources, CRDs, and API versions" tabindex="0"><code class="language-yaml">apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: checkout
@@ -393,24 +672,24 @@ spec:
           image: registry.example.com/checkout:1.2.3
           ports:
             - containerPort: 8080
-</code></pre>
+</code></pre></div>
 <p>This illustrates structure; production requirements such as resource limits and security settings depend on policy. CRDs register additional kinds, served versions, validation, and sometimes conversion webhooks. Validate custom resources against the installed CRD version, and ensure the API is established before submitting dependent objects. Valid YAML with an unavailable <code>apiVersion</code> is still an invalid API request.</p>
 <h3 id="helm-values-templates-overrides-and-precedence">Helm values, templates, overrides, and precedence</h3>
 <p>Helm reads values, combines them, and executes templates to produce manifests. A values file is data; <code>{{ ... }}</code> in a value is not automatically evaluated. A chart must explicitly use a function such as <code>tpl</code> to interpret a value as template content.</p>
 <p>For ordinary Helm 3 inputs, increasing specificity is chart defaults, parent-chart overrides for a subchart, user values files, then command-line values. With repeated <code>-f</code> flags, later files take precedence. Maps generally merge recursively; scalar values and lists replace previous values. Upgrade options such as <code>--reuse-values</code> change the effective input set, so reproduce the actual command. See <a href="https://helm.sh/docs/v3/chart_template_guide/values_files/">Helm 3 values</a> and <a href="https://helm.sh/docs/v3/helm/helm_upgrade/">upgrade options</a>.</p>
-<pre><code class="language-yaml"># Base values
+<div class="obj-code" data-object="code" data-source="code-migration-27"><p class="obj-label">YAML · Helm values, templates, overrides, and precedence</p><pre aria-label="YAML · Helm values, templates, overrides, and precedence" tabindex="0"><code class="language-yaml"># Base values
 resources:
   requests:
-    cpu: &quot;100m&quot;
-    memory: &quot;128Mi&quot;
+    cpu: "100m"
+    memory: "128Mi"
 ports: [8080, 9090]
-</code></pre>
-<pre><code class="language-yaml"># Later override file
+</code></pre></div>
+<div class="obj-code" data-object="code" data-source="code-migration-28"><p class="obj-label">YAML · Helm values, templates, overrides, and precedence</p><pre aria-label="YAML · Helm values, templates, overrides, and precedence" tabindex="0"><code class="language-yaml"># Later override file
 resources:
   requests:
-    memory: &quot;256Mi&quot;
+    memory: "256Mi"
 ports: [8443]
-</code></pre>
+</code></pre></div>
 <p>The ordinary combined values retain CPU <code>100m</code>, update memory to <code>256Mi</code>, and contain only port <code>8443</code>. This differs from YAML's shallow <code>&lt;&lt;</code> merge. A nested map disappearing suggests a type change, null removal, a template transformation, or another input. In Helm 3 coalescing, null can remove a default key. Lists are not automatically merged by fields such as <code>name</code>.</p>
 <p>Use <code>--set-string buildId=0123</code> for string identifiers and a chart <code>values.schema.json</code> to validate inputs. Check the rendered field type too: a template can turn a correctly typed input into incorrect YAML. Template functions such as <code>default</code> also treat values such as <code>false</code>, zero, and empty collections as empty, which can surprise chart authors. See the <a href="https://helm.sh/docs/v3/chart_template_guide/function_list/#default">Helm template function reference</a>.</p>
 <h3 id="kustomize-bases-overlays-strategic-merge-and-json-patches">Kustomize bases, overlays, strategic merge, and JSON patches</h3>
@@ -421,30 +700,30 @@ ports: [8443]
 <p>Argo CD Applications specify sources and destinations; Flux uses resources such as GitRepository, Kustomization, and HelmRelease to separate source, build, and reconciliation concerns. A Flux <code>Kustomization</code> custom resource is different from a Kustomize <code>kustomization.yaml</code>. Health checks, dependencies, pruning, and reconciliation intervals influence behavior beyond successful parsing. See <a href="https://fluxcd.io/flux/components/kustomize/kustomizations/">Flux Kustomizations</a>.</p>
 <p>Defaults, mutating webhooks, controller-owned fields, list ordering, and nondeterministic templates can produce differences after submission. Ignore only well-understood fields owned by another actor; broad ignore rules can conceal real drift. See <a href="https://argo-cd.readthedocs.io/en/stable/user-guide/diffing/">Argo CD diff customization</a>.</p>
 <h3 id="ansible-playbooks-inventories-and-variables">Ansible playbooks, inventories, and variables</h3>
-<p>A playbook is commonly a sequence of plays containing tasks; YAML inventory defines hosts, groups, children, and variables. Ansible then adds its variable resolution, Jinja evaluation, module argument validation, and execution behavior. Quote expressions when they begin a YAML value, for example <code>destination: &quot;{{ deploy_path }}&quot;</code>.</p>
+<p>A playbook is commonly a sequence of plays containing tasks; YAML inventory defines hosts, groups, children, and variables. Ansible then adds its variable resolution, Jinja evaluation, module argument validation, and execution behavior. Quote expressions when they begin a YAML value, for example <code>destination: "{{ deploy_path }}"</code>.</p>
 <p>Role defaults are easy to override; inventory, play, task, and role variables participate in more specific precedence rules. Extra variables supplied with <code>-e</code> have the highest variable precedence, but command-line options are not all extra variables. Avoid memorizing a shortened ordering as a universal merge rule. Use <code>ansible-inventory --host HOST</code> to inspect inventory variables, then investigate play/task overrides separately. <code>ansible-playbook --syntax-check playbook.yaml</code> does not execute tasks, and check mode support varies by module. See <a href="https://docs.ansible.com/projects/ansible/latest/reference_appendices/general_precedence.html">Ansible precedence rules</a>.</p>
 <h3 id="github-actions-and-gitlab-ci">GitHub Actions and GitLab CI</h3>
 <p>GitHub Actions interprets workflow fields such as <code>on</code>, <code>jobs</code>, <code>needs</code>, and expression contexts. A generic YAML 1.1 editor can rewrite the key <code>on</code> to a boolean and damage a workflow even though GitHub accepts the original syntax. Quote <code>'on'</code> when the file must pass through such an editor, or use a compatible parser. Expression evaluation and runner shell execution are additional stages. See <a href="https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax">GitHub workflow syntax</a>.</p>
 <p>GitLab CI adds <code>include</code>, <code>extends</code>, <code>rules</code>, and its own merge semantics. <code>extends</code> combines mappings using GitLab's rules, while array values such as scripts are not universally appended. YAML anchors remain document-local; they are not cross-file inheritance. Use GitLab CI Lint and inspect the merged configuration to diagnose included templates and rule evaluation. See the <a href="https://docs.gitlab.com/ci/yaml/">GitLab CI reference</a>.</p>
 <h3 id="docker-compose-and-environment-interpolation">Docker Compose and environment interpolation</h3>
 <p>Compose interprets <code>${VAR}</code>, defaults such as <code>${VAR:-fallback}</code>, and required variables such as <code>${VAR:?set VAR}</code>. <code>$$</code> escapes interpolation so a dollar sign can reach the container command. Host-shell variables, <code>.env</code>, explicit environment files, and container <code>environment</code> settings play different roles; an interpolation source does not automatically become a container variable.</p>
-<pre><code class="language-yaml">services:
+<div class="obj-code" data-object="code" data-source="code-migration-29"><p class="obj-label">YAML · Docker Compose and environment interpolation</p><pre aria-label="YAML · Docker Compose and environment interpolation" tabindex="0"><code class="language-yaml">services:
   checkout:
-    image: &quot;registry.example.com/checkout:${IMAGE_TAG:?set IMAGE_TAG}&quot;
+    image: "registry.example.com/checkout:${IMAGE_TAG:?set IMAGE_TAG}"
     environment:
-      LOG_LEVEL: &quot;${LOG_LEVEL:-info}&quot;
-    command: [&quot;sh&quot;, &quot;-c&quot;, 'printf &quot;%s\n&quot; &quot;$$LOG_LEVEL&quot;']
-</code></pre>
+      LOG_LEVEL: "${LOG_LEVEL:-info}"
+    command: ["sh", "-c", 'printf "%s\n" "$$LOG_LEVEL"']
+</code></pre></div>
 <p>Use <code>docker compose config</code> to inspect the resolved model and <code>docker compose config --environment</code> to inspect interpolation inputs. Output can expose secrets. The dollar escape in this example belongs to Compose, not YAML. See <a href="https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/">Compose interpolation</a>.</p>
 <h3 id="prometheus-and-alertmanager">Prometheus and Alertmanager</h3>
 <p>Prometheus configuration describes scrape jobs, discovery, relabeling, and rule files. Alertmanager configuration describes routing, grouping, inhibition, and receivers. A valid YAML document can still contain invalid PromQL, an unavailable receiver, or a route that sends alerts to the wrong team.</p>
-<pre><code class="language-bash">promtool check config prometheus.yml
+<div class="obj-code" data-object="code" data-source="code-migration-30"><p class="obj-label">Shell · Prometheus and Alertmanager</p><pre aria-label="Shell · Prometheus and Alertmanager" tabindex="0"><code class="language-bash">promtool check config prometheus.yml
 promtool check rules alerts.yml
 promtool test rules rule-tests.yml
 amtool check-config alertmanager.yml
-</code></pre>
+</code></pre></div>
 <p>Use matching product versions for checks. Test representative firing and recovery cases, and verify routing behavior with the product's routing tools. After a reload, check readiness, logs, and reload-success signals; an accepted reload request alone is insufficient evidence. See <a href="https://prometheus.io/docs/prometheus/latest/command-line/promtool/">promtool</a>, <a href="https://github.com/prometheus/alertmanager#amtool">amtool usage</a>, and the <a href="https://prometheus.io/docs/alerting/latest/management_api/">Alertmanager management API</a>.</p>
-</section><section class="chapter" aria-labelledby="6-security"><h2 id="6-security">6. Security</h2><h3 id="unsafe-deserialization-and-arbitrary-object-construction">Unsafe deserialization and arbitrary object construction</h3>
+</section><section aria-labelledby="6-security" class="chapter"><h2 id="6-security">Security</h2><h3 id="unsafe-deserialization-and-arbitrary-object-construction">Unsafe deserialization and arbitrary object construction</h3>
 <p>The dangerous boundary appears when a loader lets input choose constructors for runtime objects. Some language-specific tags can instantiate classes or invoke behavior. The risk depends on the loader, allowed tags, library version, and constructors; YAML syntax itself does not execute code.</p>
 <p>Use safe-data loaders, reject unneeded tags, validate structure, and maintain patched dependencies. In Java, review the selected constructor and loader options rather than assuming every SnakeYAML setup behaves alike. Audit custom constructors too: a function registered with a safe loader can reintroduce side effects. Prefer plain strings, numbers, booleans, lists, and string-keyed mappings at untrusted boundaries.</p>
 <h3 id="alias-expansion-and-resource-exhaustion">Alias expansion and resource exhaustion</h3>
@@ -452,27 +731,27 @@ amtool check-config alertmanager.yml
 <p>Set input-byte, nesting-depth, alias, and execution-resource limits where supported. Bound downstream traversal and output as well as parsing. Reject cycles when the application expects a tree, and reject aliases entirely if they are unnecessary. Safe object construction does not provide resource limits by itself.</p>
 <h3 id="secrets-in-yaml-and-git">Secrets in YAML and Git</h3>
 <p>Base64 encoding in Kubernetes Secret <code>data</code> provides no confidentiality. Secrets can leak through commits, historical revisions, rendered manifests, diff artifacts, debug output, process arguments, and support bundles. Restrict decryption and cluster access, protect artifacts, and use secret scanning. If a credential is committed, rotate or revoke it promptly; deleting the latest file does not revoke copies.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Secrets in YAML and Git — Approach / What Git contains / Main operational concern" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Secrets in YAML and Git — Approach / What Git contains / Main operational concern</caption>
 <thead>
 <tr>
-<th>Approach</th>
-<th>What Git contains</th>
-<th>Main operational concern</th>
+<th scope="col">Approach</th>
+<th scope="col">What Git contains</th>
+<th scope="col">Main operational concern</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>SOPS</td>
+<th scope="row">SOPS</th>
 <td>Encrypted values plus encryption metadata</td>
 <td>Key access, decryption identity, rotation, and plaintext handling during rendering</td>
 </tr>
 <tr>
-<td>External Secrets Operator</td>
+<th scope="row">External Secrets Operator</th>
 <td>References and synchronization configuration</td>
 <td>Secret-store IAM, controller permissions, refresh behavior, and provider availability</td>
 </tr>
 <tr>
-<td>Sealed Secrets</td>
+<th scope="row">Sealed Secrets</th>
 <td>Ciphertext decryptable by the controller</td>
 <td>Controller private-key backup and recovery; sealing scope and key lifecycle</td>
 </tr>
@@ -482,56 +761,56 @@ amtool check-config alertmanager.yml
 <h3 id="schema-enforcement-admission-and-injection">Schema enforcement, admission, and injection</h3>
 <p>Reject unknown fields and unsafe structures at ingestion, and enforce deployment restrictions at admission so alternative clients cannot bypass CI. Policies can require approved image registries, prohibit privileged containers, and constrain host access. Schema validation and admission operate after parsing and do not make an unsafe loader safe.</p>
 <p>Templating and shell execution introduce separate trust boundaries. Interpolating an untrusted GitHub expression directly into a <code>run</code> script can create shell syntax before the shell starts. Pass it through an environment variable and quote the expansion:</p>
-<pre><code class="language-yaml">steps:
+<div class="obj-code" data-object="code" data-source="code-migration-31"><p class="obj-label">YAML · Schema enforcement, admission, and injection</p><pre aria-label="YAML · Schema enforcement, admission, and injection" tabindex="0"><code class="language-yaml">steps:
   - name: Show pull request title
     env:
       PR_TITLE: ${{ github.event.pull_request.title }}
-    run: printf '%s\n' &quot;$PR_TITLE&quot;
-</code></pre>
+    run: printf '%s\n' "$PR_TITLE"
+</code></pre></div>
 <p>Keep data out of <code>eval</code>, avoid shell invocation when argument arrays suffice, and do not pass untrusted strings to template evaluation such as Helm <code>tpl</code>. YAML quoting alone cannot secure a later interpreter. See <a href="https://docs.github.com/en/actions/concepts/security/script-injections">GitHub script injection guidance</a>.</p>
-</section><section class="chapter" aria-labelledby="7-production-troubleshooting"><h2 id="7-production-troubleshooting">7. Production Troubleshooting</h2><h3 id="start-by-identifying-the-failing-boundary">Start by identifying the failing boundary</h3>
+</section><section aria-labelledby="7-production-troubleshooting" class="chapter"><h2 id="7-production-troubleshooting">Production Troubleshooting</h2><h3 id="start-by-identifying-the-failing-boundary">Start by identifying the failing boundary</h3>
 <p>Retain the source revision, exact command, tool versions, effective values, render output, target API version, and relevant error. Redact credentials before sharing. A useful investigation follows the same configuration through each transformation rather than switching parsers until one accepts it.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Start by identifying the failing boundary — Symptom / Likely cause / Focused check" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Start by identifying the failing boundary — Symptom / Likely cause / Focused check</caption>
 <thead>
 <tr>
-<th>Symptom</th>
-<th>Likely cause</th>
-<th>Focused check</th>
+<th scope="col">Symptom</th>
+<th scope="col">Likely cause</th>
+<th scope="col">Focused check</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Error on a visually aligned line</td>
+<th scope="row">Error on a visually aligned line</th>
 <td>Tab, nonbreaking space, or wrong parent indentation</td>
 <td>Inspect bytes and preceding lines</td>
 </tr>
 <tr>
-<td><code>on</code> becomes <code>true</code>; an ID loses zeros</td>
+<th scope="row"><code>on</code> becomes <code>true</code>; an ID loses zeros</th>
 <td>Implicit type resolution</td>
 <td>Inspect types using the actual loader</td>
 </tr>
 <tr>
-<td>A value disappears without an error</td>
+<th scope="row">A value disappears without an error</th>
 <td>Duplicate key or a later override</td>
 <td>Lint original inputs; inspect precedence</td>
 </tr>
 <tr>
-<td>Script runs as one unexpected command</td>
+<th scope="row">Script runs as one unexpected command</th>
 <td>Folded scalar or changed indentation</td>
 <td>Print the parsed string with escapes</td>
 </tr>
 <tr>
-<td>YAML lint passes; API rejects resource</td>
+<th scope="row">YAML lint passes; API rejects resource</th>
 <td>Schema, served version, semantic validation, or admission</td>
 <td>Strict server dry run against the target</td>
 </tr>
 <tr>
-<td>Local Helm output differs from GitOps</td>
+<th scope="row">Local Helm output differs from GitOps</th>
 <td>Different inputs, chart version, capabilities, or post-rendering</td>
 <td>Reproduce controller rendering</td>
 </tr>
 <tr>
-<td>Synchronization repeats</td>
+<th scope="row">Synchronization repeats</th>
 <td>Mutation, defaults, unstable rendering, or competing ownership</td>
 <td>Compare desired, admitted, and live fields</td>
 </tr>
@@ -539,40 +818,40 @@ amtool check-config alertmanager.yml
 </table></div>
 <h3 id="invisible-characters-tabs-encoding-and-line-endings">Invisible characters, tabs, encoding, and line endings</h3>
 <p>Use UTF-8 as the repository convention. YAML processors can support other Unicode encodings, but tooling paths are not uniformly compatible. CRLF line endings alone are not invalid YAML; mixed endings or embedded carriage returns can still cause problems in surrounding tools and scripts.</p>
-<pre><code class="language-bash">sed -n '1,100l' config.yaml
+<div class="obj-code" data-object="code" data-source="code-migration-32"><p class="obj-label">Shell · Invisible characters, tabs, encoding, and line endings</p><pre aria-label="Shell · Invisible characters, tabs, encoding, and line endings" tabindex="0"><code class="language-bash">sed -n '1,100l' config.yaml
 od -An -tx1 -N 256 config.yaml
-</code></pre>
+</code></pre></div>
 <p>A nonbreaking space can look like an ordinary indent while failing to act as one. A byte-order mark or zero-width character in an unexpected position can alter a key. Inspect the original bytes before normalizing them, and check the line before the reported error: that is often where the structure became invalid.</p>
 <h3 id="unexpected-types-duplicates-and-multiline-corruption">Unexpected types, duplicates, and multiline corruption</h3>
 <p>For a trusted local file, print the parsed type and representation of the suspect field. Python's <code>repr(value)</code> reveals <code>\n</code>, spaces, and carriage returns; this is especially useful for scripts and certificates. Use the consumer's parser for the final diagnosis even if another tool helps inspect the file.</p>
 <p>Reject duplicate keys in the original document. Comparing already-constructed dictionaries will miss the discarded entry. For scripts, distinguish YAML folding, template whitespace trimming, shell continuation rules, and heredoc indentation. A change from <code>|</code> to <code>&gt;</code> can alter command boundaries without a syntax error in YAML.</p>
 <h3 id="rendered-output-values-precedence-and-parser-incompatibility">Rendered output, values precedence, and parser incompatibility</h3>
 <p>For a Helm release in a known namespace:</p>
-<pre><code class="language-bash">helm get values checkout --namespace production --all
+<div class="obj-code" data-object="code" data-source="code-migration-33"><p class="obj-label">Shell · Rendered output, values precedence, and parser incompatibility</p><pre aria-label="Shell · Rendered output, values precedence, and parser incompatibility" tabindex="0"><code class="language-bash">helm get values checkout --namespace production --all
 helm get manifest checkout --namespace production
 helm template checkout ./chart --namespace production -f values-prod.yaml
 kubectl --context production --namespace production get deployment checkout -o yaml
-</code></pre>
+</code></pre></div>
 <p>These commands inspect different stages. Computed release values and stored manifests describe a release revision; a fresh render depends on local inputs, and live objects include later API mutations and controller changes. Select the matching release revision when investigating a rollback or failed upgrade. Treat all outputs as potentially sensitive.</p>
 <p>If a CI parser accepts a file that the application rejects, compare library versions, schemas, duplicate handling, tag support, document count, and destination types. Reduce the disagreement to one field. Quoting a string can fix a typing issue; it cannot fix an unsupported application field.</p>
 <h3 id="gitops-drift-and-normalization">GitOps drift and normalization</h3>
-<p>Separate formatting differences from typed data differences, then account for defaults and field ownership. <code>&quot;3&quot;</code> and <code>3</code> are different types even if both print as 3. Mapping order is usually not semantic; list order can be.</p>
+<p>Separate formatting differences from typed data differences, then account for defaults and field ownership. <code>"3"</code> and <code>3</code> are different types even if both print as 3. Mapping order is usually not semantic; list order can be.</p>
 <p>Inspect fields such as generated metadata, <code>status</code>, and <code>managedFields</code> with a defined comparison policy. Do not remove meaningful desired fields to get a clean diff. If an HPA owns replica count, establish that ownership explicitly. If a webhook injects fields, determine whether the reconciler should preserve them. Fix nondeterministic templates at their source, and keep any ignore rule narrow and documented.</p>
-</section><section class="chapter" aria-labelledby="8-expert-interview-scenarios"><h2 id="8-expert-interview-scenarios">8. Expert Interview Scenarios</h2><h3 id="1-why-can-on-true-behave-differently-across-parsers">1. Why can <code>on: true</code> behave differently across parsers?</h3>
+</section><section aria-labelledby="8-expert-interview-scenarios" class="chapter"><h2 id="8-expert-interview-scenarios">Expert Interview Scenarios</h2><h3 id="1-why-can-on-true-behave-differently-across-parsers">1. Why can <code>on: true</code> behave differently across parsers?</h3>
 <p><strong>Answer:</strong> Both the key and the value undergo resolution. Under common YAML 1.1 rules, <code>on</code> resolves to boolean true, so the result can be a mapping like <code>{True: True}</code>. Under YAML 1.2 Core, the key is the string <code>on</code> and the value is boolean true. A workflow editor using a 1.1-style loader may therefore corrupt a GitHub Actions trigger key during serialization.</p>
 <p>Prove it with the exact loader, print key types, and inspect serialized output. Quote <code>'on'</code> when necessary and add a regression fixture to configuration editing tools. Also test typed destinations: a parser can retain some 1.1 conversions only when decoding into a boolean field.</p>
 <h3 id="2-why-does-kubernetes-reject-a-manifest-that-is-valid-yaml">2. Why does Kubernetes reject a manifest that is valid YAML?</h3>
-<p><strong>Answer:</strong> Parsing establishes a data structure; Kubernetes validates an API request. Consider <code>spec.replicas: &quot;3&quot;</code>: the scalar is a valid YAML string, but the Deployment field requires an integer. Other causes include unknown fields, missing required fields, unserved API versions, uninstalled CRDs, immutable updates, selector mismatches, RBAC, or admission rejection.</p>
+<p><strong>Answer:</strong> Parsing establishes a data structure; Kubernetes validates an API request. Consider <code>spec.replicas: "3"</code>: the scalar is a valid YAML string, but the Deployment field requires an integer. Other causes include unknown fields, missing required fields, unserved API versions, uninstalled CRDs, immutable updates, selector mismatches, RBAC, or admission rejection.</p>
 <p>Read the API error and field path, inspect rendered types, and reproduce with strict server dry run against the correct context and namespace. Use schema validation for fast feedback, but keep server checks for API semantics. A manifest accepted by the API can still fail later because of image pulls, scheduling, or application startup.</p>
 <h3 id="3-why-do-helm-overrides-replace-nested-structures-or-lists">3. Why do Helm overrides replace nested structures or lists?</h3>
 <p><strong>Answer:</strong> Identify the merge mechanism first. YAML <code>&lt;&lt;</code> is shallow, ordinary Helm 3 values maps merge recursively, and Helm lists replace earlier lists. An override of <code>[8443]</code> replaces <code>[8080, 9090]</code>; Helm does not infer how to merge list elements.</p>
 <p>If a nested map disappears, inspect whether a later input changed its type or set it to null. Then check upgrade reuse options and template functions that build a different structure. Compare effective values with rendered output. If the chart needs named overrides, a map keyed by stable names can be easier to manage than a list, provided the template and API ordering requirements allow it.</p>
 <h3 id="4-how-do-you-debug-a-shell-command-corrupted-by-yaml-folding">4. How do you debug a shell command corrupted by YAML folding?</h3>
 <p>This fragment can parse successfully but execute incorrectly:</p>
-<pre><code class="language-yaml">run: &gt;-
+<div class="obj-code" data-object="code" data-source="code-migration-34"><p class="obj-label">YAML · How do you debug a shell command corrupted by YAML folding?</p><pre aria-label="YAML · How do you debug a shell command corrupted by YAML folding?" tabindex="0"><code class="language-yaml">run: &gt;-
   echo starting
   echo finished
-</code></pre>
+</code></pre></div>
 <p><strong>Answer:</strong> It constructs <code>echo starting echo finished</code>, a single shell command. Inspect the scalar after parsing or rendering, then run a shell syntax check and a safe reproduction. Use literal <code>|</code> or <code>|-</code> when command boundaries depend on newlines. Check blank lines and more-indented content before assuming every folded line becomes a space.</p>
 <p>For a backslash-continued command, YAML folding can replace the newline after <code>\</code> with a space, changing what the shell escapes. Fix the YAML representation and the shell command together; do not add random quoting until one execution appears to work.</p>
 <h3 id="5-how-would-you-validate-thousands-of-infrastructure-yaml-files">5. How would you validate thousands of infrastructure YAML files?</h3>
@@ -585,4 +864,96 @@ kubectl --context production --namespace production get deployment checkout -o y
 <p><strong>Answer:</strong> Compare three stages with matching provenance. Git may contain chart templates and input values rather than the final desired resource. Rendering depends on the chart artifact, dependencies, values order, release name, namespace, capabilities, and post-renderers. The API then adds defaults and admission mutations, and controllers update live state afterward.</p>
 <p>Reproduce the GitOps controller's render from its exact source revision. Compare that with the relevant Helm release manifest when Helm actually manages the release, then compare desired objects with live objects using schema-aware normalization and field ownership. Argo CD can use Helm solely for rendering, so a Helm release record may not exist.</p>
 <p>Classify each difference: intended default, another controller's field, serialization noise, nondeterministic output, or unauthorized drift. Fix the source or ownership contract, reconcile through the normal workflow, and verify health. Use narrow diff exclusions only for differences whose cause and owner are understood.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

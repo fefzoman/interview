@@ -1,12 +1,291 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="ClickHouse: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>ClickHouse: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-architecture--fundamentals"><span>02</span>1. Architecture &amp; Fundamentals</a></li><li><a href="#2-storage-engines--internals"><span>03</span>2. Storage Engines &amp; Internals</a></li><li><a href="#3-data-modeling--partitioning"><span>04</span>3. Data Modeling &amp; Partitioning</a></li><li><a href="#4-query-processing--optimization"><span>05</span>4. Query Processing &amp; Optimization</a></li><li><a href="#5-ingestion--data-modification"><span>06</span>5. Ingestion &amp; Data Modification</a></li><li><a href="#6-distributed-processing"><span>07</span>6. Distributed Processing</a></li><li><a href="#7-performance--resource-management"><span>08</span>7. Performance &amp; Resource Management</a></li><li><a href="#8-production--advanced-topics"><span>09</span>8. Production &amp; Advanced Topics</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="clickhouse-data-engineer-interview-guide">ClickHouse: Data Engineer Interview Guide</h1></header><p>Documentation reviewed: 2026-10-25. ClickHouse evolves quickly; optimizer behavior, feature maturity, defaults, and Cloud capabilities depend on the deployed version. Check <code>SELECT version()</code> and the documentation for that version before applying settings.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="ClickHouse: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>ClickHouse: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-architecture--fundamentals"><span>02</span>Architecture &amp; Fundamentals</a></li><li><a href="#2-storage-engines--internals"><span>03</span>Storage Engines &amp; Internals</a></li><li><a href="#3-data-modeling--partitioning"><span>04</span>Data Modeling &amp; Partitioning</a></li><li><a href="#4-query-processing--optimization"><span>05</span>Query Processing &amp; Optimization</a></li><li><a href="#5-ingestion--data-modification"><span>06</span>Ingestion &amp; Data Modification</a></li><li><a href="#6-distributed-processing"><span>07</span>Distributed Processing</a></li><li><a href="#7-performance--resource-management"><span>08</span>Performance &amp; Resource Management</a></li><li><a href="#8-production--advanced-topics"><span>09</span>Production &amp; Advanced Topics</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="clickhouse-data-engineer-interview-guide">ClickHouse: Data Engineer Interview Guide</h1></header><p>Documentation reviewed: 2026-10-25. ClickHouse evolves quickly; optimizer behavior, feature maturity, defaults, and Cloud capabilities depend on the deployed version. Check <code>SELECT version()</code> and the documentation for that version before applying settings.</p>
 <p>An events dashboard may examine billions of records but use only a timestamp, a tenant ID, and an event type. ClickHouse is built around that analytical workload: ingest many records, read selected columns, filter heavily, and aggregate quickly. Its speed becomes easier to explain when you connect column layout, vectorized execution, pruning, and parallelism to the actual query—and account for the correctness and operational trade-offs.</p>
 <p><strong>A useful interview answer:</strong> “ClickHouse stores analytical data in compressed columns and processes batches of values. MergeTree tables organize data into sorted, immutable parts, with sparse indexes that help skip irrelevant ranges. Background merges consolidate parts. Sharding divides a dataset, while replication maintains copies for availability.” <a href="https://clickhouse.com/resources/engineering/what-is-columnar-storage">Columnar storage</a>, <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/mergetree">MergeTree</a></p>
 <p><strong>Study order:</strong> Architecture → MergeTree internals → key design → query optimization → ingestion and correctness → distributed processing → production operations.</p>
 <p>Examples use ClickHouse SQL. Create the <code>analytics</code> database with <code>CREATE DATABASE IF NOT EXISTS analytics</code> before trying table examples. The <code>analytics.events</code> table introduced in section 3 supports later examples; other tables illustrate separate patterns. Cluster, Kafka, backup, and security examples require their own configuration and privileges. Use a disposable environment. SQL examples have not been executed against a ClickHouse server.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-34">
 <li><a href="#1-architecture--fundamentals">Architecture &amp; Fundamentals</a></li>
 <li><a href="#2-storage-engines--internals">Storage Engines &amp; Internals</a></li>
 <li><a href="#3-data-modeling--partitioning">Data Modeling &amp; Partitioning</a></li>
@@ -16,7 +295,7 @@
 <li><a href="#7-performance--resource-management">Performance &amp; Resource Management</a></li>
 <li><a href="#8-production--advanced-topics">Production &amp; Advanced Topics</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-architecture--fundamentals"><h2 id="1-architecture--fundamentals">1. Architecture &amp; Fundamentals</h2><h3 id="olap-architecture-and-column-oriented-storage">OLAP architecture and column-oriented storage</h3>
+</section><section aria-labelledby="1-architecture--fundamentals" class="chapter"><h2 id="1-architecture--fundamentals">Architecture &amp; Fundamentals</h2><h3 id="olap-architecture-and-column-oriented-storage">OLAP architecture and column-oriented storage</h3>
 <p>Consider a dashboard that counts requests by hour. Even with billions of events, it may need only the timestamp, tenant, and event type. That combination—many records, relatively few columns—is characteristic of an OLAP workload and explains why column-oriented storage is a good starting point for understanding ClickHouse.</p>
 <p>Columnar storage groups values of the same column together. This reduces bytes read for narrow analytical queries and improves compression because neighboring values have similar types and often similar distributions. Sorting further groups related values. A row-oriented database instead makes retrieving or changing a complete individual record convenient.</p>
 <p>ClickHouse suits observability, product analytics, time-series analysis, and analytical serving. Frequent transactional changes across many entities require different trade-offs. A primary key in ClickHouse does not enforce uniqueness, and foreign-key enforcement should not be assumed. <a href="https://clickhouse.com/resources/engineering/what-is-columnar-storage">How columnar storage works</a></p>
@@ -29,35 +308,35 @@
 <h3 id="mergetree-architecture-and-immutable-data-parts">MergeTree architecture and immutable data parts</h3>
 <p>For a typical MergeTree insert, ClickHouse parses incoming blocks, separates rows by partition, sorts them, and writes new parts with column data and supporting metadata. One INSERT can produce multiple parts; it is incorrect to equate every INSERT with exactly one part.</p>
 <p>A committed part is immutable. A merge or traditional mutation produces replacement parts, then old parts become inactive and are eventually removed. Queries can continue reading parts they already reference. Background work therefore needs spare disk space as old and new data can coexist.</p>
-<figure class="lesson-diagram vector-figure" aria-labelledby="figure-1-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-1-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 940" width="800" height="940" role="img" aria-labelledby="figure-1-title figure-1-desc"><title id="figure-1-title">MergeTree architecture and immutable data parts</title><desc id="figure-1-desc">Incoming insert blocks → Partition and sort; Partition and sort → New immutable parts; New immutable parts → Background merge; Background merge → Larger replacement part; SELECT pipeline → New immutable parts; SELECT pipeline → Larger replacement part</desc><defs><marker id="figure-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M180.0,128.0 L180.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,318.0 L180.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,508.0 L180.0,602.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,698.0 L180.0,792.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M620.0,602.0 L620.0,555.0 L180.0,555.0 L180.0,508.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M620.0,698.0 L620.0,745.0 L180.0,745.0 L180.0,792.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><rect x="40.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="85.0" class="v-small" text-anchor="middle">Incoming insert blocks</text><rect x="40.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="275.0" class="v-small" text-anchor="middle">Partition and sort</text><rect x="40.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="465.0" class="v-small" text-anchor="middle">New immutable parts</text><rect x="40.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="655.0" class="v-small" text-anchor="middle">Background merge</text><rect x="40.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="845.0" class="v-small" text-anchor="middle">Larger replacement part</text><rect x="480.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="655.0" class="v-small" text-anchor="middle">SELECT pipeline</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Incoming insert blocks → Partition and sort; Partition and sort → New immutable parts; New immutable parts → Background merge; Background merge → Larger replacement part; SELECT pipeline → New immutable parts; SELECT pipeline → Larger replacement part</p><figcaption id="figure-1-caption">MergeTree architecture and immutable data parts</figcaption></figure>
+<figure aria-labelledby="figure-1-caption" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-35"><div aria-labelledby="figure-1-caption" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="figure-1-title figure-1-desc" class="vector-diagram obj-svg" height="940" role="img" viewBox="0 0 800 940" width="800" xmlns="http://www.w3.org/2000/svg"><title id="figure-1-title">MergeTree architecture and immutable data parts</title><desc id="figure-1-desc">Incoming insert blocks → Partition and sort; Partition and sort → New immutable parts; New immutable parts → Background merge; Background merge → Larger replacement part; SELECT pipeline → New immutable parts; SELECT pipeline → Larger replacement part</desc><defs><marker id="figure-1-arrow" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker></defs><path class="v-wire" d="M180.0,128.0 L180.0,222.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,318.0 L180.0,412.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,508.0 L180.0,602.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,698.0 L180.0,792.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M620.0,602.0 L620.0,555.0 L180.0,555.0 L180.0,508.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M620.0,698.0 L620.0,745.0 L180.0,745.0 L180.0,792.0" marker-end="url(#figure-1-arrow)"></path><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="85.0">Incoming insert blocks</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="275.0">Partition and sort</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="465.0">New immutable parts</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="655.0">Background merge</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="792.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="845.0">Larger replacement part</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="655.0">SELECT pipeline</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Incoming insert blocks → Partition and sort; Partition and sort → New immutable parts; New immutable parts → Background merge; Background merge → Larger replacement part; SELECT pipeline → New immutable parts; SELECT pipeline → Larger replacement part</p><figcaption id="figure-1-caption">MergeTree architecture and immutable data parts</figcaption></figure>
 <p>Sorting is per part, not a promise that the entire table is one globally sorted file. A query needs an explicit <code>ORDER BY</code> to guarantee result order. <a href="https://clickhouse.com/docs/parts">Table parts</a></p>
 <h3 id="sharding-replication-and-distributed-tables">Sharding, replication, and Distributed tables</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Sharding, replication, and Distributed tables — Concept / Purpose / Example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Sharding, replication, and Distributed tables — Concept / Purpose / Example</caption>
 <thead>
 <tr>
-<th>Concept</th>
-<th>Purpose</th>
-<th>Example</th>
+<th scope="col">Concept</th>
+<th scope="col">Purpose</th>
+<th scope="col">Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Shard</td>
+<th scope="row">Shard</th>
 <td>Holds a subset of the logical dataset</td>
 <td>Tenant hashes route to one of four shards</td>
 </tr>
 <tr>
-<td>Replica</td>
+<th scope="row">Replica</th>
 <td>Holds another copy of a shard's data</td>
 <td>Two replicas per shard survive one replica failure</td>
 </tr>
 <tr>
-<td>Local table</td>
+<th scope="row">Local table</th>
 <td>Stores data on an individual server</td>
 <td>A <code>ReplicatedMergeTree</code> table</td>
 </tr>
 <tr>
-<td>Distributed table</td>
+<th scope="row">Distributed table</th>
 <td>Routes queries and inserts across configured shards</td>
 <td>A logical entry point over local tables</td>
 </tr>
@@ -70,53 +349,53 @@
 <p>ClickHouse Keeper provides a ZooKeeper-compatible coordination service using Raft. Replicated tables use coordination metadata to track replicated operations and parts; distributed DDL also uses coordination. Actual table data moves between ClickHouse servers rather than through Keeper.</p>
 <p>A typical production Keeper ensemble has three or five voting nodes across suitable failure domains. Raft requires a majority: three nodes tolerate one unavailable node; five tolerate two. Keeper has a consensus leader, but that does not make the database a single-leader write system.</p>
 <p>Loss of Keeper quorum can prevent replicated writes and coordination even when data files remain intact. Reads of already available local data can continue in many cases. Monitor Keeper latency, storage, sessions, and quorum health independently of query latency. <a href="https://clickhouse.com/clickhouse/keeper">ClickHouse Keeper</a></p>
-</section><section class="chapter" aria-labelledby="2-storage-engines--internals"><h2 id="2-storage-engines--internals">2. Storage Engines &amp; Internals</h2><h3 id="mergetree-and-replicatedmergetree">MergeTree and ReplicatedMergeTree</h3>
+</section><section aria-labelledby="2-storage-engines--internals" class="chapter"><h2 id="2-storage-engines--internals">Storage Engines &amp; Internals</h2><h3 id="mergetree-and-replicatedmergetree">MergeTree and ReplicatedMergeTree</h3>
 <p>The table engine determines how ClickHouse stores and maintains your rows. <strong><code>MergeTree</code></strong> is the general-purpose sorted storage engine; <strong><code>ReplicatedMergeTree</code></strong> adds copies of the table data within a shard. Replicas coordinate through a shared path and need distinct identities, so replication has its own configuration and failure behavior.</p>
 <p>The replication prefix combines with specialized merge behavior: for example, <code>ReplicatedReplacingMergeTree</code> and <code>ReplicatedAggregatingMergeTree</code>. Replication and replacement/aggregation solve different problems.</p>
 <p>Replication is table-level. Creating one replicated table does not automatically replicate unrelated tables, users, or all database metadata. Deployment must handle schema propagation explicitly, for example with distributed DDL or an appropriate replicated database setup. <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/replication">Replicated table engines</a></p>
 <h3 id="choosing-a-mergetree-variant">Choosing a MergeTree variant</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Choosing a MergeTree variant — Engine / What merging does / Suitable use / Query-time responsibility" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Choosing a MergeTree variant — Engine / What merging does / Suitable use / Query-time responsibility</caption>
 <thead>
 <tr>
-<th>Engine</th>
-<th>What merging does</th>
-<th>Suitable use</th>
-<th>Query-time responsibility</th>
+<th scope="col">Engine</th>
+<th scope="col">What merging does</th>
+<th scope="col">Suitable use</th>
+<th scope="col">Query-time responsibility</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>MergeTree</td>
+<th scope="row">MergeTree</th>
 <td>Combines sorted parts</td>
 <td>Immutable event facts</td>
 <td>Normal filtering and aggregation</td>
 </tr>
 <tr>
-<td>ReplacingMergeTree</td>
+<th scope="row">ReplacingMergeTree</th>
 <td>Keeps a winning row per sorting key</td>
 <td>Versioned entity state, CDC</td>
 <td>Resolve versions until physical deduplication occurs</td>
 </tr>
 <tr>
-<td>SummingMergeTree</td>
+<th scope="row">SummingMergeTree</th>
 <td>Sums configured numeric measures per sorting key</td>
 <td>Additive rollups</td>
 <td>Aggregate remaining rows across parts</td>
 </tr>
 <tr>
-<td>AggregatingMergeTree</td>
+<th scope="row">AggregatingMergeTree</th>
 <td>Combines aggregate states per sorting key</td>
 <td>Distinct counts, averages, other rollups</td>
 <td>Merge and finalize states correctly</td>
 </tr>
 <tr>
-<td>CollapsingMergeTree</td>
+<th scope="row">CollapsingMergeTree</th>
 <td>Cancels state/cancel rows using a sign</td>
 <td>Explicit change streams</td>
 <td>Use sign-aware calculations or appropriate finalization</td>
 </tr>
 <tr>
-<td>VersionedCollapsingMergeTree</td>
+<th scope="row">VersionedCollapsingMergeTree</th>
 <td>Cancels matching key/version pairs</td>
 <td>Change streams arriving out of order</td>
 <td>Preserve version/sign contracts</td>
@@ -126,7 +405,7 @@
 <p>Specialized merge behavior is asynchronous. Correctness must not depend on a merge having run before a SELECT. The following subsections explain each contract.</p>
 <h3 id="replacingmergetree-latest-state-through-append-only-writes">ReplacingMergeTree: latest state through append-only writes</h3>
 <p>Rows are considered duplicates when their complete <code>ORDER BY</code> values match. With a version column, the highest version wins. The primary-key declaration alone does not define replacement identity.</p>
-<pre><code class="language-sql">CREATE TABLE analytics.customer_state
+<div class="obj-code" data-object="code" data-source="code-migration-13"><p class="obj-label">SQL · ReplacingMergeTree: latest state through append-only writes</p><pre aria-label="SQL · ReplacingMergeTree: latest state through append-only writes" tabindex="0"><code class="language-sql">CREATE TABLE analytics.customer_state
 (
     tenant_id UInt32,
     customer_id UInt64,
@@ -143,7 +422,7 @@ INSERT INTO analytics.customer_state VALUES
 SELECT tenant_id, customer_id, status
 FROM analytics.customer_state FINAL
 WHERE tenant_id = 7;
-</code></pre>
+</code></pre></div>
 <p>The result contains customer <code>101</code> with status <code>active</code>. Without query-time reconciliation, both versions may be visible. Use a source-defined, strictly ordered version per entity; equal versions make business-level conflict resolution ambiguous. Keep mutable fields such as <code>status</code> out of the sorting key. <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/replacingmergetree">ReplacingMergeTree</a></p>
 <h3 id="summingmergetree-additive-measures">SummingMergeTree: additive measures</h3>
 <p><code>SummingMergeTree</code> replaces rows sharing a sorting key with rows containing summed numeric measures. Explicitly select measure columns when defining the engine so numeric identifiers are not accidentally treated as values to sum.</p>
@@ -152,7 +431,7 @@ WHERE tenant_id = 7;
 <h3 id="aggregatingmergetree-mergeable-aggregate-states">AggregatingMergeTree: mergeable aggregate states</h3>
 <p>This engine combines values stored as <code>AggregateFunction</code> states and supported <code>SimpleAggregateFunction</code> values. States preserve information needed to combine partial aggregates correctly.</p>
 <p><code>uniqCombined64State(user_id)</code> constructs a mergeable approximate distinct state; <code>uniqCombined64Merge(state_column)</code> combines and finalizes states. Similarly, an average state retains the information needed to compute a weighted result across batches.</p>
-<pre><code class="language-sql">CREATE TABLE analytics.daily_users
+<div class="obj-code" data-object="code" data-source="code-migration-14"><p class="obj-label">SQL · AggregatingMergeTree: mergeable aggregate states</p><pre aria-label="SQL · AggregatingMergeTree: mergeable aggregate states" tabindex="0"><code class="language-sql">CREATE TABLE analytics.daily_users
 (
     tenant_id UInt32,
     day Date,
@@ -160,43 +439,43 @@ WHERE tenant_id = 7;
 )
 ENGINE = AggregatingMergeTree
 ORDER BY (tenant_id, day);
-</code></pre>
+</code></pre></div>
 <p>Section 5 shows the materialized view that populates this table. Querying a state column directly does not return a normal finalized count. Use the matching <code>...Merge</code> function with the intended grouping. <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/aggregatingmergetree">AggregatingMergeTree</a></p>
 <h3 id="collapsingmergetree-and-versionedcollapsingmergetree">CollapsingMergeTree and VersionedCollapsingMergeTree</h3>
 <p><code>CollapsingMergeTree(sign)</code> models a state row with <code>sign = 1</code> and a cancellation row with <code>sign = -1</code>. To replace a value of 10 with 15, publish the original <code>+10</code> state, its <code>-10</code> cancellation, and the new <code>+15</code> state. A sign-aware sum produces <code>10 - 10 + 15 = 15</code> even before merging.</p>
 <p>Use a signed type for arithmetic, such as <code>sum(sign * toInt64(value))</code>. Count current entities with sign-aware logic rather than raw <code>count()</code>. The producer must emit matching cancellations and respect this engine's ordering contract. Duplicated or missing changes can corrupt the result. <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/collapsingmergetree">CollapsingMergeTree</a></p>
 <p><code>VersionedCollapsingMergeTree(sign, version)</code> adds a version to cancellation matching, allowing opposite-sign rows with the same key and version to arrive in different orders. It still needs a valid state/cancellation protocol. It does not simply keep the highest version like ReplacingMergeTree, and it does not repair arbitrary duplicate deliveries. <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/versionedcollapsingmergetree">VersionedCollapsingMergeTree</a></p>
 <h3 id="data-parts-granules-marks-and-background-merges">Data parts, granules, marks, and background merges</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Data parts, granules, marks, and background merges — Term / Meaning" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Data parts, granules, marks, and background merges — Term / Meaning</caption>
 <thead>
 <tr>
-<th>Term</th>
-<th>Meaning</th>
+<th scope="col">Term</th>
+<th scope="col">Meaning</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Part</td>
+<th scope="row">Part</th>
 <td>Immutable unit of stored data, indexes, and metadata</td>
 </tr>
 <tr>
-<td>Partition</td>
+<th scope="row">Partition</th>
 <td>Group of parts sharing a <code>PARTITION BY</code> value</td>
 </tr>
 <tr>
-<td>Granule</td>
+<th scope="row">Granule</th>
 <td>Row range used by sparse indexing and read-range selection</td>
 </tr>
 <tr>
-<td>Mark</td>
+<th scope="row">Mark</th>
 <td>Position information used to locate granules in column streams</td>
 </tr>
 <tr>
-<td>Compressed block</td>
+<th scope="row">Compressed block</th>
 <td>Compression/I/O unit; boundaries need not match granules</td>
 </tr>
 <tr>
-<td>Merge</td>
+<th scope="row">Merge</th>
 <td>Reads selected parts and writes a combined replacement part</td>
 </tr>
 </tbody>
@@ -208,7 +487,7 @@ ORDER BY (tenant_id, day);
 <p>Each part has its own sparse primary index, recording key values at granule boundaries rather than one entry per row. For <code>WHERE tenant_id = 7</code>, the index finds candidate ranges; ClickHouse then reads and filters rows in those ranges. A matching granule can contain many nonmatching rows.</p>
 <p>This keeps index size manageable for analytical datasets, at the cost of less precise row lookup than a dense index. Mark files map selected ranges to physical stream positions. <a href="https://clickhouse.com/docs/concepts/core-concepts/primary-indexes">Primary indexes</a></p>
 <p>Compression choices trade CPU for storage and I/O. LZ4 commonly favors speed; ZSTD can improve compression with additional CPU cost. Transform codecs such as Delta or DoubleDelta can help suitable numeric or time sequences before general compression.</p>
-<pre><code class="language-sql">CREATE TABLE analytics.codec_example
+<div class="obj-code" data-object="code" data-source="code-migration-15"><p class="obj-label">SQL · Sparse primary index, compression, and codecs</p><pre aria-label="SQL · Sparse primary index, compression, and codecs" tabindex="0"><code class="language-sql">CREATE TABLE analytics.codec_example
 (
     occurred_at DateTime CODEC(Delta, ZSTD(1)),
     event_type LowCardinality(String),
@@ -216,38 +495,38 @@ ORDER BY (tenant_id, day);
 )
 ENGINE = MergeTree
 ORDER BY occurred_at;
-</code></pre>
+</code></pre></div>
 <p><code>LowCardinality</code> is a dictionary-encoded data type, not an engine or a promise that every string column will shrink. Measure compressed bytes and CPU on representative data; ordering can matter more than changing a codec. <a href="https://clickhouse.com/docs/sql-reference/statements/create/table#column_compression_codec">Column compression codecs</a></p>
-</section><section class="chapter" aria-labelledby="3-data-modeling--partitioning"><h2 id="3-data-modeling--partitioning">3. Data Modeling &amp; Partitioning</h2><h3 id="order-by-vs-primary-key-vs-partition-by">ORDER BY vs. PRIMARY KEY vs. PARTITION BY</h3>
+</section><section aria-labelledby="3-data-modeling--partitioning" class="chapter"><h2 id="3-data-modeling--partitioning">Data Modeling &amp; Partitioning</h2><h3 id="order-by-vs-primary-key-vs-partition-by">ORDER BY vs. PRIMARY KEY vs. PARTITION BY</h3>
 <p>In ClickHouse, a primary key does not enforce the uniqueness many SQL users expect. Sorting, sparse indexing, and lifecycle partitioning are separate choices. Start with the filters your queries use and the data you need to manage together, then assign each clause its job.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="ORDER BY vs. PRIMARY KEY vs. PARTITION BY — Clause / Controls / Does not provide" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>ORDER BY vs. PRIMARY KEY vs. PARTITION BY — Clause / Controls / Does not provide</caption>
 <thead>
 <tr>
-<th>Clause</th>
-<th>Controls</th>
-<th>Does not provide</th>
+<th scope="col">Clause</th>
+<th scope="col">Controls</th>
+<th scope="col">Does not provide</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>ORDER BY</code></td>
+<th scope="row"><code>ORDER BY</code></th>
 <td>Physical sorting within parts; identity for replacement/collapsing behavior</td>
 <td>Guaranteed SELECT output order</td>
 </tr>
 <tr>
-<td><code>PRIMARY KEY</code></td>
+<th scope="row"><code>PRIMARY KEY</code></th>
 <td>Expressions stored in the sparse primary index</td>
 <td>Uniqueness enforcement</td>
 </tr>
 <tr>
-<td><code>PARTITION BY</code></td>
+<th scope="row"><code>PARTITION BY</code></th>
 <td>Which rows belong to separate merge/lifecycle groups</td>
 <td>Distribution across servers</td>
 </tr>
 </tbody>
 </table></div>
 <p>If <code>PRIMARY KEY</code> is omitted, the sorting key is used as the primary key. An explicitly different primary key must be a prefix of the sorting key. A shorter primary key can reduce index memory while keeping additional sorting columns. <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/mergetree">MergeTree key definitions</a></p>
-<pre><code class="language-sql">CREATE DATABASE IF NOT EXISTS analytics;
+<div class="obj-code" data-object="code" data-source="code-migration-16"><p class="obj-label">SQL · ORDER BY vs. PRIMARY KEY vs. PARTITION BY</p><pre aria-label="SQL · ORDER BY vs. PRIMARY KEY vs. PARTITION BY" tabindex="0"><code class="language-sql">CREATE DATABASE IF NOT EXISTS analytics;
 
 CREATE TABLE analytics.events
 (
@@ -263,7 +542,7 @@ ENGINE = MergeTree
 PARTITION BY toYYYYMM(occurred_at)
 PRIMARY KEY (tenant_id, occurred_at)
 ORDER BY (tenant_id, occurred_at, event_id);
-</code></pre>
+</code></pre></div>
 <p>This design favors tenant-scoped time ranges. Monthly partitions support lifecycle operations. The trailing event ID adds deterministic ordering but does not make a single event-ID lookup efficient without earlier key constraints. It also does not reject duplicate event IDs.</p>
 <h3 id="sorting-key-design-and-cardinality">Sorting key design and cardinality</h3>
 <p>Start with actual queries: common filters, time ranges, grouping, joins, and expected selectivity. For a multi-tenant event store, <code>(tenant_id, occurred_at, event_id)</code> helps queries that supply a tenant and time range. <code>(event_type, occurred_at)</code> favors a different workload.</p>
@@ -275,61 +554,61 @@ ORDER BY (tenant_id, occurred_at, event_id);
 <p>An INSERT spanning many partition values can create many parts even when the overall batch is large. <code>PARTITION BY</code> does not assign data to cluster shards. <a href="https://clickhouse.com/docs/best-practices/choosing-a-partitioning-key">Choosing a partitioning key</a></p>
 <h3 id="data-skipping-indexes">Data skipping indexes</h3>
 <p>Skipping indexes summarize blocks of granules and exclude blocks that cannot satisfy a predicate. They do not generally return exact row positions like an OLTP secondary index.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Data skipping indexes — Index / Good fit / Common failure" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Data skipping indexes — Index / Good fit / Common failure</caption>
 <thead>
 <tr>
-<th>Index</th>
-<th>Good fit</th>
-<th>Common failure</th>
+<th scope="col">Index</th>
+<th scope="col">Good fit</th>
+<th scope="col">Common failure</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>minmax</code></td>
+<th scope="row"><code>minmax</code></th>
 <td>Values clustered enough to have narrow local ranges</td>
 <td>Every block spans the full value range</td>
 </tr>
 <tr>
-<td><code>set(N)</code></td>
+<th scope="row"><code>set(N)</code></th>
 <td>Few distinct values within each indexed block</td>
 <td>Local distinct count exceeds the set limit</td>
 </tr>
 <tr>
-<td><code>bloom_filter</code></td>
+<th scope="row"><code>bloom_filter</code></th>
 <td>Equality or membership checks with sparse local matches</td>
 <td>Values occur in almost every block</td>
 </tr>
 </tbody>
 </table></div>
 <p>Bloom filters can produce false positives, so surviving blocks still need filtering. They should not produce false negatives for supported predicates.</p>
-<pre><code class="language-sql">ALTER TABLE analytics.events
+<div class="obj-code" data-object="code" data-source="code-migration-17"><p class="obj-label">SQL · Data skipping indexes</p><pre aria-label="SQL · Data skipping indexes" tabindex="0"><code class="language-sql">ALTER TABLE analytics.events
     ADD INDEX user_bloom user_id TYPE bloom_filter(0.01) GRANULARITY 4;
 
 ALTER TABLE analytics.events MATERIALIZE INDEX user_bloom;
-</code></pre>
+</code></pre></div>
 <p>Adding an index definition covers new data; materialization builds it for existing parts and costs background work. Here <code>GRANULARITY 4</code> means an index block spans four primary-index granules. Measure actual skipped granules before keeping an index. <a href="https://clickhouse.com/docs/optimize/skipping-indexes">Data skipping indexes</a></p>
 <h3 id="projections-and-materialized-views">Projections and materialized views</h3>
 <p>A projection provides another physical representation associated with a table, such as an alternative sort order. The optimizer can select an eligible projection while users query the base table. Projections add storage and write/maintenance cost; newer lightweight projections can use <code>_part_offset</code> to reference base data.</p>
 <p>An incremental materialized view explicitly transforms incoming data into a target table. Applications usually query that target. It can have a different engine, schema, and retention policy.</p>
-<pre><code class="language-sql">ALTER TABLE analytics.events ADD PROJECTION by_user
+<div class="obj-code" data-object="code" data-source="code-migration-18"><p class="obj-label">SQL · Projections and materialized views</p><pre aria-label="SQL · Projections and materialized views" tabindex="0"><code class="language-sql">ALTER TABLE analytics.events ADD PROJECTION by_user
 (
     SELECT tenant_id, user_id, occurred_at, event_type
     ORDER BY (tenant_id, user_id, occurred_at)
 );
 
 ALTER TABLE analytics.events MATERIALIZE PROJECTION by_user;
-</code></pre>
+</code></pre></div>
 <p>This projection supports a second access pattern. Confirm selection with EXPLAIN instead of assuming any similar query will use it. Projection compatibility with mutations, lightweight updates/deletes, and specialized engines depends on version and settings; verify it before combining those features. <a href="https://clickhouse.com/docs/data-modeling/projections">Projections</a>, <a href="https://clickhouse.com/docs/managing-data/materialized-views-versus-projections">Materialized views versus projections</a></p>
 <h3 id="ttl-policies-and-data-lifecycle-management">TTL policies and data lifecycle management</h3>
 <p>TTL can expire rows, reset expired column values, move data between configured storage tiers, recompress data, or roll up older data. Rules are evaluated through background processing rather than acting as a precise wall-clock deletion scheduler.</p>
-<pre><code class="language-sql">ALTER TABLE analytics.events
+<div class="obj-code" data-object="code" data-source="code-migration-19"><p class="obj-label">SQL · TTL policies and data lifecycle management</p><pre aria-label="SQL · TTL policies and data lifecycle management" tabindex="0"><code class="language-sql">ALTER TABLE analytics.events
     MODIFY TTL occurred_at + INTERVAL 90 DAY DELETE;
-</code></pre>
+</code></pre></div>
 <p>This is a teaching retention policy: applying it to an existing table can schedule expensive work and remove historical data. Confirm the retention contract first.</p>
 <p>Expired rows may remain physically stored until TTL processing completes. For whole-month retention, dropping an expired partition can be much cheaper than rewriting individual rows. Moving to a volume requires an existing storage policy. Deleting from the source table also does not automatically delete rows already copied into independent materialized-view targets or backups. <a href="https://clickhouse.com/docs/guides/developer/ttl">Manage data with TTL</a></p>
-</section><section class="chapter" aria-labelledby="4-query-processing--optimization"><h2 id="4-query-processing--optimization">4. Query Processing &amp; Optimization</h2><h3 id="query-pipeline-and-execution-plans">Query pipeline and execution plans</h3>
+</section><section aria-labelledby="4-query-processing--optimization" class="chapter"><h2 id="4-query-processing--optimization">Query Processing &amp; Optimization</h2><h3 id="query-pipeline-and-execution-plans">Query pipeline and execution plans</h3>
 <p>If a query is slow, first ask whether it reads the expected ranges and columns. <code>EXPLAIN</code> shows the engine's intended plan; logs and measurements reveal the actual cost. The example below starts with the access path for a tenant's events in one day, giving you a concrete plan to compare with runtime evidence.</p>
-<pre><code class="language-sql">EXPLAIN indexes = 1
+<div class="obj-code" data-object="code" data-source="code-migration-20"><p class="obj-label">SQL · Query pipeline and execution plans</p><pre aria-label="SQL · Query pipeline and execution plans" tabindex="0"><code class="language-sql">EXPLAIN indexes = 1
 SELECT event_type, count()
 FROM analytics.events
 WHERE tenant_id = 7
@@ -342,50 +621,50 @@ SELECT event_type, count()
 FROM analytics.events
 WHERE tenant_id = 7
 GROUP BY event_type;
-</code></pre>
+</code></pre></div>
 <p><code>EXPLAIN indexes = 1</code> shows pruning information such as selected parts and granules. <code>EXPLAIN PIPELINE</code> shows processors and parallel streams. <code>EXPLAIN SYNTAX</code> helps inspect rewrites; <code>EXPLAIN PLAN</code> shows logical/physical plan steps. These are not substitutes for measuring elapsed time, peak memory, and actual reads. <a href="https://clickhouse.com/docs/sql-reference/statements/explain">EXPLAIN reference</a></p>
 <h3 id="index-granule-pruning-and-prewhere">Index granule pruning and PREWHERE</h3>
 <p>Pruning reduces candidate data ranges using partition metadata, primary indexes, and skipping indexes. <code>PREWHERE</code> reduces column reads within the surviving ranges: read filtering columns first, evaluate them, then read other required columns for surviving rows.</p>
-<pre><code class="language-sql">SELECT occurred_at, payload
+<div class="obj-code" data-object="code" data-source="code-migration-21"><p class="obj-label">SQL · Index granule pruning and PREWHERE</p><pre aria-label="SQL · Index granule pruning and PREWHERE" tabindex="0"><code class="language-sql">SELECT occurred_at, payload
 FROM analytics.events
 PREWHERE tenant_id = 7 AND event_type = 'purchase'
 WHERE occurred_at &gt;= toDateTime('2026-10-01 00:00:00', 'UTC')
   AND occurred_at &lt; toDateTime('2026-10-02 00:00:00', 'UTC');
-</code></pre>
+</code></pre></div>
 <p>Avoiding reads of a large <code>payload</code> column is valuable when early filters reject most rows. The optimizer can move eligible WHERE predicates into PREWHERE automatically; explicit PREWHERE is not mandatory tuning syntax.</p>
 <p>PREWHERE does not create an index, guarantee fewer candidate granules, or eliminate the cost of reading its own filter columns. With <code>FINAL</code>, moving predicates on mutable, non-key fields before version reconciliation can affect correctness; respect the engine/version's safeguards. <a href="https://clickhouse.com/docs/optimize/prewhere">PREWHERE optimization</a></p>
 <h3 id="join-algorithms-and-join-ordering">Join algorithms and join ordering</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Join algorithms and join ordering — Algorithm / Basic approach / Main trade-off" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Join algorithms and join ordering — Algorithm / Basic approach / Main trade-off</caption>
 <thead>
 <tr>
-<th>Algorithm</th>
-<th>Basic approach</th>
-<th>Main trade-off</th>
+<th scope="col">Algorithm</th>
+<th scope="col">Basic approach</th>
+<th scope="col">Main trade-off</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Hash / parallel hash</td>
+<th scope="row">Hash / parallel hash</th>
 <td>Build a hash structure and probe it</td>
 <td>Fast when build-side state fits memory</td>
 </tr>
 <tr>
-<td>Grace hash</td>
+<th scope="row">Grace hash</th>
 <td>Partition hash-join work, spilling buckets</td>
 <td>Bounds memory using additional disk I/O</td>
 </tr>
 <tr>
-<td>Full sorting merge</td>
+<th scope="row">Full sorting merge</th>
 <td>Sort inputs and merge matching keys</td>
 <td>Can avoid sorting when physical order matches</td>
 </tr>
 <tr>
-<td>Partial merge</td>
+<th scope="row">Partial merge</th>
 <td>Sort and process smaller ranges</td>
 <td>Lower memory, often more work/latency</td>
 </tr>
 <tr>
-<td>Direct</td>
+<th scope="row">Direct</th>
 <td>Probe a suitable key-value structure</td>
 <td>Very fast lookups, restricted semantics and sources</td>
 </tr>
@@ -399,7 +678,7 @@ WHERE occurred_at &gt;= toDateTime('2026-10-01 00:00:00', 'UTC')
 <h3 id="aggregation-strategies-and-approximate-functions">Aggregation strategies and approximate functions</h3>
 <p>Parallel workers build partial aggregate states, then combine them. High-cardinality grouping increases the number and size of states. Two-level aggregation organizes state into buckets to support scalable merging; aggregation in sorting-key order can reduce retained state for eligible queries.</p>
 <p>The biggest win may be changing the input: prune earlier, avoid unused grouping keys, or query a rollup. Approximate distinct counts bound state growth compared with exact sets, while approximate quantiles trade exactness for resource savings.</p>
-<pre><code class="language-sql">SELECT
+<div class="obj-code" data-object="code" data-source="code-migration-22"><p class="obj-label">SQL · Aggregation strategies and approximate functions</p><pre aria-label="SQL · Aggregation strategies and approximate functions" tabindex="0"><code class="language-sql">SELECT
     event_type,
     count() AS events,
     uniqCombined64(user_id) AS approximate_users,
@@ -407,25 +686,25 @@ WHERE occurred_at &gt;= toDateTime('2026-10-01 00:00:00', 'UTC')
 FROM analytics.events
 WHERE tenant_id = 7
 GROUP BY event_type;
-</code></pre>
+</code></pre></div>
 <p>Use <code>uniqExact</code> when exact distinct counts are required and memory permits. Do not add distinct counts across days to get a monthly distinct count, or average daily percentiles to obtain a monthly percentile. Combine compatible states or recompute from the required population. <a href="https://clickhouse.com/docs/operations/settings/settings#optimize_aggregation_in_order">Aggregation settings</a>, <a href="https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqcombined64">uniqCombined64</a>, <a href="https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/quantiletdigest">quantileTDigest</a></p>
 <h3 id="parallelism-memory-limits-and-external-spilling">Parallelism, memory limits, and external spilling</h3>
 <p><code>max_threads</code> limits query execution parallelism; increasing it can also increase memory use and reduce total throughput under concurrency. <code>max_memory_usage</code> limits a query's tracked memory on a server, not an automatically shared cluster-wide budget.</p>
 <p>External aggregation and sorting can spill intermediate work to disk. Relevant settings include <code>max_bytes_before_external_group_by</code> and <code>max_bytes_before_external_sort</code>. Set thresholds with headroom below the overall memory limit because scans, joins, buffers, and final merges also need memory.</p>
 <p>Spilling consumes temporary disk space and I/O and does not cover every operator or allocation. Use an appropriate spilling join algorithm separately. Temporary storage exhaustion can replace an out-of-memory failure with a disk failure. <a href="https://clickhouse.com/docs/operations/settings/query-complexity">Query complexity limits</a>, <a href="https://clickhouse.com/docs/sql-reference/statements/select/group-by#implementation-details">GROUP BY implementation</a></p>
-</section><section class="chapter" aria-labelledby="5-ingestion--data-modification"><h2 id="5-ingestion--data-modification">5. Ingestion &amp; Data Modification</h2><h3 id="batch-inserts-and-asynchronous-inserts">Batch inserts and asynchronous inserts</h3>
+</section><section aria-labelledby="5-ingestion--data-modification" class="chapter"><h2 id="5-ingestion--data-modification">Ingestion &amp; Data Modification</h2><h3 id="batch-inserts-and-asynchronous-inserts">Batch inserts and asynchronous inserts</h3>
 <p>A producer that sends one row at a time can create far more background work than its data volume suggests. Tiny synchronous inserts produce excessive parts, metadata, replication tasks, and merges. Batch by both rows and bytes within the pipeline's latency and memory budget. Thousands to tens of thousands of rows are a useful starting point; roughly 10,000–100,000 is often worth benchmarking, but no batch size is universally best.</p>
 <p>Asynchronous inserts let the server combine small client inserts in memory and flush them in batches. Buffers are maintained per node and grouped by compatible insert shape/settings, so many different shapes can fragment batching.</p>
-<pre><code class="language-sql">INSERT INTO analytics.events
+<div class="obj-code" data-object="code" data-source="code-migration-23"><p class="obj-label">SQL · Batch inserts and asynchronous inserts</p><pre aria-label="SQL · Batch inserts and asynchronous inserts" tabindex="0"><code class="language-sql">INSERT INTO analytics.events
 SETTINGS async_insert = 1, wait_for_async_insert = 1
 VALUES
     (7, '00000000-0000-0000-0000-000000000001', 101,
      'purchase', '2026-10-01 10:00:00', 42, '{}');
-</code></pre>
+</code></pre></div>
 <p>With <code>wait_for_async_insert = 1</code>, acknowledgment waits for the buffered insert to flush successfully. With <code>0</code>, acknowledgment can precede durable storage and parsing failures may not reach the client. Server-side asynchronous batching, replication, and Distributed-table forwarding are separate asynchronous stages with separate acknowledgment semantics. <a href="https://clickhouse.com/docs/best-practices/selecting-an-insert-strategy">Selecting an insert strategy</a>, <a href="https://clickhouse.com/docs/optimize/asynchronous-inserts">Asynchronous inserts</a></p>
 <h3 id="kafka-engine-and-materialized-view-ingestion">Kafka Engine and materialized-view ingestion</h3>
 <p>A Kafka Engine table consumes messages; it is not the durable analytical destination. A common path is Kafka topic → Kafka Engine table → incremental materialized view → MergeTree target.</p>
-<pre><code class="language-sql">CREATE TABLE analytics.events_kafka
+<div class="obj-code" data-object="code" data-source="code-migration-24"><p class="obj-label">SQL · Kafka Engine and materialized-view ingestion</p><pre aria-label="SQL · Kafka Engine and materialized-view ingestion" tabindex="0"><code class="language-sql">CREATE TABLE analytics.events_kafka
 (
     tenant_id UInt32,
     event_id UUID,
@@ -446,41 +725,41 @@ SETTINGS
 CREATE MATERIALIZED VIEW analytics.events_from_kafka
 TO analytics.events
 AS SELECT * FROM analytics.events_kafka;
-</code></pre>
+</code></pre></div>
 <p>Broker authentication/TLS is environment configuration. Consumers in the same group divide Kafka partitions; extra consumers beyond available partitions do not add useful parallelism.</p>
 <p>Plan for replay and duplicates: a failure between writing data and committing offsets can cause redelivery. Kafka offset progress is not proof of globally atomic, exactly-once transformation. Monitor consumer lag, parser failures, target insert errors, and poison messages. Kafka retention must cover the recovery/replay window. <a href="https://clickhouse.com/docs/engines/table-engines/integrations/kafka">Kafka Engine</a></p>
 <h3 id="incremental-vs-refreshable-materialized-views">Incremental vs. refreshable materialized views</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Incremental vs. refreshable materialized views — Property / Incremental MV / Refreshable MV" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Incremental vs. refreshable materialized views — Property / Incremental MV / Refreshable MV</caption>
 <thead>
 <tr>
-<th>Property</th>
-<th>Incremental MV</th>
-<th>Refreshable MV</th>
+<th scope="col">Property</th>
+<th scope="col">Incremental MV</th>
+<th scope="col">Refreshable MV</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Trigger</td>
+<th scope="row">Trigger</th>
 <td>New inserted blocks in its source</td>
 <td>Scheduled refresh</td>
 </tr>
 <tr>
-<td>Work</td>
+<th scope="row">Work</th>
 <td>Transform only incoming blocks</td>
 <td>Re-execute the defined query over its inputs</td>
 </tr>
 <tr>
-<td>Typical use</td>
+<th scope="row">Typical use</th>
 <td>Real-time rollups and routing</td>
 <td>Periodic full recomputation, joins, snapshots</td>
 </tr>
 <tr>
-<td>Freshness</td>
+<th scope="row">Freshness</th>
 <td>Insert-driven</td>
 <td>Refresh interval plus runtime</td>
 </tr>
 <tr>
-<td>Source corrections</td>
+<th scope="row">Source corrections</th>
 <td>Not automatically reflected by source mutations/merges</td>
 <td>Reflected in a later successful recomputation</td>
 </tr>
@@ -488,7 +767,7 @@ AS SELECT * FROM analytics.events_kafka;
 </table></div>
 <p>An incremental MV acts like an insert trigger, not a continuously maintained query over the entire source. A join inside it does not automatically refresh old results when the other joined table changes. Refreshable views normally replace results; <code>APPEND</code> instead accumulates refresh outputs. <a href="https://clickhouse.com/docs/best-practices/use-materialized-views">Use materialized views</a></p>
 <p>Using the <code>daily_users</code> target from section 2:</p>
-<pre><code class="language-sql">CREATE MATERIALIZED VIEW analytics.daily_users_mv
+<div class="obj-code" data-object="code" data-source="code-migration-25"><p class="obj-label">SQL · Incremental vs. refreshable materialized views</p><pre aria-label="SQL · Incremental vs. refreshable materialized views" tabindex="0"><code class="language-sql">CREATE MATERIALIZED VIEW analytics.daily_users_mv
 TO analytics.daily_users
 AS
 SELECT
@@ -501,48 +780,48 @@ GROUP BY tenant_id, day;
 SELECT tenant_id, day, uniqCombined64Merge(users) AS users
 FROM analytics.daily_users
 GROUP BY tenant_id, day;
-</code></pre>
+</code></pre></div>
 <p>The MV processes future inserts, not historical rows automatically. For backfill, establish a controlled boundary so historical and live processing neither overlap nor leave a gap. For example, pause writers while creating the view and backfilling, or use an ingestion sequence/watermark with disjoint ranges. Event time alone is unsafe when events arrive late. Avoid <code>POPULATE</code> under concurrent writes without a proven capture strategy. <a href="https://clickhouse.com/docs/materialized-view/incremental-materialized-view">Incremental materialized views</a></p>
 <p><strong>Interview trap:</strong> An incremental count view over a ReplacingMergeTree source counts inserted versions. Later replacement merges do not retract earlier counts from the target. Design CDC-aware transformations or recompute the result.</p>
 <p>Source and dependent-view writes are not one all-or-nothing transaction. Concurrent readers can observe intermediate states, and failures require checking which writes succeeded. Blindly replaying into an additive target can double count without a verified deduplication strategy. <a href="https://clickhouse.com/docs/knowledgebase/are_materialized_views_inserted_asynchronously">Materialized-view insert guarantees</a></p>
 <h3 id="mutations-update-delete-and-lightweight-changes">Mutations: UPDATE, DELETE, and lightweight changes</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Mutations: UPDATE, DELETE, and lightweight changes — Operation / Mechanism / Main cost or caveat" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Mutations: UPDATE, DELETE, and lightweight changes — Operation / Mechanism / Main cost or caveat</caption>
 <thead>
 <tr>
-<th>Operation</th>
-<th>Mechanism</th>
-<th>Main cost or caveat</th>
+<th scope="col">Operation</th>
+<th scope="col">Mechanism</th>
+<th scope="col">Main cost or caveat</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>ALTER TABLE ... UPDATE</code></td>
+<th scope="row"><code>ALTER TABLE ... UPDATE</code></th>
 <td>Mutation rewrites affected column data in parts</td>
 <td>Expensive for sparse changes spread across many parts</td>
 </tr>
 <tr>
-<td><code>ALTER TABLE ... DELETE</code></td>
+<th scope="row"><code>ALTER TABLE ... DELETE</code></th>
 <td>Mutation rewrites affected parts without matching rows</td>
 <td>Expensive physical rewrite</td>
 </tr>
 <tr>
-<td><code>DELETE FROM ... WHERE ...</code></td>
+<th scope="row"><code>DELETE FROM ... WHERE ...</code></th>
 <td>Lightweight logical deletion; implementation can depend on settings</td>
 <td>Logical invisibility and physical removal occur separately</td>
 </tr>
 <tr>
-<td><code>UPDATE ... SET ... WHERE ...</code></td>
+<th scope="row"><code>UPDATE ... SET ... WHERE ...</code></th>
 <td>Lightweight update using patch parts on supported versions/tables</td>
 <td>Read-time patch work until materialization</td>
 </tr>
 <tr>
-<td>New version into ReplacingMergeTree</td>
+<th scope="row">New version into ReplacingMergeTree</th>
 <td>Append and later reconcile versions</td>
 <td>Queries need version-aware correctness</td>
 </tr>
 </tbody>
 </table></div>
-<pre><code class="language-sql">ALTER TABLE analytics.events
+<div class="obj-code" data-object="code" data-source="code-migration-26"><p class="obj-label">SQL · Mutations: UPDATE, DELETE, and lightweight changes</p><pre aria-label="SQL · Mutations: UPDATE, DELETE, and lightweight changes" tabindex="0"><code class="language-sql">ALTER TABLE analytics.events
     UPDATE payload = '{}' WHERE tenant_id = 7 AND user_id = 101;
 
 ALTER TABLE analytics.events
@@ -550,7 +829,7 @@ ALTER TABLE analytics.events
 
 DELETE FROM analytics.events
 WHERE tenant_id = 7 AND user_id = 101;
-</code></pre>
+</code></pre></div>
 <p>These are alternative teaching operations, not a sequence to run on production data. Traditional mutations usually run asynchronously. Track progress and failures in <code>system.mutations</code>; <code>mutations_sync</code> controls waiting. Parts become visible as mutation work completes, so a table-wide mutation is not an atomic transactional update across every part. Key columns have update restrictions. <a href="https://clickhouse.com/docs/sql-reference/statements/alter/update">ALTER UPDATE</a>, <a href="https://clickhouse.com/docs/sql-reference/statements/alter/delete">ALTER DELETE</a></p>
 <p>The traditional lightweight-delete path writes an <code>_row_exists</code> mask and filters deleted rows from reads. Wide parts can update the mask more cheaply than rewriting all columns; Compact parts can require more rewriting. Newer releases/settings can route lightweight deletes through patch-based machinery. In either case, a successful logical delete is not a guarantee that all physical copies and backups have been erased. <a href="https://clickhouse.com/docs/sql-reference/statements/delete">Lightweight DELETE</a></p>
 <p>Newer ClickHouse versions also support standard <code>UPDATE</code> using patch parts. Verify supported engine variants, feature settings, required block-number/offset settings, and projection compatibility for the deployed release. Patches make changes visible without immediately rewriting all affected column files, at the cost of additional read and merge work. “ClickHouse cannot update rows” is outdated; “updates are free now” is equally misleading. <a href="https://clickhouse.com/docs/sql-reference/statements/update">Lightweight UPDATE</a></p>
@@ -559,9 +838,9 @@ WHERE tenant_id = 7 AND user_id = 101;
 <p>Use stable retry payloads or an <code>insert_deduplication_token</code> representing one logical batch. Reuse the token only for retries of that batch. Verify engine settings, window size/time, async-insert deduplication, and dependent-MV behavior on the deployed release. Non-replicated and replicated engines have different deduplication configuration. <a href="https://clickhouse.com/docs/guides/developer/deduplicating-inserts-on-retries">Deduplicating inserts on retries</a></p>
 <p>ReplacingMergeTree addresses entity versions by sorting key. <code>SELECT ... FINAL</code> applies engine merge semantics during reading; it does not wait for physical merges or rewrite stored parts. It costs extra query work and does not establish a global transaction across shards. <code>OPTIMIZE TABLE ... FINAL</code> is a separate physical merge operation with potentially large I/O costs. <a href="https://clickhouse.com/docs/guides/replacing-merge-tree">ReplacingMergeTree and FINAL</a>, <a href="https://clickhouse.com/docs/best-practices/avoid-optimize-final">Avoid OPTIMIZE FINAL</a></p>
 <p>Keep every version of an entity on the same shard and in the same partition for reliable background reconciliation. If updates change partition or sharding placement, background merges cannot reconcile those separated versions. Do not apply per-partition FINAL optimizations unless entity versions are guaranteed to share a partition.</p>
-</section><section class="chapter" aria-labelledby="6-distributed-processing"><h2 id="6-distributed-processing">6. Distributed Processing</h2><h3 id="shards-vs-replicas-and-the-distributed-engine">Shards vs. replicas and the Distributed Engine</h3>
+</section><section aria-labelledby="6-distributed-processing" class="chapter"><h2 id="6-distributed-processing">Distributed Processing</h2><h3 id="shards-vs-replicas-and-the-distributed-engine">Shards vs. replicas and the Distributed Engine</h3>
 <p>To expand capacity, separate distributing the dataset from keeping redundant copies of it. The following self-managed example gives each shard a local replicated table. It assumes <code>analytics</code> exists on every node, the cluster <code>interview_cluster</code> is configured, Keeper is available, and the <code>{shard}</code> and <code>{replica}</code> macros are correct.</p>
-<pre><code class="language-sql">CREATE TABLE analytics.events_local ON CLUSTER interview_cluster
+<div class="obj-code" data-object="code" data-source="code-migration-27"><p class="obj-label">SQL · Shards vs. replicas and the Distributed Engine</p><pre aria-label="SQL · Shards vs. replicas and the Distributed Engine" tabindex="0"><code class="language-sql">CREATE TABLE analytics.events_local ON CLUSTER interview_cluster
 (
     tenant_id UInt32,
     occurred_at DateTime('UTC'),
@@ -579,7 +858,7 @@ AS analytics.events_local
 ENGINE = Distributed(
     interview_cluster, analytics, events_local, cityHash64(tenant_id)
 );
-</code></pre>
+</code></pre></div>
 <p>Replicas of one shard share the same Keeper table path and have distinct replica names; different shards need different paths. Configure <code>internal_replication = true</code> for the shard when Distributed writes should send to one replica and let ReplicatedMergeTree replicate the data. <a href="https://clickhouse.com/docs/architecture/cluster-deployment">Replication and scaling deployment</a></p>
 <h3 id="distributed-query-execution-and-data-locality">Distributed query execution and data locality</h3>
 <p>A classic distributed SELECT sends work to shards, usually choosing one available replica per shard. Shards perform local pruning, filtering, and partial aggregation, then an initiator combines results. This makes data locality and balanced work important.</p>
@@ -588,7 +867,7 @@ ENGINE = Distributed(
 <h3 id="distributed-joins-and-global-join">Distributed joins and GLOBAL JOIN</h3>
 <p>Local joins are efficient and correct when the required matching records are co-located, or when the dimension is completely replicated on every participating node. If two related records live on different shards, a shard-local join can miss matches.</p>
 <p><code>GLOBAL JOIN</code> computes its right-side input on the initiator and broadcasts that temporary data to remote servers. This can fix a missing-local-dimension problem, but its network and memory cost grows with the broadcast size and number of recipients.</p>
-<pre><code class="language-sql">SELECT e.tenant_id, count()
+<div class="obj-code" data-object="code" data-source="code-migration-28"><p class="obj-label">SQL · Distributed joins and GLOBAL JOIN</p><pre aria-label="SQL · Distributed joins and GLOBAL JOIN" tabindex="0"><code class="language-sql">SELECT e.tenant_id, count()
 FROM analytics.events_all AS e
 GLOBAL INNER JOIN
 (
@@ -597,7 +876,7 @@ GLOBAL INNER JOIN
     WHERE event_type = 'purchase'
 ) AS buyers USING (tenant_id)
 GROUP BY e.tenant_id;
-</code></pre>
+</code></pre></div>
 <p>This counts all events for tenants that have at least one purchase. <code>DISTINCT</code> makes the broadcast set unique and prevents join fan-out in this example. If only membership is needed, <code>GLOBAL IN</code> can express that directly.</p>
 <p><code>GLOBAL</code> is a data-distribution choice, not a request for a global transaction or a guarantee that both sides fit memory. Inspect distributed-subquery settings and execution plans rather than assuming arbitrary distributed joins trigger a cheap, general shuffle. <a href="https://clickhouse.com/docs/sql-reference/statements/select/join#distributed-join">Distributed JOIN</a>, <a href="https://clickhouse.com/docs/sql-reference/operators/in#distributed-subqueries">Distributed IN</a></p>
 <h3 id="replication-queues-and-consistency-guarantees">Replication queues and consistency guarantees</h3>
@@ -608,7 +887,7 @@ GROUP BY e.tenant_id;
 <h3 id="distributed-ddl-failover-and-load-balancing">Distributed DDL, failover, and load balancing</h3>
 <p><code>ON CLUSTER</code> submits DDL for execution on cluster hosts through a distributed task mechanism. Hosts can complete at different times. A timeout does not prove that no host applied the change; inspect <code>system.distributed_ddl_queue</code> and reconcile before retrying destructive operations.</p>
 <p>Load balancing chooses among replicas according to settings, locality, and health. Failover improves availability when another usable replica exists, but it cannot compensate for a lost shard or guarantee zero lag. Skipping unavailable shards can return incomplete results; enable that only when partial answers are an explicit product requirement. <a href="https://clickhouse.com/docs/sql-reference/distributed-ddl">Distributed DDL</a>, <a href="https://clickhouse.com/docs/operations/settings/settings#load_balancing">Load-balancing settings</a></p>
-</section><section class="chapter" aria-labelledby="7-performance--resource-management"><h2 id="7-performance--resource-management">7. Performance &amp; Resource Management</h2><h3 id="small-parts-merge-amplification-and-insert-batching">Small parts, merge amplification, and insert batching</h3>
+</section><section aria-labelledby="7-performance--resource-management" class="chapter"><h2 id="7-performance--resource-management">Performance &amp; Resource Management</h2><h3 id="small-parts-merge-amplification-and-insert-batching">Small parts, merge amplification, and insert batching</h3>
 <p>When ingestion falls behind, the bottleneck may be work created by earlier inserts. Too many small parts mean more indexes and metadata, file operations, replication, and scan ranges. Merges also read and rewrite data repeatedly, creating <strong>write amplification</strong>: one byte ingested can generate several bytes of background storage work.</p>
 <p>Typical causes include per-row inserts, too many producers, high-cardinality partitions, and many materialized-view targets. A large batch crossing thousands of partitions can still be unhealthy.</p>
 <p>Fix the production rate and layout first: batch writes, use async inserts where suitable, and reduce unnecessary partition fragmentation. Raising the “too many parts” thresholds can postpone a failure while increasing recovery work. Do not schedule frequent full-table OPTIMIZE FINAL as routine maintenance. <a href="https://clickhouse.com/docs/best-practices/selecting-an-insert-strategy">Selecting an insert strategy</a>, <a href="https://clickhouse.com/docs/best-practices/avoid-optimize-final">Avoid OPTIMIZE FINAL</a></p>
@@ -617,45 +896,45 @@ GROUP BY e.tenant_id;
 <p>Relevant controls include merge/mutation pool sizes, fetch pools, merge-selection size limits, and part-delay/rejection thresholds. Their names, defaults, and mutability depend on version; inspect server and MergeTree settings before changing them.</p>
 <p>Keep capacity for merges, mutations, replication fetches, backups, and temporary query data. Forecast both steady-state storage and transient overlap between old/new parts. <a href="https://clickhouse.com/docs/operations/server-configuration-parameters/settings">Server settings</a>, <a href="https://clickhouse.com/docs/operations/settings/merge-tree-settings">MergeTree settings</a></p>
 <h3 id="query-profiling-system-tables-and-query-logs">Query profiling, system tables, and query logs</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Query profiling, system tables, and query logs — Source / What it helps answer" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>Query profiling, system tables, and query logs — Source / What it helps answer</caption>
 <thead>
 <tr>
-<th>Source</th>
-<th>What it helps answer</th>
+<th scope="col">Source</th>
+<th scope="col">What it helps answer</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>system.query_log</code></td>
+<th scope="row"><code>system.query_log</code></th>
 <td>Which completed/failed queries are slow or expensive?</td>
 </tr>
 <tr>
-<td><code>system.processes</code></td>
+<th scope="row"><code>system.processes</code></th>
 <td>What is running now?</td>
 </tr>
 <tr>
-<td><code>system.query_thread_log</code>, <code>system.trace_log</code></td>
+<th scope="row"><code>system.query_thread_log</code>, <code>system.trace_log</code></th>
 <td>Where did threads and sampled execution time go?</td>
 </tr>
 <tr>
-<td><code>system.parts</code>, <code>system.part_log</code></td>
+<th scope="row"><code>system.parts</code>, <code>system.part_log</code></th>
 <td>How many parts exist, and how are they created/merged?</td>
 </tr>
 <tr>
-<td><code>system.merges</code>, <code>system.mutations</code></td>
+<th scope="row"><code>system.merges</code>, <code>system.mutations</code></th>
 <td>Which background rewrites are active or stuck?</td>
 </tr>
 <tr>
-<td><code>system.replicas</code>, <code>system.replication_queue</code></td>
+<th scope="row"><code>system.replicas</code>, <code>system.replication_queue</code></th>
 <td>Are replicas healthy and catching up?</td>
 </tr>
 <tr>
-<td><code>system.metrics</code>, <code>system.events</code>, <code>system.asynchronous_metrics</code></td>
+<th scope="row"><code>system.metrics</code>, <code>system.events</code>, <code>system.asynchronous_metrics</code></th>
 <td>What pressure and activity does the server show?</td>
 </tr>
 </tbody>
 </table></div>
-<pre><code class="language-sql">SELECT
+<div class="obj-code" data-object="code" data-source="code-migration-29"><p class="obj-label">SQL · Query profiling, system tables, and query logs</p><pre aria-label="SQL · Query profiling, system tables, and query logs" tabindex="0"><code class="language-sql">SELECT
     query_id,
     query_duration_ms,
     read_rows,
@@ -669,45 +948,45 @@ WHERE event_date &gt;= today() - 1
   AND query_kind = 'Select'
 ORDER BY query_duration_ms DESC
 LIMIT 10;
-</code></pre>
+</code></pre></div>
 <p>Query logs flush asynchronously and logging may be sampled or disabled. For distributed queries, distinguish initiator and remote entries using query IDs and <code>initial_query_id</code>; do not sum their metrics blindly and double count work. System tables are generally local, so collect from all relevant nodes, for example with <code>clusterAllReplicas</code> in a self-managed cluster. <a href="https://clickhouse.com/docs/operations/system-tables/query_log">system.query_log</a>, <a href="https://clickhouse.com/blog/monitoring-troubleshooting-select-queries-clickhouse">Query monitoring</a></p>
 <h3 id="cpu-memory-disk-io-and-network-bottlenecks">CPU, memory, disk I/O, and network bottlenecks</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="CPU, memory, disk I/O, and network bottlenecks — Symptom / Evidence to seek / First change to evaluate" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-10" role="region" tabindex="0"><table><caption>CPU, memory, disk I/O, and network bottlenecks — Symptom / Evidence to seek / First change to evaluate</caption>
 <thead>
 <tr>
-<th>Symptom</th>
-<th>Evidence to seek</th>
-<th>First change to evaluate</th>
+<th scope="col">Symptom</th>
+<th scope="col">Evidence to seek</th>
+<th scope="col">First change to evaluate</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>High CPU with large scans</td>
+<th scope="row">High CPU with large scans</th>
 <td>Read bytes, selected marks, CPU profile</td>
 <td>Better pruning and fewer expressions/columns</td>
 </tr>
 <tr>
-<td>Memory failures</td>
+<th scope="row">Memory failures</th>
 <td>Group count, join build size, concurrency</td>
 <td>Reduce intermediate state; suitable spilling</td>
 </tr>
 <tr>
-<td>Disk saturation</td>
+<th scope="row">Disk saturation</th>
 <td>Read/write throughput, latency, merge backlog</td>
 <td>Reduce reads and part churn; provision I/O capacity</td>
 </tr>
 <tr>
-<td>Slow object-storage reads</td>
+<th scope="row">Slow object-storage reads</th>
 <td>Remote bytes, latency, cache hits</td>
 <td>Pruning, locality, filesystem cache</td>
 </tr>
 <tr>
-<td>Network saturation</td>
+<th scope="row">Network saturation</th>
 <td>Broadcast sizes, replication traffic, result size</td>
 <td>Co-location and smaller remote intermediates</td>
 </tr>
 <tr>
-<td>Fast isolated queries, slow peak traffic</td>
+<th scope="row">Fast isolated queries, slow peak traffic</th>
 <td>Queueing, active queries, memory pressure</td>
 <td>Bound concurrency and separate workloads</td>
 </tr>
@@ -718,13 +997,13 @@ LIMIT 10;
 <p>Different caches avoid different work: OS page/filesystem caches avoid storage reads; mark caches avoid rereading stream positions; uncompressed caches can avoid decompression; query caches can avoid execution by reusing results. Availability and usefulness depend on deployment and settings.</p>
 <p>The query result cache is explicitly enabled/configured and can serve stale results until expiry. It is not transactionally invalidated after every insert or mutation. Treat cache TTL as part of the freshness contract. Keep per-user result isolation unless shared results are safe for the access model. <a href="https://clickhouse.com/docs/operations/query-cache">Query cache</a></p>
 <p>Bound concurrent queries and per-query parallelism together. Use separate users/settings profiles for ingestion, BI, and backfills; apply workload scheduling where available. Stronger resource isolation may require separate compute services or clusters. A query-level memory limit alone does not prevent many simultaneous queries from exhausting a server. <a href="https://clickhouse.com/docs/operations/workload-scheduling">Workload scheduling</a></p>
-</section><section class="chapter" aria-labelledby="8-production--advanced-topics"><h2 id="8-production--advanced-topics">8. Production &amp; Advanced Topics</h2><h3 id="cluster-deployment-and-replication-recovery">Cluster deployment and replication recovery</h3>
+</section><section aria-labelledby="8-production--advanced-topics" class="chapter"><h2 id="8-production--advanced-topics">Production &amp; Advanced Topics</h2><h3 id="cluster-deployment-and-replication-recovery">Cluster deployment and replication recovery</h3>
 <p>A recovery plan starts with where the copies live. Spread replicas across independent failure domains, and place Keeper voters so a normal infrastructure failure leaves a quorum available. Cluster definitions, replica identities, paths, schema, and compatible versions must remain consistent. Before a rolling upgrade, test against the compatibility guidance for the deployed versions. <a href="https://clickhouse.com/docs/architecture/cluster-deployment">Deployment example</a>, <a href="https://clickhouse.com/docs/operations/update">Upgrade guidance</a></p>
 <p>For a lagging replica, inspect Keeper connectivity, available disk, replication queue exceptions, missing parts, network connectivity, and fetch activity before changing metadata. A healthy replica can supply missing parts. Losing every copy of a shard requires backup restore or replay from a retained source.</p>
 <p>Recovery commands such as <code>SYSTEM SYNC REPLICA</code>, <code>SYSTEM RESTART REPLICA</code>, and <code>SYSTEM RESTORE REPLICA</code> solve different conditions. Choose the documented procedure for the failure. Deleting coordination paths or reusing replica identities without understanding the state can make recovery worse. <a href="https://clickhouse.com/docs/sql-reference/statements/system#managing-replicatedmergetree-tables">SYSTEM replica commands</a></p>
 <h3 id="monitoring-systemparts-systemmerges-and-systemquery_log">Monitoring system.parts, system.merges, and system.query_log</h3>
 <p>Monitor part growth per partition, merge backlog, replica delay/queue exceptions, failed mutations, free disk, ingestion lag, rejected inserts, and query latency/error rates. Query logs provide workload context, while host metrics show resource saturation.</p>
-<pre><code class="language-sql">SELECT
+<div class="obj-code" data-object="code" data-source="code-migration-30"><p class="obj-label">SQL · Monitoring system.parts, system.merges, and system.query_log</p><pre aria-label="SQL · Monitoring system.parts, system.merges, and system.query_log" tabindex="0"><code class="language-sql">SELECT
     partition,
     count() AS active_parts,
     sum(rows) AS stored_rows,
@@ -741,60 +1020,60 @@ WHERE database = 'analytics';
 SELECT database, table, mutation_id, parts_to_do, latest_fail_reason
 FROM system.mutations
 WHERE database = 'analytics' AND NOT is_done;
-</code></pre>
+</code></pre></div>
 <p>Stored-row counts are physical observations: versions and logically deleted rows can make them differ from application-visible entity counts. <code>system.merges</code> shows active work, so an empty result does not prove there is no backlog. Gather time-series trends rather than alerting on one universal part-count number. <a href="https://clickhouse.com/docs/operations/system-tables/parts">system.parts</a>, <a href="https://clickhouse.com/docs/operations/system-tables/merges">system.merges</a>, <a href="https://clickhouse.com/docs/operations/system-tables/mutations">system.mutations</a></p>
 <h3 id="backup-restore-and-disaster-recovery">Backup, restore, and disaster recovery</h3>
 <p>Replication handles loss of individual copies; it also propagates unwanted writes and deletions. Keep independent backups and validate restoration. Define recovery point objective (acceptable data loss) and recovery time objective (acceptable outage), then measure restore and source-replay times.</p>
-<pre><code class="language-sql">BACKUP TABLE analytics.events
+<div class="obj-code" data-object="code" data-source="code-migration-31"><p class="obj-label">SQL · Backup, restore, and disaster recovery</p><pre aria-label="SQL · Backup, restore, and disaster recovery" tabindex="0"><code class="language-sql">BACKUP TABLE analytics.events
 TO Disk('backups', 'events_2026_10_25.zip');
 
 RESTORE TABLE analytics.events AS analytics.events_restored
 FROM Disk('backups', 'events_2026_10_25.zip');
-</code></pre>
+</code></pre></div>
 <p>This requires an allowed, configured backup disk. Production copies should survive loss of the database host. For incremental backups, preserve every required base. Inventory table definitions, access configuration, external integrations, and coordination recovery needs; do not assume backing up one table captures the whole platform.</p>
 <p>Restore into an isolated target and verify schema, representative queries, counts/checksums where meaningful, and replay boundaries. Coordinate multi-table recovery if application consistency requires matching points in time. <a href="https://clickhouse.com/docs/operations/backup">Backup and restore</a></p>
 <h3 id="rbac-quotas-and-resource-limits">RBAC, quotas, and resource limits</h3>
 <p>Use users and roles to grant only required operations. Keep readers, ingestion accounts, and schema administrators separate. For example, if <code>analyst_user</code> already exists:</p>
-<pre><code class="language-sql">CREATE ROLE analytics_reader;
+<div class="obj-code" data-object="code" data-source="code-migration-32"><p class="obj-label">SQL · RBAC, quotas, and resource limits</p><pre aria-label="SQL · RBAC, quotas, and resource limits" tabindex="0"><code class="language-sql">CREATE ROLE analytics_reader;
 GRANT SELECT ON analytics.* TO analytics_reader;
 GRANT analytics_reader TO analyst_user;
-</code></pre>
+</code></pre></div>
 <p>Row policies can restrict visible records, while column privileges and views constrain exposed fields. Tenant filtering in application SQL is not an access-control boundary if users can run arbitrary SQL against unrestricted base tables. Control network access, authentication, and TLS as well as SQL privileges. <a href="https://clickhouse.com/docs/operations/access-rights">Access control</a></p>
 <p>Settings profiles govern execution behavior, including memory, threads, and execution time; enforce constraints where users must not override them. Quotas limit cumulative usage over intervals, such as query counts or read volume. They complement per-query limits and concurrency controls rather than replacing them. <a href="https://clickhouse.com/docs/operations/settings/settings-profiles">Settings profiles</a>, <a href="https://clickhouse.com/docs/operations/quotas">Quotas</a></p>
 <h3 id="zero-downtime-schema-evolution">Zero-downtime schema evolution</h3>
 <p>Use an expand-and-contract sequence: add compatible columns, deploy readers/writers that tolerate both schemas, backfill or materialize historical data when needed, verify, then remove obsolete fields after the rollback window.</p>
-<pre><code class="language-sql">ALTER TABLE analytics.events
+<div class="obj-code" data-object="code" data-source="code-migration-33"><p class="obj-label">SQL · Zero-downtime schema evolution</p><pre aria-label="SQL · Zero-downtime schema evolution" tabindex="0"><code class="language-sql">ALTER TABLE analytics.events
     ADD COLUMN source LowCardinality(String) DEFAULT 'unknown';
-</code></pre>
+</code></pre></div>
 <p>Adding a column with a default can be primarily a metadata operation, with old parts supplying values through default evaluation until materialization. Type changes, materialization, index/projection builds, and incompatible key changes can require substantial data work. They are not all instant operations.</p>
 <p>Use explicit insert column lists so added columns do not break positional writers. Review materialized views, targets, Distributed-table schemas, and downstream consumers. Cluster DDL can complete unevenly, so verify every host before relying on a new schema. Major sorting-key or partition redesigns commonly need a new table, controlled backfill, validated cutover, and an ingestion boundary. <a href="https://clickhouse.com/docs/sql-reference/statements/alter/column">ALTER COLUMN</a></p>
 <h3 id="clickhouse-vs-snowflake-vertica-and-duckdb">ClickHouse vs. Snowflake, Vertica, and DuckDB</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="ClickHouse vs. Snowflake, Vertica, and DuckDB — System / Architecture and common fit / Interview trade-off" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-11" role="region" tabindex="0"><table><caption>ClickHouse vs. Snowflake, Vertica, and DuckDB — System / Architecture and common fit / Interview trade-off</caption>
 <thead>
 <tr>
-<th>System</th>
-<th>Architecture and common fit</th>
-<th>Interview trade-off</th>
+<th scope="col">System</th>
+<th scope="col">Architecture and common fit</th>
+<th scope="col">Interview trade-off</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>ClickHouse</td>
+<th scope="row">ClickHouse</th>
 <td>Columnar analytical server; self-managed MergeTree clusters or Cloud shared-storage services</td>
 <td>Strong fit for fresh analytical serving; key design, ingestion layout, and correctness contracts matter</td>
 </tr>
 <tr>
-<td>Snowflake</td>
+<th scope="row">Snowflake</th>
 <td>Managed cloud platform with shared durable storage and independent virtual warehouses</td>
 <td>Convenient workload separation and broad warehouse workflows; compare freshness and cost for the actual workload</td>
 </tr>
 <tr>
-<td>Vertica</td>
+<th scope="row">Vertica</th>
 <td>Distributed columnar analytics with projections; Enterprise local-storage and Eon shared-storage modes</td>
 <td>Physical design and workload management matter; avoid assuming all deployments have identical storage architecture</td>
 </tr>
 <tr>
-<td>DuckDB</td>
+<th scope="row">DuckDB</th>
 <td>In-process analytical database, commonly embedded in applications or local data workflows</td>
 <td>Simple local/file analytics; core embedded use does not require a managed multi-node serving cluster</td>
 </tr>
@@ -802,44 +1081,44 @@ GRANT analytics_reader TO analyst_user;
 </table></div>
 <p>All four support columnar analytical execution in relevant configurations. “ClickHouse is always faster” and “DuckDB only works on tiny datasets” are poor interview claims. Compare data volume, concurrency, latency/freshness targets, joins, update patterns, resilience, operational effort, and total cost using a representative benchmark. <a href="https://docs.snowflake.com/en/user-guide/intro-key-concepts">Snowflake architecture</a>, <a href="https://docs.vertica.com/25.3.x/en/architecture/">Vertica architecture</a>, <a href="https://duckdb.org/docs/stable/connect/overview.html">DuckDB connections and embedding</a></p>
 <h3 id="production-troubleshooting-interview-scenarios">Production troubleshooting: interview scenarios</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Production troubleshooting: interview scenarios — Scenario / Reasoning to explain" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-12" role="region" tabindex="0"><table><caption>Production troubleshooting: interview scenarios — Scenario / Reasoning to explain</caption>
 <thead>
 <tr>
-<th>Scenario</th>
-<th>Reasoning to explain</th>
+<th scope="col">Scenario</th>
+<th scope="col">Reasoning to explain</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Dashboard slows as ingestion rises</td>
+<th scope="row">Dashboard slows as ingestion rises</th>
 <td>Check part creation, merge pressure, query reads, and shared CPU/I/O; batch and prune before adding hardware</td>
 </tr>
 <tr>
-<td>Duplicate entity versions appear</td>
+<th scope="row">Duplicate entity versions appear</th>
 <td>Check engine, full sorting key, versions, shard/partition placement, and query-time reconciliation</td>
 </tr>
 <tr>
-<td>Rollup over CDC data is too high</td>
+<th scope="row">Rollup over CDC data is too high</th>
 <td>An incremental MV saw every inserted version; source replacement did not retract prior target contributions</td>
 </tr>
 <tr>
-<td>Acknowledged row is missing on a read</td>
+<th scope="row">Acknowledged row is missing on a read</th>
 <td>Trace async-buffer, Distributed-forwarding, replica selection, replication lag, and query-cache stages</td>
 </tr>
 <tr>
-<td>Quorum insert times out</td>
+<th scope="row">Quorum insert times out</th>
 <td>Outcome can be uncertain; inspect state and retry with stable idempotency identity</td>
 </tr>
 <tr>
-<td>Distributed join misses rows</td>
+<th scope="row">Distributed join misses rows</th>
 <td>Verify co-location or full dimension replication; consider a bounded broadcast or another distribution strategy</td>
 </tr>
 <tr>
-<td>Mutation never completes</td>
+<th scope="row">Mutation never completes</th>
 <td>Inspect mutation failure reason, parts remaining, replica health, disk capacity, and concurrent background work</td>
 </tr>
 <tr>
-<td>Retention policy did not erase all copies immediately</td>
+<th scope="row">Retention policy did not erase all copies immediately</th>
 <td>TTL and lightweight deletion separate logical expiry from physical removal; independent targets/backups need their own lifecycle</td>
 </tr>
 </tbody>
@@ -858,4 +1137,96 @@ GRANT analytics_reader TO analyst_user;
 <li>More threads, indexes, and background workers help only when measurements justify their costs.</li>
 <li>A successful delete, a synchronized replica, and an independent tested backup provide different guarantees.</li>
 </ul>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

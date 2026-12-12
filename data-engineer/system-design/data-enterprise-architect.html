@@ -1,11 +1,290 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Data / Enterprise Architect: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Data / Enterprise Architect: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-enterprise-architecture-frameworks"><span>02</span>1. Enterprise Architecture Frameworks</a></li><li><a href="#2-enterprise-data-modeling"><span>03</span>2. Enterprise Data Modeling</a></li><li><a href="#3-domain-driven-data-architecture"><span>04</span>3. Domain-Driven Data Architecture</a></li><li><a href="#4-architecture-design-and-evaluation"><span>05</span>4. Architecture Design and Evaluation</a></li><li><a href="#5-enterprise-integration-architecture"><span>06</span>5. Enterprise Integration Architecture</a></li><li><a href="#6-architecture-modernization-and-evolution"><span>07</span>6. Architecture Modernization and Evolution</a></li><li><a href="#7-technology-strategy-and-standardization"><span>08</span>7. Technology Strategy and Standardization</a></li><li><a href="#8-enterprise-architecture-economics"><span>09</span>8. Enterprise Architecture Economics</a></li><li><a href="#9-enterprise-data-strategy"><span>10</span>9. Enterprise Data Strategy</a></li><li><a href="#10-enterprise-architecture-case-studies"><span>11</span>10. Enterprise Architecture Case Studies</a></li><li><a href="#11-interview-practice"><span>12</span>11. Interview Practice</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="data--enterprise-architect-data-engineer-interview-guide">Data / Enterprise Architect: Data Engineer Interview Guide</h1></header><p>Three acquired businesses each have a customer database, a warehouse, and a different definition of revenue. Leadership wants one view of the business without disrupting billing or exposing customer data across legal boundaries. Choosing a database is only one part of that problem. An architect must decide what the enterprise should share, what domains should control, how systems will coexist during change, and whether the benefits justify the cost.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Data / Enterprise Architect: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Data / Enterprise Architect: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-enterprise-architecture-frameworks"><span>02</span>Enterprise Architecture Frameworks</a></li><li><a href="#2-enterprise-data-modeling"><span>03</span>Enterprise Data Modeling</a></li><li><a href="#3-domain-driven-data-architecture"><span>04</span>Domain-Driven Data Architecture</a></li><li><a href="#4-architecture-design-and-evaluation"><span>05</span>Architecture Design and Evaluation</a></li><li><a href="#5-enterprise-integration-architecture"><span>06</span>Enterprise Integration Architecture</a></li><li><a href="#6-architecture-modernization-and-evolution"><span>07</span>Architecture Modernization and Evolution</a></li><li><a href="#7-technology-strategy-and-standardization"><span>08</span>Technology Strategy and Standardization</a></li><li><a href="#8-enterprise-architecture-economics"><span>09</span>Enterprise Architecture Economics</a></li><li><a href="#9-enterprise-data-strategy"><span>10</span>Enterprise Data Strategy</a></li><li><a href="#10-enterprise-architecture-case-studies"><span>11</span>Enterprise Architecture Case Studies</a></li><li><a href="#11-interview-practice"><span>12</span>Interview Practice</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="data--enterprise-architect-data-engineer-interview-guide">Data / Enterprise Architect: Data Engineer Interview Guide</h1></header><p>Three acquired businesses each have a customer database, a warehouse, and a different definition of revenue. Leadership wants one view of the business without disrupting billing or exposing customer data across legal boundaries. Choosing a database is only one part of that problem. An architect must decide what the enterprise should share, what domains should control, how systems will coexist during change, and whether the benefits justify the cost.</p>
 <p>This guide prepares a data engineer for interviews that extend into data and enterprise architecture. It assumes familiarity with pipelines, warehouse modeling, and distributed systems. The examples are hypothetical; costs, targets, and matching thresholds illustrate reasoning rather than industry benchmarks. Selected primary sources were checked on October 27, 2026. The framework descriptions support practical interviews, rather than a particular certification syllabus.</p>
 <p><strong>Highest priority:</strong> Sections 1–4 and 7: frameworks, enterprise modeling and MDM, domain-driven architecture, design evaluation, and technology strategy. Sections 5–6 and 8–10 connect those decisions to integration, migration, economics, and business outcomes.</p>
 <p><strong>Related guides:</strong> <a href="data-platform-system-design.html">Data platform system design</a>, <a href="../storage-and-modeling/dwh.html">data warehousing</a>, <a href="../storage-and-modeling/semantic-layer.html">semantic layer and metrics</a>, <a href="../quality-and-governance/data-contracts.html">data contracts</a>, <a href="../quality-and-governance/governance.html">governance and security</a>, <a href="../ingestion/replication.html">replication and CDC</a>, and <a href="finops.html">cost engineering and FinOps</a>.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-18">
 <li><a href="#1-enterprise-architecture-frameworks">Enterprise Architecture Frameworks</a></li>
 <li><a href="#2-enterprise-data-modeling">Enterprise Data Modeling</a></li>
 <li><a href="#3-domain-driven-data-architecture">Domain-Driven Data Architecture</a></li>
@@ -18,38 +297,38 @@
 <li><a href="#10-enterprise-architecture-case-studies">Enterprise Architecture Case Studies</a></li>
 <li><a href="#11-interview-practice">Interview Practice</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-enterprise-architecture-frameworks"><h2 id="1-enterprise-architecture-frameworks">1. Enterprise Architecture Frameworks</h2><h3 id="connect-enterprise-decisions-to-delivery">Connect enterprise decisions to delivery</h3>
+</section><section aria-labelledby="1-enterprise-architecture-frameworks" class="chapter"><h2 id="1-enterprise-architecture-frameworks">Enterprise Architecture Frameworks</h2><h3 id="connect-enterprise-decisions-to-delivery">Connect enterprise decisions to delivery</h3>
 <p>Enterprise architecture connects business strategy, capabilities, information, applications, and technology across an organization. Data architecture focuses on how information is defined, owned, integrated, stored, protected, and used within that wider system. Solution architecture applies those constraints to a particular initiative. Responsibilities overlap, but the decision scope differs.</p>
 <p>For the acquired businesses, an enterprise architect might decide that identity and financial reporting require common policies while regional operations remain autonomous. A data architect defines customer identity, authoritative attributes, integration contracts, and historical semantics. A solution architect designs the first customer reconciliation service. A data engineer implements its ingestion, matching inputs, quality checks, and publishing pipeline. In a small organization, one person may do all four jobs.</p>
 <p>A framework helps organize these decisions and expose omissions. It does not supply the business priorities or prove that a design works.</p>
 <h3 id="togaf-archimate-zachman-and-dama-dmbok">TOGAF, ArchiMate, Zachman, and DAMA-DMBOK</h3>
 <p>These approaches answer different questions and can be used together:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="TOGAF, ArchiMate, Zachman, and DAMA-DMBOK — Approach / Main purpose / Practical use in the acquisition example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>TOGAF, ArchiMate, Zachman, and DAMA-DMBOK — Approach / Main purpose / Practical use in the acquisition example</caption>
 <thead>
 <tr>
-<th>Approach</th>
-<th>Main purpose</th>
-<th>Practical use in the acquisition example</th>
+<th scope="col">Approach</th>
+<th scope="col">Main purpose</th>
+<th scope="col">Practical use in the acquisition example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>TOGAF</td>
+<th scope="row">TOGAF</th>
 <td>Organize architecture development, governance, and change through the Architecture Development Method, or ADM</td>
 <td>Establish the business vision, compare baseline and target architectures, and sequence migration</td>
 </tr>
 <tr>
-<td>ArchiMate</td>
+<th scope="row">ArchiMate</th>
 <td>Model relationships across enterprise architecture using a defined language</td>
 <td>Show how a customer-management capability depends on application services and supporting technology</td>
 </tr>
 <tr>
-<td>Zachman Framework</td>
+<th scope="row">Zachman Framework</th>
 <td>Classify enterprise descriptions by perspective and question</td>
 <td>Check whether the design addresses ownership, meaning, location, timing, and motivation as well as structure</td>
 </tr>
 <tr>
-<td>DAMA-DMBOK</td>
+<th scope="row">DAMA-DMBOK</th>
 <td>Organize data management disciplines and responsibilities</td>
 <td>Check that modeling, metadata, master data, quality, security, and operations have owners</td>
 </tr>
@@ -63,48 +342,48 @@
 <p>For example, “share data appropriately” implies discoverable products with approved access, rather than unrestricted copying. “Define authoritative sources” implies an owner for conflicting claims and documented rules for history. Principles can compete: minimizing copies may conflict with isolation and recovery. Resolve that conflict against the use case and record the decision.</p>
 <h3 id="explain-the-togaf-adm-through-its-outputs">Explain the TOGAF ADM through its outputs</h3>
 <p>The ADM includes a Preliminary phase, phases A–H, and continuous Requirements Management. A useful interview explanation connects each part to an output:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Explain the TOGAF ADM through its outputs — Phase / Question and useful output" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Explain the TOGAF ADM through its outputs — Phase / Question and useful output</caption>
 <thead>
 <tr>
-<th>Phase</th>
-<th>Question and useful output</th>
+<th scope="col">Phase</th>
+<th scope="col">Question and useful output</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Preliminary</td>
+<th scope="row">Preliminary</th>
 <td>How will architecture work here? Establish principles, scope, responsibilities, and governance</td>
 </tr>
 <tr>
-<td>A: Architecture Vision</td>
+<th scope="row">A: Architecture Vision</th>
 <td>Why change? Agree on outcomes, stakeholders, scope, and constraints</td>
 </tr>
 <tr>
-<td>B: Business Architecture</td>
+<th scope="row">B: Business Architecture</th>
 <td>Which capabilities and processes must change? Describe baseline, target, and gaps</td>
 </tr>
 <tr>
-<td>C: Information Systems Architectures</td>
+<th scope="row">C: Information Systems Architectures</th>
 <td>What data and applications support them? Describe data and application architectures</td>
 </tr>
 <tr>
-<td>D: Technology Architecture</td>
+<th scope="row">D: Technology Architecture</th>
 <td>Which infrastructure and platform capabilities support the target?</td>
 </tr>
 <tr>
-<td>E: Opportunities and Solutions</td>
+<th scope="row">E: Opportunities and Solutions</th>
 <td>Which work packages and transition architectures could close the gaps?</td>
 </tr>
 <tr>
-<td>F: Migration Planning</td>
+<th scope="row">F: Migration Planning</th>
 <td>In what order should investments and migrations happen? Produce a prioritized roadmap</td>
 </tr>
 <tr>
-<td>G: Implementation Governance</td>
+<th scope="row">G: Implementation Governance</th>
 <td>Does delivery conform to agreed architecture? Review changes and exceptions</td>
 </tr>
 <tr>
-<td>H: Architecture Change Management</td>
+<th scope="row">H: Architecture Change Management</th>
 <td>What has changed enough to revise the architecture or begin another cycle?</td>
 </tr>
 </tbody>
@@ -114,33 +393,33 @@
 <h3 id="business-capability-mapping-and-architecture-domains">Business capability mapping and architecture domains</h3>
 <p>A <strong>capability</strong> describes what the business can do, such as customer onboarding, credit assessment, or financial close. A process describes how work happens; an organization chart describes who currently performs it. Capabilities provide a useful investment view because processes, reporting lines, and products can change while the underlying business need remains.</p>
 <p>Map each important capability to business outcomes, owners, information, applications, technology, and current weaknesses:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Business capability mapping and architecture domains — Capability / Business outcome / Important data / Current weakness / Architecture response" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Business capability mapping and architecture domains — Capability / Business outcome / Important data / Current weakness / Architecture response</caption>
 <thead>
 <tr>
-<th>Capability</th>
-<th>Business outcome</th>
-<th>Important data</th>
-<th>Current weakness</th>
-<th>Architecture response</th>
+<th scope="col">Capability</th>
+<th scope="col">Business outcome</th>
+<th scope="col">Important data</th>
+<th scope="col">Current weakness</th>
+<th scope="col">Architecture response</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Customer onboarding</td>
+<th scope="row">Customer onboarding</th>
 <td>Open valid accounts quickly</td>
 <td>Party identity, verification evidence</td>
 <td>Duplicate customer records</td>
 <td>Shared identity resolution with regional verification rules</td>
 </tr>
 <tr>
-<td>Financial close</td>
+<th scope="row">Financial close</th>
 <td>Publish reconciled group accounts</td>
 <td>Invoices, payments, exchange rates</td>
 <td>Incompatible revenue definitions</td>
 <td>Finance-owned definitions and reconciled reporting products</td>
 </tr>
 <tr>
-<td>Customer support</td>
+<th scope="row">Customer support</th>
 <td>Resolve issues across brands</td>
 <td>Accounts, contacts, service history</td>
 <td>Agents cannot connect identities</td>
@@ -154,14 +433,14 @@
 <p>The <strong>current state</strong>, or baseline, describes the relevant reality: deployed systems, ownership, interfaces, data flows, constraints, and operational problems. Record evidence and unknowns. An application inventory that omits spreadsheet exports and overnight transfers can make a migration look much easier than it is.</p>
 <p>The <strong>target state</strong> describes the architecture needed for a defined planning horizon. Include operating responsibilities and measurable outcomes alongside systems. “Unified customer analytics with regional access controls and daily identity reconciliation” gives a clearer target than “move everything to a lakehouse.”</p>
 <p>A <strong>transition architecture</strong> is a deliberately designed intermediate state that can operate safely. For example, all regional sources remain authoritative while a customer identity registry supplies shared identifiers; later, a consolidated customer product serves analytics; operational master-data authoring moves only where justified. Each transition needs an owner, funding, entry and exit criteria, and explicit consistency and support arrangements.</p>
-<figure class="lesson-diagram vector-figure" aria-labelledby="figure-1-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-1-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 750" width="680" height="750" role="img" aria-labelledby="figure-1-title figure-1-desc"><title id="figure-1-title">Current-state, target-state, and transition architectures</title><desc id="figure-1-desc">Baseline: separate regional identities → Transition 1: shared identity registry; Transition 1: shared identity registry → Transition 2: reconciled customer products; Transition 2: reconciled customer products → Target: governed enterprise identity and domain services</desc><defs><marker id="figure-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M180.0,128.0 L180.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,318.0 L180.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,508.0 L180.0,602.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><rect x="40.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="75.0" class="v-small" text-anchor="middle">Baseline: separate regional</text><text x="180.0" y="95.0" class="v-small" text-anchor="middle">identities</text><rect x="40.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="265.0" class="v-small" text-anchor="middle">Transition 1: shared identity</text><text x="180.0" y="285.0" class="v-small" text-anchor="middle">registry</text><rect x="40.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="455.0" class="v-small" text-anchor="middle">Transition 2: reconciled</text><text x="180.0" y="475.0" class="v-small" text-anchor="middle">customer products</text><rect x="40.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="645.0" class="v-small" text-anchor="middle">Target: governed enterprise</text><text x="180.0" y="665.0" class="v-small" text-anchor="middle">identity and domain services</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Baseline: separate regional identities → Transition 1: shared identity registry; Transition 1: shared identity registry → Transition 2: reconciled customer products; Transition 2: reconciled customer products → Target: governed enterprise identity and domain services</p><figcaption id="figure-1-caption">Current-state, target-state, and transition architectures</figcaption></figure>
+<figure aria-labelledby="figure-1-caption" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-20"><div aria-labelledby="figure-1-caption" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="figure-1-title figure-1-desc" class="vector-diagram obj-svg" height="750" role="img" viewBox="0 0 680 750" width="680" xmlns="http://www.w3.org/2000/svg"><title id="figure-1-title">Current-state, target-state, and transition architectures</title><desc id="figure-1-desc">Baseline: separate regional identities → Transition 1: shared identity registry; Transition 1: shared identity registry → Transition 2: reconciled customer products; Transition 2: reconciled customer products → Target: governed enterprise identity and domain services</desc><defs><marker id="figure-1-arrow" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker></defs><path class="v-wire" d="M180.0,128.0 L180.0,222.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,318.0 L180.0,412.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,508.0 L180.0,602.0" marker-end="url(#figure-1-arrow)"></path><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="75.0">Baseline: separate regional</text><text class="v-small" text-anchor="middle" x="180.0" y="95.0">identities</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="265.0">Transition 1: shared identity</text><text class="v-small" text-anchor="middle" x="180.0" y="285.0">registry</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="455.0">Transition 2: reconciled</text><text class="v-small" text-anchor="middle" x="180.0" y="475.0">customer products</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="645.0">Target: governed enterprise</text><text class="v-small" text-anchor="middle" x="180.0" y="665.0">identity and domain services</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Baseline: separate regional identities → Transition 1: shared identity registry; Transition 1: shared identity registry → Transition 2: reconciled customer products; Transition 2: reconciled customer products → Target: governed enterprise identity and domain services</p><figcaption id="figure-1-caption">Current-state, target-state, and transition architectures</figcaption></figure>
 <p>The diagram shows a migration sequence, not a requirement to centralize every customer attribute. Some regional systems may remain in the target architecture.</p>
 <h3 id="maturity-assessment-and-gap-analysis">Maturity assessment and gap analysis</h3>
 <p>Maturity measures how reliably an organization performs architecture and data management work. Capability gaps describe what is missing between baseline and target. They are related: buying an MDM tool may close a technology gap while leaving stewardship and change-management gaps unresolved.</p>
 <p>For an interview, propose a simple evidence-based scale: <strong>ad hoc → repeatable → defined → measured → continuously improved</strong>. State that this is an illustrative rubric, not an official scoring scheme. Assess dimensions separately: ownership, modeling, metadata, quality controls, security, delivery automation, and operational support. A single average can hide a critical weakness.</p>
 <p>A gap register should identify the current evidence, target outcome, business consequence, dependencies, accountable owner, action, and completion measure. For example: “No enterprise identity mapping; analysts use email joins; establish a versioned crosswalk owned by customer operations; validate matching errors and consumer adoption before retiring manual joins.” Prioritize by business impact, risk, dependency, and effort. Some gaps require policy or staffing changes; some require deletion of redundant systems.</p>
 <p><strong>Interview checkpoint:</strong> Explain why you chose a framework, what decision it improved, and which artifacts you would actually produce. Naming frameworks without showing their effect on delivery is a weak answer.</p>
-</section><section class="chapter" aria-labelledby="2-enterprise-data-modeling"><h2 id="2-enterprise-data-modeling">2. Enterprise Data Modeling</h2><h3 id="model-shared-meaning-before-storage">Model shared meaning before storage</h3>
+</section><section aria-labelledby="2-enterprise-data-modeling" class="chapter"><h2 id="2-enterprise-data-modeling">Enterprise Data Modeling</h2><h3 id="model-shared-meaning-before-storage">Model shared meaning before storage</h3>
 <p>An enterprise conceptual model captures major business concepts and relationships across domains. A logical model adds identifiers, attributes, cardinalities, constraints, and temporal meaning without committing to a particular database. A physical model implements those decisions in tables, documents, events, indexes, or files. Warehouse facts and dimensions are consumption-oriented physical or logical structures; they do not replace the enterprise view.</p>
 <p>For the acquisition, start by separating <strong>Party</strong>, <strong>Person</strong>, <strong>Organization</strong>, <strong>CustomerAccount</strong>, <strong>Agreement</strong>, and <strong>ContactPoint</strong>. A person can have several accounts; an organization can have several authorized contacts; one person can act in several roles. Treating all of these as one <code>customer</code> row creates accidental assumptions about uniqueness, ownership, and history.</p>
 <p>A model must explain its relationships. Is an address associated with a party, an account, a contract, or a delivery? Can several parties share it? When was that relationship valid? These answers affect matching and analytics more than the choice of a surrogate-key type.</p>
@@ -169,32 +448,32 @@
 <p>A <strong>canonical model</strong> provides an agreed representation at a sharing boundary. For example, a shared <code>PartyIdentity</code> contract can define identifier namespaces and identity assertions while billing retains its own account and invoice model. Map local concepts explicitly instead of forcing every domain to store identical tables.</p>
 <p>Keep the shared core small: identifiers, definitions, relationships, controlled vocabularies, and the attributes consumers actually need. A universal customer schema with hundreds of optional fields couples unrelated releases and becomes difficult to own. A canonical integration representation, an enterprise conceptual model, and a warehouse dimensional model serve different purposes even when they use similar names.</p>
 <p>Distinguish these identifiers in the model:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Enterprise canonical models without a universal schema — Identifier / Example / Meaning" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Enterprise canonical models without a universal schema — Identifier / Example / Meaning</caption>
 <thead>
 <tr>
-<th>Identifier</th>
-<th>Example</th>
-<th>Meaning</th>
+<th scope="col">Identifier</th>
+<th scope="col">Example</th>
+<th scope="col">Meaning</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Source record key</td>
+<th scope="row">Source record key</th>
 <td><code>(crm_eu, customer, 42)</code></td>
 <td>Identifies a record in a named source and entity type</td>
 </tr>
 <tr>
-<td>Enterprise party ID</td>
+<th scope="row">Enterprise party ID</th>
 <td><code>party-9001</code></td>
 <td>Identifies a resolved enterprise entity under a governed identity policy</td>
 </tr>
 <tr>
-<td>Business identifier</td>
+<th scope="row">Business identifier</th>
 <td>Tax identifier plus issuing jurisdiction</td>
 <td>Carries business meaning, but may be missing, corrected, or restricted</td>
 </tr>
 <tr>
-<td>Account ID</td>
+<th scope="row">Account ID</th>
 <td><code>(billing_uk, account, 42)</code></td>
 <td>Identifies an account, which need not have a one-to-one relationship with a person</td>
 </tr>
@@ -204,36 +483,36 @@
 <h3 id="mdm-and-the-golden-record">MDM and the golden record</h3>
 <p>Master Data Management coordinates the definitions, ownership, quality, identity, and distribution of core entities such as parties, products, suppliers, and locations. A <strong>golden record</strong> is the governed representation selected for a particular purpose. It may combine attributes from several sources and should retain their provenance. It does not mean every original record disappears or that one value is correct for every legal entity and time period.</p>
 <p>Choose the implementation style according to who may author data and how changes propagate:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="MDM and the golden record — Style / Where authoring happens / What is shared / Main consequence" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>MDM and the golden record — Style / Where authoring happens / What is shared / Main consequence</caption>
 <thead>
 <tr>
-<th>Style</th>
-<th>Where authoring happens</th>
-<th>What is shared</th>
-<th>Main consequence</th>
+<th scope="col">Style</th>
+<th scope="col">Where authoring happens</th>
+<th scope="col">What is shared</th>
+<th scope="col">Main consequence</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Registry</td>
+<th scope="row">Registry</th>
 <td>Existing source systems</td>
 <td>Identity links and references; views can be assembled from sources</td>
 <td>Limited source disruption, but source availability and quality still matter</td>
 </tr>
 <tr>
-<td>Consolidation</td>
+<th scope="row">Consolidation</th>
 <td>Existing source systems</td>
 <td>A consolidated representation for downstream use</td>
 <td>Useful for analytics; source systems may continue to disagree</td>
 </tr>
 <tr>
-<td>Coexistence</td>
+<th scope="row">Coexistence</th>
 <td>Sources and a central hub</td>
 <td>Reconciled master data synchronized between them</td>
 <td>Requires conflict rules, loop prevention, and clear field authority</td>
 </tr>
 <tr>
-<td>Centralized</td>
+<th scope="row">Centralized</th>
 <td>Central master-data service for the governed scope</td>
 <td>Authoritative master records consumed downstream</td>
 <td>Stronger write control, but authoring workflows and applications must change</td>
@@ -245,7 +524,7 @@
 <h3 id="entity-resolution-and-identity-matching">Entity resolution and identity matching</h3>
 <p>Entity resolution determines which records refer to the same real-world entity. It is separate from choosing the surviving attributes after records have been linked. A safe design makes both decisions explainable and reversible.</p>
 <p>A practical matching flow is:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-19">
 <li><strong>Validate and normalize:</strong> standardize permitted representations, preserve originals, and record source provenance. Normalization must respect locale and business meaning.</li>
 <li><strong>Generate candidates:</strong> use blocking or search keys to avoid comparing every record to every other record. Multiple blocking passes can reduce missed candidates.</li>
 <li><strong>Compare evidence:</strong> evaluate identifiers, names, dates, addresses, and other permitted signals. Exact rules can coexist with probabilistic or learned scores.</li>
@@ -258,32 +537,32 @@
 <h3 id="survivorship-authority-and-history">Survivorship, authority, and history</h3>
 <p><strong>Survivorship</strong> selects the preferred attribute values after identity has been resolved. Use explicit rules for source authority, verification, recency, completeness, and permitted use. “Latest non-null value wins” can replace a verified legal name with an unverified marketing form submission.</p>
 <p>An authority matrix makes this concrete:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Survivorship, authority, and history — Attribute or relationship / Accountable authority / Conflict rule" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Survivorship, authority, and history — Attribute or relationship / Accountable authority / Conflict rule</caption>
 <thead>
 <tr>
-<th>Attribute or relationship</th>
-<th>Accountable authority</th>
-<th>Conflict rule</th>
+<th scope="col">Attribute or relationship</th>
+<th scope="col">Accountable authority</th>
+<th scope="col">Conflict rule</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Verified legal name</td>
+<th scope="row">Verified legal name</th>
 <td>Verification process in the relevant jurisdiction</td>
 <td>Retain verified evidence; investigate contradictory verified claims</td>
 </tr>
 <tr>
-<td>Preferred contact channel</td>
+<th scope="row">Preferred contact channel</th>
 <td>Customer preference service</td>
 <td>Respect effective preference and permitted purpose</td>
 </tr>
 <tr>
-<td>Credit status</td>
+<th scope="row">Credit status</th>
 <td>Credit domain</td>
 <td>Publish the domain's assessment with its evaluation time</td>
 </tr>
 <tr>
-<td>Customer-to-account relationship</td>
+<th scope="row">Customer-to-account relationship</th>
 <td>Account-owning domain</td>
 <td>Preserve role and valid dates; allow multiple relationships</td>
 </tr>
@@ -300,7 +579,7 @@
 <p>RDF represents statements as subject–predicate–object triples and uses identifiers to connect resources. SKOS supports concept schemes, labels, hierarchies, and mappings between vocabularies. These are foundations for some semantic integration approaches, rather than requirements for every graph implementation. See the <a href="https://www.w3.org/TR/rdf11-primer/">W3C RDF primer</a> and <a href="https://www.w3.org/TR/skos-primer/">SKOS primer</a>.</p>
 <p>In the example, a graph could connect parties, accounts, legal entities, contracts, and ownership relationships to answer “which organizations are exposed to this supplier?” That becomes useful when relationships span many domains and change often. A relational model with governed keys may be simpler for routine reporting. A graph does not resolve identity errors, establish access rights, or make two definitions equivalent by itself.</p>
 <p><strong>Interview checkpoint:</strong> Be able to separate identity matching, attribute survivorship, reference-data mapping, and historical modeling. Explain who can correct a golden record and how that correction reaches consumers safely.</p>
-</section><section class="chapter" aria-labelledby="3-domain-driven-data-architecture"><h2 id="3-domain-driven-data-architecture">3. Domain-Driven Data Architecture</h2><h3 id="ddd-and-bounded-contexts">DDD and bounded contexts</h3>
+</section><section aria-labelledby="3-domain-driven-data-architecture" class="chapter"><h2 id="3-domain-driven-data-architecture">Domain-Driven Data Architecture</h2><h3 id="ddd-and-bounded-contexts">DDD and bounded contexts</h3>
 <p>Domain-Driven Design builds models around business knowledge and a shared language between domain experts and engineers. A <strong>bounded context</strong> is the boundary within which a particular model and vocabulary are consistent. A <strong>context map</strong> describes relationships and translations between those boundaries. The same word can legitimately have different meanings in different contexts; this is central to <a href="https://martinfowler.com/bliki/BoundedContext.html">bounded-context modeling</a>.</p>
 <p>Sales may model a customer as a prospect or buyer. Billing models an account holder with payment obligations. Support models a requester and their entitlements. A shared party identifier can connect them without erasing those distinctions. A bounded context is not automatically a department, a database, or a microservice; choose the boundary around meaning, business rules, and the ability to change coherently.</p>
 <p>DDD also uses entities, value objects, and aggregates. An entity has continuity of identity; a value object is defined by its values; an aggregate groups related changes under business invariants. For a data architect, the key consequence is that an operational consistency boundary should be explicit. Publishing an event from one aggregate does not create an atomic transaction across every downstream data product.</p>
@@ -315,40 +594,40 @@
 <h3 id="data-product-architecture-and-interoperability">Data product architecture and interoperability</h3>
 <p>A data product is a maintained interface to data for a defined set of consumers and decisions. It includes the data, its meaning, its delivery interfaces, and the responsibilities needed to keep it usable. A table can be an interface to a product; a table without ownership and service expectations is an incomplete product definition.</p>
 <p>For a <code>CustomerIdentity</code> product, specify:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Data product architecture and interoperability — Concern / Example decision" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Data product architecture and interoperability — Concern / Example decision</caption>
 <thead>
 <tr>
-<th>Concern</th>
-<th>Example decision</th>
+<th scope="col">Concern</th>
+<th scope="col">Example decision</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Purpose and consumers</td>
+<th scope="row">Purpose and consumers</th>
 <td>Resolve approved cross-brand identities for support and group analytics</td>
 </tr>
 <tr>
-<td>Meaning and grain</td>
+<th scope="row">Meaning and grain</th>
 <td>One mapping per source identity and validity interval; separate identity from account status</td>
 </tr>
 <tr>
-<td>Interfaces</td>
+<th scope="row">Interfaces</th>
 <td>Versioned analytical table for joins and a lookup API for authorized support workflows</td>
 </tr>
 <tr>
-<td>Service objectives</td>
+<th scope="row">Service objectives</th>
 <td>Daily reconciled analytical publication; separately defined API latency and availability</td>
 </tr>
 <tr>
-<td>Ownership</td>
+<th scope="row">Ownership</th>
 <td>Customer identity team owns semantics, matching policy, incident response, and change communication</td>
 </tr>
 <tr>
-<td>Controls</td>
+<th scope="row">Controls</th>
 <td>Purpose-aware access, provenance, quality gates, lineage, and correction workflow</td>
 </tr>
 <tr>
-<td>Lifecycle</td>
+<th scope="row">Lifecycle</th>
 <td>Supported versions, consumer inventory, deprecation window, and retirement criteria</td>
 </tr>
 </tbody>
@@ -364,11 +643,11 @@
 <p>At enterprise scale, make contracts discoverable and connect them to producer versions, lineage, known consumers, and incident ownership. Validate structural compatibility in delivery pipelines, exercise important consumer expectations, and monitor production objectives. A field remaining a string does not make a change from account ID to party ID compatible.</p>
 <p>For a breaking change, publish a new interface, provide migration examples, observe consumer adoption, and retire the old version after agreed acceptance criteria. Critical consumers may require explicit confirmation. Emergency exceptions need an owner, compensating control, and expiry; otherwise a temporary bypass becomes the effective standard.</p>
 <p><strong>Interview checkpoint:</strong> Explain what the enterprise standardizes, what domains decide, what the platform automates, and who resolves a conflict. Include the staffing and funding required to make ownership real.</p>
-</section><section class="chapter" aria-labelledby="4-architecture-design-and-evaluation"><h2 id="4-architecture-design-and-evaluation">4. Architecture Design and Evaluation</h2><h3 id="adrs-and-rfcs">ADRs and RFCs</h3>
+</section><section aria-labelledby="4-architecture-design-and-evaluation" class="chapter"><h2 id="4-architecture-design-and-evaluation">Architecture Design and Evaluation</h2><h3 id="adrs-and-rfcs">ADRs and RFCs</h3>
 <p>An <strong>RFC</strong>, or Request for Comments, proposes a change and gathers input before a decision. An <strong>ADR</strong>, or Architecture Decision Record, preserves a significant decision and its context, status, and consequences. An organization may use other names, but the distinction between exploring options and recording an accepted decision is useful. Michael Nygard's <a href="https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions">ADR description</a> explains why decision context should remain accessible over time.</p>
 <p>A useful RFC states the business problem, constraints, alternatives, expected effects, migration approach, unresolved questions, and responsible reviewers. Timebox review and identify who decides. Record significant dissent and the reason for the final choice.</p>
 <p>An ADR should be short enough for a future maintainer to read:</p>
-<pre><code class="language-text">Title: Use an identity registry before changing operational customer authoring
+<div class="obj-code" data-object="code" data-source="code-migration-16"><p class="obj-label">Example · ADRs and RFCs</p><pre aria-label="Example · ADRs and RFCs" tabindex="0"><code class="language-text">Title: Use an identity registry before changing operational customer authoring
 Status: Accepted
 Context: Three CRMs must support group reporting; billing changes are out of scope.
 Decision: Publish versioned source-to-party mappings with governed matching.
@@ -377,42 +656,42 @@ Consequences: Faster analytical adoption; source duplicates remain unresolved.
 Validation: Matching review, privacy review, and reconciliation for pilot consumers.
 Revisit when: Operational duplicate costs justify changes to authoring workflows.
 Owner: Customer identity architecture lead
-</code></pre>
+</code></pre></div>
 <p>The extra validation, revisit, and owner fields are practical additions, not a universal ADR format. When the decision changes, preserve its history and link a superseding record.</p>
 <h3 id="c4-archimate-and-architecture-viewpoints">C4, ArchiMate, and architecture viewpoints</h3>
 <p>The C4 model provides four levels: <strong>system context, container, component, and code</strong>. A container is a runnable application or data store, not necessarily a Docker container. Use only the levels that clarify the decision. The <a href="https://c4model.com/diagrams.html">C4 model documentation</a> also describes landscape, dynamic, and deployment diagrams.</p>
 <p>ArchiMate is useful for enterprise relationships among strategy, capabilities, business behavior, applications, and technology. C4 is useful for explaining software-system structure. Neither a static C4 diagram nor an enterprise capability model fully describes event timing, trust boundaries, or cutover behavior; add the relevant views.</p>
 <p>A <strong>viewpoint</strong> specifies the concerns, conventions, and audience for a kind of view. A <strong>view</strong> is the actual representation. Choose them from stakeholder questions:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="C4, ArchiMate, and architecture viewpoints — Stakeholder concern / Useful view" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>C4, ArchiMate, and architecture viewpoints — Stakeholder concern / Useful view</caption>
 <thead>
 <tr>
-<th>Stakeholder concern</th>
-<th>Useful view</th>
+<th scope="col">Stakeholder concern</th>
+<th scope="col">Useful view</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Executive: what business outcome does this fund?</td>
+<th scope="row">Executive: what business outcome does this fund?</th>
 <td>Capability and investment roadmap</td>
 </tr>
 <tr>
-<td>Data owner: what does customer mean here?</td>
+<th scope="row">Data owner: what does customer mean here?</th>
 <td>Conceptual model, ownership map, and authority matrix</td>
 </tr>
 <tr>
-<td>Engineer: what calls what?</td>
+<th scope="row">Engineer: what calls what?</th>
 <td>C4 context/container and dynamic interaction views</td>
 </tr>
 <tr>
-<td>Security: where can sensitive data cross boundaries?</td>
+<th scope="row">Security: where can sensitive data cross boundaries?</th>
 <td>Data-flow and trust-boundary view</td>
 </tr>
 <tr>
-<td>Operations: how does recovery work?</td>
+<th scope="row">Operations: how does recovery work?</th>
 <td>Deployment, dependencies, and recovery sequence</td>
 </tr>
 <tr>
-<td>Migration lead: which systems coexist at cutover?</td>
+<th scope="row">Migration lead: which systems coexist at cutover?</th>
 <td>Transition architecture and reconciliation gates</td>
 </tr>
 </tbody>
@@ -425,42 +704,42 @@ Owner: Customer identity architecture lead
 <p>In an interview, use an abbreviated scenario discussion and identify it as such. A full ATAM evaluation involves broader stakeholder participation and structured analysis.</p>
 <h3 id="architecture-fitness-functions">Architecture fitness functions</h3>
 <p>A fitness function checks whether an important architecture characteristic remains within an acceptable range as the system changes. It can be a static check, a runtime measure, or a periodically exercised procedure. The concept supports <a href="https://evolutionaryarchitecture.com/precis.html">guided incremental architecture evolution</a>.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Architecture fitness functions — Intended characteristic / Example check / Limitation to acknowledge" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>Architecture fitness functions — Intended characteristic / Example check / Limitation to acknowledge</caption>
 <thead>
 <tr>
-<th>Intended characteristic</th>
-<th>Example check</th>
-<th>Limitation to acknowledge</th>
+<th scope="col">Intended characteristic</th>
+<th scope="col">Example check</th>
+<th scope="col">Limitation to acknowledge</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Domain independence</td>
+<th scope="row">Domain independence</th>
 <td>Detect direct access to another domain's private schema</td>
 <td>Approved public interfaces must be distinguishable</td>
 </tr>
 <tr>
-<td>Contract compatibility</td>
+<th scope="row">Contract compatibility</th>
 <td>Compare producer changes and run consumer expectations</td>
 <td>Structural checks cannot prove unchanged meaning</td>
 </tr>
 <tr>
-<td>Sensitive-data protection</td>
+<th scope="row">Sensitive-data protection</th>
 <td>Test access policies and inspect published classifications</td>
 <td>Scanners can miss sensitive data and misclassify fields</td>
 </tr>
 <tr>
-<td>Recoverability</td>
+<th scope="row">Recoverability</th>
 <td>Restore an isolated environment and reconcile outputs against RPO/RTO targets</td>
 <td>Backup existence alone does not establish recovery</td>
 </tr>
 <tr>
-<td>Portability</td>
+<th scope="row">Portability</th>
 <td>Export a representative product and run it on a second engine</td>
 <td>A small sample may hide scale and semantic differences</td>
 </tr>
 <tr>
-<td>Cost efficiency</td>
+<th scope="row">Cost efficiency</th>
 <td>Track cost per agreed unit under representative load</td>
 <td>Changes in workload mix can distort comparisons</td>
 </tr>
@@ -473,7 +752,7 @@ Owner: Customer identity architecture lead
 <p>Turn enforceable requirements into checks during provisioning, build, deployment, and operation. Examples include preventing public exposure of restricted data, rejecting missing ownership metadata, and detecting an expired contract exception. Evaluate the actual effective permissions and deployed state; a configuration file alone is incomplete evidence.</p>
 <p>Automation cannot decide whether a revenue definition is appropriate or a cross-border use is permitted in a specific business situation. Assign those decisions to qualified owners and retain their evidence. Use review effort where judgment is needed, and provide fast automated paths for routine conforming changes.</p>
 <p><strong>Interview checkpoint:</strong> Start with one important quality scenario, show the trade-off it reveals, record the decision, and explain the ongoing check that protects it.</p>
-</section><section class="chapter" aria-labelledby="5-enterprise-integration-architecture"><h2 id="5-enterprise-integration-architecture">5. Enterprise Integration Architecture</h2><h3 id="canonical-integration-versus-point-to-point-integration">Canonical integration versus point-to-point integration</h3>
+</section><section aria-labelledby="5-enterprise-integration-architecture" class="chapter"><h2 id="5-enterprise-integration-architecture">Enterprise Integration Architecture</h2><h3 id="canonical-integration-versus-point-to-point-integration">Canonical integration versus point-to-point integration</h3>
 <p>Point-to-point integration maps one system directly to another. It can be the simplest choice for a small, stable relationship. Across many systems, separate mappings can duplicate semantic decisions and create inconsistent interpretations. A fully connected directed network of <code>n</code> systems has up to <code>n × (n − 1)</code> directed connections, but real integration networks are rarely fully connected.</p>
 <p>A canonical integration model allows each participant to translate between its local model and an agreed shared representation. This can reduce repeated mappings when many systems exchange the same concepts. It introduces shared-model governance and adapter work, and an oversized canonical model can become a release bottleneck. The <a href="https://www.enterpriseintegrationpatterns.com/patterns/messaging/CanonicalDataModel.html">Canonical Data Model pattern</a> describes that translation approach.</p>
 <p>For the acquisition, standardize the meaning of an identity-link event across participating CRMs. Do not route unrelated inventory and billing internals through one enormous enterprise message. Canonical semantics do not require one central message broker or one deployment boundary.</p>
@@ -493,49 +772,49 @@ Owner: Customer identity architecture lead
 <p>Federation is useful for discovery, low-volume access, and some transition periods because it can avoid moving every dataset first. Its limits include source load, network transfer, uneven pushdown, inconsistent snapshots, partial outages, and differing access semantics. Joining live customer data to yesterday's invoices does not produce a single consistent business snapshot automatically.</p>
 <p>Materialize governed products when repeated joins, predictable latency, reproducible snapshots, or isolation from source failures justify the copy. Copying adds lifecycle and protection obligations; virtualization still needs authorization at every relevant boundary.</p>
 <h3 id="select-integration-patterns-by-the-requirement">Select integration patterns by the requirement</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Select integration patterns by the requirement — Requirement / Likely starting pattern / Main trade-off" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-10" role="region" tabindex="0"><table><caption>Select integration patterns by the requirement — Requirement / Likely starting pattern / Main trade-off</caption>
 <thead>
 <tr>
-<th>Requirement</th>
-<th>Likely starting pattern</th>
-<th>Main trade-off</th>
+<th scope="col">Requirement</th>
+<th scope="col">Likely starting pattern</th>
+<th scope="col">Main trade-off</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Immediate business validation</td>
+<th scope="row">Immediate business validation</th>
 <td>Synchronous API</td>
 <td>Clear response, but runtime availability and latency coupling</td>
 </tr>
 <tr>
-<td>Propagate business facts to independent consumers</td>
+<th scope="row">Propagate business facts to independent consumers</th>
 <td>Events</td>
 <td>Temporal decoupling, but duplicates, ordering, and evolution need design</td>
 </tr>
 <tr>
-<td>Capture legacy database changes</td>
+<th scope="row">Capture legacy database changes</th>
 <td>CDC plus interpretation</td>
 <td>Low application intrusion, but source schemas and transaction behavior leak into integration</td>
 </tr>
 <tr>
-<td>Reconciled bulk analytical delivery</td>
+<th scope="row">Reconciled bulk analytical delivery</th>
 <td>Batch file or table publication</td>
 <td>Efficient and repeatable, with explicit publication delay</td>
 </tr>
 <tr>
-<td>Temporary access across platforms</td>
+<th scope="row">Temporary access across platforms</th>
 <td>Federation</td>
 <td>Less initial movement, with source and query coupling</td>
 </tr>
 <tr>
-<td>Multi-step business workflow</td>
+<th scope="row">Multi-step business workflow</th>
 <td>Orchestrated or choreographed saga</td>
 <td>Local autonomy, with visible intermediate states and recovery complexity</td>
 </tr>
 </tbody>
 </table></div>
 <p>Select the simplest pattern that meets semantics, freshness, recovery, and ownership requirements. The same enterprise will usually need several patterns.</p>
-</section><section class="chapter" aria-labelledby="6-architecture-modernization-and-evolution"><h2 id="6-architecture-modernization-and-evolution">6. Architecture Modernization and Evolution</h2><h3 id="choose-a-strategy-for-each-part-of-the-estate">Choose a strategy for each part of the estate</h3>
+</section><section aria-labelledby="6-architecture-modernization-and-evolution" class="chapter"><h2 id="6-architecture-modernization-and-evolution">Architecture Modernization and Evolution</h2><h3 id="choose-a-strategy-for-each-part-of-the-estate">Choose a strategy for each part of the estate</h3>
 <p>Legacy systems often encode valid business rules and difficult operational knowledge. Begin with criticality, supportability, dependencies, data quality, and business value. Rehost when infrastructure movement is sufficient; replatform when a limited platform change addresses the constraint; refactor or rearchitect when the existing structure prevents necessary outcomes. Replace with a product when its workflows fit. Retain or retire systems where the evidence supports those choices.</p>
 <p>The <strong>Strangler Fig</strong> approach replaces capabilities incrementally behind boundaries that let old and new implementations coexist. Martin Fowler describes the <a href="https://martinfowler.com/bliki/StranglerFigApplication.html">pattern's gradual replacement approach</a>. In data architecture, move one product or consumer group at a time, validate equivalent behavior, redirect use, and then remove the old path when its dependencies are gone.</p>
 <p>Do not mistake copying tables for migrating a capability. Schedules, access, reference mappings, reports, operational procedures, and historical correction rules also have to move or be deliberately replaced.</p>
@@ -552,33 +831,33 @@ Owner: Customer identity architecture lead
 <p>Consolidation can reduce duplicated skills, contracts, controls, and infrastructure. It can also enlarge the failure domain, create migration work, and weaken support for specialized workloads. Coexistence may be justified by residency, workload differences, acquisitions, or contractual timing. Make its interfaces, responsibilities, cost, and review date explicit.</p>
 <p>Separate logical unification from physical consolidation. Common identity, metrics, catalog discovery, and access policy can create enterprise consistency while several engines remain. Conversely, putting all tables in one engine does not resolve conflicting definitions.</p>
 <p>Protect long-term compatibility through stable identifiers, versioned contracts, retained metadata, tested export/import, and explicit history semantics. Open file formats help, but catalogs, table features, authorization, SQL behavior, and operational procedures also affect migration feasibility.</p>
-</section><section class="chapter" aria-labelledby="7-technology-strategy-and-standardization"><h2 id="7-technology-strategy-and-standardization">7. Technology Strategy and Standardization</h2><h3 id="technology-radar-and-lifecycle-management">Technology radar and lifecycle management</h3>
+</section><section aria-labelledby="7-technology-strategy-and-standardization" class="chapter"><h2 id="7-technology-strategy-and-standardization">Technology Strategy and Standardization</h2><h3 id="technology-radar-and-lifecycle-management">Technology radar and lifecycle management</h3>
 <p>A technology radar communicates where the organization stands on technologies and techniques. A useful structure is <strong>Assess</strong> for investigation, <strong>Trial</strong> for a bounded real-world evaluation, <strong>Adopt</strong> for proven use in an appropriate context, and <strong>Caution</strong> for careful evaluation before use. Older Thoughtworks material uses <strong>Hold</strong> for the outer ring; the <a href="https://radar.thoughtworks.com/">current radar tool documents its rename to Caution</a>.</p>
 <p>Define your organization's own entry and exit criteria. A trial needs a workload, owner, budget, success conditions, and decision date. Adoption needs operating evidence, support ownership, and known limitations. Add explicit internal states such as deprecated and retiring if needed; a radar position alone does not schedule removal or imply a security verdict.</p>
 <p>Review the radar alongside the deployed-version inventory and architecture roadmap. An attractive new query engine does not justify adoption if its main effect is a third operating model with no funded team.</p>
 <h3 id="build-buy-or-use-a-managed-service">Build, buy, or use a managed service</h3>
 <p>Begin with the capability and constraints. Building may suit a differentiating capability or a requirement existing products cannot meet. Buying can provide established functionality but introduces product fit, licensing, customization, and vendor-roadmap constraints. Managed services reduce some infrastructure responsibilities while leaving responsibility for data correctness, access configuration, integration, and business continuity with the customer.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Build, buy, or use a managed service — Option / Strong reason to choose it / Costs and risks to investigate" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-11" role="region" tabindex="0"><table><caption>Build, buy, or use a managed service — Option / Strong reason to choose it / Costs and risks to investigate</caption>
 <thead>
 <tr>
-<th>Option</th>
-<th>Strong reason to choose it</th>
-<th>Costs and risks to investigate</th>
+<th scope="col">Option</th>
+<th scope="col">Strong reason to choose it</th>
+<th scope="col">Costs and risks to investigate</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Build</td>
+<th scope="row">Build</th>
 <td>The capability differentiates the business or has unusual hard requirements</td>
 <td>Product ownership, engineering, testing, on-call, upgrades, security, and staff continuity</td>
 </tr>
 <tr>
-<td>Buy and operate</td>
+<th scope="row">Buy and operate</th>
 <td>A product fits but infrastructure control or deployment location matters</td>
 <td>Licenses, operational team, upgrades, customization, integration, and support quality</td>
 </tr>
 <tr>
-<td>Managed service</td>
+<th scope="row">Managed service</th>
 <td>A supported capability meets requirements and operational capacity is constrained</td>
 <td>Usage pricing, quotas, outages, regional availability, service changes, data movement, and exit work</td>
 </tr>
@@ -588,54 +867,54 @@ Owner: Customer identity architecture lead
 <h3 id="evaluation-frameworks-and-decision-matrices">Evaluation frameworks and decision matrices</h3>
 <p>Evaluate <strong>hard gates before weighted preferences</strong>. Examples include required deployment regions, access controls, acceptable recovery behavior, contractual conditions, and supported workload semantics. A high performance score cannot compensate for failing a mandatory condition.</p>
 <p>For options that pass the gates, agree on criteria, weights, and evidence before the trial. The following hypothetical scores use 1–5, with higher being better:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Evaluation frameworks and decision matrices — Criterion / Weight / Managed warehouse / Operated open stack / Specialized service" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-12" role="region" tabindex="0"><table><caption>Evaluation frameworks and decision matrices — Criterion / Weight / Managed warehouse / Operated open stack / Specialized service</caption>
 <thead>
 <tr>
-<th>Criterion</th>
-<th>Weight</th>
-<th>Managed warehouse</th>
-<th>Operated open stack</th>
-<th>Specialized service</th>
+<th scope="col">Criterion</th>
+<th scope="col">Weight</th>
+<th scope="col">Managed warehouse</th>
+<th scope="col">Operated open stack</th>
+<th scope="col">Specialized service</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Workload fit</td>
+<th scope="row">Workload fit</th>
 <td>30%</td>
 <td>4</td>
 <td>4</td>
 <td>5</td>
 </tr>
 <tr>
-<td>Operational fit</td>
+<th scope="row">Operational fit</th>
 <td>25%</td>
 <td>4</td>
 <td>2</td>
 <td>3</td>
 </tr>
 <tr>
-<td>Five-year cost</td>
+<th scope="row">Five-year cost</th>
 <td>20%</td>
 <td>3</td>
 <td>4</td>
 <td>2</td>
 </tr>
 <tr>
-<td>Delivery speed</td>
+<th scope="row">Delivery speed</th>
 <td>15%</td>
 <td>4</td>
 <td>2</td>
 <td>3</td>
 </tr>
 <tr>
-<td>Exit feasibility</td>
+<th scope="row">Exit feasibility</th>
 <td>10%</td>
 <td>3</td>
 <td>4</td>
 <td>2</td>
 </tr>
 <tr>
-<td>Weighted score</td>
+<th scope="row">Weighted score</th>
 <td>100%</td>
 <td><strong>3.70</strong></td>
 <td><strong>3.20</strong></td>
@@ -658,13 +937,13 @@ Owner: Customer identity architecture lead
 <p>Standardize what enables safe collaboration: identity conventions, semantic definitions, contract evolution, access boundaries, observability, recovery, and supported delivery interfaces. Standardize a tool when shared operating skills, controls, or economics justify it. Allow approved variation where the standard cannot meet a legitimate need.</p>
 <p>A standard needs its scope, rationale, owner, validation mechanism, and exception process. A reference implementation should show a small working path that teams can adopt, including deployment, monitoring, and failure recovery. If compliance requires extensive custom work in every team, improve the shared implementation before adding more review meetings.</p>
 <p><strong>Interview checkpoint:</strong> Defend a technology choice with hard constraints, representative evidence, lifecycle cost, and a tested exit path. Explain the circumstances that would change your decision.</p>
-</section><section class="chapter" aria-labelledby="8-enterprise-architecture-economics"><h2 id="8-enterprise-architecture-economics">8. Enterprise Architecture Economics</h2><h3 id="architecture-level-tco-and-multi-year-modeling">Architecture-level TCO and multi-year modeling</h3>
+</section><section aria-labelledby="8-enterprise-architecture-economics" class="chapter"><h2 id="8-enterprise-architecture-economics">Enterprise Architecture Economics</h2><h3 id="architecture-level-tco-and-multi-year-modeling">Architecture-level TCO and multi-year modeling</h3>
 <p>Total Cost of Ownership includes acquisition, implementation, integration, operation, governance, change, and retirement. At architecture level, include shared services and costs distributed across teams: engineering time, support, security, training, data transfer, duplicate storage, commitments, and transition overlap. Compare options delivering the same business scope and service levels.</p>
 <p>Model demand rather than extrapolating one invoice. Separate retained data, ingestion, transformations, query concurrency, backfills, environments, and disaster recovery. Account for growth, retention expiry, tiered prices, committed capacity, staffing steps, and currency or price uncertainty. Label assumptions and show low, base, and high scenarios. The <a href="finops.html">FinOps guide</a> covers workload-level cost drivers.</p>
 <p>For costs occurring at the end of each year, a simple present-value model is:</p>
-<pre><code class="language-text">PV(cost) = initial_cost + sum(year_cost[t] / (1 + discount_rate)^t)
+<div class="obj-code" data-object="code" data-source="code-migration-17"><p class="obj-label">Example · Architecture-level TCO and multi-year modeling</p><pre aria-label="Example · Architecture-level TCO and multi-year modeling" tabindex="0"><code class="language-text">PV(cost) = initial_cost + sum(year_cost[t] / (1 + discount_rate)^t)
 NPV(investment) = PV(incremental benefits) - PV(incremental costs)
-</code></pre>
+</code></pre></div>
 <p>Use a consistent baseline, planning horizon, currency basis, and discount-rate convention. Agree on the rate with Finance. Show benefits and costs separately so an uncertain revenue claim cannot hide a known infrastructure increase. Lower nominal TCO and positive NPV are different statements.</p>
 <h3 id="technical-debt-and-migration-economics">Technical debt and migration economics</h3>
 <p>The economic burden of debt includes repeated manual work, slower delivery, incident exposure, and capabilities the business cannot safely deliver. Estimate the effort to remove it and the recurring burden avoided. These are uncertain forecasts; do not turn every old component into an invented financial liability.</p>
@@ -674,7 +953,7 @@ NPV(investment) = PV(incremental benefits) - PV(incremental costs)
 <p>Architectural optionality is the value of keeping useful future choices available. Stable public contracts, staged migration, and independently recoverable data can reduce the cost of changing direction. They also cost money today, so compare that cost with plausible future decisions and their consequences.</p>
 <p>Some choices are easy to reverse, such as a replaceable transformation tool behind stable outputs. Others are difficult: changing enterprise identifiers, distributing sensitive data, or moving all authoring into a proprietary workflow. Run cheaper experiments before committing to the difficult choices.</p>
 <p>Use sensitivity analysis for growth, migration duration, contract renewal, staffing, and exit costs. Expected incident loss can help compare scenarios, but rare severe events and mandatory controls cannot be reduced to a misleading average. Present the cost–risk–flexibility trade-off and who accepts residual risk. Section 10 includes a worked five-year comparison.</p>
-</section><section class="chapter" aria-labelledby="9-enterprise-data-strategy"><h2 id="9-enterprise-data-strategy">9. Enterprise Data Strategy</h2><h3 id="assess-capabilities-against-business-outcomes">Assess capabilities against business outcomes</h3>
+</section><section aria-labelledby="9-enterprise-data-strategy" class="chapter"><h2 id="9-enterprise-data-strategy">Enterprise Data Strategy</h2><h3 id="assess-capabilities-against-business-outcomes">Assess capabilities against business outcomes</h3>
 <p>Start with decisions the business needs to improve, such as reducing onboarding delays, closing accounts faster, or measuring cross-brand sales. Assess the required capabilities and their current evidence. An inventory of tools does not show whether the organization can produce a trusted customer view.</p>
 <p>Connect each capability to people, process, data, technology, and measures. For identity resolution, assess source coverage, matching error, stewardship capacity, correction turnaround, downstream propagation, and permitted use. Record the baseline and the owner who can change it.</p>
 <h3 id="target-operating-architecture">Target operating architecture</h3>
@@ -688,49 +967,49 @@ NPV(investment) = PV(incremental benefits) - PV(incremental costs)
 <p>Design the lifecycle from creation and onboarding through active use, change, archival, and deletion. Identify how policies reach copies, derived products, caches, and backups, including documented exceptions and retention constraints. Legal holds and deletion obligations require decisions from the appropriate owners; architecture must make those decisions enforceable and auditable.</p>
 <h3 id="roadmaps-and-measures-of-technical-value">Roadmaps and measures of technical value</h3>
 <p>Build roadmaps around capability outcomes and dependency gates. “Enable reconciled group customer reporting” can include identity mapping, regional policy agreement, contract publication, and consumer migration. Each work package needs a measurable outcome, owner, funding, dependencies, and criteria for stopping or revising it.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Roadmaps and measures of technical value — Intended outcome / Useful measure / Guard against" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-13" role="region" tabindex="0"><table><caption>Roadmaps and measures of technical value — Intended outcome / Useful measure / Guard against</caption>
 <thead>
 <tr>
-<th>Intended outcome</th>
-<th>Useful measure</th>
-<th>Guard against</th>
+<th scope="col">Intended outcome</th>
+<th scope="col">Useful measure</th>
+<th scope="col">Guard against</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Faster safe delivery</td>
+<th scope="row">Faster safe delivery</th>
 <td>Time from approved data request to usable product</td>
 <td>Counting delivery before quality or access acceptance</td>
 </tr>
 <tr>
-<td>Better identity quality</td>
+<th scope="row">Better identity quality</th>
 <td>Reviewed false-merge and missed-match rates</td>
 <td>Reporting only duplicate reduction</td>
 </tr>
 <tr>
-<td>Reliable interoperability</td>
+<th scope="row">Reliable interoperability</th>
 <td>Consumer incidents and migration effort per interface change</td>
 <td>Counting schemas without measuring correct use</td>
 </tr>
 <tr>
-<td>Lower operating burden</td>
+<th scope="row">Lower operating burden</th>
 <td>Comparable unit cost and manual support hours</td>
 <td>Ignoring workload growth or transition overlap</td>
 </tr>
 <tr>
-<td>Real modernization</td>
+<th scope="row">Real modernization</th>
 <td>Workloads retired, commitments removed, and recovery demonstrated</td>
 <td>Counting copied tables as completed migration</td>
 </tr>
 <tr>
-<td>Business value</td>
+<th scope="row">Business value</th>
 <td>Financial-close duration or onboarding outcome</td>
 <td>Claiming architecture caused every business improvement</td>
 </tr>
 </tbody>
 </table></div>
 <p>Use baseline trends, consumer feedback, and attributed examples together. Architecture effectiveness appears in safer change, lower friction, and better outcomes; the number of diagrams or standards produced is only activity.</p>
-</section><section class="chapter" aria-labelledby="10-enterprise-architecture-case-studies"><h2 id="10-enterprise-architecture-case-studies">10. Enterprise Architecture Case Studies</h2><p>These hypothetical cases build on the acquired-business example. In an interview, state assumptions, propose a decision, explore its failure modes, and identify the evidence required before wider adoption.</p>
+</section><section aria-labelledby="10-enterprise-architecture-case-studies" class="chapter"><h2 id="10-enterprise-architecture-case-studies">Enterprise Architecture Case Studies</h2><p>These hypothetical cases build on the acquired-business example. In an interview, state assumptions, propose a decision, explore its failure modes, and identify the evidence required before wider adoption.</p>
 <h3 id="case-1-consolidate-multiple-warehouses-and-data-platforms">Case 1: Consolidate multiple warehouses and data platforms</h3>
 <p><strong>Situation:</strong> Three businesses operate separate warehouses. Leadership wants consistent group reporting and lower support costs. Regional data restrictions remain, and one platform has a contract commitment for another year.</p>
 <p><strong>Design:</strong> Inventory consumers, models, pipelines, access policies, commitments, and operating costs. Agree on shared identity and finance definitions before choosing a target physical arrangement. Use one primary analytical platform where permitted, with regional products and governed interfaces where consolidation is unsuitable. A unified catalog and semantic layer provide discovery and agreed meaning across the remaining boundaries.</p>
@@ -758,52 +1037,52 @@ NPV(investment) = PV(incremental benefits) - PV(incremental costs)
 <p><strong>Failure to explore:</strong> Teams bypass a standard because the approved path cannot support their workload. Investigate the constraint and either improve the shared path or approve a bounded alternative. Measure reduced incidents and delivery friction; adoption counts alone do not show effectiveness.</p>
 <h3 id="case-6-evaluate-a-five-year-data-platform-strategy">Case 6: Evaluate a five-year data platform strategy</h3>
 <p><strong>Situation:</strong> Compare maintaining the current estate with staged consolidation onto a managed platform. Both options must satisfy the same control and recovery requirements. All figures below are hypothetical USD millions. Costs occur at year-end except the initial investment; use an illustrative 8% annual discount rate.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Case 6: Evaluate a five-year data platform strategy — Cost period / Maintain and improve / Staged consolidation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-14" role="region" tabindex="0"><table><caption>Case 6: Evaluate a five-year data platform strategy — Cost period / Maintain and improve / Staged consolidation</caption>
 <thead>
 <tr>
-<th>Cost period</th>
-<th>Maintain and improve</th>
-<th>Staged consolidation</th>
+<th scope="col">Cost period</th>
+<th scope="col">Maintain and improve</th>
+<th scope="col">Staged consolidation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Initial investment, year 0</td>
+<th scope="row">Initial investment, year 0</th>
 <td>0.0</td>
 <td>2.4</td>
 </tr>
 <tr>
-<td>Year 1</td>
+<th scope="row">Year 1</th>
 <td>2.0</td>
 <td>2.4</td>
 </tr>
 <tr>
-<td>Year 2</td>
+<th scope="row">Year 2</th>
 <td>2.2</td>
 <td>1.4</td>
 </tr>
 <tr>
-<td>Year 3</td>
+<th scope="row">Year 3</th>
 <td>2.4</td>
 <td>1.3</td>
 </tr>
 <tr>
-<td>Year 4</td>
+<th scope="row">Year 4</th>
 <td>2.6</td>
 <td>1.4</td>
 </tr>
 <tr>
-<td>Year 5</td>
+<th scope="row">Year 5</th>
 <td>2.8</td>
 <td>1.5</td>
 </tr>
 <tr>
-<td>Undiscounted total</td>
+<th scope="row">Undiscounted total</th>
 <td><strong>12.0</strong></td>
 <td><strong>10.4</strong></td>
 </tr>
 <tr>
-<td>Present value at 8%</td>
+<th scope="row">Present value at 8%</th>
 <td><strong>9.46</strong></td>
 <td><strong>8.90</strong></td>
 </tr>
@@ -813,64 +1092,64 @@ NPV(investment) = PV(incremental benefits) - PV(incremental costs)
 <p>Discounting the annual costs and adding the initial investment gives a present-value cost advantage of approximately <strong>0.56 million</strong> for consolidation. A 50% increase in its initial investment adds 1.2 million at year 0, raising its present-value cost to <strong>10.10 million</strong>. Maintaining the estate then costs approximately <strong>0.64 million less</strong> in present-value terms. If a year of overlap remains, include its full incremental cost and delayed savings too.</p>
 <p>The base case favors consolidation on modeled cost, but its advantage is sensitive to execution. Treat unquantified improvements in delivery and risk as separate evidence to investigate; do not add arbitrary benefits to make the preferred option win.</p>
 <p><strong>Decision:</strong> Advance only after hard requirements pass and a representative pilot validates workload behavior, migration effort, and operating responsibilities. Use staged funding with acceptance gates. If savings depend on deleting workloads that cannot be retired, revise the forecast before committing. Technical feasibility, economic attractiveness, and organizational ability to migrate are separate conditions.</p>
-</section><section class="chapter" aria-labelledby="11-interview-practice"><h2 id="11-interview-practice">11. Interview Practice</h2><h3 id="a-structure-for-architecture-answers">A structure for architecture answers</h3>
+</section><section aria-labelledby="11-interview-practice" class="chapter"><h2 id="11-interview-practice">Interview Practice</h2><h3 id="a-structure-for-architecture-answers">A structure for architecture answers</h3>
 <p>Start with the business outcome and relevant scope. State constraints, current evidence, and unknowns. Define ownership and semantic boundaries before drawing products and platforms. Compare a few viable alternatives, identify the decisive trade-offs, and describe transition states. Finish with economics, failure handling, validation, and the measure that would tell you the architecture is working.</p>
 <p>For a hypothetical 45-minute discussion, spend roughly five minutes on outcomes and constraints, ten on baseline and boundaries, ten on the target and alternatives, ten on migration and failure scenarios, and ten on evaluation and economics. Adjust to the interviewer's questions; the sequence matters more than the clock.</p>
 <h3 id="questions-and-the-reasoning-a-strong-answer-should-include">Questions and the reasoning a strong answer should include</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Questions and the reasoning a strong answer should include — Question / What to explain" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-15" role="region" tabindex="0"><table><caption>Questions and the reasoning a strong answer should include — Question / What to explain</caption>
 <thead>
 <tr>
-<th>Question</th>
-<th>What to explain</th>
+<th scope="col">Question</th>
+<th scope="col">What to explain</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>How do TOGAF, ArchiMate, Zachman, and DMBOK differ?</td>
+<th scope="row">How do TOGAF, ArchiMate, Zachman, and DMBOK differ?</th>
 <td>Method, modeling language, classification, and data management knowledge; an example of their combined use</td>
 </tr>
 <tr>
-<td>How would you assess architecture maturity?</td>
+<th scope="row">How would you assess architecture maturity?</th>
 <td>Evidence by capability, a declared rubric, critical gaps, accountable actions, and measurable improvement</td>
 </tr>
 <tr>
-<td>Does the enterprise need one canonical customer model?</td>
+<th scope="row">Does the enterprise need one canonical customer model?</th>
 <td>Shared identity and semantics at boundaries, local bounded contexts, and the cost of a universal schema</td>
 </tr>
 <tr>
-<td>How would you choose an MDM style?</td>
+<th scope="row">How would you choose an MDM style?</th>
 <td>Authoring authority, operational disruption, consistency, stewardship, and propagation requirements</td>
 </tr>
 <tr>
-<td>How do you handle a false entity merge?</td>
+<th scope="row">How do you handle a false entity merge?</th>
 <td>Detection, access protection, reversible linkage, history, affected-consumer discovery, and correction</td>
 </tr>
 <tr>
-<td>Can MDM coexist with Data Mesh?</td>
+<th scope="row">Can MDM coexist with Data Mesh?</th>
 <td>Shared identity authority alongside domain ownership, with platform automation and federated policy</td>
 </tr>
 <tr>
-<td>How do you evaluate an architecture?</td>
+<th scope="row">How do you evaluate an architecture?</th>
 <td>Prioritized quality scenarios, competing approaches, risks, measurements, and decision records</td>
 </tr>
 <tr>
-<td>How do you keep standards useful?</td>
+<th scope="row">How do you keep standards useful?</th>
 <td>Narrow scope, working implementations, automated checks, ownership, and evidence-based exceptions</td>
 </tr>
 <tr>
-<td>When is federation preferable to migration?</td>
+<th scope="row">When is federation preferable to migration?</th>
 <td>Temporary or suitable access needs, source limitations, consistency, repeated cost, and later materialization</td>
 </tr>
 <tr>
-<td>How do you choose between managed and operated platforms?</td>
+<th scope="row">How do you choose between managed and operated platforms?</th>
 <td>Hard gates, workload evidence, team capacity, lifecycle cost, risk, and exit feasibility</td>
 </tr>
 <tr>
-<td>How do you justify consolidation?</td>
+<th scope="row">How do you justify consolidation?</th>
 <td>Business capabilities, full costs, transition overlap, actual retirement, and specialized exceptions</td>
 </tr>
 <tr>
-<td>How do you know the strategy worked?</td>
+<th scope="row">How do you know the strategy worked?</th>
 <td>Baseline outcomes, consumer adoption, quality, delivery friction, unit cost, and reduced operational risk</td>
 </tr>
 </tbody>
@@ -887,4 +1166,96 @@ NPV(investment) = PV(incremental benefits) - PV(incremental costs)
 <li><strong>“Architecture success is compliance with the diagram.”</strong> The useful test is whether the implemented system delivers the required outcomes safely and economically.</li>
 </ul>
 <p>Rehearse one project story around a difficult boundary, one around a migration, and one around a technology decision. For each, explain the alternatives, evidence, consequences, and what you would change with what you know now.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

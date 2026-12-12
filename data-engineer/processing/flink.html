@@ -1,9 +1,288 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Apache Flink &amp; Stream Processing: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Apache Flink &amp; Stream Processing: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-architecture-jobmanager-taskmanagers-and-slots"><span>02</span>1. Architecture: JobManager, TaskManagers, and Slots</a></li><li><a href="#2-datastream-api-table-api-and-flink-sql"><span>03</span>2. DataStream API, Table API, and Flink SQL</a></li><li><a href="#3-event-time-processing-time-and-watermarks"><span>04</span>3. Event Time, Processing Time, and Watermarks</a></li><li><a href="#4-windows-triggers-and-allowed-lateness"><span>05</span>4. Windows, Triggers, and Allowed Lateness</a></li><li><a href="#5-stateful-operators-keyed-state-and-rocksdb"><span>06</span>5. Stateful Operators, Keyed State, and RocksDB</a></li><li><a href="#6-checkpoints-savepoints-and-fault-tolerance"><span>07</span>6. Checkpoints, Savepoints, and Fault Tolerance</a></li><li><a href="#7-exactly-once-processing-and-transactional-sinks"><span>08</span>7. Exactly-Once Processing and Transactional Sinks</a></li><li><a href="#8-backpressure-rescaling-and-state-redistribution"><span>09</span>8. Backpressure, Rescaling, and State Redistribution</a></li><li><a href="#9-interview-questions-and-review-checklist"><span>10</span>9. Interview Questions and Review Checklist</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="apache-flink--stream-processing-data-engineer-interview-guide">Apache Flink &amp; Stream Processing: Data Engineer Interview Guide</h1></header><p>A five-minute revenue total sounds simple until an order arrives ten minutes late or a worker fails halfway through an update. Flink handles this kind of ongoing, stateful computation over bounded and unbounded streams. To understand the result it produces, follow three things together: the records, the progress of event time, and the state that must survive failure.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Apache Flink &amp; Stream Processing: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Apache Flink &amp; Stream Processing: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-architecture-jobmanager-taskmanagers-and-slots"><span>02</span>Architecture: JobManager, TaskManagers, and Slots</a></li><li><a href="#2-datastream-api-table-api-and-flink-sql"><span>03</span>DataStream API, Table API, and Flink SQL</a></li><li><a href="#3-event-time-processing-time-and-watermarks"><span>04</span>Event Time, Processing Time, and Watermarks</a></li><li><a href="#4-windows-triggers-and-allowed-lateness"><span>05</span>Windows, Triggers, and Allowed Lateness</a></li><li><a href="#5-stateful-operators-keyed-state-and-rocksdb"><span>06</span>Stateful Operators, Keyed State, and RocksDB</a></li><li><a href="#6-checkpoints-savepoints-and-fault-tolerance"><span>07</span>Checkpoints, Savepoints, and Fault Tolerance</a></li><li><a href="#7-exactly-once-processing-and-transactional-sinks"><span>08</span>Exactly-Once Processing and Transactional Sinks</a></li><li><a href="#8-backpressure-rescaling-and-state-redistribution"><span>09</span>Backpressure, Rescaling, and State Redistribution</a></li><li><a href="#9-interview-questions-and-review-checklist"><span>10</span>Interview Questions and Review Checklist</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="apache-flink--stream-processing-data-engineer-interview-guide">Apache Flink &amp; Stream Processing: Data Engineer Interview Guide</h1></header><p>A five-minute revenue total sounds simple until an order arrives ten minutes late or a worker fails halfway through an update. Flink handles this kind of ongoing, stateful computation over bounded and unbounded streams. To understand the result it produces, follow three things together: the records, the progress of event time, and the state that must survive failure.</p>
 <p><strong>Reference baseline:</strong> Apache Flink 2.2, using the established Java DataStream API and Table API/SQL. This is an explicit documentation baseline, not a claim about the latest release. DataStream API V2 and connector releases have their own compatibility considerations. Examples are illustrative fragments, not complete applications. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/">Flink documentation</a>.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-19">
 <li><a href="#1-architecture-jobmanager-taskmanagers-and-slots">Architecture: JobManager, TaskManagers, and Slots</a></li>
 <li><a href="#2-datastream-api-table-api-and-flink-sql">DataStream API, Table API, and Flink SQL</a></li>
 <li><a href="#3-event-time-processing-time-and-watermarks">Event Time, Processing Time, and Watermarks</a></li>
@@ -14,44 +293,44 @@
 <li><a href="#8-backpressure-rescaling-and-state-redistribution">Backpressure, Rescaling, and State Redistribution</a></li>
 <li><a href="#9-interview-questions-and-review-checklist">Interview Questions and Review Checklist</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-architecture-jobmanager-taskmanagers-and-slots"><h2 id="1-architecture-jobmanager-taskmanagers-and-slots">1. Architecture: JobManager, TaskManagers, and Slots</h2><h3 id="control-plane-and-workers">Control plane and workers</h3>
+</section><section aria-labelledby="1-architecture-jobmanager-taskmanagers-and-slots" class="chapter"><h2 id="1-architecture-jobmanager-taskmanagers-and-slots">Architecture: JobManager, TaskManagers, and Slots</h2><h3 id="control-plane-and-workers">Control plane and workers</h3>
 <p>A Flink job has two kinds of work: coordinating execution and processing the stream itself. Records normally travel between TaskManagers; coordinating services schedule that work and organize recovery. The roles below explain which component to inspect when a job cannot start, a task fails, or checkpoints stop completing.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Control plane and workers — Component / Responsibility" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Control plane and workers — Component / Responsibility</caption>
 <thead>
 <tr>
-<th>Component</th>
-<th>Responsibility</th>
+<th scope="col">Component</th>
+<th scope="col">Responsibility</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>JobManager</td>
+<th scope="row">JobManager</th>
 <td>Coordinates execution, scheduling, checkpoints, and recovery</td>
 </tr>
 <tr>
-<td>Dispatcher</td>
+<th scope="row">Dispatcher</th>
 <td>Accepts submissions and starts a JobMaster for each job</td>
 </tr>
 <tr>
-<td>ResourceManager</td>
+<th scope="row">ResourceManager</th>
 <td>Manages available slots and interacts with the deployment environment</td>
 </tr>
 <tr>
-<td>JobMaster</td>
+<th scope="row">JobMaster</th>
 <td>Coordinates one job's execution</td>
 </tr>
 <tr>
-<td>TaskManager</td>
+<th scope="row">TaskManager</th>
 <td>Worker JVM that executes tasks and exchanges stream data</td>
 </tr>
 <tr>
-<td>Task slot</td>
+<th scope="row">Task slot</th>
 <td>Unit of scheduling resources within a TaskManager</td>
 </tr>
 </tbody>
 </table></div>
 <p>The JobManager contains coordinating services; records normally flow between TaskManagers rather than through the JobManager. High availability provides leader failover, while durable snapshots provide recoverable application state. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/concepts/flink-architecture/">Flink architecture</a>.</p>
-<pre><code class="language-text">                         JobManager
+<div class="obj-code" data-object="code" data-source="code-migration-12"><p class="obj-label">Example · Control plane and workers</p><pre aria-label="Example · Control plane and workers" tabindex="0"><code class="language-text">                         JobManager
                  scheduling / checkpoints / recovery
                            |       |
                    TaskManager A   TaskManager B
@@ -59,35 +338,35 @@
 Records: source -&gt; parse/filter -&gt; keyBy exchange -&gt; aggregate -&gt; sink
                        |                 |
                        +---- durable checkpoint storage ----+
-</code></pre>
+</code></pre></div>
 <h3 id="operators-subtasks-and-chaining">Operators, subtasks, and chaining</h3>
 <p>An operator is a transformation such as <code>map</code>, a window aggregation, or a sink. Parallelism is its number of parallel subtasks. Compatible subtasks can be chained into one task thread, avoiding serialization and network handoff between those operators. A <code>keyBy</code> repartitions records and commonly creates an exchange boundary.</p>
 <p>Slots reserve a share of managed memory; a slot is neither a CPU core nor a dedicated JVM. With default slot sharing and one slot-sharing group, required slots are generally the job's highest operator parallelism, rather than the sum across operators. Separate groups and resource requirements change that calculation. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/concepts/flink-architecture/#tasks-and-operator-chains">Tasks, chains, and slots</a>.</p>
 <p><strong>Example:</strong> two TaskManagers with four slots each offer eight slots. A source at parallelism four, aggregation at eight, and sink at four can fit under the sharing assumptions above. Eight slots alone do not prove the workers have enough CPU, memory, disk, or network capacity for the workload.</p>
 <p><strong>Interview trap:</strong> adding slots to an already saturated worker changes scheduling capacity; it does not create additional hardware capacity.</p>
-</section><section class="chapter" aria-labelledby="2-datastream-api-table-api-and-flink-sql"><h2 id="2-datastream-api-table-api-and-flink-sql">2. DataStream API, Table API, and Flink SQL</h2><h3 id="choosing-an-api">Choosing an API</h3>
+</section><section aria-labelledby="2-datastream-api-table-api-and-flink-sql" class="chapter"><h2 id="2-datastream-api-table-api-and-flink-sql">DataStream API, Table API, and Flink SQL</h2><h3 id="choosing-an-api">Choosing an API</h3>
 <p>You can express a revenue aggregation as a continuous SQL query or build a custom event-handling application. Both run on Flink, but they expose different levels of control. Choose the API around the operation you need to describe, especially whether you need direct access to keyed state and timers.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Choosing an API — API / Model / Typical use" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Choosing an API — API / Model / Typical use</caption>
 <thead>
 <tr>
-<th>API</th>
-<th>Model</th>
-<th>Typical use</th>
+<th scope="col">API</th>
+<th scope="col">Model</th>
+<th scope="col">Typical use</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>DataStream API</td>
+<th scope="row">DataStream API</th>
 <td>Explicit record transformations, keys, state, and timers</td>
 <td>Custom event handling, routing, and state machines</td>
 </tr>
 <tr>
-<td>Table API</td>
+<th scope="row">Table API</th>
 <td>Relational expressions over tables</td>
 <td>Programmatic filters, joins, aggregations, and reusable relational pipelines</td>
 </tr>
 <tr>
-<td>Flink SQL</td>
+<th scope="row">Flink SQL</th>
 <td>Declarative continuous queries</td>
 <td>Streaming ETL and analytics expressed in SQL</td>
 </tr>
@@ -96,14 +375,14 @@ Records: source -&gt; parse/filter -&gt; keyBy exchange -&gt; aggregate -&gt; si
 <p>Table API and SQL share a relational planner and can be combined. Their queries compile into runtime operators; SQL uses the same distributed execution foundation. Choose DataStream when application behavior requires direct control over state or timers, and relational APIs when the operation fits their model. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/dev/table/common/">Table API and SQL concepts</a>.</p>
 <h3 id="datastream-example">DataStream example</h3>
 <p>Assume <code>events</code> is a <code>DataStream&lt;Tuple3&lt;String, Long, Long&gt;&gt;</code> containing <code>(customer_id, count, event_timestamp_millis)</code>. Imports, source construction, and sink configuration are omitted.</p>
-<pre><code class="language-java">WatermarkStrategy&lt;Tuple3&lt;String, Long, Long&gt;&gt; watermarks =
+<div class="obj-code" data-object="code" data-source="code-migration-13"><p class="obj-label">java · DataStream example</p><pre aria-label="java · DataStream example" tabindex="0"><code class="language-java">WatermarkStrategy&lt;Tuple3&lt;String, Long, Long&gt;&gt; watermarks =
     WatermarkStrategy
         .&lt;Tuple3&lt;String, Long, Long&gt;&gt;forBoundedOutOfOrderness(Duration.ofSeconds(10))
         .withTimestampAssigner((event, previousTimestamp) -&gt; event.f2)
         .withIdleness(Duration.ofMinutes(1));
 
 OutputTag&lt;Tuple3&lt;String, Long, Long&gt;&gt; tooLate =
-    new OutputTag&lt;Tuple3&lt;String, Long, Long&gt;&gt;(&quot;too-late&quot;) {};
+    new OutputTag&lt;Tuple3&lt;String, Long, Long&gt;&gt;("too-late") {};
 
 SingleOutputStreamOperator&lt;Tuple3&lt;String, Long, Long&gt;&gt; counts = events
     .assignTimestampsAndWatermarks(watermarks)
@@ -112,14 +391,14 @@ SingleOutputStreamOperator&lt;Tuple3&lt;String, Long, Long&gt;&gt; counts = even
     .allowedLateness(Duration.ofMinutes(1))
     .sideOutputLateData(tooLate)
     .sum(1)
-    .uid(&quot;customer-window-counts&quot;);
+    .uid("customer-window-counts");
 
 DataStream&lt;Tuple3&lt;String, Long, Long&gt;&gt; lateEvents = counts.getSideOutput(tooLate);
-</code></pre>
+</code></pre></div>
 <p>This aggregates field <code>f1</code> per customer and window. The tuple's <code>f2</code> is not a window boundary; use a window function when output needs explicit start/end fields. The fragment assigns watermarks after the source for simplicity; source-level assignment is preferable when the connector supports per-partition tracking. Both normal results and the late side output need sinks in a complete job. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/dev/datastream/event-time/generating_watermarks/">Watermark strategies</a>, <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/dev/datastream/operators/windows/">window API</a>.</p>
 <h3 id="flink-sql-example">Flink SQL example</h3>
 <p>Assume a registered streaming table <code>orders</code> with <code>customer_id</code>, <code>amount DECIMAL(18, 2)</code>, and an event-time attribute <code>event_time TIMESTAMP(3)</code>. Its source DDL declares <code>WATERMARK FOR event_time AS event_time - INTERVAL '10' SECOND</code>; connector options are omitted here.</p>
-<pre><code class="language-sql">SELECT
+<div class="obj-code" data-object="code" data-source="code-migration-14"><p class="obj-label">SQL · Flink SQL example</p><pre aria-label="SQL · Flink SQL example" tabindex="0"><code class="language-sql">SELECT
     customer_id,
     window_start,
     window_end,
@@ -128,30 +407,30 @@ FROM TABLE(
     TUMBLE(TABLE orders, DESCRIPTOR(event_time), INTERVAL '5' MINUTES)
 )
 GROUP BY customer_id, window_start, window_end;
-</code></pre>
+</code></pre></div>
 <p><code>TUMBLE</code> assigns rows to fixed, non-overlapping windows. The watermark declaration marks the timestamp column as an event-time attribute. Epoch-based timestamps commonly use <code>TIMESTAMP_LTZ</code> after conversion; choose timestamp types and session time zone deliberately. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/dev/table/sql/queries/window-agg/">SQL window aggregation</a>, <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/dev/table/concepts/time_attributes/">time attributes</a>.</p>
 <h3 id="dynamic-tables-and-changelog-compatibility">Dynamic tables and changelog compatibility</h3>
 <p>A dynamic table changes as records arrive. A continuous query updates its result accordingly. A non-windowed <code>GROUP BY customer_id</code> can revise an existing total repeatedly, whereas the standard event-time window aggregation above emits its result when the window closes.</p>
 <p>Results may contain inserts, updates, and deletes. An append-only sink cannot accept every changelog. Upsert sinks need a suitable key, and converting a Table to a DataStream must preserve the required change information; use changelog conversion for updating tables. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/dev/table/concepts/dynamic_tables/">Dynamic tables and stream conversion</a>.</p>
 <p><strong>Interview answer:</strong> SQL can express stateful streaming computations. The planner manages the stateful operators, but the engineer still owns time semantics, state growth, and sink compatibility.</p>
-</section><section class="chapter" aria-labelledby="3-event-time-processing-time-and-watermarks"><h2 id="3-event-time-processing-time-and-watermarks">3. Event Time, Processing Time, and Watermarks</h2><h3 id="two-clocks">Two clocks</h3>
+</section><section aria-labelledby="3-event-time-processing-time-and-watermarks" class="chapter"><h2 id="3-event-time-processing-time-and-watermarks">Event Time, Processing Time, and Watermarks</h2><h3 id="two-clocks">Two clocks</h3>
 <p>An order can be created at <code>10:02</code> and reach the pipeline at <code>10:07</code>. Should it count toward the interval when the customer placed it or the interval when a worker received it? That choice separates event time from processing time and determines how delays and replay affect the answer.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Two clocks — Clock / Meaning / Consequence" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Two clocks — Clock / Meaning / Consequence</caption>
 <thead>
 <tr>
-<th>Clock</th>
-<th>Meaning</th>
-<th>Consequence</th>
+<th scope="col">Clock</th>
+<th scope="col">Meaning</th>
+<th scope="col">Consequence</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Event time</td>
+<th scope="row">Event time</th>
 <td>When the event occurred, according to its assigned timestamp</td>
 <td>Supports business-time windows despite transport delays</td>
 </tr>
 <tr>
-<td>Processing time</td>
+<th scope="row">Processing time</th>
 <td>Worker wall-clock time when an operation runs</td>
 <td>Simple and low overhead, but results depend on arrival and execution timing</td>
 </tr>
@@ -161,42 +440,42 @@ GROUP BY customer_id, window_start, window_end;
 <h3 id="what-a-watermark-means">What a watermark means</h3>
 <p>A watermark is an estimate of progress in event time. It tells downstream operators that earlier timestamps are no longer expected under the chosen strategy. It is an assumption about arrival behavior, not a guarantee that older events cannot appear. Event-time timers and windows use this progress signal.</p>
 <p>For bounded out-of-orderness, a useful approximation is:</p>
-<pre><code class="language-text">watermark ≈ largest observed event timestamp - out-of-orderness bound
-</code></pre>
+<div class="obj-code" data-object="code" data-source="code-migration-15"><p class="obj-label">Example · What a watermark means</p><pre aria-label="Example · What a watermark means" tabindex="0"><code class="language-text">watermark ≈ largest observed event timestamp - out-of-orderness bound
+</code></pre></div>
 <p>The built-in Java generator includes a one-millisecond boundary adjustment, and periodic emission adds delay. A ten-second bound does not mean each event waits exactly ten wall-clock seconds. If no newer events arrive, observed event time may stop advancing. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/api/java/org/apache/flink/api/common/eventtime/BoundedOutOfOrdernessWatermarks.html">Bounded watermark generator</a>.</p>
 <h3 id="propagation-idle-inputs-and-alignment">Propagation, idle inputs, and alignment</h3>
 <p>An operator's watermark is constrained by the minimum watermark of its active inputs. Source connectors can track progress per partition or split. One slow partition can therefore hold back downstream windows even while other partitions are current.</p>
 <p>Idle-source detection excludes an input after configured inactivity. When it resumes, old records can be late relative to downstream progress. Watermark alignment instead slows faster sources to limit their lead over slower ones, reducing excessive buffering and state growth. Alignment depends on connector support; it does not repair a slow sink. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/dev/datastream/event-time/generating_watermarks/">Watermark propagation, idleness, and alignment</a>.</p>
 <p><strong>Diagnostic example:</strong> input throughput is healthy, but five-minute windows never emit. Check watermark values per subtask, timestamp extraction, missing watermark generation, and idle partitions before changing the window duration.</p>
 <p><strong>Interview trap:</strong> watermarks do not sort the stream. Operators still receive out-of-order records; event-time logic decides how to use them.</p>
-</section><section class="chapter" aria-labelledby="4-windows-triggers-and-allowed-lateness"><h2 id="4-windows-triggers-and-allowed-lateness">4. Windows, Triggers, and Allowed Lateness</h2><h3 id="assigning-records-to-windows">Assigning records to windows</h3>
+</section><section aria-labelledby="4-windows-triggers-and-allowed-lateness" class="chapter"><h2 id="4-windows-triggers-and-allowed-lateness">Windows, Triggers, and Allowed Lateness</h2><h3 id="assigning-records-to-windows">Assigning records to windows</h3>
 <p>Before calculating a total over a stream, decide which records belong together. A fixed reporting interval, a rolling view of recent activity, and a browsing session each imply a different window. That membership rule affects not only the answer but also how much state the job must retain.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Assigning records to windows — Window / Membership / Example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Assigning records to windows — Window / Membership / Example</caption>
 <thead>
 <tr>
-<th>Window</th>
-<th>Membership</th>
-<th>Example</th>
+<th scope="col">Window</th>
+<th scope="col">Membership</th>
+<th scope="col">Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Tumbling</td>
+<th scope="row">Tumbling</th>
 <td>Fixed size, no overlap</td>
 <td>Revenue per five-minute interval</td>
 </tr>
 <tr>
-<td>Sliding</td>
+<th scope="row">Sliding</th>
 <td>Fixed size and slide; can overlap</td>
 <td>Last ten minutes of activity, recomputed every minute</td>
 </tr>
 <tr>
-<td>Session</td>
+<th scope="row">Session</th>
 <td>Groups activity separated by less than an inactivity gap</td>
 <td>Customer browsing sessions</td>
 </tr>
 <tr>
-<td>Global</td>
+<th scope="row">Global</th>
 <td>One ongoing window per key; needs a suitable trigger</td>
 <td>Custom count-driven grouping</td>
 </tr>
@@ -214,32 +493,32 @@ GROUP BY customer_id, window_start, window_end;
 <p>Use incremental <code>reduce</code> or <code>aggregate</code> when possible. A full <code>ProcessWindowFunction</code> can retain all records; combining it with an incremental aggregate provides window metadata without retaining the entire input. <a href="https://github.com/apache/flink/blob/release-2.2.0/docs/content/docs/dev/datastream/operators/windows.md#window-functions">Window functions</a>.</p>
 <h3 id="a-late-event-timeline">A late-event timeline</h3>
 <p>Consider a tumbling window <code>[12:00, 12:05)</code> with one minute of allowed lateness. Window progress follows the operator watermark, not the time on a wall clock.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="A late-event timeline — Event or progress update / Result with the default event-time trigger" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>A late-event timeline — Event or progress update / Result with the default event-time trigger</caption>
 <thead>
 <tr>
-<th>Event or progress update</th>
-<th>Result with the default event-time trigger</th>
+<th scope="col">Event or progress update</th>
+<th scope="col">Result with the default event-time trigger</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Records at <code>12:01</code> and <code>12:04</code> arrive before closure</td>
+<th scope="row">Records at <code>12:01</code> and <code>12:04</code> arrive before closure</th>
 <td>Included in the window</td>
 </tr>
 <tr>
-<td>Watermark advances to <code>12:05:00</code></td>
+<th scope="row">Watermark advances to <code>12:05:00</code></th>
 <td>Initial result has fired; state is retained for late updates</td>
 </tr>
 <tr>
-<td>Record timestamped <code>12:03</code> arrives while watermark is <code>12:05:30</code></td>
+<th scope="row">Record timestamped <code>12:03</code> arrives while watermark is <code>12:05:30</code></th>
 <td>Included and causes a late firing with an updated result</td>
 </tr>
 <tr>
-<td>Watermark advances beyond <code>12:06:00</code></td>
+<th scope="row">Watermark advances beyond <code>12:06:00</code></th>
 <td>Window state has been cleaned up</td>
 </tr>
 <tr>
-<td>Another <code>12:03</code> record arrives after cleanup</td>
+<th scope="row">Another <code>12:03</code> record arrives after cleanup</th>
 <td>Sent to the configured late side output, or dropped if none exists</td>
 </tr>
 </tbody>
@@ -249,41 +528,41 @@ GROUP BY customer_id, window_start, window_end;
 <p>A watermark bound delays the initial conclusion that event time has advanced. Allowed lateness retains window state after the normal firing so older records can update its answer. Increasing either can increase state retention, but their effects on output timing differ.</p>
 <p>If a window first emits <code>100</code> and later emits <code>105</code>, these are successive answers for the same window. Adding both downstream would produce an incorrect total of <code>205</code>. Use a stable identity such as <code>(customer_id, window_start, window_end)</code> and an output contract that handles updates.</p>
 <p>DataStream custom triggers, allowed lateness, and side outputs are explicit APIs. Do not assume the SQL window query inherits those settings or emits the same late revisions; standard SQL window aggregation produces a final window result according to its supported time semantics. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/dev/table/sql/queries/window-agg/">SQL window result emission</a>.</p>
-</section><section class="chapter" aria-labelledby="5-stateful-operators-keyed-state-and-rocksdb"><h2 id="5-stateful-operators-keyed-state-and-rocksdb">5. Stateful Operators, Keyed State, and RocksDB</h2><h3 id="why-state-exists">Why state exists</h3>
+</section><section aria-labelledby="5-stateful-operators-keyed-state-and-rocksdb" class="chapter"><h2 id="5-stateful-operators-keyed-state-and-rocksdb">Stateful Operators, Keyed State, and RocksDB</h2><h3 id="why-state-exists">Why state exists</h3>
 <p>A filter can often decide what to do from one event. A running customer count cannot: it needs to remember earlier events, as do stream joins, deduplication, and sequence detection. <strong>Flink-managed state</strong> makes that memory part of checkpoint and restore operations. Keeping a value in an ordinary mutable field does not automatically make it recoverable.</p>
 <p>After <code>keyBy(customer_id)</code>, keyed state is scoped to the current key. An operator subtask can own many customers, while each customer belongs to one subtask for that keyed operator. State updates are local to the owner; Flink redistributes the ownership when parallelism changes. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/concepts/stateful-stream-processing/">Stateful stream processing</a>.</p>
 <h3 id="keyed-state-primitives">Keyed state primitives</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Keyed state primitives — Primitive / Stores / Example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Keyed state primitives — Primitive / Stores / Example</caption>
 <thead>
 <tr>
-<th>Primitive</th>
-<th>Stores</th>
-<th>Example</th>
+<th scope="col">Primitive</th>
+<th scope="col">Stores</th>
+<th scope="col">Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>ValueState&lt;T&gt;</code></td>
+<th scope="row"><code>ValueState&lt;T&gt;</code></th>
 <td>One value per key</td>
 <td>Last observed sequence number</td>
 </tr>
 <tr>
-<td><code>ListState&lt;T&gt;</code></td>
+<th scope="row"><code>ListState&lt;T&gt;</code></th>
 <td>A list per key</td>
 <td>A bounded set of pending events</td>
 </tr>
 <tr>
-<td><code>MapState&lt;K, V&gt;</code></td>
+<th scope="row"><code>MapState&lt;K, V&gt;</code></th>
 <td>A map within each outer stream key</td>
 <td>Event IDs already seen for a customer</td>
 </tr>
 <tr>
-<td><code>ReducingState&lt;T&gt;</code></td>
+<th scope="row"><code>ReducingState&lt;T&gt;</code></th>
 <td>An incrementally reduced value</td>
 <td>Running maximum</td>
 </tr>
 <tr>
-<td><code>AggregatingState&lt;IN, ACC, OUT&gt;</code></td>
+<th scope="row"><code>AggregatingState&lt;IN, ACC, OUT&gt;</code></th>
 <td>An accumulator with distinct input/output types</td>
 <td>Running average from sum and count</td>
 </tr>
@@ -297,22 +576,22 @@ GROUP BY customer_id, window_start, window_end;
 <p>Retain only the history the business rule needs. Windows, explicit timer-driven cleanup, and state TTL address different retention needs. In the established keyed-state API, TTL uses processing time; physical cleanup depends on backend and cleanup strategy. TTL is not event-time allowed lateness and does not promise immediate deletion from every historical snapshot.</p>
 <p>For deduplication, a one-day TTL means an ID can be accepted again after expiry. Choose the horizon from replay and duplicate-arrival requirements, and account for restarts and backlog. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/dev/datastream/fault-tolerance/state/#state-time-to-live-ttl">State TTL</a>.</p>
 <h3 id="rocksdb-versus-heap-state">RocksDB versus heap state</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="RocksDB versus heap state — Backend / Working-state storage / Main tradeoff" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>RocksDB versus heap state — Backend / Working-state storage / Main tradeoff</caption>
 <thead>
 <tr>
-<th>Backend</th>
-<th>Working-state storage</th>
-<th>Main tradeoff</th>
+<th scope="col">Backend</th>
+<th scope="col">Working-state storage</th>
+<th scope="col">Main tradeoff</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>HashMapStateBackend</code></td>
+<th scope="row"><code>HashMapStateBackend</code></th>
 <td>Java objects on JVM heap</td>
 <td>Fast access, constrained by heap capacity and garbage collection</td>
 </tr>
 <tr>
-<td><code>EmbeddedRocksDBStateBackend</code></td>
+<th scope="row"><code>EmbeddedRocksDBStateBackend</code></th>
 <td>Serialized keys/values in embedded local RocksDB</td>
 <td>Large state with serialization, native-memory, disk, and compaction costs</td>
 </tr>
@@ -321,11 +600,11 @@ GROUP BY customer_id, window_start, window_end;
 <p>RocksDB uses local disk plus memory for caches and write buffers. It is not a remote shared database, and choosing it does not make local state survive worker loss by itself. Recovery still requires durable checkpoint data. Incremental RocksDB checkpoints can reuse unchanged SST files; restore needs the complete set of referenced files, not just the latest uploaded differences. Never delete shared checkpoint files manually. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/ops/state/state_backends/">State backends and incremental checkpoints</a>.</p>
 <p>Keep <strong>state backend</strong> and <strong>checkpoint storage</strong> separate: the backend manages working state; checkpoint storage holds durable recovery snapshots. Flink 2.2 also documents ForSt, so RocksDB is not the only backend choice. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/ops/state/state_backends/#available-state-backends">Backend choices</a>.</p>
 <p><strong>Interview answer:</strong> choose RocksDB when state size and heap pressure justify its access and operational costs. Measure state access latency, compaction, checkpoint size, local disk, and native memory before tuning it.</p>
-</section><section class="chapter" aria-labelledby="6-checkpoints-savepoints-and-fault-tolerance"><h2 id="6-checkpoints-savepoints-and-fault-tolerance">6. Checkpoints, Savepoints, and Fault Tolerance</h2><h3 id="what-a-checkpoint-captures">What a checkpoint captures</h3>
-<p>If a worker fails after processing several orders, restoring its totals without restoring the matching input position can produce a wrong answer. A <strong>checkpoint</strong> captures a consistent recovery position across source progress, managed operator state, and participating sink state. Unaligned checkpoints also capture in-flight channel data. The snapshots must survive worker failure, and the source must retain enough history to replay from that position.</p>
+</section><section aria-labelledby="6-checkpoints-savepoints-and-fault-tolerance" class="chapter"><h2 id="6-checkpoints-savepoints-and-fault-tolerance">Checkpoints, Savepoints, and Fault Tolerance</h2><h3 id="what-a-checkpoint-captures">What a checkpoint captures</h3>
+<p>If a worker fails after processing several orders, restoring its totals without restoring the matching input position can produce a wrong answer. A <strong>checkpoint</strong> captures a consistent recovery position across source progress, managed operator state, and participating sink state. Unaligned checkpoints also capture in-flight channel data. The snapshots must survive worker failure, and the source must retain enough history to replay from that position.</p><figure data-object="flow" data-source="flow-migration-24"><ol class="obj-flow"><li><div class="obj-panel"><strong>Sources</strong></div><span class="obj-edge">↓ emit barriers</span></li><li><div class="obj-panel"><strong>Operators and input channels</strong></div><span class="obj-edge">↓ align barriers and snapshot state</span></li><li><div class="obj-panel"><strong>Durable checkpoint state</strong></div><span class="obj-edge">↓ complete after operators acknowledge successful snapshots</span></li><li><div class="obj-panel"><strong>Completed checkpoint</strong></div></li></ol><figcaption>Follow one aligned checkpoint. The coordinator can complete a checkpoint after the required acknowledgements; sinks determine the external commit behavior.</figcaption></figure>
 <p>Checkpointing is disabled by default in a plain DataStream environment. Enabling it is necessary but insufficient: configure durable storage, recovery behavior, timeouts, and source/sink support. A checkpoint does not copy an entire Kafka topic or provide infinite replay retention. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/dev/datastream/fault-tolerance/checkpointing/">Checkpointing requirements and configuration</a>.</p>
 <h3 id="aligned-checkpoint-sequence">Aligned checkpoint sequence</h3>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-20">
 <li>The coordinator starts a checkpoint, and sources inject barriers into their output streams at recorded positions.</li>
 <li>Barriers travel through the same logical channels as records.</li>
 <li>At a multi-input operator, an aligned checkpoint holds channels that have received a barrier until the remaining barriers arrive.</li>
@@ -334,49 +613,49 @@ GROUP BY customer_id, window_start, window_end;
 </ol>
 <p>Alignment separates records before and after the snapshot across inputs. It does not require stopping the entire job for the full upload duration. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/concepts/stateful-stream-processing/#state-persistence">Distributed snapshots and barriers</a>.</p>
 <h3 id="failure-and-replay-example">Failure and replay example</h3>
-<pre><code class="language-text">Completed checkpoint C: source next offset = 501; customer count = 100
+<div class="obj-code" data-object="code" data-source="code-migration-16"><p class="obj-label">Example · Failure and replay example</p><pre aria-label="Example · Failure and replay example" tabindex="0"><code class="language-text">Completed checkpoint C: source next offset = 501; customer count = 100
 Process offsets 501..520:                         customer count = 120
 Worker fails before the next checkpoint completes
 Restore C:             source next offset = 501; customer count = 100
 Replay offsets 501..520:                          customer count = 120
-</code></pre>
+</code></pre></div>
 <p>The computation executes those records again, but restored state does not retain their earlier, uncheckpointed effects. An external append performed during the first attempt could still remain; sink coordination is covered in the next section.</p>
 <p>For Kafka sources, checkpointed source positions drive recovery. Broker-committed consumer offsets can expose progress to monitoring or other consumers, but they are not a replacement for Flink's coordinated snapshot. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/connectors/datastream/kafka/#fault-tolerance">Kafka source fault tolerance</a>.</p>
 <h3 id="aligned-versus-unaligned-checkpoints">Aligned versus unaligned checkpoints</h3>
 <p>Unaligned checkpoints include buffered records so checkpoint barriers can progress without waiting for normal alignment. They can help when backpressure makes barrier travel and alignment dominate checkpoint duration. They increase snapshot I/O and can increase restore work; they do not increase a saturated sink's sustainable throughput.</p>
 <p>Measure start delay, alignment time, snapshot/upload time, and snapshot size separately. A slow checkpoint caused by storage I/O needs a different fix from one delayed behind network buffers. Buffer debloating can reduce the amount of in-flight data. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/ops/state/checkpointing_under_backpressure/">Checkpointing under backpressure</a>.</p>
 <h3 id="checkpoints-versus-savepoints">Checkpoints versus savepoints</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Checkpoints versus savepoints — Property / Checkpoint / Savepoint" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Checkpoints versus savepoints — Property / Checkpoint / Savepoint</caption>
 <thead>
 <tr>
-<th>Property</th>
-<th>Checkpoint</th>
-<th>Savepoint</th>
+<th scope="col">Property</th>
+<th scope="col">Checkpoint</th>
+<th scope="col">Savepoint</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Primary purpose</td>
+<th scope="row">Primary purpose</th>
 <td>Automatic recovery after failure</td>
 <td>Planned update, migration, or operational restart</td>
 </tr>
 <tr>
-<td>Creation</td>
+<th scope="row">Creation</th>
 <td>Usually periodic and coordinated by Flink</td>
 <td>Explicitly requested</td>
 </tr>
 <tr>
-<td>Lifecycle</td>
+<th scope="row">Lifecycle</th>
 <td>Flink manages retention; externalized retention can be configured</td>
 <td>User manages retention and disposal</td>
 </tr>
 <tr>
-<td>Format</td>
+<th scope="row">Format</th>
 <td>Backend-specific, potentially incremental</td>
 <td>Canonical or backend-native</td>
 </tr>
 <tr>
-<td>Portability</td>
+<th scope="row">Portability</th>
 <td>Depends on format and compatibility</td>
 <td>Canonical format provides broader migration flexibility</td>
 </tr>
@@ -385,30 +664,30 @@ Replay offsets 501..520:                          customer count = 120
 <p>Both can be restore inputs for supported rescaling. A savepoint is a consistent job-state snapshot, not a backup of external systems or a guarantee that arbitrary code changes are compatible. Native savepoints trade portability for efficiency. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/ops/state/checkpoints_vs_savepoints/">Checkpoint and savepoint comparison</a>.</p>
 <p>Assign stable operator UIDs, preserve state descriptor names, and check serializer and key compatibility before an update. Automatically generated operator IDs can change when the job graph changes. Do not discard unmatched state merely to make an incompatible restore succeed. Restoring an older savepoint also rewinds source progress; plan how already-published external output will be reconciled. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/ops/state/savepoints/">Savepoints and operator identity</a>.</p>
 <p><strong>Interview tradeoff:</strong> frequent checkpoints reduce the potential replay interval but add overhead. Recovery time also includes scheduling, state download, source replay, and catching up to the live input rate.</p>
-</section><section class="chapter" aria-labelledby="7-exactly-once-processing-and-transactional-sinks"><h2 id="7-exactly-once-processing-and-transactional-sinks">7. Exactly-Once Processing and Transactional Sinks</h2><h3 id="define-the-boundary-of-the-guarantee">Define the boundary of the guarantee</h3>
+</section><section aria-labelledby="7-exactly-once-processing-and-transactional-sinks" class="chapter"><h2 id="7-exactly-once-processing-and-transactional-sinks">Exactly-Once Processing and Transactional Sinks</h2><h3 id="define-the-boundary-of-the-guarantee">Define the boundary of the guarantee</h3>
 <p>After restoring a checkpoint, Flink may execute some input records again. The question is whether the repeated execution changes the committed result. Separate the guarantee for managed state from the guarantee for an external destination: a correct state snapshot alone cannot make an arbitrary external write atomic.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Define the boundary of the guarantee — Guarantee / Failure behavior" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>Define the boundary of the guarantee — Guarantee / Failure behavior</caption>
 <thead>
 <tr>
-<th>Guarantee</th>
-<th>Failure behavior</th>
+<th scope="col">Guarantee</th>
+<th scope="col">Failure behavior</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>At-most-once</td>
+<th scope="row">At-most-once</th>
 <td>Records can be lost; failed attempts are not retried in a way that duplicates them</td>
 </tr>
 <tr>
-<td>At-least-once</td>
+<th scope="row">At-least-once</th>
 <td>Records are retried; effects can appear more than once</td>
 </tr>
 <tr>
-<td>Exactly-once state consistency</td>
+<th scope="row">Exactly-once state consistency</th>
 <td>Recovery and replay leave managed state equivalent to applying each logical input once</td>
 </tr>
 <tr>
-<td>End-to-end exactly-once effects</td>
+<th scope="row">End-to-end exactly-once effects</th>
 <td>External visible results also avoid duplicate effects, under the source and sink protocol</td>
 </tr>
 </tbody>
@@ -417,7 +696,7 @@ Replay offsets 501..520:                          customer count = 120
 <p>End-to-end guarantees require replayable input, consistent snapshots, and a sink whose transactions or idempotent protocol cover the output effects. Calls to a payment API, email service, or arbitrary database write inside <code>map</code> are outside Flink's managed state contract. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/learn-flink/fault_tolerance/">Fault-tolerance concepts</a>.</p>
 <h3 id="transactional-sink-lifecycle">Transactional sink lifecycle</h3>
 <p>A checkpoint-aware transactional sink connects output publication to recovery progress. Conceptually:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-21">
 <li>Write records into an uncommitted transaction.</li>
 <li>At a checkpoint boundary, prepare the current transaction and record enough sink state to recover its outcome.</li>
 <li>Continue writing subsequent records into a new transaction.</li>
@@ -432,49 +711,49 @@ Replay offsets 501..520:                          customer count = 120
 <p>An upsert keyed by <code>(customer_id, window_start, window_end)</code> can replace a repeated window result safely. By contrast, retrying <code>UPDATE totals SET amount = amount + 5</code> increments twice unless a transaction or deduplication protocol prevents it. Stable identities, suitable unique constraints, and version rules must match the business operation.</p>
 <p>An idempotent final row does not automatically deduplicate database triggers, audit records, or notifications. Similarly, two sinks that each provide exactly-once delivery do not automatically create one atomically visible transaction across both destinations. Identify every external effect when stating the guarantee. <a href="../ingestion/kafka.html#5-delivery--processing-semantics">Related Kafka delivery semantics</a>.</p>
 <p><strong>Interview trap:</strong> an updated result from a late window firing is a legitimate revision. Checkpoint-based exactly-once does not turn it into the same thing as a failure-induced duplicate.</p>
-</section><section class="chapter" aria-labelledby="8-backpressure-rescaling-and-state-redistribution"><h2 id="8-backpressure-rescaling-and-state-redistribution">8. Backpressure, Rescaling, and State Redistribution</h2><h3 id="how-backpressure-propagates">How backpressure propagates</h3>
+</section><section aria-labelledby="8-backpressure-rescaling-and-state-redistribution" class="chapter"><h2 id="8-backpressure-rescaling-and-state-redistribution">Backpressure, Rescaling, and State Redistribution</h2><h3 id="how-backpressure-propagates">How backpressure propagates</h3>
 <p>Suppose a database sink slows down while incoming orders continue at the same rate. Its output buffers fill, so upstream tasks have to wait; that pressure can travel back through the job until input backlog grows in Kafka or another retained source. This is <strong>backpressure</strong>, and following its direction helps distinguish the bottleneck from the tasks waiting behind it.</p>
-<pre><code class="language-text">records:       source -&gt; parse -&gt; aggregate -&gt; slow database sink
+<div class="obj-code" data-object="code" data-source="code-migration-17"><p class="obj-label">Example · How backpressure propagates</p><pre aria-label="Example · How backpressure propagates" tabindex="0"><code class="language-text">records:       source -&gt; parse -&gt; aggregate -&gt; slow database sink
 backpressure:  source &lt;- parse &lt;- aggregate &lt;- sink bottleneck
-</code></pre>
+</code></pre></div>
 <p>The task reported as backpressured is often waiting on a downstream bottleneck. Examine <code>busyTimeMsPerSecond</code>, <code>idleTimeMsPerSecond</code>, and <code>backPressuredTimeMsPerSecond</code> by subtask; a job-level aggregate can hide skew. Busy time is task execution time, not a direct CPU-utilization measurement. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/ops/monitoring/back_pressure/">Monitoring backpressure</a>.</p>
 <h3 id="diagnose-before-adding-resources">Diagnose before adding resources</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Diagnose before adding resources — Observation / Possible cause / Useful next check" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-10" role="region" tabindex="0"><table><caption>Diagnose before adding resources — Observation / Possible cause / Useful next check</caption>
 <thead>
 <tr>
-<th>Observation</th>
-<th>Possible cause</th>
-<th>Useful next check</th>
+<th scope="col">Observation</th>
+<th scope="col">Possible cause</th>
+<th scope="col">Useful next check</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Most upstream tasks wait; sink requests are slow</td>
+<th scope="row">Most upstream tasks wait; sink requests are slow</th>
 <td>Destination capacity or throttling</td>
 <td>Sink latency, errors, connection limits, destination load</td>
 </tr>
 <tr>
-<td>One keyed subtask is busy; peers are idle</td>
+<th scope="row">One keyed subtask is busy; peers are idle</th>
 <td>Hot key or uneven keys</td>
 <td>Per-subtask rates and key-frequency distribution</td>
 </tr>
 <tr>
-<td>RocksDB latency rises with local disk usage</td>
+<th scope="row">RocksDB latency rises with local disk usage</th>
 <td>Compaction pressure or disk saturation</td>
 <td>Disk latency, compaction metrics, state growth</td>
 </tr>
 <tr>
-<td>Long JVM pauses</td>
+<th scope="row">Long JVM pauses</th>
 <td>Heap pressure or allocation rate</td>
 <td>GC logs and heap/native-memory split</td>
 </tr>
 <tr>
-<td>Checkpoint alignment rises sharply</td>
+<th scope="row">Checkpoint alignment rises sharply</th>
 <td>Barriers delayed by buffered data</td>
 <td>Backpressure path, start delay, buffer volume</td>
 </tr>
 <tr>
-<td>Windows stall without high input lag</td>
+<th scope="row">Windows stall without high input lag</th>
 <td>Slow or idle watermark input</td>
 <td>Per-input watermarks and idleness configuration</td>
 </tr>
@@ -484,14 +763,14 @@ backpressure:  source &lt;- parse &lt;- aggregate &lt;- sink bottleneck
 <p><strong>Capacity example:</strong> input arrives at 100,000 records/second, but the sink sustains 80,000. Backlog grows by 20,000 records/second. After fixing the limit, capacity must exceed 100,000 to drain existing backlog while new events continue arriving.</p>
 <h3 id="key-groups-and-maximum-parallelism">Key groups and maximum parallelism</h3>
 <p>Flink hashes keys into key groups. A key group is the unit of keyed-state redistribution, and the configured maximum parallelism determines how many groups exist. Each subtask owns a range of groups; rescaling changes the ranges assigned to subtasks while retaining each key's state. <a href="https://github.com/apache/flink/blob/release-2.2.0/docs/content/docs/concepts/stateful-stream-processing.md#keyed-state">Key groups</a>.</p>
-<pre><code class="language-text">max parallelism = 8, so key groups are 0..7
+<div class="obj-code" data-object="code" data-source="code-migration-18"><p class="obj-label">Example · Key groups and maximum parallelism</p><pre aria-label="Example · Key groups and maximum parallelism" tabindex="0"><code class="language-text">max parallelism = 8, so key groups are 0..7
 
 parallelism 2: subtask A owns 0..3; subtask B owns 4..7
 parallelism 4: subtask A owns 0..1; B owns 2..3; C owns 4..5; D owns 6..7
-</code></pre>
+</code></pre></div>
 <p>A normal restore cannot arbitrarily change maximum parallelism because that changes the keyed-state partitioning contract. Plan headroom before deployment. A single hot key still belongs to one subtask after scaling; splitting it requires a valid application-level aggregation strategy. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/ops/state/large_state_tuning/#capacity-planning">Maximum parallelism and capacity planning</a>.</p>
 <h3 id="planned-rescaling">Planned rescaling</h3>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-22">
 <li>Confirm the bottleneck can benefit from more parallelism and that source/sink capacities permit it.</li>
 <li>Check available slots, maximum parallelism, operator UIDs, serializer compatibility, and snapshot storage.</li>
 <li>Stop with a savepoint without <code>--drain</code> for a job that will resume, then restore with the intended parallelism.</li>
@@ -501,54 +780,54 @@ parallelism 4: subtask A owns 0..1; B owns 2..3; C owns 4..5; D owns 6..7
 <p>Draining advances event time to its end, firing timers and closing windows. Reserve it for permanent termination; resuming from a drained pipeline can produce incorrect results. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/deployment/cli/#stopping-a-job-gracefully-creating-a-final-savepoint">Stopping with savepoints</a>.</p>
 <p>Adding TaskManagers does not automatically change every running job's parallelism. Adaptive scheduling, reactive mode, or an external autoscaler can automate supported rescaling workflows, but deployment mode and scheduler configuration matter. Budget for recovery and state transfer; automation does not imply interruption-free scaling. <a href="https://nightlies.apache.org/flink/flink-docs-release-2.2/docs/deployment/elastic_scaling/">Elastic scaling</a>.</p>
 <p><strong>Interview trap:</strong> a Kafka source with fewer partitions than source subtasks cannot keep all subtasks actively reading partitions. Downstream operators can still have different parallelism after repartitioning.</p>
-</section><section class="chapter" aria-labelledby="9-interview-questions-and-review-checklist"><h2 id="9-interview-questions-and-review-checklist">9. Interview Questions and Review Checklist</h2><h3 id="questions-to-practice-aloud">Questions to practice aloud</h3>
+</section><section aria-labelledby="9-interview-questions-and-review-checklist" class="chapter"><h2 id="9-interview-questions-and-review-checklist">Interview Questions and Review Checklist</h2><h3 id="questions-to-practice-aloud">Questions to practice aloud</h3>
 <p>Practice by explaining a job whose windows stopped emitting or whose throughput did not improve after adding workers. A useful answer follows the relevant boundary—watermark progress, state ownership, checkpoint recovery, or sink capacity—rather than naming a setting in isolation. The questions below give you concrete cases to work through.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Questions to practice aloud — Question / What a strong answer covers" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-11" role="region" tabindex="0"><table><caption>Questions to practice aloud — Question / What a strong answer covers</caption>
 <thead>
 <tr>
-<th>Question</th>
-<th>What a strong answer covers</th>
+<th scope="col">Question</th>
+<th scope="col">What a strong answer covers</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Does one slot equal one core?</td>
+<th scope="row">Does one slot equal one core?</th>
 <td>Scheduling and managed memory; shared CPU; worker resource sizing</td>
 </tr>
 <tr>
-<td>Why use SQL instead of DataStream?</td>
+<th scope="row">Why use SQL instead of DataStream?</th>
 <td>Relational planning versus explicit state/timer control; changelog and sink requirements</td>
 </tr>
 <tr>
-<td>Why are event-time windows not emitting?</td>
+<th scope="row">Why are event-time windows not emitting?</th>
 <td>Watermark generation and minimum active-input progress; timestamp errors; idle partitions</td>
 </tr>
 <tr>
-<td>Is an event behind the watermark always dropped?</td>
+<th scope="row">Is an event behind the watermark always dropped?</th>
 <td>Operator-specific policy; window lifetime; allowed lateness; side output</td>
 </tr>
 <tr>
-<td>Does a trigger remove a window?</td>
+<th scope="row">Does a trigger remove a window?</th>
 <td>Firing, purging, and cleanup are separate decisions</td>
 </tr>
 <tr>
-<td>Does RocksDB eliminate memory concerns?</td>
+<th scope="row">Does RocksDB eliminate memory concerns?</th>
 <td>Native caches and buffers, heap, disk, serialization, compaction, durable checkpoints</td>
 </tr>
 <tr>
-<td>How do checkpoints provide exactly-once state?</td>
+<th scope="row">How do checkpoints provide exactly-once state?</th>
 <td>Consistent source/state snapshot, restore, replay, and rollback of uncheckpointed effects</td>
 </tr>
 <tr>
-<td>What happens if the sink commits but the response is lost?</td>
+<th scope="row">What happens if the sink commits but the response is lost?</th>
 <td>Recoverable transaction identity or idempotent commit protocol</td>
 </tr>
 <tr>
-<td>Can I upgrade any job from a savepoint?</td>
+<th scope="row">Can I upgrade any job from a savepoint?</th>
 <td>Stable UIDs, state/key/serializer compatibility, snapshot format, external-output reconciliation</td>
 </tr>
 <tr>
-<td>Why did adding workers not improve throughput?</td>
+<th scope="row">Why did adding workers not improve throughput?</th>
 <td>Actual parallelism, hot keys, source partitions, sink capacity, or another shared bottleneck</td>
 </tr>
 </tbody>
@@ -556,7 +835,7 @@ parallelism 4: subtask A owns 0..1; B owns 2..3; C owns 4..5; D owns 6..7
 <h3 id="end-to-end-scenario">End-to-end scenario</h3>
 <p><strong>Prompt:</strong> build five-minute purchase totals per customer from Kafka, tolerate out-of-order events, publish recoverable results, and handle a traffic spike.</p>
 <p>A clear answer walks through these decisions:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-23">
 <li>Validate event schemas, business timestamps, and keys; decide how malformed records are handled without silently dropping them.</li>
 <li>Use an event-time watermark strategy based on measured arrival behavior, with an explicit idle-input policy.</li>
 <li>Key by customer and use an incremental window aggregate. Define whether late events revise totals, go to reconciliation, or are rejected.</li>
@@ -567,4 +846,96 @@ parallelism 4: subtask A owns 0..1; B owns 2..3; C owns 4..5; D owns 6..7
 <li>Observe lag, watermarks, per-subtask load, checkpoint health, state size, and sink latency; scale the stage that limits sustainable throughput.</li>
 </ol>
 <p>Before finishing an interview answer, name the guarantee's boundary, the failure you recover from, and the business tradeoff: freshness versus late-data completeness, state cost versus retention, or checkpoint overhead versus recovery work.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

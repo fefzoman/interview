@@ -1,10 +1,289 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Docker — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>Docker — SRE Expert Checklist</title><script src="../assets/theme.js"></script><link rel="stylesheet" href="../assets/design-system.css"><script src="../assets/design-system.js" defer></script><link rel="stylesheet" href="../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-fundamentals--architecture"><span>02</span>1. Fundamentals &amp; Architecture</a></li><li><a href="#2-linux-container-internals"><span>03</span>2. Linux Container Internals</a></li><li><a href="#3-images--dockerfile"><span>04</span>3. Images &amp; Dockerfile</a></li><li><a href="#4-buildkit--image-building"><span>05</span>4. BuildKit &amp; Image Building</a></li><li><a href="#5-docker-networking"><span>06</span>5. Docker Networking</a></li><li><a href="#6-storage--persistence"><span>07</span>6. Storage &amp; Persistence</a></li><li><a href="#7-resource-management--performance"><span>08</span>7. Resource Management &amp; Performance</a></li><li><a href="#8-security--hardening"><span>09</span>8. Security &amp; Hardening</a></li><li><a href="#9-docker-compose--orchestration"><span>10</span>9. Docker Compose &amp; Orchestration</a></li><li><a href="#10-registry--image-distribution"><span>11</span>10. Registry &amp; Image Distribution</a></li><li><a href="#11-reliability--production-operations"><span>12</span>11. Reliability &amp; Production Operations</a></li><li><a href="#12-observability--troubleshooting"><span>13</span>12. Observability &amp; Troubleshooting</a></li><li><a href="#13-expert-interview-scenarios"><span>14</span>13. Expert Interview Scenarios</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="docker--sre-expert-checklist">Docker — SRE Expert Checklist</h1></header><p>A container can be running while its application is unavailable, run out of memory while the host still has free RAM, or disappear while its data survives. Explaining these situations requires following the boundaries between the application, runtime, kernel, storage, and orchestration system. This guide prepares SRE candidates to explain those boundaries and investigate production failures with evidence.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Docker — SRE Expert Checklist"><meta name="theme-color" content="#f7f5ef"><title>Docker — SRE Expert Checklist</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-fundamentals--architecture"><span>02</span>Fundamentals &amp; Architecture</a></li><li><a href="#2-linux-container-internals"><span>03</span>Linux Container Internals</a></li><li><a href="#3-images--dockerfile"><span>04</span>Images &amp; Dockerfile</a></li><li><a href="#4-buildkit--image-building"><span>05</span>BuildKit &amp; Image Building</a></li><li><a href="#5-docker-networking"><span>06</span>Docker Networking</a></li><li><a href="#6-storage--persistence"><span>07</span>Storage &amp; Persistence</a></li><li><a href="#7-resource-management--performance"><span>08</span>Resource Management &amp; Performance</a></li><li><a href="#8-security--hardening"><span>09</span>Security &amp; Hardening</a></li><li><a href="#9-docker-compose--orchestration"><span>10</span>Docker Compose &amp; Orchestration</a></li><li><a href="#10-registry--image-distribution"><span>11</span>Registry &amp; Image Distribution</a></li><li><a href="#11-reliability--production-operations"><span>12</span>Reliability &amp; Production Operations</a></li><li><a href="#12-observability--troubleshooting"><span>13</span>Observability &amp; Troubleshooting</a></li><li><a href="#13-expert-interview-scenarios"><span>14</span>Expert Interview Scenarios</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="docker--sre-expert-checklist">Docker — SRE Expert Checklist</h1></header><p>A container can be running while its application is unavailable, run out of memory while the host still has free RAM, or disappear while its data survives. Explaining these situations requires following the boundaries between the application, runtime, kernel, storage, and orchestration system. This guide prepares SRE candidates to explain those boundaries and investigate production failures with evidence.</p>
 <p>The examples assume Linux containers and basic Linux administration knowledge. Docker Desktop normally runs Linux containers inside a Linux VM, so host paths, networking, and kernel inspection differ from a native Linux installation. Commands containing <code>CONTAINER</code>, <code>IMAGE</code>, <code>PID</code>, or other uppercase placeholders require replacement. Diagnostic commands may expose configuration or credentials; redact output before sharing it. Examples that build or launch applications require the indicated application files and approved image references.</p>
 <p>Docker Engine, Compose, Buildx, BuildKit, containerd, and the kernel have separate versions. Check <code>docker version</code>, <code>docker info</code>, <code>docker compose version</code>, and <code>docker buildx version</code> before applying version-sensitive advice. The explanations below distinguish classic Docker storage from the containerd image store and standalone containers from orchestrated services.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-19">
 <li><a href="#1-fundamentals--architecture">Fundamentals &amp; Architecture</a></li>
 <li><a href="#2-linux-container-internals">Linux Container Internals</a></li>
 <li><a href="#3-images--dockerfile">Images &amp; Dockerfile</a></li>
@@ -19,13 +298,13 @@
 <li><a href="#12-observability--troubleshooting">Observability &amp; Troubleshooting</a></li>
 <li><a href="#13-expert-interview-scenarios">Expert Interview Scenarios</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-fundamentals--architecture"><h2 id="1-fundamentals--architecture">1. Fundamentals &amp; Architecture</h2><h3 id="containers-virtual-machines-and-os-level-virtualization">Containers, virtual machines, and OS-level virtualization</h3>
+</section><section aria-labelledby="1-fundamentals--architecture" class="chapter"><h2 id="1-fundamentals--architecture">Fundamentals &amp; Architecture</h2><h3 id="containers-virtual-machines-and-os-level-virtualization">Containers, virtual machines, and OS-level virtualization</h3>
 <p>A Linux container is a group of ordinary Linux processes with a constrained view of the system and controlled access to resources. Processes share the host kernel, even when their filesystem contains a different Linux distribution. A VM virtualizes a machine and runs its own guest kernel. Containers usually start faster and use less memory than full VMs because they do not boot a separate OS, but sharing a kernel creates a common failure and security boundary.</p>
 <p>An image packages userspace dependencies; it does not make arbitrary kernels, CPU architectures, devices, or system calls compatible. An ARM executable still needs ARM hardware or emulation. Strong isolation between mutually untrusted tenants may require VMs, sandboxed runtimes, or separate hosts in addition to container controls.</p>
 <h3 id="docker-engine-containerd-runc-and-oci">Docker Engine, containerd, runc, and OCI</h3>
 <p>The Docker CLI sends requests to the Docker Engine REST API over a local socket or configured remote connection. The daemon, <code>dockerd</code>, manages Docker objects and policy: containers, networks, volumes, image operations, and integrations. A Docker context selects the endpoint; the CLI can control a remote machine without making that obvious from the command itself.</p>
 <p>The usual Linux execution path is:</p>
-<pre><code class="language-text">docker CLI / Compose
+<div class="obj-code" data-object="code" data-source="code-migration-11"><p class="obj-label">Example · Docker Engine, containerd, runc, and OCI</p><pre aria-label="Example · Docker Engine, containerd, runc, and OCI" tabindex="0"><code class="language-text">docker CLI / Compose
         | Engine REST API
      dockerd
         | container management
@@ -34,46 +313,46 @@
        runc
         | Linux system calls
  application process + namespaces + cgroups + mounts
-</code></pre>
+</code></pre></div>
 <p>containerd manages container execution and, depending on the configured image store, content and snapshots. A shim supervises the container after the short-lived OCI runtime has created and started it; <code>runc</code> is not a permanent daemon for each container. This separation allows process supervision to outlive some management-process restarts, but Docker's configured shutdown behavior still matters. Engine 29.7.0 introduced experimental <a href="https://docs.docker.com/engine/daemon/embedded-containerd/">embedded containerd</a>, which can run inside <code>dockerd</code>; component responsibilities do not imply a fixed process layout.</p>
 <p>OCI standardizes interoperability at several boundaries. The <a href="https://specs.opencontainers.org/image-spec/">Image Specification</a> defines image manifests, configuration, filesystem changesets, and indexes. The <a href="https://specs.opencontainers.org/runtime-spec/">Runtime Specification</a> defines the runtime bundle, execution configuration, and lifecycle for creating a container process. Distribution is a separate specification for exchanging content. An image manifest is not an OCI runtime <code>config.json</code>; a higher-level runtime translates image defaults and requested settings into execution configuration.</p>
 <h3 id="container-lifecycle">Container lifecycle</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Container lifecycle — Operation / Meaning / SRE consequence" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Container lifecycle — Operation / Meaning / SRE consequence</caption>
 <thead>
 <tr>
-<th>Operation</th>
-<th>Meaning</th>
-<th>SRE consequence</th>
+<th scope="col">Operation</th>
+<th scope="col">Meaning</th>
+<th scope="col">SRE consequence</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>docker create</code></td>
+<th scope="row"><code>docker create</code></th>
 <td>Creates container metadata and filesystem state without starting the application</td>
 <td>A created container has no running application PID</td>
 </tr>
 <tr>
-<td><code>docker start</code></td>
+<th scope="row"><code>docker start</code></th>
 <td>Starts an existing container with its saved configuration</td>
 <td>Does not rebuild it or apply a new image tag</td>
 </tr>
 <tr>
-<td><code>docker run</code></td>
+<th scope="row"><code>docker run</code></th>
 <td>Creates a new container and starts it, pulling according to pull policy</td>
 <td>Repeated invocations create distinct containers unless cleanup removes them</td>
 </tr>
 <tr>
-<td><code>docker stop</code></td>
+<th scope="row"><code>docker stop</code></th>
 <td>Sends the configured stop signal, then force-kills after the timeout</td>
 <td>The application needs time and signal handling to flush state</td>
 </tr>
 <tr>
-<td><code>docker kill</code></td>
+<th scope="row"><code>docker kill</code></th>
 <td>Sends a signal, <code>SIGKILL</code> by default</td>
 <td>The default gives the application no cleanup opportunity</td>
 </tr>
 <tr>
-<td><code>docker rm</code></td>
+<th scope="row"><code>docker rm</code></th>
 <td>Removes container metadata and its writable layer</td>
 <td>Persistent mounts have separate lifecycles; removal options can remove anonymous volumes</td>
 </tr>
@@ -81,32 +360,32 @@
 </table></div>
 <p>An exited container normally retains its writable layer and logs until removed. <code>--rm</code> removes a container automatically on exit; use it deliberately because postmortem evidence and anonymous volume data can disappear. A restart reuses the same container configuration; recreation makes a new container from a desired configuration.</p>
 <h3 id="docker-containerd-cri-o-and-podman">Docker, containerd, CRI-O, and Podman</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Docker, containerd, CRI-O, and Podman — Tool / Primary role / Important distinction" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Docker, containerd, CRI-O, and Podman — Tool / Primary role / Important distinction</caption>
 <thead>
 <tr>
-<th>Tool</th>
-<th>Primary role</th>
-<th>Important distinction</th>
+<th scope="col">Tool</th>
+<th scope="col">Primary role</th>
+<th scope="col">Important distinction</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Docker Engine</td>
+<th scope="row">Docker Engine</th>
 <td>Application container platform with API, image, network, and volume management</td>
 <td>Includes developer and standalone host workflows</td>
 </tr>
 <tr>
-<td>containerd</td>
+<th scope="row">containerd</th>
 <td>Runtime service used by higher-level platforms</td>
 <td>Kubernetes can use its CRI plugin directly</td>
 </tr>
 <tr>
-<td>CRI-O</td>
+<th scope="row">CRI-O</th>
 <td>Runtime implementation focused on Kubernetes CRI</td>
 <td>Uses OCI runtimes without implementing the Docker Engine API</td>
 </tr>
 <tr>
-<td>Podman</td>
+<th scope="row">Podman</th>
 <td>Container and pod management with daemonless local operation</td>
 <td>Supports rootless use and a service API, but Docker compatibility is not universal</td>
 </tr>
@@ -115,54 +394,54 @@
 <p>CRI is Kubernetes' interface to runtime services; OCI is a lower-level set of image/runtime standards. Sharing OCI images does not mean these tools have interchangeable APIs, networking implementations, or configuration files.</p>
 <h3 id="rootful-and-rootless-architecture">Rootful and rootless architecture</h3>
 <p>Rootful Docker normally has a privileged daemon. A container using <code>USER 10001</code> still runs under that daemon's management. With user namespace remapping, container IDs map to subordinate host IDs, while <code>dockerd</code> remains privileged. With rootless Docker, both daemon and containers run in a user namespace under an unprivileged host account. Rootless networking and privileged-port handling use additional mechanisms, and effective resource limits depend on cgroup delegation. Confirm features on the deployed setup rather than assuming rootful behavior. See Docker's <a href="https://docs.docker.com/engine/security/rootless/">rootless architecture</a>.</p>
-</section><section class="chapter" aria-labelledby="2-linux-container-internals"><h2 id="2-linux-container-internals">2. Linux Container Internals</h2><h3 id="namespaces-which-view-is-isolated">Namespaces: which view is isolated?</h3>
+</section><section aria-labelledby="2-linux-container-internals" class="chapter"><h2 id="2-linux-container-internals">Linux Container Internals</h2><h3 id="namespaces-which-view-is-isolated">Namespaces: which view is isolated?</h3>
 <p>Namespaces change what processes can see or name. They do not reserve CPU or RAM, and not every supported namespace is automatically isolated by Docker.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Namespaces: which view is isolated? — Namespace / Isolates / Operational implication" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Namespaces: which view is isolated? — Namespace / Isolates / Operational implication</caption>
 <thead>
 <tr>
-<th>Namespace</th>
-<th>Isolates</th>
-<th>Operational implication</th>
+<th scope="col">Namespace</th>
+<th scope="col">Isolates</th>
+<th scope="col">Operational implication</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>PID</td>
+<th scope="row">PID</th>
 <td>Process IDs and process visibility</td>
 <td>The same process has a container PID and a host PID</td>
 </tr>
 <tr>
-<td>NET</td>
+<th scope="row">NET</th>
 <td>Interfaces, routes, sockets, firewall state</td>
 <td><code>localhost</code> normally refers to this namespace</td>
 </tr>
 <tr>
-<td>MNT</td>
+<th scope="row">MNT</th>
 <td>Mount table</td>
 <td>A mount can be visible in one namespace and absent in another</td>
 </tr>
 <tr>
-<td>UTS</td>
+<th scope="row">UTS</th>
 <td>Hostname and NIS domain name</td>
 <td>Container hostname changes need not affect the host</td>
 </tr>
 <tr>
-<td>IPC</td>
+<th scope="row">IPC</th>
 <td>System V IPC and POSIX message queues</td>
 <td>Shared-memory applications may require explicit IPC configuration</td>
 </tr>
 <tr>
-<td>USER</td>
+<th scope="row">USER</th>
 <td>UID/GID mappings and capability scope</td>
 <td>UID 0 inside need not map to host UID 0</td>
 </tr>
 <tr>
-<td>CGROUP</td>
+<th scope="row">CGROUP</th>
 <td>View of cgroup paths</td>
 <td>Hides ancestry; actual limits come from cgroup controllers</td>
 </tr>
 <tr>
-<td>TIME</td>
+<th scope="row">TIME</th>
 <td>Offsets for selected clocks, including monotonic and boot-time clocks</td>
 <td>Does not provide an independently adjustable wall clock; Docker does not generally expose it as an ordinary run option</td>
 </tr>
@@ -184,89 +463,89 @@
 <h3 id="isolation-boundaries-and-failure-mechanisms">Isolation boundaries and failure mechanisms</h3>
 <p>An escape can result from a kernel or runtime vulnerability, but configuration can also give a process the access it needs without exploiting a bug: a Docker socket, writable host root mount, sensitive device, or excessive capabilities. Namespace isolation does not repair such grants. Patch the host kernel and runtime, reduce exposed interfaces, and use stronger isolation when the trust model requires it.</p>
 <p>Resource failures need separate hypotheses. A cgroup OOM can kill a task despite free host memory; a global OOM occurs under host pressure. CPU quota exhaustion throttles runnable tasks. Memory pressure can cause reclaim and long stalls before any kill. PID exhaustion prevents new tasks, while file-descriptor exhaustion prevents new opens or sockets. A single symptom such as timeouts cannot distinguish these mechanisms.</p>
-</section><section class="chapter" aria-labelledby="3-images--dockerfile"><h2 id="3-images--dockerfile">3. Images &amp; Dockerfile</h2><h3 id="layers-manifests-configuration-and-content-addressing">Layers, manifests, configuration, and content addressing</h3>
+</section><section aria-labelledby="3-images--dockerfile" class="chapter"><h2 id="3-images--dockerfile">Images &amp; Dockerfile</h2><h3 id="layers-manifests-configuration-and-content-addressing">Layers, manifests, configuration, and content addressing</h3>
 <p>An image manifest references a configuration blob and ordered filesystem layer blobs by digest. The configuration contains settings such as command, environment, user, and rootfs information. A layer is a filesystem changeset, not a running container or full independent filesystem. Registry blobs are often compressed; their digests differ from the configuration's uncompressed layer DiffIDs. A local image ID commonly identifies the configuration, so it is not necessarily the digest used in <code>repository@sha256:...</code>.</p>
 <p>An OCI index, or Docker manifest list, references platform-specific manifests. Pulling a multi-platform tag selects a compatible manifest, then retrieves its configuration and missing layers. Pinning the index digest can preserve multi-platform selection; pinning one platform's manifest fixes that platform's artifact. Content addressing detects changed bytes, but it does not establish who produced them or whether they are safe.</p>
 <h3 id="dockerfile-instructions-and-runtime-defaults">Dockerfile instructions and runtime defaults</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Dockerfile instructions and runtime defaults — Instruction / Purpose / Common interview trap" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Dockerfile instructions and runtime defaults — Instruction / Purpose / Common interview trap</caption>
 <thead>
 <tr>
-<th>Instruction</th>
-<th>Purpose</th>
-<th>Common interview trap</th>
+<th scope="col">Instruction</th>
+<th scope="col">Purpose</th>
+<th scope="col">Common interview trap</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>FROM</code></td>
+<th scope="row"><code>FROM</code></th>
 <td>Selects a base and begins a stage</td>
 <td>A mutable tag can resolve to different content tomorrow</td>
 </tr>
 <tr>
-<td><code>RUN</code></td>
+<th scope="row"><code>RUN</code></th>
 <td>Executes a build step</td>
 <td>It does not run each time a container starts</td>
 </tr>
 <tr>
-<td><code>COPY</code></td>
+<th scope="row"><code>COPY</code></th>
 <td>Copies build-context or stage files</td>
 <td>Source paths are bounded by the selected context</td>
 </tr>
 <tr>
-<td><code>ADD</code></td>
+<th scope="row"><code>ADD</code></th>
 <td>Supports copying plus features such as local archive extraction and remote sources</td>
 <td>Prefer <code>COPY</code> when those extra semantics are unnecessary</td>
 </tr>
 <tr>
-<td><code>ENTRYPOINT</code></td>
+<th scope="row"><code>ENTRYPOINT</code></th>
 <td>Defines the primary executable</td>
 <td>Runtime command arguments commonly become its arguments</td>
 </tr>
 <tr>
-<td><code>CMD</code></td>
+<th scope="row"><code>CMD</code></th>
 <td>Supplies a default command or default entrypoint arguments</td>
 <td>Arguments after the image can replace it</td>
 </tr>
 <tr>
-<td><code>ARG</code></td>
+<th scope="row"><code>ARG</code></th>
 <td>Declares build-time parameters</td>
 <td>Scope matters; it is unsuitable for secrets</td>
 </tr>
 <tr>
-<td><code>ENV</code></td>
+<th scope="row"><code>ENV</code></th>
 <td>Persists environment defaults into later build steps and runtime configuration</td>
 <td>Overrides can change runtime behavior</td>
 </tr>
 <tr>
-<td><code>EXPOSE</code></td>
+<th scope="row"><code>EXPOSE</code></th>
 <td>Documents an intended container port</td>
 <td>Does not publish a host port</td>
 </tr>
 <tr>
-<td><code>WORKDIR</code></td>
+<th scope="row"><code>WORKDIR</code></th>
 <td>Sets the working directory for subsequent instructions and execution</td>
 <td>Prefer explicit absolute paths</td>
 </tr>
 <tr>
-<td><code>USER</code></td>
+<th scope="row"><code>USER</code></th>
 <td>Sets subsequent build/runtime user context</td>
 <td>Does not automatically fix existing file ownership</td>
 </tr>
 <tr>
-<td><code>HEALTHCHECK</code></td>
+<th scope="row"><code>HEALTHCHECK</code></th>
 <td>Defines a command whose result updates container health</td>
 <td>Standalone Docker does not restart a container solely because it becomes unhealthy</td>
 </tr>
 </tbody>
 </table></div>
-<p>Exec form, such as <code>ENTRYPOINT [&quot;/app/server&quot;]</code>, executes directly without an implicit shell. Shell form normally invokes <code>/bin/sh -c</code> on Linux, which enables expansion and pipelines but adds signal and quoting considerations. JSON exec form does not expand <code>$VARIABLE</code> by itself. If startup requires a shell script, end it with <code>exec /app/server &quot;$@&quot;</code> after setup. See the <a href="https://docs.docker.com/reference/dockerfile/">Dockerfile reference</a> for exact instruction and override rules.</p>
+<p>Exec form, such as <code>ENTRYPOINT ["/app/server"]</code>, executes directly without an implicit shell. Shell form normally invokes <code>/bin/sh -c</code> on Linux, which enables expansion and pipelines but adds signal and quoting considerations. JSON exec form does not expand <code>$VARIABLE</code> by itself. If startup requires a shell script, end it with <code>exec /app/server "$@"</code> after setup. See the <a href="https://docs.docker.com/reference/dockerfile/">Dockerfile reference</a> for exact instruction and override rules.</p>
 <h3 id="caching-context-and-layer-size">Caching, context, and layer size</h3>
 <p>Place stable dependency inputs before frequently changed source. For example, copying a lockfile and installing dependencies before copying application code prevents ordinary source changes from invalidating the expensive dependency step. Cache decisions depend on instruction inputs; a cached package-install step does not automatically refresh because a remote repository changed.</p>
 <p><code>.dockerignore</code> reduces transfer size and excludes accidental inputs such as <code>.git</code>, credentials, local virtual environments, and build output. It controls the build context, not access to every external mount or a universal secret policy. Removing a secret in a later layer does not erase it from an earlier layer. Similarly, deleting large files in a later <code>RUN</code> does not shrink earlier layer blobs; create and clean temporary files within the same step or keep them outside the final stage.</p>
 <h3 id="multi-stage-builds-distroless-and-scratch">Multi-stage builds, distroless, and scratch</h3>
 <p>Multi-stage builds copy selected artifacts into a runtime stage, leaving compilers, package caches, and source behind. Distroless images contain selected runtime libraries and support files with fewer interactive tools. <code>scratch</code> is an empty base: the application must supply everything it needs, including an appropriate executable, CA certificates, and any required user or timezone files. Dynamic linkage, DNS behavior, and libc differences still matter.</p>
 <p>This example assumes a Go module with a server under <code>./cmd/server</code> and a build that works without cgo. <code>GO_BASE</code> must be an approved Go image reference pinned to a real digest. <code>BUILDPLATFORM</code>, <code>TARGETOS</code>, and <code>TARGETARCH</code> are supplied by BuildKit:</p>
-<pre><code class="language-dockerfile"># syntax=docker/dockerfile:1
+<div class="obj-code" data-object="code" data-source="code-migration-12"><p class="obj-label">dockerfile · Multi-stage builds, distroless, and scratch</p><pre aria-label="dockerfile · Multi-stage builds, distroless, and scratch" tabindex="0"><code class="language-dockerfile"># syntax=docker/dockerfile:1
 ARG GO_BASE
 FROM --platform=$BUILDPLATFORM ${GO_BASE} AS build
 WORKDIR /src
@@ -283,42 +562,42 @@ FROM scratch
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=build /out/server /server
 USER 65532:65532
-ENTRYPOINT [&quot;/server&quot;]
-</code></pre>
+ENTRYPOINT ["/server"]
+</code></pre></div>
 <p>Verify that the chosen build base contains the certificate bundle and that this application tolerates an empty runtime filesystem. The image has no shell, and a health probe must not assume <code>curl</code> exists. This pattern improves size and attack surface, but the copied executable and certificates still need updates.</p>
 <h3 id="pinning-and-reproducibility">Pinning and reproducibility</h3>
 <p>A tag is a mutable name; a digest identifies particular bytes. Pin base images, dependencies, build tooling, and Dockerfile frontends when reproducibility requires it. Use automated updates and tests to replace pinned content as fixes arrive. Pinning without an update process preserves vulnerabilities as reliably as it preserves functionality.</p>
 <p>Reproducible output also depends on package indexes, timestamps, compiler behavior, source ordering, locale, network inputs, and architecture. Record resolved inputs and compare output digests across controlled rebuilds. Build once and promote the verified digest between environments instead of rebuilding separately for each environment.</p>
-</section><section class="chapter" aria-labelledby="4-buildkit--image-building"><h2 id="4-buildkit--image-building">4. BuildKit &amp; Image Building</h2><h3 id="legacy-builder-execution-graph-and-buildx">Legacy builder, execution graph, and Buildx</h3>
+</section><section aria-labelledby="4-buildkit--image-building" class="chapter"><h2 id="4-buildkit--image-building">BuildKit &amp; Image Building</h2><h3 id="legacy-builder-execution-graph-and-buildx">Legacy builder, execution graph, and Buildx</h3>
 <p>The legacy builder follows a more sequential image-building model. BuildKit converts build definitions into a content-addressed dependency graph, executes independent work concurrently, and can omit stages that do not contribute to the requested output. Steps within a dependency chain remain ordered. See the <a href="https://docs.docker.com/build/buildkit/">BuildKit architecture</a>.</p>
 <p>Buildx is a CLI interface for builder management and BuildKit features. The <code>docker</code> driver uses the daemon's integrated builder; <code>docker-container</code> runs a separate BuildKit container; <code>kubernetes</code> uses Kubernetes pods; <code>remote</code> connects to an existing BuildKit daemon. These choices affect isolation, cache persistence, platform support, and how outputs reach registries or local storage. With a separate builder, do not assume a successful build automatically appears in <code>docker images</code>; choose an appropriate <code>--load</code>, <code>--push</code>, or exporter.</p>
 <h3 id="build-mounts-and-credential-handling">Build mounts and credential handling</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Build mounts and credential handling — Mount or facility / Use / Constraint" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Build mounts and credential handling — Mount or facility / Use / Constraint</caption>
 <thead>
 <tr>
-<th>Mount or facility</th>
-<th>Use</th>
-<th>Constraint</th>
+<th scope="col">Mount or facility</th>
+<th scope="col">Use</th>
+<th scope="col">Constraint</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Cache mount</td>
+<th scope="row">Cache mount</th>
 <td>Reuse package downloads or compiler output</td>
 <td>Must tolerate misses and stale content; some package tools require locked sharing</td>
 </tr>
 <tr>
-<td>Bind mount</td>
+<th scope="row">Bind mount</th>
 <td>Expose build inputs temporarily to one step</td>
 <td>Mounted content is not automatically an output layer; write intended outputs elsewhere</td>
 </tr>
 <tr>
-<td>Secret mount</td>
+<th scope="row">Secret mount</th>
 <td>Supply a credential file or variable to a step</td>
 <td>Avoid printing or copying it into resulting files</td>
 </tr>
 <tr>
-<td>SSH mount</td>
+<th scope="row">SSH mount</th>
 <td>Forward an SSH agent/socket for authenticated fetches</td>
 <td>Validate host keys and restrict which builds can use the agent</td>
 </tr>
@@ -331,53 +610,53 @@ ENTRYPOINT [&quot;/server&quot;]
 <h3 id="multi-platform-builds-and-cross-compilation">Multi-platform builds and cross-compilation</h3>
 <p>QEMU emulation lets a builder execute foreign-architecture binaries, often with substantial overhead for compilation and compression. Native builders provide representative execution and performance at the cost of operating more workers. Cross-compilation produces target binaries on the build machine, but native libraries, cgo, and architecture-specific tests complicate it. Test each target on suitable hardware or a deliberately chosen emulation environment. Docker documents these <a href="https://docs.docker.com/build/building/multi-platform/">multi-platform strategies</a>.</p>
 <p>The following is a CI template. Replace registry coordinates and <code>GO_BASE</code> with approved values; it assumes a capable authenticated builder and the Dockerfile above:</p>
-<pre><code class="language-bash">docker buildx build \
+<div class="obj-code" data-object="code" data-source="code-migration-13"><p class="obj-label">Shell · Multi-platform builds and cross-compilation</p><pre aria-label="Shell · Multi-platform builds and cross-compilation" tabindex="0"><code class="language-bash">docker buildx build \
   --platform linux/amd64,linux/arm64 \
-  --build-arg GO_BASE=&quot;$GO_BASE&quot; \
+  --build-arg GO_BASE="$GO_BASE" \
   --cache-from type=registry,ref=registry.example.com/team/app:buildcache \
   --cache-to type=registry,ref=registry.example.com/team/app:buildcache,mode=max \
   --provenance=mode=max --sbom=true \
   --tag registry.example.com/team/app:release --push .
-</code></pre>
+</code></pre></div>
 <p>An index ties the resulting platform manifests together. Verify that the registry and downstream tooling preserve the index and attestations. Provenance records build origin and inputs; an SBOM inventories components. Neither proves the artifact is vulnerability-free or that an untrusted builder told the truth. Sign the resulting digest under an approved identity and enforce verification before deployment. Detailed provenance may expose build arguments, so keep secrets out of them.</p>
 <p>For distributed CI, place workers near source and registries, persist useful cache, bound concurrency by CPU/memory/I/O, and measure queue time separately from build time. Isolate untrusted jobs from release credentials and privileged builders. A faster build service that shares host authority across unrelated tenants creates a larger incident scope.</p>
-</section><section class="chapter" aria-labelledby="5-docker-networking"><h2 id="5-docker-networking">5. Docker Networking</h2><h3 id="drivers-and-packet-paths">Drivers and packet paths</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="5-docker-networking" class="chapter"><h2 id="5-docker-networking">Docker Networking</h2><h3 id="drivers-and-packet-paths">Drivers and packet paths</h3>
+<div aria-label="Drivers and packet paths — Driver / Typical use / Tradeoff" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Drivers and packet paths — Driver / Typical use / Tradeoff</caption>
 <thead>
 <tr>
-<th>Driver</th>
-<th>Typical use</th>
-<th>Tradeoff</th>
+<th scope="col">Driver</th>
+<th scope="col">Typical use</th>
+<th scope="col">Tradeoff</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>bridge</code></td>
+<th scope="row"><code>bridge</code></th>
 <td>Communication between containers on one host</td>
 <td>External access commonly uses routing/NAT and published ports</td>
 </tr>
 <tr>
-<td><code>host</code></td>
+<th scope="row"><code>host</code></th>
 <td>Share host networking on Linux</td>
 <td>Shares ports and network visibility; publishing flags are unnecessary</td>
 </tr>
 <tr>
-<td><code>none</code></td>
+<th scope="row"><code>none</code></th>
 <td>No normal external network connectivity</td>
 <td>Application must work without a configured network path</td>
 </tr>
 <tr>
-<td><code>overlay</code></td>
+<th scope="row"><code>overlay</code></th>
 <td>Cross-host networking, commonly with Swarm</td>
 <td>Encapsulation, control-plane connectivity, and MTU matter</td>
 </tr>
 <tr>
-<td><code>macvlan</code></td>
+<th scope="row"><code>macvlan</code></th>
 <td>Give containers distinct MAC addresses on an external L2 network</td>
 <td>Requires network support; host-to-child communication has special restrictions</td>
 </tr>
 <tr>
-<td><code>ipvlan</code></td>
+<th scope="row"><code>ipvlan</code></th>
 <td>Share a parent MAC with separate container addressing, using L2 or L3 modes</td>
 <td>Routing and host reachability depend on the selected mode</td>
 </tr>
@@ -396,32 +675,32 @@ ENTRYPOINT [&quot;/server&quot;]
 <h3 id="ipv4ipv6-mtu-and-troubleshooting">IPv4/IPv6, MTU, and troubleshooting</h3>
 <p>Dual-stack operation requires coherent addresses, routes, DNS answers, firewall policy, and application listeners. An AAAA answer with a broken IPv6 route can produce delays even when IPv4 works. VXLAN, VPNs, and tunnels reduce effective MTU; small pings can pass while large responses stall when path-MTU discovery is blocked.</p>
 <p>Troubleshoot from the affected namespace: resolve the name, test the IP and port, check the listener, inspect the route, then trace packets through each hop. Compare UDP and TCP DNS, inspect retransmissions and conntrack pressure, and test with realistic packet sizes. A port conflict occurs in the namespace where the bind happens: published host ports conflict on the host, while separate network namespaces can each bind their own port 80.</p>
-</section><section class="chapter" aria-labelledby="6-storage--persistence"><h2 id="6-storage--persistence">6. Storage &amp; Persistence</h2><h3 id="writable-layers-overlay2-and-snapshotters">Writable layers, overlay2, and snapshotters</h3>
-<p>The container writable layer belongs to that container. It survives stop/start but is lost on removal. Databases and other durable application data should use an explicitly managed persistent mount so recreation does not destroy them.</p>
+</section><section aria-labelledby="6-storage--persistence" class="chapter"><h2 id="6-storage--persistence">Storage &amp; Persistence</h2><h3 id="writable-layers-overlay2-and-snapshotters">Writable layers, overlay2, and snapshotters</h3>
+<p>The container writable layer belongs to that container. It survives stop/start but is lost on removal. Databases and other durable application data should use an explicitly managed persistent mount so recreation does not destroy them.</p><figure data-object="flow" data-source="flow-migration-20"><ol class="obj-flow"><li><div class="obj-panel"><strong>Image layers</strong></div><span class="obj-edge">↓ provide the read-only base for a writable container layer</span></li><li><div class="obj-panel"><strong>Container filesystem</strong></div><span class="obj-edge">↓ mount at the application’s data path</span></li><li><div class="obj-panel"><strong>Mounted volume</strong></div></li></ol><figcaption>Separate image, container and application data. Recreating the container discards its writable layer. A retained volume has a separate lifecycle.</figcaption></figure>
 <p><code>overlay2</code> is Docker's classic storage driver using the kernel OverlayFS filesystem. With the containerd image store, containerd uses snapshotters, often the overlayfs snapshotter, instead of Docker's classic graph-driver management. Engine 29.0 and later use the containerd image store by default on fresh installations; upgrades can retain classic storage. Identify the actual backend with <code>docker info</code>. Switching stores can hide existing objects without deleting them and needs a migration plan. See the <a href="https://docs.docker.com/engine/storage/containerd/">containerd image store</a>.</p>
 <p>Do not infer storage location solely from <code>/var/lib/docker</code>. With a containerd image store, content and snapshots can be under <code>/var/lib/containerd</code>, and Docker's <code>data-root</code> does not relocate every containerd path. Inspect <a href="https://docs.docker.com/engine/daemon/">daemon configuration</a> and mounts. Compressed content plus unpacked snapshots also means registry size, reported image size, and physical disk consumption can differ.</p>
 <h3 id="volumes-bind-mounts-and-tmpfs">Volumes, bind mounts, and tmpfs</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Volumes, bind mounts, and tmpfs — Mount / Lifecycle and ownership / Best fit" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Volumes, bind mounts, and tmpfs — Mount / Lifecycle and ownership / Best fit</caption>
 <thead>
 <tr>
-<th>Mount</th>
-<th>Lifecycle and ownership</th>
-<th>Best fit</th>
+<th scope="col">Mount</th>
+<th scope="col">Lifecycle and ownership</th>
+<th scope="col">Best fit</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Named volume</td>
+<th scope="row">Named volume</th>
 <td>Managed by Docker or a volume driver; independent of one container</td>
 <td>Durable application state with explicit ownership and backup policy</td>
 </tr>
 <tr>
-<td>Bind mount</td>
+<th scope="row">Bind mount</th>
 <td>An existing path on the daemon host</td>
 <td>Configuration or host-integrated data with deliberate path coupling</td>
 </tr>
 <tr>
-<td>tmpfs</td>
+<th scope="row">tmpfs</th>
 <td>Memory-backed mount removed when unmounted/container stops</td>
 <td>Temporary data that need not persist; contents may reach swap depending on host configuration</td>
 </tr>
@@ -436,7 +715,7 @@ ENTRYPOINT [&quot;/server&quot;]
 <h3 id="disk-usage-inodes-and-filesystem-performance">Disk usage, inodes, and filesystem performance</h3>
 <p>Disk consumption includes shared image layers, writable layers, volumes, build cache, logs, and host files. Shared layers mean summing image sizes overstates some usage; open deleted files can make <code>df</code> report more usage than <code>du</code>. Inode exhaustion prevents file creation even with free bytes. Use <code>docker system df -v</code>, filesystem byte/inode usage, and mount-aware directory inspection together.</p>
 <p>Write-heavy workloads can suffer from OverlayFS copy-up and metadata overhead. Volumes bypass the container union layer, but the backing filesystem or remote driver still determines durability and performance. Monitor latency and queue depth alongside throughput. Never repair disk pressure by deleting files directly inside Docker or containerd storage directories; their metadata relationships are runtime-managed.</p>
-</section><section class="chapter" aria-labelledby="7-resource-management--performance"><h2 id="7-resource-management--performance">7. Resource Management &amp; Performance</h2><h3 id="cpu-quotas-weights-and-placement">CPU quotas, weights, and placement</h3>
+</section><section aria-labelledby="7-resource-management--performance" class="chapter"><h2 id="7-resource-management--performance">Resource Management &amp; Performance</h2><h3 id="cpu-quotas-weights-and-placement">CPU quotas, weights, and placement</h3>
 <p><code>--cpus=1.5</code> limits aggregate CPU bandwidth to roughly one and a half cores' worth of execution over scheduler periods. It does not pin the application to particular cores. CPU shares on v1 and weights on v2 influence proportional allocation under contention; they are not hard limits or guaranteed reservations. <code>--cpuset-cpus</code> restricts eligible CPUs, while <code>--cpuset-mems</code> can constrain eligible NUMA memory nodes where supported.</p>
 <p>A multithreaded service can consume its quota early in a period and then stall. Average host CPU can look low while request latency rises because the container is throttled. Correlate <code>cpu.stat</code> throttling deltas with latency, runnable threads, quota configuration, and ancestor limits. CPU affinity can reduce migration but also reduce scheduling flexibility; on NUMA systems, mismatched CPU and memory placement can increase remote-memory access costs.</p>
 <h3 id="memory-swap-and-oom">Memory, swap, and OOM</h3>
@@ -449,17 +728,17 @@ ENTRYPOINT [&quot;/server&quot;]
 <p>Break startup into scheduling, authentication, manifest lookup, download, verification, unpacking, mount setup, process initialization, and readiness. Smaller images, shared cached layers, nearby registries, and pre-pulling approved digests reduce some components; dependency initialization can still dominate. Increasing concurrent pulls may saturate network or disk and make tail latency worse.</p>
 <p>For density planning, budget host kernel/daemon memory, cache, logging, and peak workload demand. CPU overcommit can be reasonable for bursty services; memory overcommit creates sharper failure risks. Distinguish throttling from CPU contention, memory pressure from heap growth, and storage contention from application lock contention. Aggregate averages hide noisy neighbors and simultaneous peaks.</p>
 <p>Benchmark representative traffic, data sizes, concurrency, and failure conditions. Report throughput, p95/p99 latency, errors, resource use, and throttling against an SLO. Measure on the intended architecture and NUMA topology, keep headroom for failures and upgrades, and repeat with a cold image/cache when startup matters.</p>
-</section><section class="chapter" aria-labelledby="8-security--hardening"><h2 id="8-security--hardening">8. Security &amp; Hardening</h2><h3 id="least-privilege-and-root-isolation">Least privilege and root isolation</h3>
+</section><section aria-labelledby="8-security--hardening" class="chapter"><h2 id="8-security--hardening">Security &amp; Hardening</h2><h3 id="least-privilege-and-root-isolation">Least privilege and root isolation</h3>
 <p>Use a non-root application UID, drop unnecessary capabilities, enable <code>no-new-privileges</code>, and keep seccomp and mandatory access controls active. A read-only root filesystem limits filesystem modification, while explicitly writable volumes/tmpfs provide required state and temporary space. Test the application's actual write and syscall requirements.</p>
 <p>This launch template assumes an application listening on port 8080, compatible with an immutable root filesystem and UID 10001. Replace <code>APPROVED_IMAGE_AT_DIGEST</code> with a verified image reference:</p>
-<pre><code class="language-bash">docker run -d --name api \
+<div class="obj-code" data-object="code" data-source="code-migration-14"><p class="obj-label">Shell · Least privilege and root isolation</p><pre aria-label="Shell · Least privilege and root isolation" tabindex="0"><code class="language-bash">docker run -d --name api \
   --user 10001:10001 \
   --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m \
   --cap-drop ALL --security-opt no-new-privileges=true \
   --memory 512m --cpus 1 --pids-limit 128 \
   --publish 127.0.0.1:8080:8080 \
   APPROVED_IMAGE_AT_DIGEST
-</code></pre>
+</code></pre></div>
 <p><code>--privileged</code> broadly relaxes device and security restrictions; it should trigger an architectural review, not serve as a routine permissions fix. Host namespaces, powerful capabilities, and host mounts also enlarge access independently. Rootless Docker reduces daemon privilege; <code>userns-remap</code> reduces mapped container privilege while retaining a rootful daemon. Neither eliminates the shared-kernel boundary or replaces patching and profile enforcement.</p>
 <h3 id="docker-socket-api-and-remote-access">Docker socket, API, and remote access</h3>
 <p>Control of a rootful Docker daemon generally implies host-root authority: a client can request a container with sensitive host mounts or other powerful settings. Membership in the <code>docker</code> group is therefore privileged access. Mounting <code>/var/run/docker.sock</code> into a CI job or monitoring agent delegates that authority. A <code>:ro</code> socket mount does not make API requests read-only.</p>
@@ -471,39 +750,39 @@ ENTRYPOINT [&quot;/server&quot;]
 <p>Runtime environment variables can leak through inspection, process diagnostics, logs, or crash dumps. Prefer narrowly mounted secret files or a secret service with workload identity, then control access and rotation. Compose file-backed secrets improve delivery ergonomics but are not automatically an encrypted secret store. BuildKit secrets prevent ordinary layer persistence only when build steps use them correctly.</p>
 <p>An SBOM answers what components an artifact contains. Provenance answers how and from which inputs it was produced. The <a href="https://slsa.dev/spec/v1.2/">SLSA specification</a> supplies requirements for evaluating build and supply-chain assurance; generating an attestation flag alone does not establish a particular level. Isolate builders, constrain credentials, record inputs, verify artifacts at deployment, and maintain a rebuild/update path.</p>
 <p>When a container escape is suspected, isolate the host, preserve evidence, revoke exposed credentials, and treat other workloads on the host as potentially affected. Rebuild from trusted infrastructure rather than assuming removal of one container repairs a compromised host.</p>
-</section><section class="chapter" aria-labelledby="9-docker-compose--orchestration"><h2 id="9-docker-compose--orchestration">9. Docker Compose &amp; Orchestration</h2><h3 id="specification-and-basic-operations">Specification and basic operations</h3>
+</section><section aria-labelledby="9-docker-compose--orchestration" class="chapter"><h2 id="9-docker-compose--orchestration">Docker Compose &amp; Orchestration</h2><h3 id="specification-and-basic-operations">Specification and basic operations</h3>
 <p>The Compose Specification models services, networks, volumes, configs, and secrets. A service defines desired container configuration; networks describe connectivity; volumes describe persistent mounts. Configs and secrets deliver files with different intent, but capabilities depend on the backend. Modern Compose uses <code>docker compose</code>; the old top-level <code>version</code> field is not a reliable feature switch.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Specification and basic operations — Command / Use / Operational distinction" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Specification and basic operations — Command / Use / Operational distinction</caption>
 <thead>
 <tr>
-<th>Command</th>
-<th>Use</th>
-<th>Operational distinction</th>
+<th scope="col">Command</th>
+<th scope="col">Use</th>
+<th scope="col">Operational distinction</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>docker compose up -d</code></td>
+<th scope="row"><code>docker compose up -d</code></th>
 <td>Create/start services and reconcile configuration changes</td>
 <td>May recreate containers; state must live outside writable layers</td>
 </tr>
 <tr>
-<td><code>docker compose down</code></td>
+<th scope="row"><code>docker compose down</code></th>
 <td>Stop/remove project containers and ordinary project networks</td>
 <td><code>--volumes</code> can remove project volume data; external volumes have separate ownership</td>
 </tr>
 <tr>
-<td><code>docker compose run --rm SERVICE COMMAND</code></td>
+<th scope="row"><code>docker compose run --rm SERVICE COMMAND</code></th>
 <td>Start a one-off container</td>
 <td>Does not publish the service's ports by default</td>
 </tr>
 <tr>
-<td><code>docker compose exec SERVICE COMMAND</code></td>
+<th scope="row"><code>docker compose exec SERVICE COMMAND</code></th>
 <td>Execute in an existing service container</td>
 <td>Depends on that container being running</td>
 </tr>
 <tr>
-<td><code>docker compose config</code></td>
+<th scope="row"><code>docker compose config</code></th>
 <td>Render and validate the resolved configuration</td>
 <td>Output can contain sensitive interpolated values</td>
 </tr>
@@ -522,7 +801,7 @@ ENTRYPOINT [&quot;/server&quot;]
 <h3 id="compose-swarm-and-kubernetes">Compose, Swarm, and Kubernetes</h3>
 <p>Compose primarily manages a project through a Docker endpoint; it is not a multi-node scheduler by itself. Swarm has managers, workers, desired-state services, tasks, placement, rolling updates, and overlay networks. Managers rely on quorum, while each task is one scheduled instance; standalone container behavior and Swarm service behavior differ. <code>docker stack deploy</code> does not support every modern Compose feature or build workflow.</p>
 <p>Kubernetes supplies a broader reconciliation model with pods, controllers, Services, probes, storage integrations, and policy mechanisms. It also requires more platform operations. Choose based on availability, scaling, tenancy, and operational requirements, and distinguish declarative configuration from the controller that keeps enforcing it.</p>
-</section><section class="chapter" aria-labelledby="10-registry--image-distribution"><h2 id="10-registry--image-distribution">10. Registry &amp; Image Distribution</h2><h3 id="api-blobs-manifests-and-authentication">API, blobs, manifests, and authentication</h3>
+</section><section aria-labelledby="10-registry--image-distribution" class="chapter"><h2 id="10-registry--image-distribution">Registry &amp; Image Distribution</h2><h3 id="api-blobs-manifests-and-authentication">API, blobs, manifests, and authentication</h3>
 <p>A registry stores content-addressed blobs and manifests under repositories, with tags naming manifests or indexes. A typical pull checks authentication, resolves the requested reference, selects the platform manifest when needed, downloads missing configuration/layers, verifies digests, and unpacks content locally. A push uploads missing blobs before publishing manifests and tags; blob reuse reduces transfer.</p>
 <p>The Registry HTTP API V2 uses endpoints such as <code>/v2/</code>, <code>/v2/NAME/manifests/REFERENCE</code>, and <code>/v2/NAME/blobs/DIGEST</code>. Authentication often begins with a challenge and a token request scoped to repository actions such as pull or push. Authorization is separate from identity; a valid login may still lack repository access. See the <a href="https://distribution.github.io/distribution/spec/api/">Distribution API reference</a>.</p>
 <p>Private registries need trusted TLS, least-privilege credentials, scoped automation accounts, audit logs, and credential rotation. Use a credential helper and <code>docker login --password-stdin</code> with a secure input source rather than placing passwords on a command line. The daemon or builder must reach and trust the registry; successful access from a developer's shell does not establish either condition.</p>
@@ -535,33 +814,33 @@ ENTRYPOINT [&quot;/server&quot;]
 <p>For availability, distribute registry frontends and durable storage across suitable failure domains, monitor token services as well as blob storage, and plan regional failover. Node caches improve resilience for already-present images but do not replace a registry recovery plan for replacement hosts.</p>
 <h3 id="pull-failure-diagnosis">Pull-failure diagnosis</h3>
 <p>Separate DNS, TCP connectivity, TLS validation, token acquisition, repository authorization, reference resolution, download, digest verification, and unpacking. HTTP 401 can be a normal authentication challenge; repeated 401 after token exchange suggests a credential/token problem. A 403 points toward authorization, 429 toward throttling, and an unpack failure may be local disk/inode pressure rather than a registry fault. Check daemon/build-worker proxy settings and <code>NO_PROXY</code>, CA trust, time synchronization, and the exact failing component. Do not fix TLS failures by permanently disabling verification.</p>
-</section><section class="chapter" aria-labelledby="11-reliability--production-operations"><h2 id="11-reliability--production-operations">11. Reliability &amp; Production Operations</h2><h3 id="restart-policies-health-and-shutdown">Restart policies, health, and shutdown</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="11-reliability--production-operations" class="chapter"><h2 id="11-reliability--production-operations">Reliability &amp; Production Operations</h2><h3 id="restart-policies-health-and-shutdown">Restart policies, health, and shutdown</h3>
+<div aria-label="Restart policies, health, and shutdown — Policy / Exit behavior / Important distinction" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>Restart policies, health, and shutdown — Policy / Exit behavior / Important distinction</caption>
 <thead>
 <tr>
-<th>Policy</th>
-<th>Exit behavior</th>
-<th>Important distinction</th>
+<th scope="col">Policy</th>
+<th scope="col">Exit behavior</th>
+<th scope="col">Important distinction</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>no</code></td>
+<th scope="row"><code>no</code></th>
 <td>No automatic restart</td>
 <td>Default for standalone containers</td>
 </tr>
 <tr>
-<td><code>on-failure[:N]</code></td>
+<th scope="row"><code>on-failure[:N]</code></th>
 <td>Restart on nonzero exit, optionally bounded</td>
 <td>Does not restart simply because the daemon restarts</td>
 </tr>
 <tr>
-<td><code>always</code></td>
+<th scope="row"><code>always</code></th>
 <td>Restart after exits</td>
 <td>A manual stop suppresses restart until manual start or daemon restart</td>
 </tr>
 <tr>
-<td><code>unless-stopped</code></td>
+<th scope="row"><code>unless-stopped</code></th>
 <td>Restart unless explicitly stopped</td>
 <td>A stopped container remains stopped across daemon restart</td>
 </tr>
@@ -577,14 +856,14 @@ ENTRYPOINT [&quot;/server&quot;]
 <p>Set explicit image/build-cache retention and disk alerts. Before pruning, enumerate what is unused, preserve rollback images and evidence, and verify volume ownership. An unused volume can hold the only copy of a stopped application's data. Avoid blanket <code>docker system prune --all --volumes</code> in incident runbooks.</p>
 <p>Applications commonly write to stdout/stderr; Docker's logging driver controls collection and local retention. The default <code>json-file</code> driver has no rotation unless configured. The <code>local</code> driver rotates by default; <code>journald</code> and remote drivers have different host and downstream dependencies. <code>docker logs</code> availability depends on the driver and caching setup. Blocking log delivery can stall applications; non-blocking buffers can drop logs under pressure.</p>
 <p>For a host using <code>json-file</code>, a daemon configuration fragment can bound per-container log storage:</p>
-<pre><code class="language-json">{
-  &quot;log-driver&quot;: &quot;json-file&quot;,
-  &quot;log-opts&quot;: {
-    &quot;max-size&quot;: &quot;10m&quot;,
-    &quot;max-file&quot;: &quot;3&quot;
+<div class="obj-code" data-object="code" data-source="code-migration-15"><p class="obj-label">JSON · Garbage collection and logging</p><pre aria-label="JSON · Garbage collection and logging" tabindex="0"><code class="language-json">{
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "10m",
+    "max-file": "3"
   }
 }
-</code></pre>
+</code></pre></div>
 <p>Merge with existing configuration and plan the required rollout; daemon defaults generally apply to newly created containers. Size retention using expected volume, incident needs, and collection outages. Never externally edit or rotate Docker-managed log files as a normal retention mechanism. See <a href="https://docs.docker.com/engine/logging/configure/">logging driver configuration</a>.</p>
 <h3 id="host-failure-deployment-strategies-and-state">Host failure, deployment strategies, and state</h3>
 <p>A standalone Docker daemon has no automatic host-failure scheduler or transparent active-active replacement. Restart policy cannot restart a process on another machine after its host disappears. Live restore cannot survive power loss. Production recovery needs replacement capacity, desired-state configuration, traffic routing, image availability, and a storage recovery strategy.</p>
@@ -593,9 +872,9 @@ ENTRYPOINT [&quot;/server&quot;]
 <h3 id="docker-built-images-in-kubernetes">Docker-built images in Kubernetes</h3>
 <p>Kubernetes removed its built-in dockershim in v1.24. Nodes commonly use containerd or CRI-O through CRI; Docker Engine requires an external adapter such as <code>cri-dockerd</code> when chosen as the runtime. Docker-built OCI-compatible images remain usable. The kubelet controls pod/container lifecycle, restart behavior, probes, logs, and resources through its runtime integration; Docker daemon settings do not automatically apply. See the <a href="https://kubernetes.io/docs/setup/production-environment/container-runtimes/">Kubernetes runtime documentation</a>.</p>
 <p>Use <code>kubectl</code> and appropriate CRI tools such as <code>crictl</code> for node investigations. A Docker daemon on the same machine can manage a different object store and runtime namespace, so an empty <code>docker ps</code> does not prove that no Kubernetes containers are running.</p>
-</section><section class="chapter" aria-labelledby="12-observability--troubleshooting"><h2 id="12-observability--troubleshooting">12. Observability &amp; Troubleshooting</h2><h3 id="establish-identity-timing-and-scope">Establish identity, timing, and scope</h3>
+</section><section aria-labelledby="12-observability--troubleshooting" class="chapter"><h2 id="12-observability--troubleshooting">Observability &amp; Troubleshooting</h2><h3 id="establish-identity-timing-and-scope">Establish identity, timing, and scope</h3>
 <p>Begin with the affected service, container ID, image digest, host, Docker context, and incident window. Determine whether the failure affects one task, one host, one image version, one network, or the whole platform. Capture state before restarting or pruning because those actions can destroy evidence.</p>
-<pre><code class="language-bash">docker context show
+<div class="obj-code" data-object="code" data-source="code-migration-16"><p class="obj-label">Shell · Establish identity, timing, and scope</p><pre aria-label="Shell · Establish identity, timing, and scope" tabindex="0"><code class="language-bash">docker context show
 docker version
 docker info
 docker ps -a --no-trunc
@@ -606,67 +885,67 @@ docker stats --no-stream CONTAINER
 docker top CONTAINER
 docker system df -v
 docker history --no-trunc IMAGE
-</code></pre>
+</code></pre></div>
 <p><code>inspect</code> reveals actual configuration, mounts, health state, and exit details; it is stronger evidence than a stale Compose file. <code>logs</code> depends on driver behavior. <code>events</code> offers lifecycle context but is not a durable audit store. <code>stats</code> is a sample with presentation-specific accounting, and <code>top</code> exposes processes without proving readiness. <code>history</code> helps explain build instructions and size but does not reconstruct the original source or establish trust.</p>
 <p><code>docker exec CONTAINER COMMAND</code> starts another process inside a running container. It can fail because the container is stopped, its PID budget is exhausted, or the executable is absent. Distroless/scratch images need an approved diagnostic approach instead of assuming a shell. Diagnostic containers that share namespaces or mounts require explicit privileges and can alter the target environment.</p>
 <h3 id="daemon-containerd-and-kernel-evidence">Daemon, containerd, and kernel evidence</h3>
 <p>On a systemd Linux host, inspect bounded journal windows:</p>
-<pre><code class="language-bash">journalctl -u docker.service --since '-30 min' --no-pager -n 200
+<div class="obj-code" data-object="code" data-source="code-migration-17"><p class="obj-label">Shell · Daemon, containerd, and kernel evidence</p><pre aria-label="Shell · Daemon, containerd, and kernel evidence" tabindex="0"><code class="language-bash">journalctl -u docker.service --since '-30 min' --no-pager -n 200
 journalctl -u containerd.service --since '-30 min' --no-pager -n 200
 journalctl -k --since '-30 min' --no-pager -n 200
-</code></pre>
+</code></pre></div>
 <p>The service names and logs depend on installation: a Docker-managed or embedded containerd might not have its own systemd unit. Rootless Docker commonly uses <code>journalctl --user -u docker.service</code>. Kernel logs can reveal OOM kills, filesystem errors, denied operations, and network problems absent from application logs.</p>
 <h3 id="namespace-and-cgroup-inspection">Namespace and cgroup inspection</h3>
 <p>Get the host PID from <code>docker inspect --format '{{.State.Pid}}' CONTAINER</code>, confirm it is nonzero and still belongs to the intended live container, then inspect from the daemon host:</p>
-<pre><code class="language-bash">lsns -p PID
+<div class="obj-code" data-object="code" data-source="code-migration-18"><p class="obj-label">Shell · Namespace and cgroup inspection</p><pre aria-label="Shell · Namespace and cgroup inspection" tabindex="0"><code class="language-bash">lsns -p PID
 cat /proc/PID/cgroup
 cat /proc/PID/status
 sudo nsenter --target PID --net ip address
 sudo nsenter --target PID --net ip route
 sudo nsenter --target PID --net ss -lntup
-</code></pre>
+</code></pre></div>
 <p>Joining only the network namespace still uses the caller's filesystem and resolver configuration. For DNS debugging, examine the target's <code>/etc/resolv.conf</code> or execute a resolver inside the container; a host resolver invoked through <code>nsenter --net</code> can otherwise test the wrong DNS configuration. Derive the correct cgroup directory and inspect controller counters without writing to runtime-managed files.</p>
 <h3 id="network-and-filesystem-evidence">Network and filesystem evidence</h3>
 <p>Use <code>ss</code> for listeners and connection state, <code>ip</code> for addresses/routes, bounded <code>tcpdump</code> captures for packet paths, and <code>conntrack</code> counters for connection-tracking pressure. Inspect <code>iptables-save</code> or <code>nft list ruleset</code> according to the active backend. Filter packet captures by endpoint/port and protect captures because payloads can contain sensitive data. Compare both sides of a veth/bridge path before blaming the application.</p>
 <p>Use <code>df -h</code> and <code>df -i</code> for filesystem capacity, <code>findmnt</code> for backing mounts and options, and bounded <code>du -x</code> scans of the affected filesystem for attribution. <code>lsof +L1</code> can reveal deleted files still held open. <code>mount</code> or <code>/proc/PID/mountinfo</code> helps explain namespace-specific mounts. A full filesystem can also stop log delivery, image extraction, daemon metadata writes, and database checkpoints at once.</p>
 <h3 id="metrics-and-exit-interpretation">Metrics and exit interpretation</h3>
 <p>cAdvisor can expose container resource metrics for Prometheus, while Grafana visualizes them with application and host signals. Deployment privileges, runtime support, cgroup version, and metric availability must be checked. Monitor CPU usage and throttling, memory working set/RSS/cache and limit, OOM events, PID usage, I/O latency, network errors, restart counts, health, and filesystem bytes/inodes. Include node pressure metrics and SLO symptoms; a memory working-set chart alone does not explain every charged byte.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Metrics and exit interpretation — Evidence / Possible interpretation / Required follow-up" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-10" role="region" tabindex="0"><table><caption>Metrics and exit interpretation — Evidence / Possible interpretation / Required follow-up</caption>
 <thead>
 <tr>
-<th>Evidence</th>
-<th>Possible interpretation</th>
-<th>Required follow-up</th>
+<th scope="col">Evidence</th>
+<th scope="col">Possible interpretation</th>
+<th scope="col">Required follow-up</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Exit 137</td>
+<th scope="row">Exit 137</th>
 <td>Conventionally <code>128 + SIGKILL</code></td>
 <td>Could be OOM, timeout escalation, manual kill, or an explicit application exit; corroborate</td>
 </tr>
 <tr>
-<td>Exit 143</td>
+<th scope="row">Exit 143</th>
 <td>Conventionally <code>128 + SIGTERM</code></td>
 <td>Check shutdown timing and whether the application handled the signal</td>
 </tr>
 <tr>
-<td><code>State.OOMKilled=true</code></td>
+<th scope="row"><code>State.OOMKilled=true</code></th>
 <td>Runtime recorded an OOM-related container exit</td>
 <td>Compare cgroup events and kernel logs; inspect surviving workers too</td>
 </tr>
 <tr>
-<td>Exit 126/127</td>
+<th scope="row">Exit 126/127</th>
 <td>Docker run commonly reports command not invocable/not found</td>
 <td>Check permissions, executable, interpreter, architecture, and dynamic loader</td>
 </tr>
 <tr>
-<td>Exit 125 from <code>docker run</code></td>
+<th scope="row">Exit 125 from <code>docker run</code></th>
 <td>Docker invocation/daemon setup failure</td>
 <td>Distinguish CLI failure from the application's exit status</td>
 </tr>
 <tr>
-<td>Healthy process, failing requests</td>
+<th scope="row">Healthy process, failing requests</th>
 <td>Readiness, dependency, routing, or capacity problem</td>
 <td>Test the client-visible path and application-specific signals</td>
 </tr>
@@ -674,7 +953,7 @@ sudo nsenter --target PID --net ss -lntup
 </table></div>
 <p>A startup failure needs inspection of image platform, entrypoint, mounts, user permissions, LSM denials, and missing interpreters/libraries. An <code>ENOENT</code> for an existing executable can mean its interpreter or dynamic loader is missing. A crash loop needs the first failure and timeline, not just the latest restart's logs.</p>
 <p>For daemon startup failures, inspect configuration conflicts, socket ownership, backend support, disk/inode space, and service logs. Suspected corrupt layers require preserving evidence, checking filesystem/hardware health, and using supported runtime recovery or image re-pull procedures. Back up persistent application data before rebuilding runtime storage; deleting the storage root is not an ordinary repair step.</p>
-</section><section class="chapter" aria-labelledby="13-expert-interview-scenarios"><h2 id="13-expert-interview-scenarios">13. Expert Interview Scenarios</h2><p>Use a consistent answer structure: explain the mechanism, state competing hypotheses, collect evidence that distinguishes them, choose a bounded mitigation, and verify recovery. Include the data-loss and availability consequences of the action.</p>
+</section><section aria-labelledby="13-expert-interview-scenarios" class="chapter"><h2 id="13-expert-interview-scenarios">Expert Interview Scenarios</h2><p>Use a consistent answer structure: explain the mechanism, state competing hypotheses, collect evidence that distinguishes them, choose a bounded mitigation, and verify recovery. Include the data-loss and availability consequences of the action.</p>
 <h3 id="1-explain-the-complete-lifecycle-from-docker-run-to-a-linux-process">1. Explain the complete lifecycle from docker run to a Linux process</h3>
 <p>The CLI resolves its context and sends Engine API requests. Docker resolves the image according to pull policy, authenticates to the registry when needed, selects a platform manifest, verifies content, and prepares storage. It creates container metadata, mounts, networking, logging, and resource/security configuration. containerd and its shim invoke an OCI runtime, which establishes the configured namespaces, cgroup membership, root filesystem, user, capabilities, and syscall/security controls before executing the initial process. Docker records state and attaches I/O as requested. Distinguish create from start and explain where an error can leave a created but stopped container.</p>
 <h3 id="2-explain-how-namespaces-cgroups-and-overlayfs-provide-isolation">2. Explain how namespaces, cgroups, and OverlayFS provide isolation</h3>
@@ -705,4 +984,96 @@ sudo nsenter --target PID --net ss -lntup
 <p>Start with SLOs, tenant trust, scale, deployment frequency, and state requirements. Provide multi-host scheduling/reconciliation, failure-domain placement, readiness-aware routing, bounded resources, autoscaling/capacity plans, trusted image distribution, and controlled deployments. Add central logs/metrics/traces, secret identity, security policy, upgrade canaries, and tested data recovery. Choose an orchestrator that the team can operate; account for quorum/control-plane failures and stateful fencing. A collection of restart policies on individually managed hosts does not supply these properties automatically.</p>
 <h3 id="15-explain-docker-versus-the-kubernetes-runtime">15. Explain Docker versus the Kubernetes runtime</h3>
 <p>Docker includes an application-oriented API, build/distribution workflows, and standalone network/volume management. Kubernetes asks a CRI runtime such as containerd or CRI-O to manage pod sandboxes and containers; that runtime uses OCI runtimes to launch processes, and pod networking is configured through CNI. OCI-compatible images built with Docker still run there. Explain dockershim's removal, the optional external adapter for Docker Engine, and why investigations should use the actual Kubernetes/CRI control path rather than assuming Docker manages those containers.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

@@ -1,7 +1,286 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Apache Spark: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Apache Spark: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-architecture--execution"><span>02</span>1. Architecture &amp; Execution</a></li><li><a href="#2-query-optimization"><span>03</span>2. Query Optimization</a></li><li><a href="#3-pyspark-internals"><span>04</span>3. PySpark Internals</a></li><li><a href="#4-partitioning--shuffling"><span>05</span>4. Partitioning &amp; Shuffling</a></li><li><a href="#5-joins--aggregations"><span>06</span>5. Joins &amp; Aggregations</a></li><li><a href="#6-memory--resources"><span>07</span>6. Memory &amp; Resources</a></li><li><a href="#7-storage--lakehouse"><span>08</span>7. Storage &amp; Lakehouse</a></li><li><a href="#8-structured-streaming"><span>09</span>8. Structured Streaming</a></li><li><a href="#9-performance--production"><span>10</span>9. Performance &amp; Production</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="apache-spark-data-engineer-interview-guide">Apache Spark: Data Engineer Interview Guide</h1></header><section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Apache Spark: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Apache Spark: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-architecture--execution"><span>02</span>Architecture &amp; Execution</a></li><li><a href="#2-query-optimization"><span>03</span>Query Optimization</a></li><li><a href="#3-pyspark-internals"><span>04</span>PySpark Internals</a></li><li><a href="#4-partitioning--shuffling"><span>05</span>Partitioning &amp; Shuffling</a></li><li><a href="#5-joins--aggregations"><span>06</span>Joins &amp; Aggregations</a></li><li><a href="#6-memory--resources"><span>07</span>Memory &amp; Resources</a></li><li><a href="#7-storage--lakehouse"><span>08</span>Storage &amp; Lakehouse</a></li><li><a href="#8-structured-streaming"><span>09</span>Structured Streaming</a></li><li><a href="#9-performance--production"><span>10</span>Performance &amp; Production</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="apache-spark-data-engineer-interview-guide">Apache Spark: Data Engineer Interview Guide</h1></header><section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-24">
 <li><a href="#1-architecture--execution">Architecture &amp; Execution</a></li>
 <li><a href="#2-query-optimization">Query Optimization</a></li>
 <li><a href="#3-pyspark-internals">PySpark Internals</a></li>
@@ -12,29 +291,29 @@
 <li><a href="#8-structured-streaming">Structured Streaming</a></li>
 <li><a href="#9-performance--production">Performance &amp; Production</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-architecture--execution"><h2 id="1-architecture--execution">1. Architecture &amp; Execution</h2><h3 id="driver-executors-and-cluster-manager">Driver, executors, and cluster manager</h3>
+</section><section aria-labelledby="1-architecture--execution" class="chapter"><h2 id="1-architecture--execution">Architecture &amp; Execution</h2><h3 id="driver-executors-and-cluster-manager">Driver, executors, and cluster manager</h3>
 <p>Submitting a Spark application starts a conversation between the process planning the work and the processes executing it. The driver decides what needs to run, executors perform tasks, and a cluster manager supplies resources. Knowing which role owns a problem prevents treating every memory error or delay as an executor issue.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Driver, executors, and cluster manager — Component / Responsibility / Typical failure or limit" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Driver, executors, and cluster manager — Component / Responsibility / Typical failure or limit</caption>
 <thead>
 <tr>
-<th>Component</th>
-<th>Responsibility</th>
-<th>Typical failure or limit</th>
+<th scope="col">Component</th>
+<th scope="col">Responsibility</th>
+<th scope="col">Typical failure or limit</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Driver</td>
+<th scope="row">Driver</th>
 <td>Runs the application entry point, builds plans, schedules work, tracks progress</td>
 <td>Large <code>collect()</code> results or oversized planning metadata exhaust driver memory</td>
 </tr>
 <tr>
-<td>Executor</td>
+<th scope="row">Executor</th>
 <td>Application-specific JVM process that runs tasks and holds cache/shuffle data; Python workers are separate processes</td>
 <td>Task failures, heap exhaustion, container termination, lost local files</td>
 </tr>
 <tr>
-<td>Cluster manager</td>
+<th scope="row">Cluster manager</th>
 <td>Allocates resources to applications: Spark Standalone, YARN, or Kubernetes</td>
 <td>Resource shortages leave executors pending</td>
 </tr>
@@ -49,86 +328,86 @@
 <li><strong>Task:</strong> processes one partition for a stage attempt. Retries create additional task attempts.</li>
 <li><strong>DAG:</strong> directed acyclic graph of dependencies. The DAGScheduler creates stages; the TaskScheduler submits their tasks to executors. <a href="https://github.com/apache/spark/blob/v3.5.6/core/src/main/scala/org/apache/spark/scheduler/DAGScheduler.scala">DAGScheduler implementation</a>.</li>
 </ul>
-<pre><code class="language-text">Read partitions -&gt; filter -&gt; project -&gt; partial aggregate
+<div class="obj-code" data-object="code" data-source="code-migration-15"><p class="obj-label">Example · Jobs, stages, tasks, and DAG scheduling</p><pre aria-label="Example · Jobs, stages, tasks, and DAG scheduling" tabindex="0"><code class="language-text">Read partitions -&gt; filter -&gt; project -&gt; partial aggregate
                                            |
                                         shuffle
                                            |
                                   final aggregate -&gt; write
-</code></pre>
+</code></pre></div>
 <p>The diagram shows a typical aggregation. Filtering and projecting can be pipelined into each reading task; the shuffle redistributes intermediate results by grouping key. Exact stage and job counts depend on the physical plan, available partitioning, and AQE.</p>
 <h3 id="lazy-evaluation-and-dependencies">Lazy evaluation and dependencies</h3>
 <p>Transformations describe work; actions such as <code>count()</code>, <code>collect()</code>, and writes request execution. Laziness lets Spark optimize the whole query before processing rows. Schema inference, file discovery, and planning can still perform work before the main action.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Lazy evaluation and dependencies — Dependency / Data movement / Examples" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Lazy evaluation and dependencies — Dependency / Data movement / Examples</caption>
 <thead>
 <tr>
-<th>Dependency</th>
-<th>Data movement</th>
-<th>Examples</th>
+<th scope="col">Dependency</th>
+<th scope="col">Data movement</th>
+<th scope="col">Examples</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Narrow</td>
+<th scope="row">Narrow</th>
 <td>Within a dependency, each parent partition feeds at most one child partition</td>
 <td><code>filter</code>, projections, RDD <code>map</code>, DataFrame <code>coalesce</code></td>
 </tr>
 <tr>
-<td>Wide</td>
+<th scope="row">Wide</th>
 <td>Parent partitions contribute to multiple downstream partitions through a shuffle</td>
 <td><code>repartition</code>, aggregations or joins that need new distribution</td>
 </tr>
 </tbody>
 </table></div>
 <p>An operation's name does not prove it shuffles: a broadcast join avoids shuffling the large side, and Spark may reuse an already suitable distribution. Lazy execution and recomputation are core RDD properties. <a href="https://spark.apache.org/docs/3.5.6/rdd-programming-guide.html">RDD programming guide</a>.</p>
-<pre><code class="language-python">from pyspark.sql import functions as F
+<div class="obj-code" data-object="code" data-source="code-migration-16"><p class="obj-label">Python · Lazy evaluation and dependencies</p><pre aria-label="Python · Lazy evaluation and dependencies" tabindex="0"><code class="language-python">from pyspark.sql import functions as F
 
-orders = spark.read.parquet(&quot;/data/orders&quot;)
+orders = spark.read.parquet("/data/orders")
 totals = (
-    orders.filter(F.col(&quot;status&quot;) == &quot;paid&quot;)
-    .groupBy(&quot;customer_id&quot;)
-    .agg(F.sum(&quot;amount&quot;).alias(&quot;total_amount&quot;))
+    orders.filter(F.col("status") == "paid")
+    .groupBy("customer_id")
+    .agg(F.sum("amount").alias("total_amount"))
 )
-totals.explain(&quot;formatted&quot;)
+totals.explain("formatted")
 totals.show(10)
-</code></pre>
+</code></pre></div>
 <p>Before <code>show</code>, <code>totals</code> represents a query. Predict a scan, filter, partial aggregate, exchange, and final aggregate, then verify the actual plan.</p>
 <h3 id="fault-tolerance-lineage-and-retries">Fault tolerance, lineage, and retries</h3>
 <p>Lineage records dependencies needed to recompute lost partitions. Executor loss can require rebuilding cached blocks or shuffle output. A fetch failure can cause an upstream shuffle stage to run again. Task retries handle transient faults; repeatedly failing code or an oversized partition normally fails again. Driver failure requires application-level recovery, rather than lineage alone. <a href="https://github.com/apache/spark/blob/v3.5.6/core/src/main/scala/org/apache/spark/scheduler/DAGScheduler.scala">DAGScheduler failure handling</a>.</p>
 <p><strong>Interview question: Can a task run more than once?</strong> Yes: retries and speculative execution can create multiple attempts. Therefore, an external payment, API call, or database insert inside task code needs an idempotency strategy. Spark's ability to recompute data does not make arbitrary side effects exactly once.</p>
-</section><section class="chapter" aria-labelledby="2-query-optimization"><h2 id="2-query-optimization">2. Query Optimization</h2><h3 id="catalyst-logical-plans-and-physical-plans">Catalyst, logical plans, and physical plans</h3>
+</section><section aria-labelledby="2-query-optimization" class="chapter"><h2 id="2-query-optimization">Query Optimization</h2><h3 id="catalyst-logical-plans-and-physical-plans">Catalyst, logical plans, and physical plans</h3>
 <p>Writing a filter in SQL or as a DataFrame expression may produce the same execution plan. Both use <strong>Catalyst</strong>, which represents queries as trees and applies analysis, rewrite rules, and planning. Changing syntax alone therefore does not fix a slow query; the useful question is whether the change alters the work in the plan. <a href="https://www.databricks.com/blog/2015/04/13/deep-dive-into-spark-sqls-catalyst-optimizer.html">Catalyst design</a>.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Catalyst, logical plans, and physical plans — Plan / Question it answers / Example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Catalyst, logical plans, and physical plans — Plan / Question it answers / Example</caption>
 <thead>
 <tr>
-<th>Plan</th>
-<th>Question it answers</th>
-<th>Example</th>
+<th scope="col">Plan</th>
+<th scope="col">Question it answers</th>
+<th scope="col">Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Parsed logical</td>
+<th scope="row">Parsed logical</th>
 <td>What operations were requested?</td>
 <td>Unresolved table and column names</td>
 </tr>
 <tr>
-<td>Analyzed logical</td>
+<th scope="row">Analyzed logical</th>
 <td>Are references and types valid?</td>
 <td>Resolved columns and inserted casts</td>
 </tr>
 <tr>
-<td>Optimized logical</td>
+<th scope="row">Optimized logical</th>
 <td>Which equivalent relational expression is cheaper?</td>
 <td>Removed columns, folded constants, moved filters</td>
 </tr>
 <tr>
-<td>Physical</td>
+<th scope="row">Physical</th>
 <td>Which operators and distributions implement it?</td>
 <td><code>BroadcastHashJoin</code>, <code>SortMergeJoin</code>, <code>Exchange</code></td>
 </tr>
 </tbody>
 </table></div>
-<p>Use <code>df.explain(&quot;extended&quot;)</code> for logical and physical plans, <code>&quot;formatted&quot;</code> for physical operator details, <code>&quot;cost&quot;</code> for available estimates, and <code>&quot;codegen&quot;</code> for generated code. With AQE, also inspect the completed query in the UI: a pre-execution plan may not be final. <a href="https://spark.apache.org/docs/3.5.6/sql-ref-syntax-qry-explain.html">EXPLAIN reference</a>.</p>
+<p>Use <code>df.explain("extended")</code> for logical and physical plans, <code>"formatted"</code> for physical operator details, <code>"cost"</code> for available estimates, and <code>"codegen"</code> for generated code. With AQE, also inspect the completed query in the UI: a pre-execution plan may not be final. <a href="https://spark.apache.org/docs/3.5.6/sql-ref-syntax-qry-explain.html">EXPLAIN reference</a>.</p>
 <h3 id="predicate-pushdown-partition-pruning-and-cbo">Predicate pushdown, partition pruning, and CBO</h3>
 <p>These optimizations act at different boundaries:</p>
 <ul>
@@ -138,9 +417,9 @@ totals.show(10)
 </ul>
 <p>For a Parquet scan, examine <code>PartitionFilters</code>, <code>PushedFilters</code>, and <code>ReadSchema</code>; a pushed predicate does not guarantee every irrelevant row is filtered inside the reader. <a href="https://spark.apache.org/docs/3.5.6/sql-data-sources-parquet.html">Spark Parquet filtering</a>.</p>
 <p><strong>Cost-based optimization (CBO)</strong> uses estimates such as row counts and column statistics to compare alternatives. Stale statistics can underestimate a join or choose a poor order. For supported catalog tables:</p>
-<pre><code class="language-sql">ANALYZE TABLE orders COMPUTE STATISTICS;
+<div class="obj-code" data-object="code" data-source="code-migration-17"><p class="obj-label">SQL · Predicate pushdown, partition pruning, and CBO</p><pre aria-label="SQL · Predicate pushdown, partition pruning, and CBO" tabindex="0"><code class="language-sql">ANALYZE TABLE orders COMPUTE STATISTICS;
 ANALYZE TABLE orders COMPUTE STATISTICS FOR COLUMNS customer_id;
-</code></pre>
+</code></pre></div>
 <p>Collecting statistics has a cost; available statistics and <code>ANALYZE</code> support depend on the catalog. <code>spark.sql.cbo.enabled</code> enables CBO, while join reordering has its own setting, <code>spark.sql.cbo.joinReorder.enabled</code>. <a href="https://spark.apache.org/docs/3.5.6/sql-ref-syntax-aux-analyze-table.html">ANALYZE TABLE</a>, <a href="https://spark.apache.org/docs/3.5.6/configuration.html">SQL configuration</a>.</p>
 <h3 id="tungsten-and-whole-stage-codegen">Tungsten and Whole-Stage CodeGen</h3>
 <p>Tungsten names Spark's work on compact binary data, explicit memory management, CPU cache efficiency, and code generation. It reduces object allocation and interpretation overhead. It does not imply all Spark memory is off-heap. <a href="https://www.databricks.com/blog/2015/04/28/project-tungsten-bringing-spark-closer-to-bare-metal.html">Original Tungsten design</a>.</p>
@@ -148,44 +427,44 @@ ANALYZE TABLE orders COMPUTE STATISTICS FOR COLUMNS customer_id;
 <h3 id="adaptive-query-execution-aqe">Adaptive Query Execution (AQE)</h3>
 <p>AQE revises eligible physical plans using runtime statistics, including shuffle output sizes. It can coalesce small post-shuffle partitions, split eligible skewed join partitions, and change join strategies. It is enabled by default in upstream Spark 3.5.6, but verify runtime settings. Its advisory partition size is a target influenced by other settings, not a hard limit. <a href="https://spark.apache.org/docs/3.5.6/sql-performance-tuning.html#adaptive-query-execution">AQE documentation</a>.</p>
 <p><strong>Interview question: Does AQE replace good query design?</strong> No. It cannot remove required output rows, make an arbitrary UDF transparent, or undo every scan and shuffle already performed. First reduce unnecessary data and validate join semantics; then inspect the adaptive result.</p>
-</section><section class="chapter" aria-labelledby="3-pyspark-internals"><h2 id="3-pyspark-internals">3. PySpark Internals</h2><h3 id="python-the-jvm-and-py4j">Python, the JVM, and Py4J</h3>
+</section><section aria-labelledby="3-pyspark-internals" class="chapter"><h2 id="3-pyspark-internals">PySpark Internals</h2><h3 id="python-the-jvm-and-py4j">Python, the JVM, and Py4J</h3>
 <p>A PySpark application is written in Python, but its rows do not necessarily pass through Python one at a time. In classic PySpark, driver code uses Py4J to build and submit work to the driver JVM. Built-in DataFrame expressions normally run in JVM operators on the executors. That execution boundary matters when comparing a built-in expression with a Python UDF.</p>
 <p>Python RDD functions and Python UDFs require executor-side Python workers. Functions, dependencies, and data cross a serialization boundary. Python workers can be reused, but retain their own process memory and imported libraries. <a href="https://spark.apache.org/docs/4.0.0/api/python/development/debugging.html">PySpark process architecture</a>.</p>
 <p>PySpark uses cloudpickle to serialize Python functions/closures; ordinary Python object transfer uses pickle-based serialization, while eligible paths use Arrow batches. A large captured closure increases distribution cost. Configuring a JVM serializer such as Kryo does not eliminate Python serialization or worker execution costs. <a href="https://github.com/apache/spark/blob/v3.5.6/python/pyspark/serializers.py">PySpark serialization implementation</a>.</p>
-<pre><code class="language-text">Classic DataFrame expressions:
+<div class="obj-code" data-object="code" data-source="code-migration-18"><p class="obj-label">Example · Python, the JVM, and Py4J</p><pre aria-label="Example · Python, the JVM, and Py4J" tabindex="0"><code class="language-text">Classic DataFrame expressions:
 Python driver --Py4J--&gt; driver JVM --tasks--&gt; executor JVM
 
 Python UDF execution adds:
 executor JVM &lt;--serialized data / Arrow batches--&gt; Python worker
-</code></pre>
+</code></pre></div>
 <p>Spark Connect changes the client boundary: it sends unresolved plans using a remote protocol based on gRPC rather than direct client-side Py4J access to the driver JVM. RDD APIs and direct JVM access are not generally available through Connect. <a href="https://spark.apache.org/docs/4.0.0/spark-connect-overview.html">Spark Connect overview</a>.</p>
 <h3 id="dataframe-versus-rdd">DataFrame versus RDD</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="DataFrame versus RDD — Property / DataFrame / Python RDD" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>DataFrame versus RDD — Property / DataFrame / Python RDD</caption>
 <thead>
 <tr>
-<th>Property</th>
-<th>DataFrame</th>
-<th>Python RDD</th>
+<th scope="col">Property</th>
+<th scope="col">DataFrame</th>
+<th scope="col">Python RDD</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Representation</td>
+<th scope="row">Representation</th>
 <td>Schema and relational expressions</td>
 <td>Distributed Python objects and functions</td>
 </tr>
 <tr>
-<td>Optimizer visibility</td>
+<th scope="row">Optimizer visibility</th>
 <td>Columns, filters, joins, aggregates</td>
 <td>Python function bodies are opaque</td>
 </tr>
 <tr>
-<td>Execution</td>
+<th scope="row">Execution</th>
 <td>Built-in SQL operators usually stay in JVM execution</td>
 <td>Python transformations require Python workers</td>
 </tr>
 <tr>
-<td>Typical choice</td>
+<th scope="row">Typical choice</th>
 <td>Structured ETL, SQL, joins, aggregations</td>
 <td>Work that genuinely needs the lower-level API</td>
 </tr>
@@ -193,42 +472,42 @@ executor JVM &lt;--serialized data / Arrow batches--&gt; Python worker
 </table></div>
 <p>Choose DataFrames first for relational work. Converting through <code>.rdd</code> introduces a boundary that loses relational optimization across the Python function. RDDs still provide partition control and dependency-based recovery. <a href="https://spark.apache.org/docs/3.5.6/sql-programming-guide.html">Structured query execution</a>, <a href="https://spark.apache.org/docs/3.5.6/rdd-programming-guide.html">RDD API model</a>.</p>
 <h3 id="python-udfs-pandas-udfs-and-arrow">Python UDFs, Pandas UDFs, and Arrow</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Python UDFs, Pandas UDFs, and Arrow — Approach / Execution model / Main cost or constraint" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Python UDFs, Pandas UDFs, and Arrow — Approach / Execution model / Main cost or constraint</caption>
 <thead>
 <tr>
-<th>Approach</th>
-<th>Execution model</th>
-<th>Main cost or constraint</th>
+<th scope="col">Approach</th>
+<th scope="col">Execution model</th>
+<th scope="col">Main cost or constraint</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Built-in expression</td>
+<th scope="row">Built-in expression</th>
 <td>Native Spark SQL operator</td>
 <td>Limited to supported expressions</td>
 </tr>
 <tr>
-<td>Regular Python UDF</td>
+<th scope="row">Regular Python UDF</th>
 <td>Scalar Python function; default transport uses Python serialization</td>
 <td>Python calls, object conversion, opaque logic</td>
 </tr>
 <tr>
-<td>Arrow-optimized Python UDF</td>
+<th scope="row">Arrow-optimized Python UDF</th>
 <td>Scalar Python semantics with Arrow transport</td>
 <td>Faster transfer does not vectorize the function body</td>
 </tr>
 <tr>
-<td>Pandas UDF</td>
+<th scope="row">Pandas UDF</th>
 <td>Arrow batches passed to pandas/NumPy operations</td>
 <td>Batch memory and pandas conversion; speed depends on the implementation</td>
 </tr>
 </tbody>
 </table></div>
-<p>Arrow is a columnar interchange format, not an optimizer for Python logic. Modern Spark supports <code>udf(..., useArrow=True)</code>; verify type coercion and compatibility when enabling it. Prefer a built-in such as <code>F.upper(&quot;name&quot;)</code> over writing an equivalent Python UDF. <a href="https://spark.apache.org/docs/4.0.0/api/python/user_guide/udfandudtf.html">Python UDF execution options</a>.</p>
+<p>Arrow is a columnar interchange format, not an optimizer for Python logic. Modern Spark supports <code>udf(..., useArrow=True)</code>; verify type coercion and compatibility when enabling it. Prefer a built-in such as <code>F.upper("name")</code> over writing an equivalent Python UDF. <a href="https://spark.apache.org/docs/4.0.0/api/python/user_guide/udfandudtf.html">Python UDF execution options</a>.</p>
 <p>Arrow batch sizing can control peak transfer memory, but it does not make <code>toPandas()</code> distributed: the result still has to fit on the driver. Grouped pandas operations such as <code>applyInPandas</code> can load an entire group into a worker; the usual Arrow batch row limit does not split that group. One hot key can therefore cause Python OOM even when typical batches are small. <a href="https://spark.apache.org/docs/4.0.0/api/python/tutorial/sql/arrow_pandas.html">Arrow and pandas memory considerations</a>.</p>
 <p><strong>Interview question: Is PySpark always slower than Scala?</strong> No. Equivalent built-in DataFrame expressions often reach the same JVM plan. The difference grows when the workload repeatedly crosses into Python or spends substantial time in Python code.</p>
-</section><section class="chapter" aria-labelledby="4-partitioning--shuffling"><h2 id="4-partitioning--shuffling">4. Partitioning &amp; Shuffling</h2><h3 id="three-meanings-of-partition">Three meanings of partition</h3>
-<p>A discussion about increasing partitions can go wrong if two people mean different things by the word. Spark execution, table layout, and Kafka each have their own partition boundary. Identify which one you are changing before predicting an effect on parallelism or data movement.</p>
+</section><section aria-labelledby="4-partitioning--shuffling" class="chapter"><h2 id="4-partitioning--shuffling">Partitioning &amp; Shuffling</h2><h3 id="three-meanings-of-partition">Three meanings of partition</h3>
+<p>A discussion about increasing partitions can go wrong if two people mean different things by the word. Spark execution, table layout, and Kafka each have their own partition boundary. Identify which one you are changing before predicting an effect on parallelism or data movement.</p><figure data-object="flow" data-source="flow-migration-26"><ol class="obj-flow"><li><div class="obj-panel"><strong>Upstream tasks</strong></div><span class="obj-edge">↓ partition and write intermediate records</span></li><li><div class="obj-panel"><strong>Shuffle output by partition</strong></div><span class="obj-edge">↓ fetch the assigned records across executors</span></li><li><div class="obj-panel"><strong>Downstream tasks</strong></div></li></ol><figcaption>Why a shuffle creates a stage boundary. Skew concentrates work in some downstream tasks; adding executors alone does not divide a hot key.</figcaption></figure>
 <ul>
 <li><strong>Execution partition:</strong> a unit of distributed processing for a stage.</li>
 <li><strong>Storage partition:</strong> a table layout such as directories by date or an Iceberg partition transform.</li>
@@ -236,27 +515,27 @@ executor JVM &lt;--serialized data / Arrow batches--&gt; Python worker
 </ul>
 <p>Their counts need not match. A table storage partition can contain many files; Spark can split or combine file inputs into execution partitions. A later shuffle creates a new distribution independent of the input layout.</p>
 <h3 id="repartition-versus-coalesce"><code>repartition()</code> versus <code>coalesce()</code></h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="repartition() versus coalesce() — API / Behavior / Appropriate use" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>repartition() versus coalesce() — API / Behavior / Appropriate use</caption>
 <thead>
 <tr>
-<th>API</th>
-<th>Behavior</th>
-<th>Appropriate use</th>
+<th scope="col">API</th>
+<th scope="col">Behavior</th>
+<th scope="col">Appropriate use</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>df.repartition(n)</code></td>
+<th scope="row"><code>df.repartition(n)</code></th>
 <td>Shuffle to a requested number of execution partitions</td>
 <td>Increase parallelism or redistribute work</td>
 </tr>
 <tr>
-<td><code>df.repartition(n, &quot;key&quot;)</code></td>
+<th scope="row"><code>df.repartition(n, "key")</code></th>
 <td>Shuffle using hash partitioning by expressions</td>
 <td>Establish a key distribution</td>
 </tr>
 <tr>
-<td><code>df.coalesce(n)</code></td>
+<th scope="row"><code>df.coalesce(n)</code></th>
 <td>Reduce partition count with a narrow dependency</td>
 <td>Modest reduction after filtering when balance is already acceptable</td>
 </tr>
@@ -273,32 +552,32 @@ executor JVM &lt;--serialized data / Arrow batches--&gt; Python worker
 <p>For decomposable aggregates, aggregate by <code>(key, salt)</code> and then by <code>key</code>. Sum partial sums; compute averages from total sum and total count, rather than averaging averages. Do not apply that recipe blindly to exact distinct counts or medians.</p>
 <p>Estimate partitions as <code>ceil(expected stage bytes / target bytes per partition)</code>, then check task duration, available slots, skew, and in-memory expansion. For example, 256 GiB divided by a trial 128 MiB gives 2,048 partitions. This is an arithmetic starting point, not a Spark default or universal recommendation. Input split size, shuffle partition count, and output file size are separate tuning decisions.</p>
 <p><strong>Interview question: Why can 1,000 partitions still use one core at the end?</strong> An operator may require a single partition, one skewed task may dominate, or a final coalesce may have reduced parallelism. Inspect the stage that is actually slow.</p>
-</section><section class="chapter" aria-labelledby="5-joins--aggregations"><h2 id="5-joins--aggregations">5. Joins &amp; Aggregations</h2><h3 id="join-algorithms">Join algorithms</h3>
+</section><section aria-labelledby="5-joins--aggregations" class="chapter"><h2 id="5-joins--aggregations">Joins &amp; Aggregations</h2><h3 id="join-algorithms">Join algorithms</h3>
 <p>To join a large orders table with customer data, Spark must arrange for matching keys to meet. It can copy a small side, shuffle and sort both sides, or build hash tables after a shuffle. The best choice depends on the actual input size and distribution, especially the memory required by the largest build partition.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Join algorithms — Strategy / How it works / Good fit / Main risk" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Join algorithms — Strategy / How it works / Good fit / Main risk</caption>
 <thead>
 <tr>
-<th>Strategy</th>
-<th>How it works</th>
-<th>Good fit</th>
-<th>Main risk</th>
+<th scope="col">Strategy</th>
+<th scope="col">How it works</th>
+<th scope="col">Good fit</th>
+<th scope="col">Main risk</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Broadcast Hash Join</td>
+<th scope="row">Broadcast Hash Join</th>
 <td>Distribute the build side; probe its hash relation while processing the other side</td>
 <td>Equijoin with a safely small build side</td>
 <td>Broadcast construction, transfer, and per-executor memory</td>
 </tr>
 <tr>
-<td>Sort-Merge Join</td>
+<th scope="row">Sort-Merge Join</th>
 <td>Establish compatible key distribution and sort both inputs, then merge matching keys</td>
 <td>Large equijoins with sortable keys</td>
 <td>Shuffle, sort, spill, and hot keys</td>
 </tr>
 <tr>
-<td>Shuffled Hash Join</td>
+<th scope="row">Shuffled Hash Join</th>
 <td>Establish compatible distribution, then build a local hash table per partition</td>
 <td>Equijoin where the build partition fits memory</td>
 <td>One unexpectedly large build partition can exhaust memory</td>
@@ -308,14 +587,14 @@ executor JVM &lt;--serialized data / Arrow batches--&gt; Python worker
 <p>Existing compatible distribution or ordering can remove some shuffle/sort work. A broadcast hint on a non-equijoin can lead to a broadcast nested-loop join rather than a hash join. The actual choice also depends on join type and key support. <a href="https://github.com/apache/spark/blob/v3.5.6/sql/core/src/main/scala/org/apache/spark/sql/execution/SparkStrategies.scala">Spark join selection implementation</a>.</p>
 <h3 id="choosing-a-strategy-hints-and-aqe">Choosing a strategy, hints, and AQE</h3>
 <p>Start with semantics: inner, left, full, semi, or anti join; key uniqueness; null behavior; expected output size. A many-to-many join can produce huge output even when the implementation is efficient. Ordinary equality does not match nulls; SQL <code>&lt;=&gt;</code> is null-safe equality when that behavior is required.</p>
-<pre><code class="language-python">from pyspark.sql import functions as F
+<div class="obj-code" data-object="code" data-source="code-migration-19"><p class="obj-label">Python · Choosing a strategy, hints, and AQE</p><pre aria-label="Python · Choosing a strategy, hints, and AQE" tabindex="0"><code class="language-python">from pyspark.sql import functions as F
 
-customers = spark.table(&quot;customers&quot;).select(&quot;customer_id&quot;, &quot;segment&quot;)
-enriched = spark.table(&quot;orders&quot;).join(
-    F.broadcast(customers), &quot;customer_id&quot;, &quot;left&quot;
+customers = spark.table("customers").select("customer_id", "segment")
+enriched = spark.table("orders").join(
+    F.broadcast(customers), "customer_id", "left"
 )
-enriched.explain(&quot;formatted&quot;)
-</code></pre>
+enriched.explain("formatted")
+</code></pre></div>
 <p>Only broadcast after establishing that the build relation fits. Compressed file size is not its in-memory hash-table size. Confirm that duplicate customer keys will not multiply order rows.</p>
 <p>Hints include <code>BROADCAST</code>, <code>MERGE</code>, and <code>SHUFFLE_HASH</code>. They influence planning but cannot make an unsupported strategy valid. Spark prioritizes broadcast over merge over shuffle-hash when hints conflict. Inspect the final plan rather than treating a hint as proof. <a href="https://spark.apache.org/docs/3.5.6/sql-ref-syntax-qry-select-hints.html">Join hints</a>.</p>
 <p>AQE can discover that an initially large-looking side is small after filtering, or that a shuffle partition is skewed. Runtime correction helps when estimates are poor, but an appropriate initial plan can avoid work that AQE discovers only after materialization.</p>
@@ -324,52 +603,52 @@ enriched.explain(&quot;formatted&quot;)
 <p>Example: to average order values per customer, combine <code>(sum, count)</code> buffers. If one partition has one value of 100 and another has nine values of 0, the correct average is 10; averaging partition averages gives 50.</p>
 <h3 id="window-functions">Window functions</h3>
 <p><code>groupBy</code> reduces rows to groups. A window function computes values over related rows while usually retaining one output row per input row. <code>partitionBy</code> defines the window group; <code>orderBy</code> defines sequence; the frame defines which neighboring rows participate. Distribution and sorting can be expensive, especially for a global window.</p>
-<pre><code class="language-python">from pyspark.sql import Window, functions as F
+<div class="obj-code" data-object="code" data-source="code-migration-20"><p class="obj-label">Python · Window functions</p><pre aria-label="Python · Window functions" tabindex="0"><code class="language-python">from pyspark.sql import Window, functions as F
 
 running_window = (
-    Window.partitionBy(&quot;customer_id&quot;)
-    .orderBy(&quot;order_time&quot;, &quot;order_id&quot;)
+    Window.partitionBy("customer_id")
+    .orderBy("order_time", "order_id")
     .rowsBetween(Window.unboundedPreceding, Window.currentRow)
 )
-running = spark.table(&quot;orders&quot;).withColumn(
-    &quot;running_total&quot;, F.sum(&quot;amount&quot;).over(running_window)
+running = spark.table("orders").withColumn(
+    "running_total", F.sum("amount").over(running_window)
 )
-</code></pre>
+</code></pre></div>
 <p>Here <code>order_id</code> must break timestamp ties deterministically. <code>ROWS</code> frames count physical positions; <code>RANGE</code> frames use ordering values and can include peers sharing the same value. Declare the frame explicitly when that difference matters. <a href="https://spark.apache.org/docs/3.5.6/sql-ref-syntax-qry-select-window.html">Window semantics</a>.</p>
 <p><strong>Interview question: Why is a left join suddenly producing twice as many rows?</strong> Inspect duplicate keys on the right before tuning execution. Broadcasting changes the algorithm, not the multiplicity of matches.</p>
-</section><section class="chapter" aria-labelledby="6-memory--resources"><h2 id="6-memory--resources">6. Memory &amp; Resources</h2><h3 id="jvm-heap-off-heap-and-python-memory">JVM heap, off-heap, and Python memory</h3>
+</section><section aria-labelledby="6-memory--resources" class="chapter"><h2 id="6-memory--resources">Memory &amp; Resources</h2><h3 id="jvm-heap-off-heap-and-python-memory">JVM heap, off-heap, and Python memory</h3>
 <p>An executor can be terminated even when its JVM heap appears to have room. PySpark workers, native libraries, buffers, and off-heap allocations also consume memory. Treat the container's total demand as the starting point, then identify which budget covers each part.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="JVM heap, off-heap, and Python memory — Memory area / Examples / Relevant controls" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>JVM heap, off-heap, and Python memory — Memory area / Examples / Relevant controls</caption>
 <thead>
 <tr>
-<th>Memory area</th>
-<th>Examples</th>
-<th>Relevant controls</th>
+<th scope="col">Memory area</th>
+<th scope="col">Examples</th>
+<th scope="col">Relevant controls</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Executor JVM heap</td>
+<th scope="row">Executor JVM heap</th>
 <td>Query objects, managed execution/storage memory</td>
 <td><code>spark.executor.memory</code></td>
 </tr>
 <tr>
-<td>Managed off-heap</td>
+<th scope="row">Managed off-heap</th>
 <td>Spark-managed allocations outside the heap when enabled</td>
 <td><code>spark.memory.offHeap.enabled</code>, <code>spark.memory.offHeap.size</code></td>
 </tr>
 <tr>
-<td>Other process/native memory</td>
+<th scope="row">Other process/native memory</th>
 <td>JVM non-heap, native libraries, buffers, Python workers</td>
 <td><code>spark.executor.memoryOverhead</code></td>
 </tr>
 <tr>
-<td>Explicit PySpark allowance</td>
+<th scope="row">Explicit PySpark allowance</th>
 <td>Python memory requested separately on supported cluster managers</td>
 <td><code>spark.executor.pyspark.memory</code></td>
 </tr>
 <tr>
-<td>Driver memory</td>
+<th scope="row">Driver memory</th>
 <td>Plans, metadata, collected results, driver-side Python</td>
 <td>Driver heap and deployment-specific overhead</td>
 </tr>
@@ -380,91 +659,91 @@ running = spark.table(&quot;orders&quot;).withColumn(
 <h3 id="execution-versus-storage-memory">Execution versus storage memory</h3>
 <p>Execution memory supports sorts, joins, shuffles, and aggregation. Storage memory holds cached blocks. Spark's unified manager lets these share a managed region: execution can reclaim borrowed storage space, while storage cannot evict active execution memory. The whole heap is not available to this region, and Python process memory is outside it. Cache pressure, task concurrency, and object expansion therefore matter alongside heap size. <a href="https://spark.apache.org/docs/3.5.6/tuning.html#memory-management-overview">Unified memory management</a>.</p>
 <h3 id="caching-persistence-and-checkpointing">Caching, persistence, and checkpointing</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Caching, persistence, and checkpointing — Mechanism / Purpose / Recovery behavior" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>Caching, persistence, and checkpointing — Mechanism / Purpose / Recovery behavior</caption>
 <thead>
 <tr>
-<th>Mechanism</th>
-<th>Purpose</th>
-<th>Recovery behavior</th>
+<th scope="col">Mechanism</th>
+<th scope="col">Purpose</th>
+<th scope="col">Recovery behavior</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>cache()</code></td>
+<th scope="row"><code>cache()</code></th>
 <td>Reuse a computed dataset with the API's default storage level</td>
 <td>Lost blocks can be recomputed from lineage</td>
 </tr>
 <tr>
-<td><code>persist(level)</code></td>
+<th scope="row"><code>persist(level)</code></th>
 <td>Choose an appropriate memory/disk storage policy</td>
 <td>Retains lineage; blocks may be evicted or lost</td>
 </tr>
 <tr>
-<td>Reliable <code>checkpoint()</code></td>
+<th scope="row">Reliable <code>checkpoint()</code></th>
 <td>Materialize data in configured durable storage and truncate lineage</td>
 <td>Recovery uses checkpoint data</td>
 </tr>
 <tr>
-<td><code>localCheckpoint()</code></td>
+<th scope="row"><code>localCheckpoint()</code></th>
 <td>Truncate lineage using executor-local caching</td>
 <td>Executor loss can make recovery impossible</td>
 </tr>
 <tr>
-<td>Streaming checkpoint</td>
+<th scope="row">Streaming checkpoint</th>
 <td>Restore offsets, commits, and state for a streaming query</td>
 <td>A separate streaming recovery mechanism</td>
 </tr>
 </tbody>
 </table></div>
 <p>Caching is lazy; declaring it does not populate all blocks. Cache only a reused, expensive result, and release it with <code>unpersist()</code> when finished. DataFrame persistence defaults differ from RDD defaults; in PySpark 3.5.6 DataFrame <code>persist()</code> defaults to <code>MEMORY_AND_DISK_DESER</code>. <a href="https://spark.apache.org/docs/3.5.6/api/python/reference/pyspark.sql/api/pyspark.sql.DataFrame.persist.html">DataFrame persistence</a>.</p>
-<pre><code class="language-python">from pyspark import StorageLevel
+<div class="obj-code" data-object="code" data-source="code-migration-21"><p class="obj-label">Python · Caching, persistence, and checkpointing</p><pre aria-label="Python · Caching, persistence, and checkpointing" tabindex="0"><code class="language-python">from pyspark import StorageLevel
 from pyspark.sql import functions as F
 
-paid = spark.table(&quot;orders&quot;).filter(F.col(&quot;status&quot;) == &quot;paid&quot;)
+paid = spark.table("orders").filter(F.col("status") == "paid")
 paid.persist(StorageLevel.MEMORY_AND_DISK)
 try:
-    paid.groupBy(&quot;country&quot;).count().show()
-    paid.groupBy(&quot;payment_method&quot;).count().show()
+    paid.groupBy("country").count().show()
+    paid.groupBy("payment_method").count().show()
 finally:
     paid.unpersist()
-</code></pre>
+</code></pre></div>
 <p>Reliable DataFrame checkpointing needs a checkpoint directory; <code>checkpoint(eager=True)</code> materializes immediately. Unlike cache, it deliberately cuts the earlier logical plan. Checkpointing is useful for growing iterative plans, but adds storage and I/O cost. Local checkpoints sacrifice reliable storage and can be lost with executors. <a href="https://spark.apache.org/docs/3.5.6/api/python/reference/pyspark.sql/api/pyspark.sql.DataFrame.checkpoint.html">DataFrame checkpoint</a>, <a href="https://spark.apache.org/docs/3.5.6/api/python/reference/pyspark.sql/api/pyspark.sql.DataFrame.localCheckpoint.html">local checkpoint limitations</a>.</p>
 <h3 id="executor-sizing-dynamic-allocation-and-oom">Executor sizing, dynamic allocation, and OOM</h3>
 <p>Choose cores and memory together. More concurrent tasks share the same executor heap and may create more Python workers. Very large executors can suffer long garbage collection pauses and lose more work on failure; tiny executors increase process overhead. Measure the workload instead of adopting one executor shape universally.</p>
 <p>Dynamic allocation changes the number of executors as demand changes. It needs a supported shuffle-preservation mechanism, such as external shuffle service, shuffle tracking, or a supported decommission/reliable-storage arrangement. It does not resize individual executor heaps, and state/cache movement can make scaling costly. <a href="https://spark.apache.org/docs/3.5.6/job-scheduling.html#dynamic-resource-allocation">Dynamic resource allocation</a>.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Executor sizing, dynamic allocation, and OOM — Symptom / Investigate first / Possible targeted response" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-10" role="region" tabindex="0"><table><caption>Executor sizing, dynamic allocation, and OOM — Symptom / Investigate first / Possible targeted response</caption>
 <thead>
 <tr>
-<th>Symptom</th>
-<th>Investigate first</th>
-<th>Possible targeted response</th>
+<th scope="col">Symptom</th>
+<th scope="col">Investigate first</th>
+<th scope="col">Possible targeted response</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>JVM <code>OutOfMemoryError</code></td>
+<th scope="row">JVM <code>OutOfMemoryError</code></th>
 <td>Largest partition, hash table, cache, concurrent tasks</td>
 <td>Reduce working set, partition better, reduce concurrency, then size heap</td>
 </tr>
 <tr>
-<td>Container <code>OOMKilled</code> / overhead exceeded</td>
+<th scope="row">Container <code>OOMKilled</code> / overhead exceeded</th>
 <td>Process RSS, Python/native allocations, configured limits</td>
 <td>Address the non-heap consumer and overhead request</td>
 </tr>
 <tr>
-<td>Python worker crash</td>
+<th scope="row">Python worker crash</th>
 <td>Python logs, batch/group size, native library failures</td>
 <td>Bound batches/groups or replace the Python operation</td>
 </tr>
 <tr>
-<td>Driver failure after collection</td>
+<th scope="row">Driver failure after collection</th>
 <td>Returned data volume and driver logs</td>
 <td>Keep work distributed or collect a bounded result</td>
 </tr>
 </tbody>
 </table></div>
 <p><strong>Interview question: Why did increasing executor heap fail to fix OOM?</strong> The failing process may be Python, the container may be hitting its total memory limit, or one task may still hold an unbounded structure.</p>
-</section><section class="chapter" aria-labelledby="7-storage--lakehouse"><h2 id="7-storage--lakehouse">7. Storage &amp; Lakehouse</h2><h3 id="parquet-internals-compression-and-vectorization">Parquet internals, compression, and vectorization</h3>
+</section><section aria-labelledby="7-storage--lakehouse" class="chapter"><h2 id="7-storage--lakehouse">Storage &amp; Lakehouse</h2><h3 id="parquet-internals-compression-and-vectorization">Parquet internals, compression, and vectorization</h3>
 <p>A revenue query may need only a few columns from a wide orders table. Parquet's layout lets the reader avoid fetching every attribute: a file contains row groups, each row group contains column chunks, and those chunks are divided into pages. The footer describes the schema and file metadata, while available statistics can rule out irrelevant data. Encoding, such as dictionary encoding, is separate from compression; choose a codec by measuring the CPU, storage, and transfer trade-off on realistic reads and writes. <a href="https://parquet.apache.org/docs/file-format/">Parquet file format</a>.</p>
 <p>Spark's vectorized Parquet reader decodes batches to reduce per-row overhead. Support depends on types, configuration, and reader capabilities; verify the scan plan. Columnar storage, vectorized reading, and Whole-Stage CodeGen are related optimizations at different layers. <a href="https://spark.apache.org/docs/3.5.6/sql-data-sources-parquet.html">Spark Parquet configuration</a>.</p>
 <h3 id="pushdown-and-data-skipping">Pushdown and data skipping</h3>
@@ -475,32 +754,32 @@ finally:
 <p>Compaction rewrites small files into larger ones while preserving logical rows. Iceberg exposes procedures such as <code>rewrite_data_files</code>; Delta offers <code>OPTIMIZE</code> in supported releases. These perform real I/O and require scheduling. Use the table's transaction-aware maintenance tools, and retain old files long enough for active readers and recovery. Manual file deletion can invalidate snapshots. <a href="https://iceberg.apache.org/docs/latest/spark-procedures/#rewrite_data_files">Iceberg file maintenance</a>, <a href="https://docs.delta.io/optimizations-oss/">Delta compaction</a>.</p>
 <h3 id="schema-evolution-and-table-formats">Schema evolution and table formats</h3>
 <p>Reading raw Parquet with <code>mergeSchema</code> reconciles compatible file schemas at read time and can add metadata cost. It is not a transactional table schema-management system. <a href="https://spark.apache.org/docs/3.5.6/sql-data-sources-parquet.html#schema-merging">Parquet schema merging</a>.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Schema evolution and table formats — Aspect / Iceberg / Delta Lake" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-11" role="region" tabindex="0"><table><caption>Schema evolution and table formats — Aspect / Iceberg / Delta Lake</caption>
 <thead>
 <tr>
-<th>Aspect</th>
-<th>Iceberg</th>
-<th>Delta Lake</th>
+<th scope="col">Aspect</th>
+<th scope="col">Iceberg</th>
+<th scope="col">Delta Lake</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Table state</td>
+<th scope="row">Table state</th>
 <td>Metadata, snapshots, manifests, tracked data/delete files</td>
 <td>Transaction log and checkpoints tracking active files and metadata</td>
 </tr>
 <tr>
-<td>Evolution</td>
+<th scope="row">Evolution</th>
 <td>Field IDs support schema changes; partition specs can evolve</td>
 <td>Schema enforcement/evolution; capabilities depend on protocol and features</td>
 </tr>
 <tr>
-<td>Row changes</td>
+<th scope="row">Row changes</th>
 <td><code>MERGE</code>, updates/deletes with compatible Spark integration</td>
 <td><code>MERGE</code>, updates/deletes with compatible Delta integration</td>
 </tr>
 <tr>
-<td>Operational work</td>
+<th scope="row">Operational work</th>
 <td>Rewrite files/manifests, expire snapshots safely</td>
 <td>Compact files and manage obsolete-file retention safely</td>
 </tr>
@@ -511,7 +790,7 @@ finally:
 <h3 id="merge-operations"><code>MERGE</code> operations</h3>
 <p>A merge matches source rows to target rows, applies conditional updates/deletes, and inserts unmatched rows. Physical work can include scans, joins, shuffles, and rewriting affected files; supported row-level modes may instead record changes for readers to reconcile. It is not an in-place update to a single Parquet row.</p>
 <p>This example assumes <code>source_unique</code> already has one valid, non-null row per <code>order_id</code>, and <code>version</code> defines a reliable per-order update order:</p>
-<pre><code class="language-sql">MERGE INTO target_orders AS t
+<div class="obj-code" data-object="code" data-source="code-migration-22"><p class="obj-label">SQL · MERGE operations</p><pre aria-label="SQL · MERGE operations" tabindex="0"><code class="language-sql">MERGE INTO target_orders AS t
 USING source_unique AS s
 ON t.order_id = s.order_id
 WHEN MATCHED AND s.version &gt; t.version THEN
@@ -519,34 +798,34 @@ WHEN MATCHED AND s.version &gt; t.version THEN
 WHEN NOT MATCHED THEN
   INSERT (order_id, status, version)
   VALUES (s.order_id, s.status, s.version);
-</code></pre>
+</code></pre></div>
 <p>Reject or resolve duplicate/conflicting source keys deterministically before merging. Multiple source rows updating one target row are ambiguous and can fail; duplicate unmatched rows can also create unwanted inserts. A merge does not automatically enforce primary-key uniqueness. Partition restrictions must preserve match semantics: a target filter that hides an existing key can accidentally turn an update into an insert. <a href="https://iceberg.apache.org/docs/latest/spark-writes/#merge-into">Iceberg merge semantics</a>, <a href="https://docs.delta.io/delta-update/">Delta merge semantics</a>.</p>
 <p><strong>Interview question: Why can a small incremental merge scan a large table?</strong> Matching rows may be scattered across many files, the predicate may not prune the target, or statistics/layout may be ineffective. Inspect scan and rewrite metrics before increasing cluster size.</p>
-</section><section class="chapter" aria-labelledby="8-structured-streaming"><h2 id="8-structured-streaming">8. Structured Streaming</h2><h3 id="micro-batches-and-triggers">Micro-batches and triggers</h3>
+</section><section aria-labelledby="8-structured-streaming" class="chapter"><h2 id="8-structured-streaming">Structured Streaming</h2><h3 id="micro-batches-and-triggers">Micro-batches and triggers</h3>
 <p>Instead of repeatedly recomputing all orders, a streaming query can maintain a result as new input arrives. <strong>Structured Streaming</strong> models that stream as an incrementally updated table. In micro-batch mode, a trigger processes a bounded input range, updates state, and writes output. The default starts another batch when the previous one finishes. A processing-time trigger requests a cadence, but slow batches do not pile up as overlapping executions of the same query.</p>
 <p><code>availableNow=True</code> processes the data available for the run and terminates, potentially using multiple batches. It is useful for scheduled incremental processing. Continuous processing is a distinct mode with narrower operator support and different guarantees. <a href="https://spark.apache.org/docs/3.5.6/api/python/reference/pyspark.ss/api/pyspark.sql.streaming.DataStreamWriter.trigger.html">Trigger API</a>.</p>
 <h3 id="output-modes">Output modes</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Output modes — Mode / Rows emitted / Typical implication" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-12" role="region" tabindex="0"><table><caption>Output modes — Mode / Rows emitted / Typical implication</caption>
 <thead>
 <tr>
-<th>Mode</th>
-<th>Rows emitted</th>
-<th>Typical implication</th>
+<th scope="col">Mode</th>
+<th scope="col">Rows emitted</th>
+<th scope="col">Typical implication</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Append</td>
+<th scope="row">Append</th>
 <td>Newly finalized result rows</td>
 <td>Window aggregates wait until a watermark permits finalization</td>
 </tr>
 <tr>
-<td>Update</td>
+<th scope="row">Update</th>
 <td>Result rows changed in the batch</td>
 <td>Sink needs to interpret updates correctly</td>
 </tr>
 <tr>
-<td>Complete</td>
+<th scope="row">Complete</th>
 <td>Entire current result table</td>
 <td>Repeated large output; aggregation state is retained</td>
 </tr>
@@ -557,26 +836,26 @@ WHEN NOT MATCHED THEN
 <p>Event time comes from the event; processing time is when the engine handles it. A watermark tracks observed event-time progress minus an allowed delay. It bounds eligible state retention and finalization, rather than measuring lateness from the wall clock. It may advance only after subsequent processing.</p>
 <p>Suppose the maximum observed event time is 12:20 and the delay is 10 minutes: the watermark is approximately 12:10. For a qualifying windowed aggregation, data within the allowed delay is guaranteed not to be dropped for lateness; older data may or may not be processed. A watermark is not an exact rule that rejects every older event. <a href="https://spark.apache.org/docs/3.5.6/api/python/reference/pyspark.sql/api/pyspark.sql.DataFrame.withWatermark.html">Watermark API</a>, <a href="https://spark.apache.org/docs/3.5.6/structured-streaming-programming-guide.html#semantic-guarantees-of-aggregation-with-watermarking">watermark guarantees</a>.</p>
 <p>Stateful operations retain information across batches: aggregates, deduplication, and stream-stream joins. For bounded join state, use appropriate event-time watermarks and a time-range condition so old rows can no longer match. A hot key or insufficient cleanup can make state grow. RocksDB can reduce JVM heap pressure, but still needs native memory, disk, and checkpoint I/O. <a href="https://spark.apache.org/docs/4.0.0/streaming/apis-on-dataframes-and-datasets.html">Stateful streaming operations</a>.</p>
-<pre><code class="language-python">from pyspark.sql import functions as F
+<div class="obj-code" data-object="code" data-source="code-migration-23"><p class="obj-label">Python · Event time, watermarks, and state</p><pre aria-label="Python · Event time, watermarks, and state" tabindex="0"><code class="language-python">from pyspark.sql import functions as F
 
 events = (
-    spark.readStream.schema(&quot;event_time TIMESTAMP, customer_id STRING&quot;)
-    .parquet(&quot;/data/incoming_events&quot;)
+    spark.readStream.schema("event_time TIMESTAMP, customer_id STRING")
+    .parquet("/data/incoming_events")
 )
 counts = (
-    events.withWatermark(&quot;event_time&quot;, &quot;10 minutes&quot;)
-    .groupBy(F.window(&quot;event_time&quot;, &quot;5 minutes&quot;), &quot;customer_id&quot;)
+    events.withWatermark("event_time", "10 minutes")
+    .groupBy(F.window("event_time", "5 minutes"), "customer_id")
     .count()
 )
 query = (
-    counts.writeStream.format(&quot;parquet&quot;)
-    .outputMode(&quot;append&quot;)
-    .option(&quot;path&quot;, &quot;/data/window_counts&quot;)
-    .option(&quot;checkpointLocation&quot;, &quot;/checkpoints/window_counts&quot;)
-    .trigger(processingTime=&quot;30 seconds&quot;)
+    counts.writeStream.format("parquet")
+    .outputMode("append")
+    .option("path", "/data/window_counts")
+    .option("checkpointLocation", "/checkpoints/window_counts")
+    .trigger(processingTime="30 seconds")
     .start()
 )
-</code></pre>
+</code></pre></div>
 <p>These paths must be on storage visible to the cluster; the checkpoint needs durable storage and a unique location per query. Production ingestion also needs validation/quarantine for malformed data and invalid event timestamps. Append output may stall when event-time progress stalls.</p>
 <h3 id="checkpointing-and-delivery-guarantees">Checkpointing and delivery guarantees</h3>
 <p>Streaming checkpoints preserve source progress, commit information, and state needed to resume. Reuse a compatible checkpoint after a restart; deleting it changes recovery behavior and can replay or skip data. Stateful schema/operator changes may require a planned migration rather than a restart against the old state.</p>
@@ -585,34 +864,34 @@ query = (
 <p>Spark reads Kafka's topic/partition/offset ranges and tracks streaming progress in its checkpoint; it does not depend on Kafka consumer-group offset commits for recovery. <code>startingOffsets</code> applies to a new query; restarting from an existing checkpoint resumes checkpointed progress. Kafka retention must cover the recovery window. Do not suppress missing-offset errors without understanding the data loss.</p>
 <p>Kafka keys/values arrive as binary data and need explicit decoding and validation. <code>maxOffsetsPerTrigger</code> can bound micro-batch intake. Kafka source partitions and downstream shuffle partitions serve different purposes. Spark's Kafka sink provides at-least-once writes, so duplicates remain possible; retain a stable event identity for downstream deduplication. <a href="https://spark.apache.org/docs/3.5.6/structured-streaming-kafka-integration.html">Kafka integration and guarantees</a>.</p>
 <p><strong>Interview question: Does adding a checkpoint make Kafka-to-Kafka exactly once?</strong> No. It gives Spark recoverable progress, but the Kafka sink can duplicate records during replay or retries.</p>
-</section><section class="chapter" aria-labelledby="9-performance--production"><h2 id="9-performance--production">9. Performance &amp; Production</h2><h3 id="spark-ui-plans-and-metrics">Spark UI, plans, and metrics</h3>
+</section><section aria-labelledby="9-performance--production" class="chapter"><h2 id="9-performance--production">Performance &amp; Production</h2><h3 id="spark-ui-plans-and-metrics">Spark UI, plans, and metrics</h3>
 <p>When a job slows down, begin with the query and the work on its critical path. Connect its physical operators to stages and tasks, then ask where time and data accumulate. The Spark UI views below provide different parts of that explanation; a configuration guess is useful only after it fits the evidence.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Spark UI, plans, and metrics — View / What to inspect" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-13" role="region" tabindex="0"><table><caption>Spark UI, plans, and metrics — View / What to inspect</caption>
 <thead>
 <tr>
-<th>View</th>
-<th>What to inspect</th>
+<th scope="col">View</th>
+<th scope="col">What to inspect</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>SQL</td>
+<th scope="row">SQL</th>
 <td>Physical/adaptive plans, operator rows, scan/exchange/join metrics</td>
 </tr>
 <tr>
-<td>Jobs and Stages</td>
+<th scope="row">Jobs and Stages</th>
 <td>Dependencies, task distribution, duration percentiles, retries</td>
 </tr>
 <tr>
-<td>Executors</td>
+<th scope="row">Executors</th>
 <td>Failures, garbage collection, memory-related metrics, shuffle and task activity</td>
 </tr>
 <tr>
-<td>Storage</td>
+<th scope="row">Storage</th>
 <td>Whether expected cached partitions are actually present</td>
 </tr>
 <tr>
-<td>Environment</td>
+<th scope="row">Environment</th>
 <td>Effective configuration rather than assumed defaults</td>
 </tr>
 </tbody>
@@ -620,47 +899,47 @@ query = (
 <p>Enable event logging to inspect completed applications through the History Server. Compare task maximums and percentiles, shuffle read/write, fetch wait, spill, and executor logs. Memory-spilled and disk-spilled bytes measure different representations and need not match. Streaming progress adds batch duration, input/processing rates, watermark, state size, and source offsets. <a href="https://spark.apache.org/docs/3.5.6/monitoring.html">Spark monitoring</a>.</p>
 <h3 id="diagnose-the-bottleneck-before-tuning">Diagnose the bottleneck before tuning</h3>
 <p>The following are diagnostic hypotheses to test, rather than one-to-one rules:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Diagnose the bottleneck before tuning — Evidence / Possible bottleneck / Useful next experiment" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-14" role="region" tabindex="0"><table><caption>Diagnose the bottleneck before tuning — Evidence / Possible bottleneck / Useful next experiment</caption>
 <thead>
 <tr>
-<th>Evidence</th>
-<th>Possible bottleneck</th>
-<th>Useful next experiment</th>
+<th scope="col">Evidence</th>
+<th scope="col">Possible bottleneck</th>
+<th scope="col">Useful next experiment</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Most tasks slow with high CPU use</td>
+<th scope="row">Most tasks slow with high CPU use</th>
 <td>Expensive expressions, Python work, decoding/compression</td>
 <td>Profile a representative task; replace avoidable UDFs</td>
 </tr>
 <tr>
-<td>High GC, spill, or repeated memory failures</td>
+<th scope="row">High GC, spill, or repeated memory failures</th>
 <td>Working set exceeds available task memory</td>
 <td>Reduce columns, build-side size, concurrency, or partition size</td>
 </tr>
 <tr>
-<td>High shuffle bytes and fetch waits</td>
+<th scope="row">High shuffle bytes and fetch waits</th>
 <td>Redistribution/network/disk pressure</td>
 <td>Filter/project earlier; examine join and aggregation plans</td>
 </tr>
 <tr>
-<td>Large scan volume with low selectivity</td>
+<th scope="row">Large scan volume with low selectivity</th>
 <td>Ineffective pruning or data layout</td>
 <td>Inspect scan filters, file statistics, and selected columns</td>
 </tr>
 <tr>
-<td>A few tasks vastly slower than the median</td>
+<th scope="row">A few tasks vastly slower than the median</th>
 <td>Skew or unusually large input partitions</td>
 <td>Compare keys and per-task input/shuffle bytes</td>
 </tr>
 <tr>
-<td>Many tiny tasks with little useful work</td>
+<th scope="row">Many tiny tasks with little useful work</th>
 <td>Scheduling/file overhead</td>
 <td>Reduce small files or excessive partition count</td>
 </tr>
 <tr>
-<td>Pending executors despite runnable tasks</td>
+<th scope="row">Pending executors despite runnable tasks</th>
 <td>Cluster capacity, quota, or placement constraints</td>
 <td>Inspect resource-manager scheduling events</td>
 </tr>
@@ -673,7 +952,7 @@ query = (
 <p>Spark dynamic allocation requests executors; infrastructure autoscaling supplies nodes. Their response times interact. More executors help only when enough parallel work exists and the bottleneck can scale. Stateful streaming may pay substantial restore costs when executors move. <a href="https://spark.apache.org/docs/3.5.6/job-scheduling.html">Spark allocation policy</a>.</p>
 <h3 id="monitoring-retries-idempotency-and-backfills">Monitoring, retries, idempotency, and backfills</h3>
 <p>Production design should cover both execution success and data correctness:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-25">
 <li><strong>Monitor outcomes:</strong> freshness, lag, processed/rejected rows, duplicate keys, nulls, and reconciliation totals alongside CPU/memory metrics.</li>
 <li><strong>Classify failures:</strong> retry transient infrastructure errors with bounded backoff. Repeated schema, permission, or deterministic code errors need a correction.</li>
 <li><strong>Make replay safe:</strong> use stable event/business keys, deterministic conflict resolution, and atomic sink commits. Plain append writes can duplicate on rerun.</li>
@@ -694,4 +973,96 @@ query = (
 <li>How state, files, and metadata remain bounded over time.</li>
 <li>Which plan nodes and metrics would confirm or disprove your diagnosis.</li>
 </ul>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

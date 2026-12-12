@@ -1,11 +1,290 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Databricks: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Databricks: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-architecture--fundamentals"><span>02</span>1. Architecture &amp; Fundamentals</a></li><li><a href="#2-delta-lake"><span>03</span>2. Delta Lake</a></li><li><a href="#3-storage--optimization"><span>04</span>3. Storage &amp; Optimization</a></li><li><a href="#4-data-ingestion--streaming"><span>05</span>4. Data Ingestion &amp; Streaming</a></li><li><a href="#5-lakeflow--orchestration"><span>06</span>5. Lakeflow &amp; Orchestration</a></li><li><a href="#6-unity-catalog--governance"><span>07</span>6. Unity Catalog &amp; Governance</a></li><li><a href="#7-performance--resource-management"><span>08</span>7. Performance &amp; Resource Management</a></li><li><a href="#8-data-engineering--development"><span>09</span>8. Data Engineering &amp; Development</a></li><li><a href="#9-production--advanced-topics"><span>10</span>9. Production &amp; Advanced Topics</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="databricks-data-engineer-interview-guide">Databricks: Data Engineer Interview Guide</h1></header>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Databricks: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Databricks: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-architecture--fundamentals"><span>02</span>Architecture &amp; Fundamentals</a></li><li><a href="#2-delta-lake"><span>03</span>Delta Lake</a></li><li><a href="#3-storage--optimization"><span>04</span>Storage &amp; Optimization</a></li><li><a href="#4-data-ingestion--streaming"><span>05</span>Data Ingestion &amp; Streaming</a></li><li><a href="#5-lakeflow--orchestration"><span>06</span>Lakeflow &amp; Orchestration</a></li><li><a href="#6-unity-catalog--governance"><span>07</span>Unity Catalog &amp; Governance</a></li><li><a href="#7-performance--resource-management"><span>08</span>Performance &amp; Resource Management</a></li><li><a href="#8-data-engineering--development"><span>09</span>Data Engineering &amp; Development</a></li><li><a href="#9-production--advanced-topics"><span>10</span>Production &amp; Advanced Topics</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="databricks-data-engineer-interview-guide">Databricks: Data Engineer Interview Guide</h1></header>
 <p>A lakehouse pipeline has to do several jobs at once: process large inputs, publish coherent tables, control access, and recover repeatable runs. Databricks brings distributed processing, transactional tables, governance, and managed pipelines into one platform. Understanding the pieces means asking which problem each solves, what it guarantees, and which operating cost remains.</p>
 <p><strong>A useful interview answer:</strong> “Databricks separates durable cloud storage from compute. Delta Lake provides transactional table semantics, Unity Catalog governs access, Spark and Photon execute transformations, and Lakeflow handles ingestion, pipelines, and orchestration. I choose the compute and ingestion pattern from the freshness requirement, recovery needs, and cost per successful run.”</p>
 <p><strong>Study order:</strong> Delta Lake internals → Unity Catalog → ingestion and CDC → Lakeflow → Spark optimization → production recovery and cost. Then revisit architecture, development, and interoperability.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-48">
 <li><a href="#1-architecture--fundamentals">Architecture &amp; Fundamentals</a></li>
 <li><a href="#2-delta-lake">Delta Lake</a></li>
 <li><a href="#3-storage--optimization">Storage &amp; Optimization</a></li>
@@ -16,44 +295,44 @@
 <li><a href="#8-data-engineering--development">Data Engineering &amp; Development</a></li>
 <li><a href="#9-production--advanced-topics">Production &amp; Advanced Topics</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-architecture--fundamentals"><h2 id="1-architecture--fundamentals">1. Architecture &amp; Fundamentals</h2><h3 id="control-plane-vs-compute-plane">Control plane vs. compute plane</h3>
+</section><section aria-labelledby="1-architecture--fundamentals" class="chapter"><h2 id="1-architecture--fundamentals">Architecture &amp; Fundamentals</h2><h3 id="control-plane-vs-compute-plane">Control plane vs. compute plane</h3>
 <p>Opening a notebook and running its query involve different parts of Databricks. The <strong>control plane</strong> hosts Databricks-managed services such as the web application and backend coordination; the <strong>compute plane</strong> runs the workloads that process data. That distinction helps explain where work and its supporting services live.</p>
 <p>On AWS, classic compute runs in the customer's AWS account. Serverless compute runs in a Databricks-managed compute plane in the workspace's region. Durable table storage is a separate concern: terminating a compute resource does not delete its persisted tables.</p>
 <p>Distinguish three network paths: clients to Databricks, classic compute to the control plane, and compute to storage or other data sources. Configuring private workspace access does not automatically configure private access from serverless compute to a database. <a href="https://docs.databricks.com/aws/en/security/network/deployment-architecture/">Network architecture</a></p>
-<figure class="lesson-diagram vector-figure" aria-labelledby="figure-1-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-1-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 750" width="800" height="750" role="img" aria-labelledby="figure-1-title figure-1-desc"><title id="figure-1-title">Control plane vs. compute plane</title><desc id="figure-1-desc">Users, BI clients, CI/CD → Control plane: workspace services and coordination; Control plane: workspace services and coordination → Classic compute: customer cloud account; Control plane: workspace services and coordination → Serverless compute: Databricks-managed plane; Classic compute: customer cloud account → Unity Catalog: authorization and metadata; Serverless compute: Databricks-managed plane → Unity Catalog: authorization and metadata; Classic compute: customer cloud account → Durable cloud storage: Delta and Iceberg tables, files; Serverless compute: Databricks-managed plane → Durable cloud storage: Delta and Iceberg tables, files</desc><defs><marker id="figure-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M400.0,128.0 L400.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M400.0,318.0 L400.0,365.0 L180.0,365.0 L180.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M400.0,318.0 L400.0,365.0 L620.0,365.0 L620.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,508.0 L180.0,602.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M620.0,508.0 L620.0,555.0 L180.0,555.0 L180.0,602.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,508.0 L180.0,555.0 L620.0,555.0 L620.0,602.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M620.0,508.0 L620.0,602.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><rect x="260.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="85.0" class="v-small" text-anchor="middle">Users, BI clients, CI/CD</text><rect x="260.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="265.0" class="v-small" text-anchor="middle">Control plane: workspace</text><text x="400.0" y="285.0" class="v-small" text-anchor="middle">services and coordination</text><rect x="40.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="455.0" class="v-small" text-anchor="middle">Classic compute: customer cloud</text><text x="180.0" y="475.0" class="v-small" text-anchor="middle">account</text><rect x="480.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="455.0" class="v-small" text-anchor="middle">Serverless compute: Databricks-</text><text x="620.0" y="475.0" class="v-small" text-anchor="middle">managed plane</text><rect x="40.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="645.0" class="v-small" text-anchor="middle">Unity Catalog: authorization</text><text x="180.0" y="665.0" class="v-small" text-anchor="middle">and metadata</text><rect x="480.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="645.0" class="v-small" text-anchor="middle">Durable cloud storage: Delta</text><text x="620.0" y="665.0" class="v-small" text-anchor="middle">and Iceberg tables, files</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Users, BI clients, CI/CD → Control plane: workspace services and coordination; Control plane: workspace services and coordination → Classic compute: customer cloud account; Control plane: workspace services and coordination → Serverless compute: Databricks-managed plane; Classic compute: customer cloud account → Unity Catalog: authorization and metadata; Serverless compute: Databricks-managed plane → Unity Catalog: authorization and metadata; Classic compute: customer cloud account → Durable cloud storage: Delta and Iceberg tables, files; Serverless compute: Databricks-managed plane → Durable cloud storage: Delta and Iceberg tables, files</p><figcaption id="figure-1-caption">Control plane vs. compute plane</figcaption></figure>
+<figure aria-labelledby="figure-1-caption" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-52"><div aria-labelledby="figure-1-caption" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="figure-1-title figure-1-desc" class="vector-diagram obj-svg" height="750" role="img" viewBox="0 0 800 750" width="800" xmlns="http://www.w3.org/2000/svg"><title id="figure-1-title">Control plane vs. compute plane</title><desc id="figure-1-desc">Users, BI clients, CI/CD → Control plane: workspace services and coordination; Control plane: workspace services and coordination → Classic compute: customer cloud account; Control plane: workspace services and coordination → Serverless compute: Databricks-managed plane; Classic compute: customer cloud account → Unity Catalog: authorization and metadata; Serverless compute: Databricks-managed plane → Unity Catalog: authorization and metadata; Classic compute: customer cloud account → Durable cloud storage: Delta and Iceberg tables, files; Serverless compute: Databricks-managed plane → Durable cloud storage: Delta and Iceberg tables, files</desc><defs><marker id="figure-1-arrow" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker></defs><path class="v-wire" d="M400.0,128.0 L400.0,222.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M400.0,318.0 L400.0,365.0 L180.0,365.0 L180.0,412.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M400.0,318.0 L400.0,365.0 L620.0,365.0 L620.0,412.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,508.0 L180.0,602.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M620.0,508.0 L620.0,555.0 L180.0,555.0 L180.0,602.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,508.0 L180.0,555.0 L620.0,555.0 L620.0,602.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M620.0,508.0 L620.0,602.0" marker-end="url(#figure-1-arrow)"></path><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="85.0">Users, BI clients, CI/CD</text><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="265.0">Control plane: workspace</text><text class="v-small" text-anchor="middle" x="400.0" y="285.0">services and coordination</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="455.0">Classic compute: customer cloud</text><text class="v-small" text-anchor="middle" x="180.0" y="475.0">account</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="455.0">Serverless compute: Databricks-</text><text class="v-small" text-anchor="middle" x="620.0" y="475.0">managed plane</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="645.0">Unity Catalog: authorization</text><text class="v-small" text-anchor="middle" x="180.0" y="665.0">and metadata</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="645.0">Durable cloud storage: Delta</text><text class="v-small" text-anchor="middle" x="620.0" y="665.0">and Iceberg tables, files</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Users, BI clients, CI/CD → Control plane: workspace services and coordination; Control plane: workspace services and coordination → Classic compute: customer cloud account; Control plane: workspace services and coordination → Serverless compute: Databricks-managed plane; Classic compute: customer cloud account → Unity Catalog: authorization and metadata; Serverless compute: Databricks-managed plane → Unity Catalog: authorization and metadata; Classic compute: customer cloud account → Durable cloud storage: Delta and Iceberg tables, files; Serverless compute: Databricks-managed plane → Durable cloud storage: Delta and Iceberg tables, files</p><figcaption id="figure-1-caption">Control plane vs. compute plane</figcaption></figure>
 <p>This diagram shows responsibilities, not every network hop or a guarantee about where every piece of metadata resides.</p>
 <h3 id="accounts-workspaces-clusters-and-sql-warehouses">Accounts, workspaces, clusters, and SQL warehouses</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Accounts, workspaces, clusters, and SQL warehouses — Object / Purpose / Interview distinction" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Accounts, workspaces, clusters, and SQL warehouses — Object / Purpose / Interview distinction</caption>
 <thead>
 <tr>
-<th>Object</th>
-<th>Purpose</th>
-<th>Interview distinction</th>
+<th scope="col">Object</th>
+<th scope="col">Purpose</th>
+<th scope="col">Interview distinction</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Account</td>
+<th scope="row">Account</th>
 <td>Administrative scope for workspaces, identities, and account settings</td>
 <td>An account can contain multiple workspaces</td>
 </tr>
 <tr>
-<td>Workspace</td>
+<th scope="row">Workspace</th>
 <td>Collaboration and execution environment for notebooks, jobs, and other assets</td>
 <td>A workspace is not a database or storage format</td>
 </tr>
 <tr>
-<td>Classic compute resource / cluster</td>
+<th scope="row">Classic compute resource / cluster</th>
 <td>Driver and worker resources for supported Spark workloads</td>
 <td>Workers execute tasks; the driver coordinates execution</td>
 </tr>
 <tr>
-<td>SQL warehouse</td>
+<th scope="row">SQL warehouse</th>
 <td>Compute endpoint for SQL workloads and BI clients</td>
 <td>A warehouse executes queries; catalogs and schemas organize data</td>
 </tr>
 <tr>
-<td>Unity Catalog object</td>
+<th scope="row">Unity Catalog object</th>
 <td>Governed table, view, volume, function, or other asset</td>
 <td>Access to an asset and permission to use compute are separate</td>
 </tr>
@@ -66,37 +345,37 @@
 <p><strong>Photon</strong> is a native C++ execution engine for supported SQL and DataFrame operations. Catalyst still plans queries; supported physical work executes in vectorized columnar batches. Unsupported operations can fall back to Spark execution. Photon is an execution engine, while Delta Lake is a table format.</p>
 <p>PySpark DataFrame code can benefit from Photon because it describes a relational plan. Arbitrary Python code does not become native C++: Python UDFs and unsupported operators can limit acceleration. Current documentation describes support for stateless streaming, not general stateful streaming acceleration. Benchmark the actual plan and workload rather than assuming a fixed speedup. <a href="https://docs.databricks.com/aws/en/compute/photon">Photon</a></p>
 <h3 id="classic-vs-serverless-compute">Classic vs. serverless compute</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Classic vs. serverless compute — Dimension / Classic / Serverless" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Classic vs. serverless compute — Dimension / Classic / Serverless</caption>
 <thead>
 <tr>
-<th>Dimension</th>
-<th>Classic</th>
-<th>Serverless</th>
+<th scope="col">Dimension</th>
+<th scope="col">Classic</th>
+<th scope="col">Serverless</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Infrastructure management</td>
+<th scope="row">Infrastructure management</th>
 <td>More control over instances, runtime, and supported configuration</td>
 <td>Databricks manages provisioning and capacity</td>
 </tr>
 <tr>
-<td>Customization</td>
+<th scope="row">Customization</th>
 <td>Useful for workloads needing supported low-level settings or custom environments</td>
 <td>Product-specific API, library, and environment restrictions</td>
 </tr>
 <tr>
-<td>Scaling and startup</td>
+<th scope="row">Scaling and startup</th>
 <td>Depends on provisioning, pools, and configuration</td>
 <td>Managed startup and scaling; measure observed latency</td>
 </tr>
 <tr>
-<td>Diagnosis</td>
+<th scope="row">Diagnosis</th>
 <td>Spark UI and cluster-level tools</td>
 <td>Query profiles and product-provided diagnostics</td>
 </tr>
 <tr>
-<td>Cost decision</td>
+<th scope="row">Cost decision</th>
 <td>Include infrastructure, DBUs, idle time, and operations</td>
 <td>Include serverless usage, duration, and workload behavior</td>
 </tr>
@@ -105,27 +384,27 @@
 <p>“Serverless” describes infrastructure management, not unlimited capacity or universally lower cost. Check support for the exact product: serverless SQL, serverless notebooks/jobs, and serverless pipelines have different capabilities. For example, serverless notebooks/jobs support <code>AvailableNow</code> streaming but not <code>ProcessingTime</code> triggers; continuous Lakeflow pipelines have different rules. <a href="https://docs.databricks.com/aws/en/compute/serverless/limitations">Serverless limitations</a>, <a href="https://docs.databricks.com/aws/en/compute/serverless/streaming">Serverless streaming</a></p>
 <h3 id="lakehouse-architecture-and-medallion-layers">Lakehouse architecture and Medallion layers</h3>
 <p>A lakehouse combines cloud object storage with table metadata, transactions, governance, and query engines. It supports engineering and analytics on shared data without requiring every workload to maintain a separate copy.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Lakehouse architecture and Medallion layers — Layer / Responsibility / Typical content" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Lakehouse architecture and Medallion layers — Layer / Responsibility / Typical content</caption>
 <thead>
 <tr>
-<th>Layer</th>
-<th>Responsibility</th>
-<th>Typical content</th>
+<th scope="col">Layer</th>
+<th scope="col">Responsibility</th>
+<th scope="col">Typical content</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Bronze</td>
+<th scope="row">Bronze</th>
 <td>Preserve replayable source data and ingestion context</td>
 <td>Raw payload, source identifiers, ingestion time, file or Kafka coordinates</td>
 </tr>
 <tr>
-<td>Silver</td>
+<th scope="row">Silver</th>
 <td>Establish validated, typed, deduplicated business records</td>
 <td>Clean events, current entities, CDC history</td>
 </tr>
 <tr>
-<td>Gold</td>
+<th scope="row">Gold</th>
 <td>Serve a business use case</td>
 <td>Dimensional models, aggregates, reporting metrics</td>
 </tr>
@@ -133,41 +412,41 @@
 </table></div>
 <p>Medallion layers are a design pattern, not mandatory product objects. A schema can represent a layer, but naming a schema <code>silver</code> does not validate its contents. Define contracts, ownership, retention, and recovery separately.</p>
 <p><strong>Interview check:</strong> Why retain bronze after building silver? It supports replay after a transformation bug, reconciliation with the source, and controlled backfills. Balance this against sensitive-data handling and retention requirements. <a href="https://docs.databricks.com/aws/en/lakehouse/medallion">Medallion architecture</a></p>
-</section><section class="chapter" aria-labelledby="2-delta-lake"><h2 id="2-delta-lake">2. Delta Lake</h2><h3 id="table-format-vs-file-format">Table format vs. file format</h3>
+</section><section aria-labelledby="2-delta-lake" class="chapter"><h2 id="2-delta-lake">Delta Lake</h2><h3 id="table-format-vs-file-format">Table format vs. file format</h3>
 <p>A directory can contain both new files and files that a previous update logically removed. Reading all of them as raw Parquet can therefore return the wrong table. Parquet describes columnar files; <strong>Delta Lake</strong> uses data files, a transaction log, schema, and table features to describe a transactional table. Use a Delta-aware reader so removed records, duplicate versions, and rows masked by deletion vectors are interpreted correctly.</p>
 <p>Delta Lake is open source; Databricks adds managed services and optimizations. Do not assume every Databricks feature exists in open-source Delta, or that every Delta client supports every table feature. <a href="https://docs.databricks.com/aws/en/delta">Delta Lake overview</a></p>
 <h3 id="transaction-log-actions-checkpoints-and-snapshots">Transaction log, actions, checkpoints, and snapshots</h3>
 <p>The <code>_delta_log</code> records table changes. Traditional JSON commit files use zero-padded version numbers. Important actions include:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Transaction log, actions, checkpoints, and snapshots — Action / Meaning" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Transaction log, actions, checkpoints, and snapshots — Action / Meaning</caption>
 <thead>
 <tr>
-<th>Action</th>
-<th>Meaning</th>
+<th scope="col">Action</th>
+<th scope="col">Meaning</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>add</code></td>
+<th scope="row"><code>add</code></th>
 <td>Introduce an active data file, including metadata such as statistics</td>
 </tr>
 <tr>
-<td><code>remove</code></td>
+<th scope="row"><code>remove</code></th>
 <td>Remove a file from the active snapshot; physical deletion is separate</td>
 </tr>
 <tr>
-<td><code>metaData</code></td>
+<th scope="row"><code>metaData</code></th>
 <td>Describe schema, partition columns, and table properties</td>
 </tr>
 <tr>
-<td><code>protocol</code></td>
+<th scope="row"><code>protocol</code></th>
 <td>Declare reader/writer compatibility and required table features</td>
 </tr>
 <tr>
-<td><code>txn</code></td>
+<th scope="row"><code>txn</code></th>
 <td>Record an application transaction identifier for supported idempotent writes</td>
 </tr>
 <tr>
-<td><code>commitInfo</code></td>
+<th scope="row"><code>commitInfo</code></th>
 <td>Record operation context for history and diagnostics</td>
 </tr>
 </tbody>
@@ -175,34 +454,34 @@
 <p>A <strong>snapshot</strong> is the logical state at a version: active files, schema, protocol, and related metadata. Readers reconstruct it from a checkpoint plus later log actions. A checkpoint summarizes table state; it does not copy all table rows or replace data-file backups. Modern checkpoint formats can include sidecar files. Do not depend on a fixed checkpoint interval. Catalog-managed commits add coordination requirements, so raw file manipulation is unsafe. <a href="https://github.com/delta-io/delta/blob/master/PROTOCOL.md">Delta protocol</a>, <a href="https://docs.databricks.com/aws/en/tables/features/checkpoint-v2">Checkpoint V2</a></p>
 <p><strong>Worked example:</strong> Version 40 contains files A and B. Version 41 records removal of B and addition of C. Readers of version 41 use A and C; an existing reader of version 40 can continue using A and B while its required files remain available. An abandoned file from a failed write is not visible merely because it exists in storage.</p>
 <h3 id="acid-and-optimistic-concurrency">ACID and optimistic concurrency</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="ACID and optimistic concurrency — Property / What to explain" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>ACID and optimistic concurrency — Property / What to explain</caption>
 <thead>
 <tr>
-<th>Property</th>
-<th>What to explain</th>
+<th scope="col">Property</th>
+<th scope="col">What to explain</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Atomicity</td>
+<th scope="row">Atomicity</th>
 <td>A successful commit publishes the operation as one logical change</td>
 </tr>
 <tr>
-<td>Consistency</td>
+<th scope="row">Consistency</th>
 <td>Writes must respect enforced schema and constraints</td>
 </tr>
 <tr>
-<td>Isolation</td>
+<th scope="row">Isolation</th>
 <td>Reads use consistent snapshots; writes are validated against concurrent changes</td>
 </tr>
 <tr>
-<td>Durability</td>
+<th scope="row">Durability</th>
 <td>Successfully committed data and metadata persist beyond compute termination</td>
 </tr>
 </tbody>
 </table></div>
 <p>The usual optimistic transaction path is:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-49">
 <li>Read a snapshot and determine the data the operation needs.</li>
 <li>Produce new files or deletion-vector changes without modifying the visible snapshot.</li>
 <li>Validate against intervening commits.</li>
@@ -213,7 +492,7 @@
 <p>Ordinary single-table Delta commits do not make a series of separate table writes atomic. Current Databricks supports multi-statement and multi-table transactions with requirements including Unity Catalog managed tables, catalog commits, and supported compute. Do not claim either that all workflows are atomic or that Databricks can never transact across tables. <a href="https://docs.databricks.com/aws/en/transactions">Transactions and requirements</a></p>
 <h3 id="merge-update-and-delete">MERGE, UPDATE, and DELETE</h3>
 <p><code>MERGE</code> matches source records to a target and conditionally updates, inserts, or deletes them. It is useful for upserts and CDC, but correctness depends on keys, event ordering, and duplicate handling.</p>
-<pre><code class="language-sql">MERGE INTO prep.silver.customers AS t
+<div class="obj-code" data-object="code" data-source="code-migration-23"><p class="obj-label">SQL · MERGE, UPDATE, and DELETE</p><pre aria-label="SQL · MERGE, UPDATE, and DELETE" tabindex="0"><code class="language-sql">MERGE INTO prep.silver.customers AS t
 USING prep.staging.customer_updates AS s
 ON t.customer_id = s.customer_id
 WHEN MATCHED AND s.event_seq &gt; t.event_seq THEN
@@ -223,16 +502,16 @@ WHEN MATCHED AND s.event_seq &gt; t.event_seq THEN
 WHEN NOT MATCHED THEN
   INSERT (customer_id, customer_name, event_seq)
   VALUES (s.customer_id, s.customer_name, s.event_seq);
-</code></pre>
+</code></pre></div>
 <p>This example assumes complete after-images, non-null keys and sequence values, one source row per key, and a stable source-defined ordering. Equal sequence values must represent the same logical event. Reapplying an older update then leaves the target unchanged.</p>
 <p>Deduplicate the source before merging. Multiple source rows updating the same target can make a merge ambiguous; duplicates for a previously absent key can also be inserted. DBR 16.0+ considers both <code>ON</code> and <code>WHEN MATCHED</code> conditions when identifying duplicate matches; DBR 15.4 LTS and earlier use <code>ON</code>. Do not rely on this version difference as a deduplication strategy. <a href="https://docs.databricks.com/aws/en/delta/merge">MERGE semantics</a></p>
-<pre><code class="language-sql">UPDATE prep.silver.customers
+<div class="obj-code" data-object="code" data-source="code-migration-24"><p class="obj-label">SQL · MERGE, UPDATE, and DELETE</p><pre aria-label="SQL · MERGE, UPDATE, and DELETE" tabindex="0"><code class="language-sql">UPDATE prep.silver.customers
 SET customer_name = 'Corrected name'
 WHERE customer_id = 101;
 
 DELETE FROM prep.silver.customers
 WHERE customer_id = 101;
-</code></pre>
+</code></pre></div>
 <p>These are logical table changes. Their physical rewrite or deletion-vector behavior depends on table capabilities. A logical delete is not proof that the bytes have been erased from historical files, replicas, or backups.</p>
 <p><strong>CDC trap:</strong> Physically deleting a target row also removes its stored sequence. An older update arriving afterward can look like a new insert and resurrect the entity. Preserve deletion ordering through tombstones or use a CDC implementation that handles it. Likewise, <code>WHEN NOT MATCHED BY SOURCE THEN DELETE</code> is appropriate only when the source represents an authoritative, correctly scoped snapshot; a normal incremental batch does not contain every live key.</p>
 <h3 id="change-data-feed-changes-not-just-new-files">Change Data Feed: changes, not just new files</h3>
@@ -243,96 +522,96 @@ WHERE customer_id = 101;
 <li><strong>Automatic CDF:</strong> Current documentation requires DBR 19+ and eligible Unity Catalog tables with row tracking or Iceberg v3 row lineage. It computes changes during reads and has additional compatibility restrictions.</li>
 </ul>
 <p>Both use the same read APIs. They cannot be enabled together on the same table.</p>
-<pre><code class="language-sql">ALTER TABLE prep.silver.customers SET TBLPROPERTIES (
+<div class="obj-code" data-object="code" data-source="code-migration-25"><p class="obj-label">SQL · Change Data Feed: changes, not just new files</p><pre aria-label="SQL · Change Data Feed: changes, not just new files" tabindex="0"><code class="language-sql">ALTER TABLE prep.silver.customers SET TBLPROPERTIES (
   'delta.enableChangeDataFeed' = 'true'
 );
 
 SELECT customer_id, customer_name, _change_type, _commit_version
 FROM table_changes('prep.silver.customers', 10, 15);
-</code></pre>
+</code></pre></div>
 <p>The first statement demonstrates <strong>legacy</strong> configuration; versions 10–15 must exist and have accessible changes. CDF is retention-bound, not a permanent audit log. Archive it into a separate table when durable change history is required. Rename/drop/type changes can prevent reads spanning a schema-change boundary. <a href="https://docs.databricks.com/aws/en/tables/features/change-data-feed">CDF behavior and requirements</a></p>
 <p><strong>Interview check:</strong> Why not stream every Delta table as append-only? Updates and deletes change existing logical rows. An ordinary append-oriented stream does not propagate them correctly. CDF plus explicit downstream change handling is appropriate; <code>skipChangeCommits</code> skips changing commits rather than applying their changes. <a href="https://docs.databricks.com/aws/en/structured-streaming/delta-lake">Delta streaming sources</a></p>
 <h3 id="schema-enforcement-and-controlled-evolution">Schema enforcement and controlled evolution</h3>
 <p><strong>Enforcement</strong> checks incoming data against the table schema. <strong>Evolution</strong> changes that schema intentionally, for example by adding a new column.</p>
 <p>Prefer explicit DDL or per-write evolution options over globally permissive settings. Adding a column does not define its business meaning, validate its values, or make downstream consumers compatible. Type changes can require supported widening features or a migration; arbitrary incompatible changes are not free.</p>
-<pre><code class="language-sql">ALTER TABLE prep.silver.customers
+<div class="obj-code" data-object="code" data-source="code-migration-26"><p class="obj-label">SQL · Schema enforcement and controlled evolution</p><pre aria-label="SQL · Schema enforcement and controlled evolution" tabindex="0"><code class="language-sql">ALTER TABLE prep.silver.customers
 ADD COLUMNS (country_code STRING);
-</code></pre>
-<pre><code class="language-python">incoming.write.format(&quot;delta&quot;).mode(&quot;append&quot;).option(
-    &quot;mergeSchema&quot;, &quot;true&quot;
-).saveAsTable(&quot;prep.bronze.customer_events&quot;)
-</code></pre>
+</code></pre></div>
+<div class="obj-code" data-object="code" data-source="code-migration-27"><p class="obj-label">Python · Schema enforcement and controlled evolution</p><pre aria-label="Python · Schema enforcement and controlled evolution" tabindex="0"><code class="language-python">incoming.write.format("delta").mode("append").option(
+    "mergeSchema", "true"
+).saveAsTable("prep.bronze.customer_events")
+</code></pre></div>
 <p>The Python example assumes <code>incoming</code> is a prepared DataFrame. Approve the new fields before allowing them into a strict silver contract. Coordinate schema updates with writers and restart affected streaming readers as required. <a href="https://docs.databricks.com/aws/en/tables/update-schema">Schema evolution</a></p>
 <h3 id="column-mapping-and-metadata-only-changes">Column mapping and metadata-only changes</h3>
 <p>Column mapping separates logical column names from their physical representation, enabling supported renames and drops without rewriting every Parquet file. It changes client compatibility requirements.</p>
-<pre><code class="language-sql">ALTER TABLE prep.silver.customers SET TBLPROPERTIES (
+<div class="obj-code" data-object="code" data-source="code-migration-28"><p class="obj-label">SQL · Column mapping and metadata-only changes</p><pre aria-label="SQL · Column mapping and metadata-only changes" tabindex="0"><code class="language-sql">ALTER TABLE prep.silver.customers SET TBLPROPERTIES (
   'delta.columnMapping.mode' = 'name'
 );
 
 ALTER TABLE prep.silver.customers
 RENAME COLUMN customer_name TO full_name;
-</code></pre>
+</code></pre></div>
 <p>This demonstrates <code>name</code> mode on an existing table. Current documentation also supports <code>id</code> mode when creating a table. Check the relevant client and interoperability requirements before choosing a mode.</p>
 <p>Dropping a column from metadata does not erase its values from old files. A physical rewrite and subsequent safe cleanup are separate steps. Check CDF, streaming schema tracking, and external-reader compatibility before deploying a non-additive schema change. <a href="https://docs.databricks.com/aws/en/tables/features/column-mapping">Column mapping</a></p>
 <h3 id="time-travel-restore-vacuum-and-retention">Time Travel, RESTORE, VACUUM, and retention</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Time Travel, RESTORE, VACUUM, and retention — Operation / Purpose / Does not guarantee" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Time Travel, RESTORE, VACUUM, and retention — Operation / Purpose / Does not guarantee</caption>
 <thead>
 <tr>
-<th>Operation</th>
-<th>Purpose</th>
-<th>Does not guarantee</th>
+<th scope="col">Operation</th>
+<th scope="col">Purpose</th>
+<th scope="col">Does not guarantee</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>VERSION AS OF</code> / <code>TIMESTAMP AS OF</code></td>
+<th scope="row"><code>VERSION AS OF</code> / <code>TIMESTAMP AS OF</code></th>
 <td>Query a historical state</td>
 <td>Availability after its required metadata or files expire</td>
 </tr>
 <tr>
-<td><code>DESCRIBE HISTORY</code></td>
+<th scope="row"><code>DESCRIBE HISTORY</code></th>
 <td>Inspect commit history and operation metrics</td>
 <td>That historical rows remain readable</td>
 </tr>
 <tr>
-<td><code>RESTORE</code></td>
+<th scope="row"><code>RESTORE</code></th>
 <td>Make a previous state current through a new commit</td>
 <td>Recovery of files already deleted</td>
 </tr>
 <tr>
-<td><code>VACUUM</code></td>
+<th scope="row"><code>VACUUM</code></th>
 <td>Physically remove eligible unreferenced files</td>
 <td>Compaction or logical removal of current rows</td>
 </tr>
 </tbody>
 </table></div>
-<pre><code class="language-sql">SELECT * FROM prep.silver.customers VERSION AS OF 12;
+<div class="obj-code" data-object="code" data-source="code-migration-29"><p class="obj-label">SQL · Time Travel, RESTORE, VACUUM, and retention</p><pre aria-label="SQL · Time Travel, RESTORE, VACUUM, and retention" tabindex="0"><code class="language-sql">SELECT * FROM prep.silver.customers VERSION AS OF 12;
 DESCRIBE HISTORY prep.silver.customers;
-</code></pre>
+</code></pre></div>
 <p>Time travel needs both historical metadata and referenced data files. Common defaults are 30 days for <code>delta.logRetentionDuration</code> and 7 days for <code>delta.deletedFileRetentionDuration</code>. A 30-day history listing therefore does not promise 30 days of data recovery. Configure both properties for the required window; runtime rules can also restrict historical access. <code>RESTORE</code> is a data-changing operation that downstream consumers may observe. <a href="https://docs.databricks.com/aws/en/tables/history">Table history and time travel</a></p>
-<pre><code class="language-sql">ALTER TABLE prep.silver.customers SET TBLPROPERTIES (
+<div class="obj-code" data-object="code" data-source="code-migration-30"><p class="obj-label">SQL · Time Travel, RESTORE, VACUUM, and retention</p><pre aria-label="SQL · Time Travel, RESTORE, VACUUM, and retention" tabindex="0"><code class="language-sql">ALTER TABLE prep.silver.customers SET TBLPROPERTIES (
   'delta.deletedFileRetentionDuration' = 'interval 30 days',
   'delta.logRetentionDuration' = 'interval 30 days'
 );
 
 VACUUM prep.silver.customers DRY RUN;
-</code></pre>
+</code></pre></div>
 <p>Changing retention does not recover files or history already removed. Choose a retention window longer than the longest supported reader/writer duration, consumer outage, and replay requirement, with operating margin. Account for automatically scheduled cleanup through predictive optimization. Do not disable retention safety checks as a routine cost-saving measure. Log cleanup and data-file cleanup are different mechanisms. <a href="https://docs.databricks.com/aws/en/tables/operations/vacuum">VACUUM</a></p>
 <p><strong>Interview check:</strong> A stream is offline for ten days but required source history is retained for seven. Restarting the checkpoint cannot restore missing source data. Recover from retained raw data or a validated snapshot, reconcile the target, and establish a new consistent processing boundary.</p>
-</section><section class="chapter" aria-labelledby="3-storage--optimization"><h2 id="3-storage--optimization">3. Storage &amp; Optimization</h2><h3 id="small-files-compaction-and-optimize">Small files, compaction, and OPTIMIZE</h3>
+</section><section aria-labelledby="3-storage--optimization" class="chapter"><h2 id="3-storage--optimization">Storage &amp; Optimization</h2><h3 id="small-files-compaction-and-optimize">Small files, compaction, and OPTIMIZE</h3>
 <p>A pipeline that writes frequent tiny batches can finish each write quickly yet leave expensive reads behind. Small files add listing, planning, scheduling, and file-open overhead. Frequent small micro-batches, too many output partitions, and high-cardinality table partitioning are common ways to create that problem.</p>
 <p><code>OPTIMIZE</code> rewrites files into a better physical layout while preserving logical rows. For partitioned tables, compaction stays within partitions. For liquid-clustered tables, it organizes data using clustering keys.</p>
-<pre><code class="language-sql">OPTIMIZE prep.silver.events;
-</code></pre>
+<div class="obj-code" data-object="code" data-source="code-migration-31"><p class="obj-label">SQL · Small files, compaction, and OPTIMIZE</p><pre aria-label="SQL · Small files, compaction, and OPTIMIZE" tabindex="0"><code class="language-sql">OPTIMIZE prep.silver.events;
+</code></pre></div>
 <p>Bin-packing an already compacted, unchanged layout is effectively idempotent. Clustering work has different behavior as data and keys change. Old files remain subject to retention and cleanup, so a rewrite can temporarily increase stored bytes. <a href="https://docs.databricks.com/aws/en/tables/operations/optimize">OPTIMIZE</a></p>
 <p>Treat file size as a workload decision: tiny files waste overhead, while very large files can reduce parallelism and increase rewrite work. Inspect file counts, sizes, scan metrics, and write patterns before repeatedly scheduling maintenance.</p>
 <h3 id="z-order-vs-liquid-clustering">Z-ORDER vs. liquid clustering</h3>
 <p><code>ZORDER BY</code> co-locates values across selected columns to improve file skipping for relevant predicates. It is useful for understanding and maintaining existing non-liquid Delta layouts. It is not a B-tree index and does not eliminate the need for statistics.</p>
-<pre><code class="language-sql">OPTIMIZE prep.silver.legacy_events
+<div class="obj-code" data-object="code" data-source="code-migration-32"><p class="obj-label">SQL · Z-ORDER vs. liquid clustering</p><pre aria-label="SQL · Z-ORDER vs. liquid clustering" tabindex="0"><code class="language-sql">OPTIMIZE prep.silver.legacy_events
 ZORDER BY (customer_id, event_type);
-</code></pre>
+</code></pre></div>
 <p>Liquid clustering is the recommended direction for new suitable Databricks tables. It allows clustering keys to evolve and maintains layout incrementally. It cannot be combined with table partitioning or <code>ZORDER</code> on the same table.</p>
-<pre><code class="language-sql">CREATE TABLE prep.silver.events (
+<div class="obj-code" data-object="code" data-source="code-migration-33"><p class="obj-label">SQL · Z-ORDER vs. liquid clustering</p><pre aria-label="SQL · Z-ORDER vs. liquid clustering" tabindex="0"><code class="language-sql">CREATE TABLE prep.silver.events (
   event_id STRING,
   customer_id BIGINT,
   event_time TIMESTAMP,
@@ -340,58 +619,58 @@ ZORDER BY (customer_id, event_type);
 )
 USING DELTA
 CLUSTER BY (customer_id, event_time);
-</code></pre>
+</code></pre></div>
 <p>Changing keys changes future maintenance behavior; it does not immediately reorganize all existing files. A supported full reclustering operation can be expensive. Match keys to common selective filters and validate their effect on scans. <a href="https://docs.databricks.com/aws/en/tables/clustering">Liquid clustering</a>, <a href="https://docs.databricks.com/aws/en/tables/data-skipping">Data skipping and Z-order</a></p>
 <h3 id="automatic-clustering-and-predictive-optimization">Automatic clustering and predictive optimization</h3>
 <p><strong>Automatic liquid clustering</strong> uses <code>CLUSTER BY AUTO</code> and predictive optimization to select and maintain keys from workload information. It requires eligible Unity Catalog managed tables and supported compute. It may select no keys when clustering would not be worthwhile.</p>
-<pre><code class="language-sql">ALTER TABLE prep.silver.events CLUSTER BY AUTO;
-</code></pre>
+<div class="obj-code" data-object="code" data-source="code-migration-34"><p class="obj-label">SQL · Automatic clustering and predictive optimization</p><pre aria-label="SQL · Automatic clustering and predictive optimization" tabindex="0"><code class="language-sql">ALTER TABLE prep.silver.events CLUSTER BY AUTO;
+</code></pre></div>
 <p><strong>Predictive optimization</strong> schedules <code>OPTIMIZE</code>, <code>VACUUM</code>, and <code>ANALYZE</code> for eligible Unity Catalog managed tables. It is an automated maintenance service, not another name for Photon or AQE. Maintenance consumes billable resources; evaluate total maintenance plus query cost.</p>
 <p>Predictive optimization does not automatically run <code>ZORDER</code>. Avoid redundant scheduled maintenance, verify whether optimization is enabled, and establish retention requirements before automated cleanup. <a href="https://docs.databricks.com/aws/en/tables/clustering#automatic-liquid-clustering">Automatic clustering</a>, <a href="https://docs.databricks.com/aws/en/optimizations/predictive-optimization">Predictive optimization</a></p>
 <h3 id="data-skipping-statistics-and-partition-pruning">Data skipping, statistics, and partition pruning</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Data skipping, statistics, and partition pruning — Mechanism / How work is avoided / Example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Data skipping, statistics, and partition pruning — Mechanism / How work is avoided / Example</caption>
 <thead>
 <tr>
-<th>Mechanism</th>
-<th>How work is avoided</th>
-<th>Example</th>
+<th scope="col">Mechanism</th>
+<th scope="col">How work is avoided</th>
+<th scope="col">Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Column pruning</td>
+<th scope="row">Column pruning</th>
 <td>Read only required columns</td>
 <td>Select <code>customer_id</code>, not a large payload</td>
 </tr>
 <tr>
-<td>Partition pruning</td>
+<th scope="row">Partition pruning</th>
 <td>Eliminate table partitions using partition metadata</td>
 <td>Filter an existing date-partitioned table by date</td>
 </tr>
 <tr>
-<td>File skipping</td>
+<th scope="row">File skipping</th>
 <td>Compare predicates with per-file statistics</td>
 <td>Skip a file whose customer range excludes the requested customer</td>
 </tr>
 <tr>
-<td>Predicate pushdown</td>
+<th scope="row">Predicate pushdown</th>
 <td>Apply supported filters close to the scan</td>
 <td>Reduce rows leaving the scan operator</td>
 </tr>
 <tr>
-<td>Clustering</td>
+<th scope="row">Clustering</th>
 <td>Improve value locality so skipping is more selective</td>
 <td>Group related customer records into fewer files</td>
 </tr>
 </tbody>
 </table></div>
 <p>Delta file statistics include value bounds, null counts, and record counts. A filter on an untracked column cannot benefit from its missing file-level bounds. Unity Catalog external tables collect statistics on the first 32 columns by default; managed-table predictive optimization can select additional filter columns. Do not repeat “only 32 columns” as a universal limitation.</p>
-<pre><code class="language-sql">ALTER TABLE prep.silver.events SET TBLPROPERTIES (
+<div class="obj-code" data-object="code" data-source="code-migration-35"><p class="obj-label">SQL · Data skipping, statistics, and partition pruning</p><pre aria-label="SQL · Data skipping, statistics, and partition pruning" tabindex="0"><code class="language-sql">ALTER TABLE prep.silver.events SET TBLPROPERTIES (
   'delta.dataSkippingStatsColumns' = 'customer_id,event_time,event_type'
 );
 
 ANALYZE TABLE prep.silver.events COMPUTE DELTA STATISTICS;
-</code></pre>
+</code></pre></div>
 <p>Changing statistics properties alone does not backfill old file statistics. File-skipping statistics and optimizer statistics used for join planning serve different purposes. <a href="https://docs.databricks.com/aws/en/tables/data-skipping">Statistics and skipping</a></p>
 <p><strong>Reasoning example:</strong> If every file contains customer IDs from 1 to 1,000,000, min/max bounds cannot narrow an equality lookup much. Clustering can make each file's range narrower. A function-wrapped predicate can also be harder to push down or prune; compare actual plans and scanned bytes.</p>
 <h3 id="deletion-vectors-and-amplification">Deletion vectors and amplification</h3>
@@ -401,43 +680,43 @@ ANALYZE TABLE prep.silver.events COMPUTE DELTA STATISTICS;
 <li><strong>Read amplification:</strong> Physical read/processing work compared with useful returned data. Reading extra files and applying accumulated deletion metadata adds work.</li>
 </ul>
 <p>Deletion vectors can reduce immediate write amplification and enable row-level concurrency, while leaving cleanup and some read work for later. Supported readers are required.</p>
-<pre><code class="language-sql">REORG TABLE prep.silver.events APPLY (PURGE);
-</code></pre>
+<div class="obj-code" data-object="code" data-source="code-migration-36"><p class="obj-label">SQL · Deletion vectors and amplification</p><pre aria-label="SQL · Deletion vectors and amplification" tabindex="0"><code class="language-sql">REORG TABLE prep.silver.events APPLY (PURGE);
+</code></pre></div>
 <p><code>REORG ... APPLY (PURGE)</code> rewrites files to materialize metadata-only deletions. The replaced files still require safe retention and <code>VACUUM</code> before physical removal. Ordinary compaction is not a guarantee that every soft-deleted value has been purged. Include replicas and backups in an erasure design. <a href="https://docs.databricks.com/aws/en/tables/features/deletion-vectors">Deletion vectors</a>, <a href="https://docs.databricks.com/aws/en/tables/operations/vacuum">Metadata-only deletion cleanup</a></p>
 <p><strong>Interview check:</strong> A daily merge updates 0.1% of rows but rewrites much of the table. Inspect source deduplication, target scan scope, data locality, deletion-vector support, and file layout before adding compute.</p>
-</section><section class="chapter" aria-labelledby="4-data-ingestion--streaming"><h2 id="4-data-ingestion--streaming">4. Data Ingestion &amp; Streaming</h2><h3 id="choose-ingestion-from-source-semantics">Choose ingestion from source semantics</h3>
+</section><section aria-labelledby="4-data-ingestion--streaming" class="chapter"><h2 id="4-data-ingestion--streaming">Data Ingestion &amp; Streaming</h2><h3 id="choose-ingestion-from-source-semantics">Choose ingestion from source semantics</h3>
 <p>Before choosing an ingestion tool, ask what the source actually delivers. A new immutable file, a database change, and a complete authoritative snapshot have different identities and deletion rules. Match the pattern to those semantics, then define replay and progress tracking.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Choose ingestion from source semantics — Source and requirement / Suitable starting pattern / Main correctness question" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Choose ingestion from source semantics — Source and requirement / Suitable starting pattern / Main correctness question</caption>
 <thead>
 <tr>
-<th>Source and requirement</th>
-<th>Suitable starting pattern</th>
-<th>Main correctness question</th>
+<th scope="col">Source and requirement</th>
+<th scope="col">Suitable starting pattern</th>
+<th scope="col">Main correctness question</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>New immutable files</td>
+<th scope="row">New immutable files</th>
 <td>Auto Loader to bronze Delta</td>
 <td>How are files discovered and replayed?</td>
 </tr>
 <tr>
-<td>A modest scheduled file load</td>
+<th scope="row">A modest scheduled file load</th>
 <td><code>COPY INTO</code> or a bounded batch job</td>
 <td>What tracks processed files and handles reloads?</td>
 </tr>
 <tr>
-<td>Kafka event stream</td>
+<th scope="row">Kafka event stream</th>
 <td>Structured Streaming to bronze</td>
 <td>Are offsets, source retention, and event IDs preserved?</td>
 </tr>
 <tr>
-<td>Database changes</td>
+<th scope="row">Database changes</th>
 <td>CDC connector/feed followed by ordered application</td>
 <td>How are snapshot and change positions aligned?</td>
 </tr>
 <tr>
-<td>Periodic authoritative snapshot</td>
+<th scope="row">Periodic authoritative snapshot</th>
 <td>Snapshot comparison or replacement within a defined scope</td>
 <td>Does absence really mean deletion?</td>
 </tr>
@@ -447,47 +726,47 @@ ANALYZE TABLE prep.silver.events COMPUTE DELTA STATISTICS;
 <h3 id="auto-loader-and-file-discovery">Auto Loader and file discovery</h3>
 <p>Auto Loader is the <code>cloudFiles</code> Structured Streaming source for incrementally ingesting cloud files. It tracks discovered/processed files in checkpoint state and can resume after failures. File discovery can use directory listing or file-event mechanisms, depending on configuration.</p>
 <p>Use immutable file paths and preserve source metadata. File-level ingestion guarantees do not remove duplicate business events contained in different files. Replacing an existing object is not equivalent to publishing an independently ordered business change. <a href="https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/auto-loader/">Auto Loader</a></p>
-<pre><code class="language-python">raw = (
-    spark.readStream.format(&quot;cloudFiles&quot;)
-    .option(&quot;cloudFiles.format&quot;, &quot;json&quot;)
-    .option(&quot;cloudFiles.schemaLocation&quot;, &quot;/Volumes/prep/ops/state/orders_schema&quot;)
-    .option(&quot;cloudFiles.schemaEvolutionMode&quot;, &quot;rescue&quot;)
-    .load(&quot;/Volumes/prep/landing/orders&quot;)
+<div class="obj-code" data-object="code" data-source="code-migration-37"><p class="obj-label">Python · Auto Loader and file discovery</p><pre aria-label="Python · Auto Loader and file discovery" tabindex="0"><code class="language-python">raw = (
+    spark.readStream.format("cloudFiles")
+    .option("cloudFiles.format", "json")
+    .option("cloudFiles.schemaLocation", "/Volumes/prep/ops/state/orders_schema")
+    .option("cloudFiles.schemaEvolutionMode", "rescue")
+    .load("/Volumes/prep/landing/orders")
 )
 
 query = (
-    raw.writeStream.format(&quot;delta&quot;)
-    .option(&quot;checkpointLocation&quot;, &quot;/Volumes/prep/ops/state/orders_checkpoint&quot;)
+    raw.writeStream.format("delta")
+    .option("checkpointLocation", "/Volumes/prep/ops/state/orders_checkpoint")
     .trigger(availableNow=True)
-    .toTable(&quot;prep.bronze.orders_raw&quot;)
+    .toTable("prep.bronze.orders_raw")
 )
 query.awaitTermination()
-</code></pre>
+</code></pre></div>
 <p>This example infers the initial schema, rescues unexpected fields instead of adding columns automatically, processes available input, and exits. The state volume must be durable and separately permissioned.</p>
 <h3 id="auto-loader-schema-inference-and-evolution">Auto Loader schema inference and evolution</h3>
 <p>Auto Loader schema state and the target Delta schema are distinct. The reader must understand the input; the writer must satisfy the target contract.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Auto Loader schema inference and evolution — Mode / Behavior to understand" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>Auto Loader schema inference and evolution — Mode / Behavior to understand</caption>
 <thead>
 <tr>
-<th>Mode</th>
-<th>Behavior to understand</th>
+<th scope="col">Mode</th>
+<th scope="col">Behavior to understand</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>addNewColumns</code></td>
+<th scope="row"><code>addNewColumns</code></th>
 <td>Detects new columns, updates tracked schema, and stops the stream; restart is normally required</td>
 </tr>
 <tr>
-<td><code>rescue</code></td>
+<th scope="row"><code>rescue</code></th>
 <td>Keeps the schema stable and captures unexpected data in rescued data</td>
 </tr>
 <tr>
-<td><code>failOnNewColumns</code></td>
+<th scope="row"><code>failOnNewColumns</code></th>
 <td>Fails until the schema or offending input is handled</td>
 </tr>
 <tr>
-<td><code>none</code></td>
+<th scope="row"><code>none</code></th>
 <td>Does not evolve the tracked schema; handling depends on rescued-data configuration</td>
 </tr>
 </tbody>
@@ -500,32 +779,32 @@ query.awaitTermination()
 <p><strong>Failure example:</strong> A batch writes to an external API, then the process fails before progress is recorded. On restart, the API call can run again. End-to-end exactly-once behavior requires replayable input plus transactional or idempotent output; a checkpoint alone cannot make an arbitrary side effect atomic.</p>
 <p><code>foreachBatch</code> provides at-least-once execution. Use stable keys, source ordering, or supported transaction/batch identifiers to make output idempotent. Its <code>batch_id</code> belongs to that query's checkpoint history; it is not a globally unique business-event identifier. Multiple sink writes in one callback are not automatically one cross-system transaction. <a href="https://docs.databricks.com/aws/en/structured-streaming/foreach">foreachBatch</a></p>
 <h3 id="triggers-latency-and-cost">Triggers, latency, and cost</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Triggers, latency, and cost — Pattern / Behavior / Typical choice" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-10" role="region" tabindex="0"><table><caption>Triggers, latency, and cost — Pattern / Behavior / Typical choice</caption>
 <thead>
 <tr>
-<th>Pattern</th>
-<th>Behavior</th>
-<th>Typical choice</th>
+<th scope="col">Pattern</th>
+<th scope="col">Behavior</th>
+<th scope="col">Typical choice</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>processingTime=&quot;30 seconds&quot;</code></td>
+<th scope="row"><code>processingTime="30 seconds"</code></th>
 <td>Repeatedly process micro-batches on supported compute</td>
 <td>Ongoing ingestion with seconds-level freshness</td>
 </tr>
 <tr>
-<td><code>availableNow=True</code></td>
+<th scope="row"><code>availableNow=True</code></th>
 <td>Process input available at run start, potentially in multiple batches, then exit</td>
 <td>Scheduled incremental ingestion</td>
 </tr>
 <tr>
-<td>Lakeflow triggered update</td>
+<th scope="row">Lakeflow triggered update</th>
 <td>Process available work and stop</td>
 <td>Periodic managed pipelines</td>
 </tr>
 <tr>
-<td>Lakeflow continuous mode</td>
+<th scope="row">Lakeflow continuous mode</th>
 <td>Keep a pipeline running for new input</td>
 <td>Continuous managed ingestion</td>
 </tr>
@@ -539,27 +818,27 @@ query.awaitTermination()
 <p>Watermarks bound state and define handling of late event-time data for supported stateful operations. They do not guarantee that every late event will be accepted, sort the source globally, or replace CDC ordering. Unbounded deduplication or joins can grow state indefinitely. Define a lateness policy and a correction path for data beyond it. See <a href="../processing/spark.html">Spark streaming fundamentals</a> for watermarks, state, joins, and output modes.</p>
 <h3 id="cdc-incremental-processing-and-scd-types-12">CDC, incremental processing, and SCD Types 1/2</h3>
 <p><strong>Source CDC</strong> captures database changes. <strong>Delta CDF</strong> exposes changes to a lakehouse table. They can be connected in a pipeline, but they are different boundaries.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="CDC, incremental processing, and SCD Types 1/2 — Pattern / Stored result / Main challenge" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-11" role="region" tabindex="0"><table><caption>CDC, incremental processing, and SCD Types 1/2 — Pattern / Stored result / Main challenge</caption>
 <thead>
 <tr>
-<th>Pattern</th>
-<th>Stored result</th>
-<th>Main challenge</th>
+<th scope="col">Pattern</th>
+<th scope="col">Stored result</th>
+<th scope="col">Main challenge</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>SCD Type 1</td>
+<th scope="row">SCD Type 1</th>
 <td>Latest entity state</td>
 <td>Ignore older updates and correctly apply deletes</td>
 </tr>
 <tr>
-<td>SCD Type 2</td>
+<th scope="row">SCD Type 2</th>
 <td>Historical versions with validity boundaries</td>
 <td>Order changes, close intervals, and handle late arrivals</td>
 </tr>
 <tr>
-<td>Incremental aggregation</td>
+<th scope="row">Incremental aggregation</th>
 <td>Updated derived measures</td>
 <td>Apply deletes and update pre/post images correctly</td>
 </tr>
@@ -576,26 +855,26 @@ query.awaitTermination()
 <li><strong>Continuous streaming:</strong> Appropriate for lower latency; requires sustained capacity, state management, and operational ownership.</li>
 </ul>
 <p>A unified incremental pipeline can reduce duplicated batch/streaming business logic. Backfills still need an explicit strategy for ordering, overlapping live writes, and publishing corrected results. The word “streaming” does not require every compute resource to run all day.</p>
-</section><section class="chapter" aria-labelledby="5-lakeflow--orchestration"><h2 id="5-lakeflow--orchestration">5. Lakeflow &amp; Orchestration</h2><h3 id="names-and-responsibilities">Names and responsibilities</h3>
+</section><section aria-labelledby="5-lakeflow--orchestration" class="chapter"><h2 id="5-lakeflow--orchestration">Lakeflow &amp; Orchestration</h2><h3 id="names-and-responsibilities">Names and responsibilities</h3>
 <p>A pipeline needs to obtain data, transform it, and coordinate execution, but those are separate responsibilities. The Lakeflow names below map to those jobs. Knowing the boundary is more useful than treating every pipeline feature as another scheduler.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Names and responsibilities — Name / Responsibility" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-12" role="region" tabindex="0"><table><caption>Names and responsibilities — Name / Responsibility</caption>
 <thead>
 <tr>
-<th>Name</th>
-<th>Responsibility</th>
+<th scope="col">Name</th>
+<th scope="col">Responsibility</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Lakeflow Connect</td>
+<th scope="row">Lakeflow Connect</th>
 <td>Managed ingestion connectors where supported</td>
 </tr>
 <tr>
-<td>Lakeflow Spark Declarative Pipelines</td>
+<th scope="row">Lakeflow Spark Declarative Pipelines</th>
 <td>Declarative batch/streaming transformations, formerly Delta Live Tables (DLT)</td>
 </tr>
 <tr>
-<td>Lakeflow Jobs</td>
+<th scope="row">Lakeflow Jobs</th>
 <td>Task orchestration, dependencies, triggers, and execution monitoring</td>
 </tr>
 </tbody>
@@ -603,37 +882,37 @@ query.awaitTermination()
 <p>Current documentation also uses “Spark Declarative Pipelines on Lakeflow.” Modern Python examples use <code>from pyspark import pipelines as dp</code>; older material uses the <code>dlt</code> module and <code>APPLY CHANGES</code>. Recognize the old names without treating every API as identical.</p>
 <p>Lakeflow pipelines build on Apache Spark Declarative Pipelines and add Databricks capabilities. Features such as AUTO CDC are not automatically portable to the open-source framework. <a href="https://docs.databricks.com/aws/en/ldp/">Pipeline overview</a></p>
 <h3 id="streaming-tables-materialized-views-views-and-flows">Streaming tables, materialized views, views, and flows</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Streaming tables, materialized views, views, and flows — Concept / Semantics / Suitable use" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-13" role="region" tabindex="0"><table><caption>Streaming tables, materialized views, views, and flows — Concept / Semantics / Suitable use</caption>
 <thead>
 <tr>
-<th>Concept</th>
-<th>Semantics</th>
-<th>Suitable use</th>
+<th scope="col">Concept</th>
+<th scope="col">Semantics</th>
+<th scope="col">Suitable use</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Streaming table</td>
+<th scope="row">Streaming table</th>
 <td>Maintains results from incrementally processed streaming input</td>
 <td>Append ingestion or a managed CDC target</td>
 </tr>
 <tr>
-<td>Materialized view</td>
+<th scope="row">Materialized view</th>
 <td>Persists the current result of a query; refresh can be incremental or full</td>
 <td>Aggregates and transformations over changing source state</td>
 </tr>
 <tr>
-<td>View</td>
+<th scope="row">View</th>
 <td>Query definition without independently persisted results</td>
 <td>Intermediate transformations</td>
 </tr>
 <tr>
-<td>Flow</td>
+<th scope="row">Flow</th>
 <td>Defines how data is written into a target</td>
 <td>Append ingestion, backfill, or AUTO CDC</td>
 </tr>
 <tr>
-<td>Pipeline</td>
+<th scope="row">Pipeline</th>
 <td>Defines and manages a graph of datasets and flows</td>
 <td>Related ingestion and transformation steps</td>
 </tr>
@@ -642,28 +921,28 @@ query.awaitTermination()
 <p>A streaming read of an append source processes new input; it does not automatically re-evaluate every old row after a dimension changes. A materialized view has current-result semantics, but incremental refresh depends on query eligibility and source features. Full recomputation can affect both cost and replay requirements. <a href="https://docs.databricks.com/aws/en/ldp/concepts">Pipeline concepts</a></p>
 <h3 id="declarative-transformations-and-expectations">Declarative transformations and expectations</h3>
 <p>The following is a pipeline source file, not a standalone Python script. It assumes <code>prep.bronze.orders_raw</code> has <code>order_id</code>, <code>order_date</code>, and <code>amount</code> columns.</p>
-<pre><code class="language-python">from pyspark import pipelines as dp
+<div class="obj-code" data-object="code" data-source="code-migration-38"><p class="obj-label">Python · Declarative transformations and expectations</p><pre aria-label="Python · Declarative transformations and expectations" tabindex="0"><code class="language-python">from pyspark import pipelines as dp
 from pyspark.sql import functions as F
 
 
-@dp.table(name=&quot;orders_clean&quot;)
-@dp.expect_or_drop(&quot;has_order_id&quot;, &quot;order_id IS NOT NULL&quot;)
-@dp.expect_or_drop(&quot;valid_amount&quot;, &quot;amount IS NOT NULL AND amount &gt;= 0&quot;)
-@dp.expect_or_drop(&quot;valid_order_date&quot;, &quot;order_date IS NOT NULL&quot;)
+@dp.table(name="orders_clean")
+@dp.expect_or_drop("has_order_id", "order_id IS NOT NULL")
+@dp.expect_or_drop("valid_amount", "amount IS NOT NULL AND amount &gt;= 0")
+@dp.expect_or_drop("valid_order_date", "order_date IS NOT NULL")
 def orders_clean():
-    return spark.readStream.table(&quot;prep.bronze.orders_raw&quot;).selectExpr(
-        &quot;order_id&quot;,
-        &quot;try_cast(order_date AS DATE) AS order_date&quot;,
-        &quot;try_cast(amount AS DECIMAL(18, 2)) AS amount&quot;,
+    return spark.readStream.table("prep.bronze.orders_raw").selectExpr(
+        "order_id",
+        "try_cast(order_date AS DATE) AS order_date",
+        "try_cast(amount AS DECIMAL(18, 2)) AS amount",
     )
 
 
-@dp.materialized_view(name=&quot;daily_sales&quot;)
+@dp.materialized_view(name="daily_sales")
 def daily_sales():
-    return spark.read.table(&quot;orders_clean&quot;).groupBy(&quot;order_date&quot;).agg(
-        F.sum(&quot;amount&quot;).alias(&quot;revenue&quot;)
+    return spark.read.table("orders_clean").groupBy("order_date").agg(
+        F.sum("amount").alias("revenue")
     )
-</code></pre>
+</code></pre></div>
 <p>Pipeline configuration determines the default catalog/schema for the outputs. The platform derives dependencies from table reads. Dataset functions should return DataFrames; avoid actions, writes, API calls, and other side effects inside them because planning can evaluate definitions more than once.</p>
 <p>Expectations have three main policies:</p>
 <ul>
@@ -674,42 +953,42 @@ def daily_sales():
 <p>Choose policy from business impact. Dropping malformed telemetry can be acceptable; silently dropping financial transactions usually is not. Preserve rejected input in bronze or an explicitly designed quarantine dataset, and alert on violation counts. Expectations do not automatically create quarantine tables or enforce cross-table uniqueness. <a href="https://docs.databricks.com/aws/en/ldp/expectations">Expectations</a></p>
 <h3 id="auto-cdc-and-scd2">AUTO CDC and SCD2</h3>
 <p>AUTO CDC applies changes using declared keys, sequence, delete semantics, and SCD type. It replaces the older APPLY CHANGES naming and handles supported out-of-order change processing.</p>
-<pre><code class="language-python">from pyspark import pipelines as dp
+<div class="obj-code" data-object="code" data-source="code-migration-39"><p class="obj-label">Python · AUTO CDC and SCD2</p><pre aria-label="Python · AUTO CDC and SCD2" tabindex="0"><code class="language-python">from pyspark import pipelines as dp
 from pyspark.sql import functions as F
 
 
-@dp.table(name=&quot;customer_changes&quot;)
+@dp.table(name="customer_changes")
 def customer_changes():
-    return spark.readStream.table(&quot;prep.bronze.customer_cdc&quot;)
+    return spark.readStream.table("prep.bronze.customer_cdc")
 
 
-dp.create_streaming_table(name=&quot;customer_history&quot;)
+dp.create_streaming_table(name="customer_history")
 
 dp.create_auto_cdc_flow(
-    target=&quot;customer_history&quot;,
-    source=&quot;customer_changes&quot;,
-    keys=[&quot;customer_id&quot;],
-    sequence_by=F.struct(&quot;commit_position&quot;, &quot;event_index&quot;),
-    apply_as_deletes=F.expr(&quot;operation = 'DELETE'&quot;),
-    except_column_list=[&quot;operation&quot;, &quot;commit_position&quot;, &quot;event_index&quot;],
-    stored_as_scd_type=&quot;2&quot;,
+    target="customer_history",
+    source="customer_changes",
+    keys=["customer_id"],
+    sequence_by=F.struct("commit_position", "event_index"),
+    apply_as_deletes=F.expr("operation = 'DELETE'"),
+    except_column_list=["operation", "commit_position", "event_index"],
+    stored_as_scd_type="2",
 )
-</code></pre>
+</code></pre></div>
 <p>Assume complete after-images with valid keys and a deterministic, non-null ordering tuple per key. <code>commit_position</code> must sort in source order; an arbitrary string representation of a database log position may not. Reject contradictory events sharing the same ordering value.</p>
 <p>SCD2 output uses <code>__START_AT</code> and <code>__END_AT</code> boundaries. A null end identifies the current version. Configure partial-update and null semantics deliberately if records are patches rather than complete rows. Deletes and out-of-order handling also have retention/tombstone considerations. <a href="https://docs.databricks.com/aws/en/ldp/developer/ldp-python-ref-apply-changes">AUTO CDC Python API</a></p>
 <p>AUTO CDC applies an existing change feed; it does not enable source database logging. AUTO CDC FROM SNAPSHOT compares ordered snapshots when no source change feed is available. Availability depends on supported pipeline compute/edition. <a href="https://docs.databricks.com/aws/en/ldp/cdc">AUTO CDC concepts</a></p>
 <h3 id="lakeflow-jobs-dependencies-scheduling-and-retries">Lakeflow Jobs, dependencies, scheduling, and retries</h3>
 <p>A job coordinates tasks such as a notebook, Python wheel, SQL statement, or pipeline update. Dependencies form a DAG. A pipeline manages its internal data dependencies; a job manages the larger workflow around it.</p>
-<figure class="lesson-diagram vector-figure" aria-labelledby="figure-2-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-2-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 750" width="800" height="750" role="img" aria-labelledby="figure-2-title figure-2-desc"><title id="figure-2-title">Lakeflow Jobs, dependencies, scheduling, and retries</title><desc id="figure-2-desc">Ingest source changes → Run silver pipeline; Run silver pipeline → Validate reconciliation; Validate reconciliation → Publish gold results; Validate reconciliation → Record validation metrics</desc><defs><marker id="figure-2-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M400.0,128.0 L400.0,222.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M400.0,318.0 L400.0,412.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M400.0,508.0 L400.0,555.0 L180.0,555.0 L180.0,602.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><path d="M400.0,508.0 L400.0,555.0 L620.0,555.0 L620.0,602.0" class="v-wire" marker-end="url(#figure-2-arrow)"/><rect x="260.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="85.0" class="v-small" text-anchor="middle">Ingest source changes</text><rect x="260.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="275.0" class="v-small" text-anchor="middle">Run silver pipeline</text><rect x="260.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="400.0" y="465.0" class="v-small" text-anchor="middle">Validate reconciliation</text><rect x="40.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="655.0" class="v-small" text-anchor="middle">Publish gold results</text><rect x="480.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="655.0" class="v-small" text-anchor="middle">Record validation metrics</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Ingest source changes → Run silver pipeline; Run silver pipeline → Validate reconciliation; Validate reconciliation → Publish gold results; Validate reconciliation → Record validation metrics</p><figcaption id="figure-2-caption">Lakeflow Jobs, dependencies, scheduling, and retries</figcaption></figure>
+<figure aria-labelledby="figure-2-caption" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-53"><div aria-labelledby="figure-2-caption" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="figure-2-title figure-2-desc" class="vector-diagram obj-svg" height="750" role="img" viewBox="0 0 800 750" width="800" xmlns="http://www.w3.org/2000/svg"><title id="figure-2-title">Lakeflow Jobs, dependencies, scheduling, and retries</title><desc id="figure-2-desc">Ingest source changes → Run silver pipeline; Run silver pipeline → Validate reconciliation; Validate reconciliation → Publish gold results; Validate reconciliation → Record validation metrics</desc><defs><marker id="figure-2-arrow" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker></defs><path class="v-wire" d="M400.0,128.0 L400.0,222.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M400.0,318.0 L400.0,412.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M400.0,508.0 L400.0,555.0 L180.0,555.0 L180.0,602.0" marker-end="url(#figure-2-arrow)"></path><path class="v-wire" d="M400.0,508.0 L400.0,555.0 L620.0,555.0 L620.0,602.0" marker-end="url(#figure-2-arrow)"></path><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="85.0">Ingest source changes</text><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="275.0">Run silver pipeline</text><rect class="v-panel" height="96" rx="8" width="280" x="260.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="400.0" y="465.0">Validate reconciliation</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="655.0">Publish gold results</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="655.0">Record validation metrics</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Ingest source changes → Run silver pipeline; Run silver pipeline → Validate reconciliation; Validate reconciliation → Publish gold results; Validate reconciliation → Record validation metrics</p><figcaption id="figure-2-caption">Lakeflow Jobs, dependencies, scheduling, and retries</figcaption></figure>
 <p>Use task dependencies and run conditions to prevent publishing after validation fails. Pass small parameters or references between tasks; persist distributed datasets in tables. Define the run-as identity, maximum concurrent runs, queueing behavior, retries, timeouts, and notifications.</p>
 <p>A retry is safe only if the task's side effects can be repeated. Repairing a failed run can avoid rerunning all successful tasks, but stale inputs or non-idempotent writes can still make a repair incorrect. For schedules, choose a time zone explicitly and account for daylight-saving changes; event triggers and a continuously running job are different mechanisms. <a href="https://docs.databricks.com/aws/en/jobs/">Lakeflow Jobs</a></p>
 <h3 id="monitoring-and-refresh-safety">Monitoring and refresh safety</h3>
 <p>Monitor pipeline update duration, input/output counts, expectation failures, lag, and incremental versus full refresh behavior. For jobs, separate provisioning/queue time from task execution and inspect retries and dependency outcomes.</p>
 <p>A full refresh is a data operation: if upstream retention no longer contains all required history, rebuilding a streaming result can lose records. Define which layers are fully replayable and test the recovery procedure. A green job status alone does not establish data freshness or reconciliation.</p>
 <p><strong>Interview check:</strong> When choose a pipeline over a custom Spark job? Use a pipeline when its declared datasets, managed incremental processing, quality metrics, and recovery behavior fit the workload. Use custom jobs when required side effects, algorithms, or supported execution controls do not fit those semantics. The tradeoff is less orchestration code versus less control over execution details.</p>
-</section><section class="chapter" aria-labelledby="6-unity-catalog--governance"><h2 id="6-unity-catalog--governance">6. Unity Catalog &amp; Governance</h2><h3 id="metastores-catalogs-schemas-and-securable-objects">Metastores, catalogs, schemas, and securable objects</h3>
+</section><section aria-labelledby="6-unity-catalog--governance" class="chapter"><h2 id="6-unity-catalog--governance">Unity Catalog &amp; Governance</h2><h3 id="metastores-catalogs-schemas-and-securable-objects">Metastores, catalogs, schemas, and securable objects</h3>
 <p>To follow access from a user to a table, start with the governed object and its identity. <strong>Unity Catalog</strong> manages data and AI assets through identities, privileges, lineage, and auditing. Tables and views use <code>catalog.schema.object</code>; storage credentials and external locations are also securable objects, with different placement in the hierarchy. <a href="https://docs.databricks.com/aws/en/data-governance/unity-catalog/">Unity Catalog overview</a></p>
-<pre><code class="language-text">Account
+<div class="obj-code" data-object="code" data-source="code-migration-40"><p class="obj-label">Example · Metastores, catalogs, schemas, and securable objects</p><pre aria-label="Example · Metastores, catalogs, schemas, and securable objects" tabindex="0"><code class="language-text">Account
 └── Regional Unity Catalog metastore
     ├── Catalog: prep
     │   ├── Schema: bronze
@@ -720,39 +999,39 @@ dp.create_auto_cdc_flow(
     │       └── Volume: source_files
     ├── Storage credential
     └── External location
-</code></pre>
+</code></pre></div>
 <p>A workspace attaches to a metastore in its region; multiple workspaces can share that metastore. Catalogs organize governed assets rather than duplicating them per compute resource. Workspace bindings can limit which workspaces can access particular catalogs or storage objects. <a href="https://docs.databricks.com/aws/en/data-governance/unity-catalog/create-metastore">Metastore scope</a></p>
 <h3 id="managed-vs-external-tables-and-volumes">Managed vs. external tables and volumes</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Managed vs. external tables and volumes — Asset / Governance / Data lifecycle / Appropriate use" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-14" role="region" tabindex="0"><table><caption>Managed vs. external tables and volumes — Asset / Governance / Data lifecycle / Appropriate use</caption>
 <thead>
 <tr>
-<th>Asset</th>
-<th>Governance</th>
-<th>Data lifecycle</th>
-<th>Appropriate use</th>
+<th scope="col">Asset</th>
+<th scope="col">Governance</th>
+<th scope="col">Data lifecycle</th>
+<th scope="col">Appropriate use</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Managed table</td>
+<th scope="row">Managed table</th>
 <td>Unity Catalog</td>
 <td>Unity Catalog manages layout and deletion lifecycle</td>
 <td>Databricks-managed analytical tables</td>
 </tr>
 <tr>
-<td>External table</td>
+<th scope="row">External table</th>
 <td>Unity Catalog for access through governed paths</td>
 <td>Data owner/external system controls underlying files</td>
 <td>Existing storage with an independently owned lifecycle</td>
 </tr>
 <tr>
-<td>Managed volume</td>
+<th scope="row">Managed volume</th>
 <td>Unity Catalog</td>
 <td>Unity Catalog manages underlying files</td>
 <td>Governed non-tabular files</td>
 </tr>
 <tr>
-<td>External volume</td>
+<th scope="row">External volume</th>
 <td>Unity Catalog for governed file access</td>
 <td>External lifecycle</td>
 <td>Existing file collections exposed through UC</td>
@@ -763,10 +1042,10 @@ dp.create_auto_cdc_flow(
 <p>Tables represent tabular data. Volumes govern files such as raw documents, libraries, and checkpoints and use paths like <code>/Volumes/catalog/schema/volume/path</code>. A Delta directory inside a volume is not a substitute for a properly registered governed table. <a href="https://docs.databricks.com/aws/en/data-governance/unity-catalog/managed-versus-external">Managed and external assets</a></p>
 <h3 id="rbac-privileges-and-ownership">RBAC, privileges, and ownership</h3>
 <p>Grant privileges to account groups and service principals according to responsibility. Separate data readers, pipeline writers, and owners. A production job should not depend on the continued membership or employment of an individual notebook author.</p>
-<pre><code class="language-sql">GRANT USE CATALOG ON CATALOG prep TO `analytics_readers`;
+<div class="obj-code" data-object="code" data-source="code-migration-41"><p class="obj-label">SQL · RBAC, privileges, and ownership</p><pre aria-label="SQL · RBAC, privileges, and ownership" tabindex="0"><code class="language-sql">GRANT USE CATALOG ON CATALOG prep TO `analytics_readers`;
 GRANT USE SCHEMA ON SCHEMA prep.gold TO `analytics_readers`;
 GRANT SELECT ON TABLE prep.gold.daily_sales TO `analytics_readers`;
-</code></pre>
+</code></pre></div>
 <p>Reading the table requires the relevant parent usage privileges and table access. <code>USE CATALOG</code> alone does not grant <code>SELECT</code>. Catalog/schema grants can inherit to contained objects; understand the scope before granting broadly.</p>
 <p>Ownership, <code>MANAGE</code>, data privileges, workspace access, and permission to use compute are separate concepts. <code>BROWSE</code> helps discover metadata without granting access to rows. Unity Catalog privileges are not automatically equivalent to AWS IAM permissions. <a href="https://docs.databricks.com/aws/en/data-governance/unity-catalog/access-control/privileges-reference">Privilege reference</a></p>
 <h3 id="fine-grained-access-control">Fine-grained access control</h3>
@@ -775,12 +1054,12 @@ GRANT SELECT ON TABLE prep.gold.daily_sales TO `analytics_readers`;
 <p>Test policies with representative human and service identities. Check supported compute, write operations, CDF, and performance interactions; a policy can affect which optimizations are legal. Tags describe or drive policies, but an ordinary descriptive tag alone is not proof that row access is restricted. <a href="https://docs.databricks.com/aws/en/data-governance/unity-catalog/access-control/">Access-control mechanisms</a>, <a href="https://docs.databricks.com/aws/en/data-governance/unity-catalog/filters-and-masks/">Row filters and masks</a></p>
 <h3 id="external-locations-storage-credentials-and-iam">External locations, storage credentials, and IAM</h3>
 <p>A <strong>storage credential</strong> represents the cloud identity used to access storage. On AWS this commonly involves an IAM role with an appropriate trust relationship. An <strong>external location</strong> combines that credential with an allowed cloud storage path.</p>
-<pre><code class="language-text">Databricks principal
+<div class="obj-code" data-object="code" data-source="code-migration-42"><p class="obj-label">Example · External locations, storage credentials, and IAM</p><pre aria-label="Example · External locations, storage credentials, and IAM" tabindex="0"><code class="language-text">Databricks principal
   → Unity Catalog authorization
   → External location: allowed path + storage credential
   → Cloud identity, storage policy, and encryption-key authorization
   → Data files
-</code></pre>
+</code></pre></div>
 <p>Users can query a registered table without receiving its underlying cloud credential directly. Prefer scoped table/volume access over broad raw-file access. Permission to create an external table and permission to read that table are distinct operations. <a href="https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-external-locations">External locations</a></p>
 <p>Unity Catalog cannot enforce a row mask against someone independently reading the same files with unrestricted cloud credentials. Restrict direct IAM access and legacy mounts; a second access path can bypass the intended governance boundary. Also align cloud permissions, encryption-key access, and network connectivity with the UC design. <a href="https://docs.databricks.com/aws/en/data-governance/unity-catalog/best-practices/">Storage governance practices</a></p>
 <h3 id="lineage-auditing-and-discovery">Lineage, auditing, and discovery</h3>
@@ -788,56 +1067,56 @@ GRANT SELECT ON TABLE prep.gold.daily_sales TO `analytics_readers`;
 <p>Lineage visibility depends on privileges and capture support. External systems and unsupported operations require additional integration; do not assume the graph proves every transformation in the organization. Audit logs answer a different question: who performed which action and when. <a href="https://docs.databricks.com/aws/en/data-governance/unity-catalog/data-lineage">Lineage</a></p>
 <p>Catalog Explorer, descriptions, owners, tags, and discoverability privileges help users find trusted datasets. Operational auditing can use <code>system.access.audit</code> where enabled and authorized. Restrict audit access because metadata can contain sensitive information. <a href="https://docs.databricks.com/aws/en/admin/system-tables/">System tables</a></p>
 <p><strong>Interview check:</strong> An analyst has <code>SELECT</code> but cannot query a table. Check identity/group membership, <code>USE CATALOG</code>, <code>USE SCHEMA</code>, workspace bindings, compute permissions, access policies, and the relevant storage/network configuration. Do not immediately grant administrator access.</p>
-</section><section class="chapter" aria-labelledby="7-performance--resource-management"><h2 id="7-performance--resource-management">7. Performance &amp; Resource Management</h2><h3 id="start-with-evidence">Start with evidence</h3>
+</section><section aria-labelledby="7-performance--resource-management" class="chapter"><h2 id="7-performance--resource-management">Performance &amp; Resource Management</h2><h3 id="start-with-evidence">Start with evidence</h3>
 <p>A slow dashboard may be waiting for compute rather than reading data slowly. Split its total latency into queueing, startup, planning, execution, and result delivery before tuning an operator. That separation tells you whether the next investigation belongs in capacity, configuration, or the query itself.</p>
 <p>For classic Spark workloads, start with the jobs timeline, identify the longest stage, compare task duration distributions, then inspect skew, spill, shuffle, and I/O. For SQL/serverless workloads, use query history and query profiles to inspect expensive operators, rows, bytes, and pruning. Serverless notebooks/jobs do not expose the classic Spark UI. <a href="https://docs.databricks.com/aws/en/optimizations/spark-ui-guide/">Spark UI diagnosis</a>, <a href="https://docs.databricks.com/aws/en/sql/user/queries/query-profile">Query profiles</a></p>
-<pre><code class="language-sql">EXPLAIN FORMATTED
+<div class="obj-code" data-object="code" data-source="code-migration-43"><p class="obj-label">SQL · Start with evidence</p><pre aria-label="SQL · Start with evidence" tabindex="0"><code class="language-sql">EXPLAIN FORMATTED
 SELECT customer_id, SUM(amount) AS total_amount
 FROM prep.silver.orders
 WHERE order_date &gt;= DATE '2026-10-01'
 GROUP BY customer_id;
-</code></pre>
-<pre><code class="language-python">orders = spark.read.table(&quot;prep.silver.orders&quot;)
-orders.where(&quot;order_date &gt;= DATE '2026-10-01'&quot;).groupBy(
-    &quot;customer_id&quot;
-).sum(&quot;amount&quot;).explain(&quot;formatted&quot;)
-</code></pre>
+</code></pre></div>
+<div class="obj-code" data-object="code" data-source="code-migration-44"><p class="obj-label">Python · Start with evidence</p><pre aria-label="Python · Start with evidence" tabindex="0"><code class="language-python">orders = spark.read.table("prep.silver.orders")
+orders.where("order_date &gt;= DATE '2026-10-01'").groupBy(
+    "customer_id"
+).sum("amount").explain("formatted")
+</code></pre></div>
 <p>Read the plan for scan scope, filters, projections, exchanges, join strategy, and aggregation. Then inspect actual execution metrics: an estimated plan does not prove the final AQE decisions or observed runtime.</p>
 <h3 id="spark-optimization-aqe-joins-and-shuffle">Spark optimization, AQE, joins, and shuffle</h3>
 <p>AQE revises supported batch query plans using runtime statistics. It can switch join strategies, coalesce small post-shuffle partitions, handle supported skewed joins, and propagate empty results. Current documented AQE support excludes streaming queries.</p>
 <p>A good initial join decision is based on size <strong>after filtering</strong>, join type, and key distribution. Broadcast a sufficiently small side when it fits safely; otherwise distributed joins may require shuffle. A hint cannot make a large table fit in memory.</p>
 <p>AQE can reduce inefficient execution, but it cannot repair incorrect join conditions or a deliberate many-to-many explosion. Reduce avoidable rows and columns, preserve useful predicates, and check dimension-key uniqueness before tuning shuffle settings. <a href="https://docs.databricks.com/aws/en/optimizations/aqe">AQE</a></p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Spark optimization, AQE, joins, and shuffle — Symptom / Likely investigation / Possible response" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-15" role="region" tabindex="0"><table><caption>Spark optimization, AQE, joins, and shuffle — Symptom / Likely investigation / Possible response</caption>
 <thead>
 <tr>
-<th>Symptom</th>
-<th>Likely investigation</th>
-<th>Possible response</th>
+<th scope="col">Symptom</th>
+<th scope="col">Likely investigation</th>
+<th scope="col">Possible response</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>One task runs far longer than others</td>
+<th scope="row">One task runs far longer than others</th>
 <td>Hot/null join key, skewed partition</td>
 <td>Handle skewed keys, pre-aggregate, or use supported AQE skew handling</td>
 </tr>
 <tr>
-<td>Many tiny tasks</td>
+<th scope="row">Many tiny tasks</th>
 <td>Too many shuffle partitions or small files</td>
 <td>Let AQE coalesce; improve file layout</td>
 </tr>
 <tr>
-<td>Heavy disk spill</td>
+<th scope="row">Heavy disk spill</th>
 <td>Large partitions, wide rows, insufficient memory</td>
 <td>Reduce data width, revise join/partitioning, then consider memory</td>
 </tr>
 <tr>
-<td>Join output grows unexpectedly</td>
+<th scope="row">Join output grows unexpectedly</th>
 <td>Non-unique keys or missing join predicate</td>
 <td>Fix the data model/query</td>
 </tr>
 <tr>
-<td>Driver out of memory</td>
+<th scope="row">Driver out of memory</th>
 <td><code>collect()</code>, <code>toPandas()</code>, oversized local metadata</td>
 <td>Keep processing distributed and bound local results</td>
 </tr>
@@ -852,27 +1131,27 @@ orders.where(&quot;order_date &gt;= DATE '2026-10-01'&quot;).groupBy(
 <p>Autoscaling helps variable parallel load but has startup delay and cannot instantly cure a stateful streaming backlog. Use streaming-aware scaling and stable baseline capacity where appropriate. Avoid changing many settings at once. <a href="https://docs.databricks.com/aws/en/compute/cluster-config-best-practices">Compute configuration guidance</a></p>
 <p>Instance pools reduce classic-compute provisioning delay by keeping reusable instances available. Idle pool instances incur cloud infrastructure charges even though Databricks does not charge DBUs while they are idle. Choose minimum idle capacity and termination settings from observed startup requirements. Pools do not apply to serverless compute. <a href="https://docs.databricks.com/aws/en/compute/pool-index">Pool behavior and billing</a>, <a href="https://docs.databricks.com/aws/en/compute/pools">Pool configuration</a></p>
 <h3 id="caching-and-concurrency">Caching and concurrency</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Caching and concurrency — Cache / Reuses / Tradeoff" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-16" role="region" tabindex="0"><table><caption>Caching and concurrency — Cache / Reuses / Tradeoff</caption>
 <thead>
 <tr>
-<th>Cache</th>
-<th>Reuses</th>
-<th>Tradeoff</th>
+<th scope="col">Cache</th>
+<th scope="col">Reuses</th>
+<th scope="col">Tradeoff</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Disk cache</td>
+<th scope="row">Disk cache</th>
 <td>Local copies of remote data files</td>
 <td>Depends on compute lifetime and local capacity</td>
 </tr>
 <tr>
-<td>DataFrame/Spark cache</td>
+<th scope="row">DataFrame/Spark cache</th>
 <td>Materialized results of a chosen plan</td>
 <td>Costs materialization time and memory/disk capacity</td>
 </tr>
 <tr>
-<td>SQL result cache</td>
+<th scope="row">SQL result cache</th>
 <td>Eligible complete query results</td>
 <td>A cache hit is not a measure of scan-engine performance</td>
 </tr>
@@ -882,15 +1161,15 @@ orders.where(&quot;order_date &gt;= DATE '2026-10-01'&quot;).groupBy(
 <p>Concurrency is separate from single-query speed. Limit simultaneous jobs or isolate BI and ETL when they compete. More concurrent queries can increase queueing, memory pressure, and total spend without increasing useful throughput.</p>
 <h3 id="production-cost-management">Production cost management</h3>
 <p>Measure <strong>cost per successful run</strong>, <strong>cost per input unit</strong>, and <strong>cost to meet the freshness SLA</strong>. Include retries and maintenance.</p>
-<pre><code class="language-text">Workload cost ≈ platform compute usage
+<div class="obj-code" data-object="code" data-source="code-migration-45"><p class="obj-label">Example · Production cost management</p><pre aria-label="Example · Production cost management" tabindex="0"><code class="language-text">Workload cost ≈ platform compute usage
               + separately billed cloud infrastructure
               + storage and requests
               + network transfer
               + maintenance and failed/repeated work
-</code></pre>
+</code></pre></div>
 <p>Billing composition depends on the product and contract; do not double-count infrastructure already included in a service price.</p>
 <p>A practical optimization order is:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-50">
 <li>Remove unnecessary full scans, duplicate transformations, and excessive refresh frequency.</li>
 <li>Fix incorrect joins, skew, and small-file patterns.</li>
 <li>Match ingestion cadence to the business SLA; stop idle compute.</li>
@@ -899,7 +1178,7 @@ orders.where(&quot;order_date &gt;= DATE '2026-10-01'&quot;).groupBy(
 <li>Attribute usage by workload and investigate regressions, retries, and maintenance.</li>
 </ol>
 <p><strong>Reasoning example:</strong> A smaller cluster taking three hours can cost more than a larger cluster taking forty minutes. Include startup and retries, and compare actual billed usage rather than assuming cost scales exactly with worker count.</p>
-<pre><code class="language-sql">SELECT
+<div class="obj-code" data-object="code" data-source="code-migration-46"><p class="obj-label">SQL · Production cost management</p><pre aria-label="SQL · Production cost management" tabindex="0"><code class="language-sql">SELECT
   usage_date,
   workspace_id,
   sku_name,
@@ -909,10 +1188,10 @@ FROM system.billing.usage
 WHERE usage_date &gt;= current_date() - INTERVAL 7 DAYS
 GROUP BY usage_date, workspace_id, sku_name, usage_unit
 ORDER BY usage_date DESC, usage_quantity DESC;
-</code></pre>
+</code></pre></div>
 <p>This reports usage units, not currency. Preserve signed retractions/restatements when aggregating corrected billing records. For cost estimates, join to applicable time-bounded rates and account for negotiated pricing and separate cloud bills. Usage data is delayed, so it is not an immediate kill switch. <a href="https://docs.databricks.com/aws/en/admin/system-tables/billing">Billable usage schema</a></p>
 <p><strong>Interview check:</strong> A pipeline meets its SLA but costs twice as much this month. Compare input volume, scan/write amplification, retries, idle time, deployment changes, compute/SKU, refresh cadence, and optimization activity before proposing a cheaper instance.</p>
-</section><section class="chapter" aria-labelledby="8-data-engineering--development"><h2 id="8-data-engineering--development">8. Data Engineering &amp; Development</h2><h3 id="pyspark-sql-notebooks-and-git-folders">PySpark, SQL, notebooks, and Git folders</h3>
+</section><section aria-labelledby="8-data-engineering--development" class="chapter"><h2 id="8-data-engineering--development">Data Engineering &amp; Development</h2><h3 id="pyspark-sql-notebooks-and-git-folders">PySpark, SQL, notebooks, and Git folders</h3>
 <p>A transformation should be easy to understand in the language you choose. SQL often fits relational logic; PySpark can make Python composition or integration clearer. Both SQL and DataFrame expressions expose relational plans to Spark, so moving an operation into Python does not by itself make it more scalable.</p>
 <p>Notebooks are useful for exploration and operational diagnosis. Production logic should have explicit inputs, outputs, parameters, and dependencies. Avoid hidden state such as cells run out of order, temporary views created manually, or configuration inherited from an earlier session.</p>
 <p>Git folders connect workspace files to version control; older documentation calls them Repos. A production run should resolve a controlled code revision or deployed artifact, rather than depend on somebody's mutable development folder. <a href="https://docs.databricks.com/aws/en/dev-tools/ci-cd">CI/CD practices</a></p>
@@ -921,37 +1200,37 @@ ORDER BY usage_date DESC, usage_quantity DESC;
 <p>This means a local file path or locally installed package is not automatically available to remote executors. <code>collect()</code> and <code>toPandas()</code> bring results back to the client and must be bounded. Match the Connect client, language environment, runtime, and compute support according to the compatibility documentation.</p>
 <p>Use local tests for transformation semantics that do not depend on managed features, then run integration checks on the supported Databricks environment. A local Spark pass cannot validate Unity Catalog authorization, AUTO CDC, Photon plans, or serverless restrictions. <a href="https://docs.databricks.com/aws/en/dev-tools/databricks-connect/">Databricks Connect</a></p>
 <h3 id="declarative-pipelines-vs-custom-spark-jobs">Declarative pipelines vs. custom Spark jobs</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Declarative pipelines vs. custom Spark jobs — Requirement / Declarative pipeline / Custom Spark job" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-17" role="region" tabindex="0"><table><caption>Declarative pipelines vs. custom Spark jobs — Requirement / Declarative pipeline / Custom Spark job</caption>
 <thead>
 <tr>
-<th>Requirement</th>
-<th>Declarative pipeline</th>
-<th>Custom Spark job</th>
+<th scope="col">Requirement</th>
+<th scope="col">Declarative pipeline</th>
+<th scope="col">Custom Spark job</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Data dependency graph</td>
+<th scope="row">Data dependency graph</th>
 <td>Derived from declared datasets</td>
 <td>Implemented through jobs/code</td>
 </tr>
 <tr>
-<td>Incremental state and quality</td>
+<th scope="row">Incremental state and quality</th>
 <td>Managed pipeline capabilities</td>
 <td>Explicit implementation and monitoring</td>
 </tr>
 <tr>
-<td>Specialized application control flow</td>
+<th scope="row">Specialized application control flow</th>
 <td>Must fit pipeline semantics</td>
 <td>Greater control over program execution</td>
 </tr>
 <tr>
-<td>External side effects</td>
+<th scope="row">External side effects</th>
 <td>Keep outside dataset definitions</td>
 <td>Possible, with explicit idempotency/error handling</td>
 </tr>
 <tr>
-<td>Operational burden</td>
+<th scope="row">Operational burden</th>
 <td>Less infrastructure/state orchestration</td>
 <td>More responsibility for checkpoints, retries, and recovery</td>
 </tr>
@@ -960,91 +1239,91 @@ ORDER BY usage_date DESC, usage_quantity DESC;
 <p>Choose by semantics and supported behavior. A short custom script can become expensive to maintain if it reimplements CDC ordering, tombstones, quality metrics, and recovery. Conversely, declarative syntax is not a reason to force an unrelated application into a table pipeline.</p>
 <h3 id="cicd-and-bundles">CI/CD and bundles</h3>
 <p><strong>Declarative Automation Bundles</strong>, formerly <strong>Databricks Asset Bundles</strong>, define deployable resources and project configuration alongside source code. The name changed; the CLI remains <code>databricks bundle</code>.</p>
-<pre><code class="language-bash">databricks bundle validate -t dev
+<div class="obj-code" data-object="code" data-source="code-migration-47"><p class="obj-label">Shell · CI/CD and bundles</p><pre aria-label="Shell · CI/CD and bundles" tabindex="0"><code class="language-bash">databricks bundle validate -t dev
 databricks bundle deploy -t dev
 databricks bundle run -t dev orders_job
-</code></pre>
+</code></pre></div>
 <p>These commands assume an authenticated, already defined bundle with a <code>dev</code> target and an <code>orders_job</code> resource. Validation checks configuration; it does not prove business correctness or deploy the project. Deployment and execution are separate steps.</p>
 <p>Define environment-specific catalogs, permissions, identities, and compute in targets. Promote the same tested code/artifact through environments. Use service principals and supported federated authentication in CI rather than storing personal access tokens in source control. <a href="https://docs.databricks.com/aws/en/dev-tools/bundles">Bundles</a>, <a href="https://docs.databricks.com/aws/en/dev-tools/ci-cd">CI/CD</a></p>
 <h3 id="testing-environments-and-dependency-management">Testing, environments, and dependency management</h3>
 <p>Useful tests target semantics and operational boundaries:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Testing, environments, and dependency management — Test / Example assertion" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-18" role="region" tabindex="0"><table><caption>Testing, environments, and dependency management — Test / Example assertion</caption>
 <thead>
 <tr>
-<th>Test</th>
-<th>Example assertion</th>
+<th scope="col">Test</th>
+<th scope="col">Example assertion</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Transformation unit test</td>
+<th scope="row">Transformation unit test</th>
 <td>Null, decimal, time-zone, and boundary-date handling is correct</td>
 </tr>
 <tr>
-<td>CDC ordering test</td>
+<th scope="row">CDC ordering test</th>
 <td>Replay/older updates do not overwrite newer state</td>
 </tr>
 <tr>
-<td>Delete test</td>
+<th scope="row">Delete test</th>
 <td>A late old event does not resurrect a deleted key</td>
 </tr>
 <tr>
-<td>SCD2 test</td>
+<th scope="row">SCD2 test</th>
 <td>Intervals do not overlap; the correct current row is selected</td>
 </tr>
 <tr>
-<td>Data-quality test</td>
+<th scope="row">Data-quality test</th>
 <td>Invalid rows follow the chosen fail/drop/quarantine policy</td>
 </tr>
 <tr>
-<td>Integration test</td>
+<th scope="row">Integration test</th>
 <td>Service identity has only the required table/storage permissions</td>
 </tr>
 <tr>
-<td>Recovery test</td>
+<th scope="row">Recovery test</th>
 <td>A failed run resumes without loss or duplicate external effects</td>
 </tr>
 <tr>
-<td>Performance check</td>
+<th scope="row">Performance check</th>
 <td>Representative volume meets latency and cost targets</td>
 </tr>
 </tbody>
 </table></div>
 <p>Separate development, staging, and production data and write permissions. A test job must not silently resolve a production target from session defaults. Prefer explicit catalog/schema configuration.</p>
 <p>Pin direct dependencies and use reproducible artifacts/environments. Keep local-client dependencies separate from remote UDF dependencies. Test runtime upgrades for changed SQL behavior, connectors, and library compatibility. Avoid ad hoc installation of a conflicting Spark distribution into the managed runtime. <a href="https://docs.databricks.com/aws/en/compute/cluster-config-best-practices">Compute/environment practices</a>, <a href="https://docs.databricks.com/aws/en/dev-tools/databricks-connect/">Connect dependency boundaries</a></p>
-</section><section class="chapter" aria-labelledby="9-production--advanced-topics"><h2 id="9-production--advanced-topics">9. Production &amp; Advanced Topics</h2><h3 id="jobs-vs-all-purpose-vs-serverless-compute">Jobs vs. all-purpose vs. serverless compute</h3>
+</section><section aria-labelledby="9-production--advanced-topics" class="chapter"><h2 id="9-production--advanced-topics">Production &amp; Advanced Topics</h2><h3 id="jobs-vs-all-purpose-vs-serverless-compute">Jobs vs. all-purpose vs. serverless compute</h3>
 <p>A scheduled <strong>job</strong> describes orchestrated work, rather than one particular compute type. Depending on task support, it can use serverless, jobs compute, or task-specific SQL compute. Choose the execution environment around the workload's configuration, startup, isolation, and operating needs.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Jobs vs. all-purpose vs. serverless compute — Choice / Good fit / Main concern" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-19" role="region" tabindex="0"><table><caption>Jobs vs. all-purpose vs. serverless compute — Choice / Good fit / Main concern</caption>
 <thead>
 <tr>
-<th>Choice</th>
-<th>Good fit</th>
-<th>Main concern</th>
+<th scope="col">Choice</th>
+<th scope="col">Good fit</th>
+<th scope="col">Main concern</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>All-purpose compute</td>
+<th scope="row">All-purpose compute</th>
 <td>Interactive development and investigation</td>
 <td>Idle time, mutable session state, competing users</td>
 </tr>
 <tr>
-<td>Classic jobs compute</td>
+<th scope="row">Classic jobs compute</th>
 <td>Repeatable workloads needing supported custom configuration</td>
 <td>Provisioning delay and explicit sizing</td>
 </tr>
 <tr>
-<td>Serverless jobs compute</td>
+<th scope="row">Serverless jobs compute</th>
 <td>Supported production tasks with managed infrastructure</td>
 <td>API/environment limits and usage attribution</td>
 </tr>
 <tr>
-<td>SQL warehouse</td>
+<th scope="row">SQL warehouse</th>
 <td>SQL tasks, analytics, and BI</td>
 <td>Queueing, concurrency, and warehouse lifecycle</td>
 </tr>
 <tr>
-<td>Pipeline compute</td>
+<th scope="row">Pipeline compute</th>
 <td>Managed declarative transformations</td>
 <td>Refresh semantics and pipeline-specific support</td>
 </tr>
@@ -1054,7 +1333,7 @@ databricks bundle run -t dev orders_job
 <h3 id="streaming-recovery-and-checkpoint-management">Streaming recovery and checkpoint management</h3>
 <p>Treat checkpoint state as production data. Keep it on durable governed storage, exclude it from unrelated lifecycle deletion, and prevent unrelated queries from reusing the path. Do not run two active copies of the same query against one checkpoint.</p>
 <p>Before restarting or changing a stream:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-51">
 <li>Identify the failure and the last successfully committed processing boundary.</li>
 <li>Verify source data, Delta/CDF history, or Kafka offsets remain available.</li>
 <li>Check whether the code change is compatible with the existing checkpoint.</li>
@@ -1071,32 +1350,32 @@ databricks bundle run -t dev orders_job
 <p><strong>Interview check:</strong> Can two pipelines safely upsert the same customer key concurrently? ACID protects table integrity, but the application still needs a deterministic source-of-truth and ordering rule. It does not automatically reconcile competing business facts.</p>
 <h3 id="delta-lake-and-iceberg-interoperability">Delta Lake and Iceberg interoperability</h3>
 <p>Separate three questions: file compatibility, table metadata compatibility, and catalog/commit coordination.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Delta Lake and Iceberg interoperability — Mechanism / What it provides / Boundary to remember" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-20" role="region" tabindex="0"><table><caption>Delta Lake and Iceberg interoperability — Mechanism / What it provides / Boundary to remember</caption>
 <thead>
 <tr>
-<th>Mechanism</th>
-<th>What it provides</th>
-<th>Boundary to remember</th>
+<th scope="col">Mechanism</th>
+<th scope="col">What it provides</th>
+<th scope="col">Boundary to remember</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Native Delta table</td>
+<th scope="row">Native Delta table</th>
 <td>Delta log and Delta client semantics</td>
 <td>Clients must support required Delta features</td>
 </tr>
 <tr>
-<td>Delta with Iceberg reads / UniForm</td>
+<th scope="row">Delta with Iceberg reads / UniForm</th>
 <td>Generates Iceberg metadata over shared data files</td>
 <td>Read interoperability does not grant arbitrary Iceberg writes</td>
 </tr>
 <tr>
-<td>Unity Catalog managed Iceberg table</td>
+<th scope="row">Unity Catalog managed Iceberg table</th>
 <td>Native Iceberg table governed by UC</td>
 <td>Engine/catalog/feature support must be checked</td>
 </tr>
 <tr>
-<td>External catalog integration</td>
+<th scope="row">External catalog integration</th>
 <td>Discover/access externally managed tables</td>
 <td>Ownership and supported writes depend on integration</td>
 </tr>
@@ -1107,36 +1386,36 @@ databricks bundle run -t dev orders_job
 <p><strong>Interview check:</strong> “Both use Parquet, so can any engine write either table?” No. Correct writers must understand metadata, delete semantics, schema IDs, table features, and the catalog's commit protocol.</p>
 <h3 id="monitoring-observability-and-system-tables">Monitoring, observability, and system tables</h3>
 <p>Monitor four related outcomes: execution health, data health, source/consumer lag, and cost.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Monitoring, observability, and system tables — Signal / Operational question" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-21" role="region" tabindex="0"><table><caption>Monitoring, observability, and system tables — Signal / Operational question</caption>
 <thead>
 <tr>
-<th>Signal</th>
-<th>Operational question</th>
+<th scope="col">Signal</th>
+<th scope="col">Operational question</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Job/task failures and retries</td>
+<th scope="row">Job/task failures and retries</th>
 <td>Is execution reliable, and are failures transient?</td>
 </tr>
 <tr>
-<td>Stream backlog and throughput</td>
+<th scope="row">Stream backlog and throughput</th>
 <td>Can processing keep up before source retention expires?</td>
 </tr>
 <tr>
-<td>Table freshness and row-count reconciliation</td>
+<th scope="row">Table freshness and row-count reconciliation</th>
 <td>Are successful runs publishing complete, current data?</td>
 </tr>
 <tr>
-<td>Expectation violations and rescued data</td>
+<th scope="row">Expectation violations and rescued data</th>
 <td>Is source/schema quality deteriorating?</td>
 </tr>
 <tr>
-<td>Scan/shuffle/spill and query queueing</td>
+<th scope="row">Scan/shuffle/spill and query queueing</th>
 <td>Where is time and resource usage going?</td>
 </tr>
 <tr>
-<td>Billed usage and maintenance activity</td>
+<th scope="row">Billed usage and maintenance activity</th>
 <td>Which workload or deployment changed cost?</td>
 </tr>
 </tbody>
@@ -1161,64 +1440,64 @@ databricks bundle run -t dev orders_job
 <p>For classic and serverless compute, validate the appropriate networking model separately. Private connectivity for users, control-plane traffic, and outbound data access solve different problems. Security design also needs retention-aware deletion and audit visibility; encryption does not replace authorization. <a href="https://docs.databricks.com/aws/en/security/network/deployment-architecture/">Network reference architecture</a>, <a href="https://docs.databricks.com/aws/en/data-governance/unity-catalog/best-practices/">Governance practices</a></p>
 <h3 id="interview-scenarios-to-practice">Interview scenarios to practice</h3>
 <p>For each scenario, state the requirement, gather evidence, explain the correctness boundary, propose the smallest change, and name its cost/recovery tradeoff.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Interview scenarios to practice — Scenario / Strong answer should cover" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-22" role="region" tabindex="0"><table><caption>Interview scenarios to practice — Scenario / Strong answer should cover</caption>
 <thead>
 <tr>
-<th>Scenario</th>
-<th>Strong answer should cover</th>
+<th scope="col">Scenario</th>
+<th scope="col">Strong answer should cover</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Explain a Delta read at version 100</td>
+<th scope="row">Explain a Delta read at version 100</th>
 <td>Snapshot reconstruction, checkpoints, later log actions, active files, deletion semantics</td>
 </tr>
 <tr>
-<td>A daily merge becomes expensive</td>
+<th scope="row">A daily merge becomes expensive</th>
 <td>Source size/duplicates, target scan, predicate correctness, statistics/layout, write amplification</td>
 </tr>
 <tr>
-<td>Two writers conflict despite different keys</td>
+<th scope="row">Two writers conflict despite different keys</th>
 <td>File vs. row conflict detection, deletion vectors, partitioning, runtime, metadata changes</td>
 </tr>
 <tr>
-<td>Source adds a JSON field overnight</td>
+<th scope="row">Source adds a JSON field overnight</th>
 <td>Auto Loader schema mode, rescued data, reader vs. target evolution, restart and contract policy</td>
 </tr>
 <tr>
-<td>Kafka-to-Delta restarts after a failure</td>
+<th scope="row">Kafka-to-Delta restarts after a failure</th>
 <td>Durable checkpoint, retained offsets, transactional sink, business-event deduplication</td>
 </tr>
 <tr>
-<td>A delete arrives before an older update</td>
+<th scope="row">A delete arrives before an older update</th>
 <td>Source ordering, tombstones, AUTO CDC or equivalent sequence-aware logic</td>
 </tr>
 <tr>
-<td>A CDC consumer falls behind retention</td>
+<th scope="row">A CDC consumer falls behind retention</th>
 <td>Alerting, retained bronze/archive, controlled snapshot/replay, reconciliation</td>
 </tr>
 <tr>
-<td>Finance asks for customer history</td>
+<th scope="row">Finance asks for customer history</th>
 <td>SCD2 business validity vs. Delta time travel and retention</td>
 </tr>
 <tr>
-<td>An analyst sees forbidden rows through S3</td>
+<th scope="row">An analyst sees forbidden rows through S3</th>
 <td>Direct IAM bypass, external locations, governed identities, storage access restrictions</td>
 </tr>
 <tr>
-<td>A materialized view becomes costly</td>
+<th scope="row">A materialized view becomes costly</th>
 <td>Incremental eligibility, refresh behavior, source changes, query shape, freshness need</td>
 </tr>
 <tr>
-<td>A dashboard is slow only at peak hours</td>
+<th scope="row">A dashboard is slow only at peak hours</th>
 <td>Queueing vs. execution, concurrency, isolation, cache state, workload scaling</td>
 </tr>
 <tr>
-<td>Reduce spend while keeping a 15-minute SLA</td>
+<th scope="row">Reduce spend while keeping a 15-minute SLA</th>
 <td>AvailableNow cadence, idle compute, repeated scans, retries, maintenance, attributed usage</td>
 </tr>
 <tr>
-<td>Recover after a regional outage</td>
+<th scope="row">Recover after a regional outage</th>
 <td>RPO/RTO, data plus metadata, identity/network restoration, source progress, writer fencing</td>
 </tr>
 </tbody>
@@ -1236,4 +1515,96 @@ databricks bundle run -t dev orders_job
 <li>More workers do not automatically fix skew, unnecessary scans, or idle cost.</li>
 <li>A successful job and an affordable job can still publish stale or incomplete data.</li>
 </ul>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

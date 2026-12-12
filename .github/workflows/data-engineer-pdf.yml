@@ -39,7 +39,10 @@ jobs:
               html = path.read_text(encoding='utf-8')
               body = re.search(r'<main id="main">(.*?)(?:<footer class="footer">|</main>)', html, re.S)
               assert body, f'{path}: missing article body'
-              return re.sub(r'<div class="vector-scroll".*?</div>|<p class="vector-hint">.*?</p>', '', body[1], flags=re.S)
+              return re.sub(
+                  r'<div\b[^>]*\bclass="(?:vector-scroll|obj-scroll)(?: [^"]*)?"[^>]*>\s*<svg\b.*?</svg>\s*</div>'
+                  r'|<p class="vector-hint">.*?</p>', '', body[1], flags=re.S,
+              )
 
           readme = root / 'README.html'
           links = re.findall(r'href="([^"#?]+\.html)"', article(readme))

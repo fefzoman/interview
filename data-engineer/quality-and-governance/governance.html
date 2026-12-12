@@ -1,10 +1,289 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Data Governance &amp; Security: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Data Governance &amp; Security: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-data-catalogs-metadata-management-and-lineage"><span>02</span>1. Data Catalogs, Metadata Management, and Lineage</a></li><li><a href="#2-data-ownership-stewardship-and-classification"><span>03</span>2. Data Ownership, Stewardship, and Classification</a></li><li><a href="#3-data-contracts-and-schema-governance"><span>04</span>3. Data Contracts and Schema Governance</a></li><li><a href="#4-pii-sensitive-data-discovery-masking-and-tokenization"><span>05</span>4. PII, Sensitive Data Discovery, Masking, and Tokenization</a></li><li><a href="#5-rbac-abac-and-rowcolumn-level-security"><span>06</span>5. RBAC, ABAC, and Row/Column-Level Security</a></li><li><a href="#6-iam-least-privilege-encryption-and-kms"><span>07</span>6. IAM, Least Privilege, Encryption, and KMS</a></li><li><a href="#7-data-retention-deletion-and-gdpr-compliance"><span>08</span>7. Data Retention, Deletion, and GDPR Compliance</a></li><li><a href="#8-audit-logs-access-monitoring-and-policy-enforcement"><span>09</span>8. Audit Logs, Access Monitoring, and Policy Enforcement</a></li><li><a href="#9-interview-practice"><span>10</span>9. Interview Practice</a></li><li><a href="#10-sources-and-further-reading"><span>11</span>10. Sources and Further Reading</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="data-governance--security-data-engineer-interview-guide">Data Governance &amp; Security: Data Engineer Interview Guide</h1></header><p>An analyst finds a customer table in the catalog. Can they use it for a sales report, which fields should they see, and who approves a new use? Those are governance decisions. <strong>Data governance</strong> assigns accountability for meaning, use, and enforcement; <strong>data security</strong> protects confidentiality, integrity, and availability. This guide follows those decisions through ingestion, storage, transformation, serving, and deletion.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Data Governance &amp; Security: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Data Governance &amp; Security: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-data-catalogs-metadata-management-and-lineage"><span>02</span>Data Catalogs, Metadata Management, and Lineage</a></li><li><a href="#2-data-ownership-stewardship-and-classification"><span>03</span>Data Ownership, Stewardship, and Classification</a></li><li><a href="#3-data-contracts-and-schema-governance"><span>04</span>Data Contracts and Schema Governance</a></li><li><a href="#4-pii-sensitive-data-discovery-masking-and-tokenization"><span>05</span>PII, Sensitive Data Discovery, Masking, and Tokenization</a></li><li><a href="#5-rbac-abac-and-rowcolumn-level-security"><span>06</span>RBAC, ABAC, and Row/Column-Level Security</a></li><li><a href="#6-iam-least-privilege-encryption-and-kms"><span>07</span>IAM, Least Privilege, Encryption, and KMS</a></li><li><a href="#7-data-retention-deletion-and-gdpr-compliance"><span>08</span>Data Retention, Deletion, and GDPR Compliance</a></li><li><a href="#8-audit-logs-access-monitoring-and-policy-enforcement"><span>09</span>Audit Logs, Access Monitoring, and Policy Enforcement</a></li><li><a href="#9-interview-practice"><span>10</span>Interview Practice</a></li><li><a href="#10-sources-and-further-reading"><span>11</span>Sources and Further Reading</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="data-governance--security-data-engineer-interview-guide">Data Governance &amp; Security: Data Engineer Interview Guide</h1></header><p>An analyst finds a customer table in the catalog. Can they use it for a sales report, which fields should they see, and who approves a new use? Those are governance decisions. <strong>Data governance</strong> assigns accountability for meaning, use, and enforcement; <strong>data security</strong> protects confidentiality, integrity, and availability. This guide follows those decisions through ingestion, storage, transformation, serving, and deletion.</p>
 <p><strong>Scope:</strong> Platform-neutral concepts and engineering examples. Public sources were checked on October 25, 2026. Examples illustrate design decisions rather than a deployable security configuration. The GDPR discussion concerns EU GDPR; retention schedules and legal exceptions depend on the processing context and applicable law.</p>
 <p><strong>Running example:</strong> A multi-tenant online retailer processes customer profiles, orders, payments, and support tickets. Data moves from operational databases through CDC into restricted raw storage, curated warehouse tables, and analytics. Analysts need sales trends; support agents need selected customer details; neither should receive unrestricted production access.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-15">
 <li><a href="#1-data-catalogs-metadata-management-and-lineage">Data Catalogs, Metadata Management, and Lineage</a></li>
 <li><a href="#2-data-ownership-stewardship-and-classification">Data Ownership, Stewardship, and Classification</a></li>
 <li><a href="#3-data-contracts-and-schema-governance">Data Contracts and Schema Governance</a></li>
@@ -16,43 +295,43 @@
 <li><a href="#9-interview-practice">Interview Practice</a></li>
 <li><a href="#10-sources-and-further-reading">Sources and Further Reading</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-data-catalogs-metadata-management-and-lineage"><h2 id="1-data-catalogs-metadata-management-and-lineage">1. Data Catalogs, Metadata Management, and Lineage</h2><h3 id="what-a-data-catalog-does">What a data catalog does</h3>
+</section><section aria-labelledby="1-data-catalogs-metadata-management-and-lineage" class="chapter"><h2 id="1-data-catalogs-metadata-management-and-lineage">Data Catalogs, Metadata Management, and Lineage</h2><h3 id="what-a-data-catalog-does">What a data catalog does</h3>
 <p>Finding a table is only the first step toward using it safely. A <strong>data catalog</strong> combines a searchable inventory with the context a user needs: what the asset means, who owns it, whether access is appropriate, how fresh it is, and where it came from. The assets can include tables, files, topics, dashboards, features, and data products.</p>
 <p>Catalog entries usually combine automated extraction with human curation. Connectors can discover schemas and refresh timestamps; accountable teams must supply business definitions, intended uses, and ownership. A catalog containing thousands of undocumented tables makes discovery possible but does not establish trust.</p>
 <p>For <code>curated.orders</code>, record its grain, keys, owner, business definition of an order, freshness expectation, classification, upstream sources, known limitations, and access request process. Distinguish certified assets from experimental ones using explicit publication criteria.</p>
 <p><strong>A catalog is not automatically an enforcement system.</strong> A sensitivity label changes access only if an integration translates it into a query, storage, or access policy. Some systems provide both functions; verify the actual enforcement path.</p>
 <h3 id="types-of-metadata">Types of metadata</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Types of metadata — Metadata type / Examples / Why a data engineer needs it" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Types of metadata — Metadata type / Examples / Why a data engineer needs it</caption>
 <thead>
 <tr>
-<th>Metadata type</th>
-<th>Examples</th>
-<th>Why a data engineer needs it</th>
+<th scope="col">Metadata type</th>
+<th scope="col">Examples</th>
+<th scope="col">Why a data engineer needs it</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Technical</td>
+<th scope="row">Technical</th>
 <td>Schema, types, keys, partitions, format, table location</td>
 <td>Parse, join, discover, and optimize data</td>
 </tr>
 <tr>
-<td>Business</td>
+<th scope="row">Business</th>
 <td>Definitions, grain, owner, glossary terms, valid uses</td>
 <td>Prevent incorrect interpretation</td>
 </tr>
 <tr>
-<td>Operational</td>
+<th scope="row">Operational</th>
 <td>Run IDs, freshness, row counts, failures, source offsets</td>
 <td>Diagnose incidents and establish reliability</td>
 </tr>
 <tr>
-<td>Governance and security</td>
+<th scope="row">Governance and security</th>
 <td>Classification, access rules, retention, approved purposes</td>
 <td>Apply handling requirements</td>
 </tr>
 <tr>
-<td>Usage</td>
+<th scope="row">Usage</th>
 <td>Queries, consumers, dashboards, last access</td>
 <td>Assess impact and identify unused assets</td>
 </tr>
@@ -63,33 +342,33 @@
 <p>Metadata can itself be sensitive. Sample values, query text, table names, profiles, and lineage can reveal customers or confidential projects. Restrict catalog visibility and avoid collecting raw values when counts or classifications are sufficient.</p>
 <h3 id="lineage-dependencies-and-actual-execution">Lineage: dependencies and actual execution</h3>
 <p><strong>Data lineage</strong> describes how data moves and changes from source to consumer. Follow it upstream to investigate a wrong number and downstream to assess the effect of a change.</p>
-<figure class="lesson-diagram vector-figure" aria-labelledby="figure-1-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-1-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 940" width="800" height="940" role="img" aria-labelledby="figure-1-title figure-1-desc"><title id="figure-1-title">Lineage: dependencies and actual execution</title><desc id="figure-1-desc">Operational customer database → Restricted CDC landing; Restricted CDC landing → Curated customer table; Curated customer table → Tokenized customer dimension; Tokenized customer dimension → Sales dashboard; Restricted CDC landing → Restricted quarantine</desc><defs><marker id="figure-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M180.0,128.0 L180.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,318.0 L180.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,508.0 L180.0,602.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,698.0 L180.0,792.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,318.0 L180.0,365.0 L620.0,365.0 L620.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><rect x="40.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="85.0" class="v-small" text-anchor="middle">Operational customer database</text><rect x="40.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="275.0" class="v-small" text-anchor="middle">Restricted CDC landing</text><rect x="40.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="465.0" class="v-small" text-anchor="middle">Curated customer table</text><rect x="40.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="655.0" class="v-small" text-anchor="middle">Tokenized customer dimension</text><rect x="40.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="845.0" class="v-small" text-anchor="middle">Sales dashboard</text><rect x="480.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="465.0" class="v-small" text-anchor="middle">Restricted quarantine</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Operational customer database → Restricted CDC landing; Restricted CDC landing → Curated customer table; Curated customer table → Tokenized customer dimension; Tokenized customer dimension → Sales dashboard; Restricted CDC landing → Restricted quarantine</p><figcaption id="figure-1-caption">Lineage: dependencies and actual execution</figcaption></figure>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<figure aria-labelledby="figure-1-caption" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-21"><div aria-labelledby="figure-1-caption" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="figure-1-title figure-1-desc" class="vector-diagram obj-svg" height="940" role="img" viewBox="0 0 800 940" width="800" xmlns="http://www.w3.org/2000/svg"><title id="figure-1-title">Lineage: dependencies and actual execution</title><desc id="figure-1-desc">Operational customer database → Restricted CDC landing; Restricted CDC landing → Curated customer table; Curated customer table → Tokenized customer dimension; Tokenized customer dimension → Sales dashboard; Restricted CDC landing → Restricted quarantine</desc><defs><marker id="figure-1-arrow" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker></defs><path class="v-wire" d="M180.0,128.0 L180.0,222.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,318.0 L180.0,412.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,508.0 L180.0,602.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,698.0 L180.0,792.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,318.0 L180.0,365.0 L620.0,365.0 L620.0,412.0" marker-end="url(#figure-1-arrow)"></path><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="85.0">Operational customer database</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="275.0">Restricted CDC landing</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="465.0">Curated customer table</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="655.0">Tokenized customer dimension</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="792.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="845.0">Sales dashboard</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="465.0">Restricted quarantine</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Operational customer database → Restricted CDC landing; Restricted CDC landing → Curated customer table; Curated customer table → Tokenized customer dimension; Tokenized customer dimension → Sales dashboard; Restricted CDC landing → Restricted quarantine</p><figcaption id="figure-1-caption">Lineage: dependencies and actual execution</figcaption></figure>
+<div aria-label="Lineage: dependencies and actual execution — Level / What it captures / Example question" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Lineage: dependencies and actual execution — Level / What it captures / Example question</caption>
 <thead>
 <tr>
-<th>Level</th>
-<th>What it captures</th>
-<th>Example question</th>
+<th scope="col">Level</th>
+<th scope="col">What it captures</th>
+<th scope="col">Example question</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Dataset/table</td>
+<th scope="row">Dataset/table</th>
 <td>Relationships among datasets</td>
 <td>Which dashboards use this table?</td>
 </tr>
 <tr>
-<td>Column</td>
+<th scope="row">Column</th>
 <td>Field dependencies and transformations</td>
 <td>Does this output derive from email?</td>
 </tr>
 <tr>
-<td>Run/partition</td>
+<th scope="row">Run/partition</th>
 <td>Inputs and outputs of an execution</td>
 <td>Which batch introduced incorrect totals?</td>
 </tr>
 <tr>
-<td>Business</td>
+<th scope="row">Business</th>
 <td>Meaning across transformations and reports</td>
 <td>How is reported net revenue calculated?</td>
 </tr>
@@ -99,7 +378,7 @@
 <p>For emitting and collecting execution metadata, see <a href="data-quality.html#8-openlineage-and-datahub">OpenLineage and DataHub</a>. Keep dataset identity and ownership consistent between the emitted events and the catalog.</p>
 <p>Lineage supports impact analysis, root-cause analysis, sensitive-data tracing, and deletion discovery. It does not by itself reproduce an output: you also need retained input versions, transformation code, configuration, and relevant execution context. Nor does a lineage edge prove that deletion or a security policy propagated.</p>
 <h3 id="operating-the-metadata-system">Operating the metadata system</h3>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-16">
 <li>Register assets at creation and assign an accountable owner before publication.</li>
 <li>Extract schemas and operational metadata automatically where possible.</li>
 <li>Capture dependencies from both definitions and execution at useful granularity.</li>
@@ -107,44 +386,44 @@
 <li>Track coverage and freshness: unowned assets, stale metadata, missing critical lineage, and overdue reviews.</li>
 </ol>
 <p><strong>Interview question: How would you evaluate a catalog?</strong> Start with workflows: finding a trusted sales dataset, requesting access, tracing a broken dashboard, and locating sensitive copies. Evaluate integration coverage, metadata freshness, access controls, lineage gaps, and owner participation. The number of indexed tables alone is a weak success metric.</p>
-</section><section class="chapter" aria-labelledby="2-data-ownership-stewardship-and-classification"><h2 id="2-data-ownership-stewardship-and-classification">2. Data Ownership, Stewardship, and Classification</h2><h3 id="accountability-and-responsibilities">Accountability and responsibilities</h3>
+</section><section aria-labelledby="2-data-ownership-stewardship-and-classification" class="chapter"><h2 id="2-data-ownership-stewardship-and-classification">Data Ownership, Stewardship, and Classification</h2><h3 id="accountability-and-responsibilities">Accountability and responsibilities</h3>
 <p>When a dataset breaks or a new use is proposed, someone must have authority to decide what happens next. Different roles contribute business judgment, definitions, technical controls, production, and consumption. Organizations can combine roles, but the responsibilities below still need clear owners.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Accountability and responsibilities — Role / Main responsibility / Retail example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Accountability and responsibilities — Role / Main responsibility / Retail example</caption>
 <thead>
 <tr>
-<th>Role</th>
-<th>Main responsibility</th>
-<th>Retail example</th>
+<th scope="col">Role</th>
+<th scope="col">Main responsibility</th>
+<th scope="col">Retail example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Data owner</td>
+<th scope="row">Data owner</th>
 <td>Accountable for business meaning, quality expectations, permitted use, and lifecycle decisions</td>
 <td>Customer domain lead approves uses of customer data</td>
 </tr>
 <tr>
-<td>Data steward</td>
+<th scope="row">Data steward</th>
 <td>Maintains definitions, classifications, quality rules, and issue coordination</td>
 <td>Resolves conflicting definitions of an active customer</td>
 </tr>
 <tr>
-<td>Custodian/platform operator</td>
+<th scope="row">Custodian/platform operator</th>
 <td>Implements and operates storage, access, backup, and deletion controls</td>
 <td>Platform team configures restricted storage</td>
 </tr>
 <tr>
-<td>Producer</td>
+<th scope="row">Producer</th>
 <td>Supplies data and meets its agreed contract</td>
 <td>Checkout service publishes order events</td>
 </tr>
 <tr>
-<td>Consumer</td>
+<th scope="row">Consumer</th>
 <td>Uses data within its contract and approved purpose</td>
 <td>Analytics team builds sales reporting</td>
 </tr>
 <tr>
-<td>Security/privacy specialists</td>
+<th scope="row">Security/privacy specialists</th>
 <td>Define or advise on security and privacy requirements and exceptions</td>
 <td>Review a sensitive-data export</td>
 </tr>
@@ -154,32 +433,32 @@
 <p>An internal <strong>data owner</strong> is an organizational role. GDPR <strong>controller</strong> and <strong>processor</strong> describe legal processing roles: a controller determines purposes and means; a processor processes personal data on its behalf. These labels are not interchangeable with a database owner or service account. <a href="https://www.edpb.europa.eu/sme/learn-the-basics/data-controller-or-data-processor_en">EDPB controller and processor guide</a>.</p>
 <h3 id="classification-and-handling-rules">Classification and handling rules</h3>
 <p>Classification groups data by sensitivity and handling requirements. The following scheme is illustrative; labels vary by organization.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Classification and handling rules — Class / Example / Typical handling" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Classification and handling rules — Class / Example / Typical handling</caption>
 <thead>
 <tr>
-<th>Class</th>
-<th>Example</th>
-<th>Typical handling</th>
+<th scope="col">Class</th>
+<th scope="col">Example</th>
+<th scope="col">Typical handling</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Public</td>
+<th scope="row">Public</th>
 <td>Published product descriptions</td>
 <td>Approved for public distribution; preserve integrity</td>
 </tr>
 <tr>
-<td>Internal</td>
+<th scope="row">Internal</th>
 <td>Routine operational metrics</td>
 <td>Authenticated workforce access within business need</td>
 </tr>
 <tr>
-<td>Confidential</td>
+<th scope="row">Confidential</th>
 <td>Non-public revenue or customer identifiers</td>
 <td>Explicit access, controlled sharing, monitored exports</td>
 </tr>
 <tr>
-<td>Restricted</td>
+<th scope="row">Restricted</th>
 <td>Authentication secrets, detailed health data, full payment credentials</td>
 <td>Very narrow access and specialized controls</td>
 </tr>
@@ -196,10 +475,10 @@
 </ul>
 <p>For the retailer, the customer domain defines customer status and retention purpose; the platform supplies policy enforcement and deletion mechanisms. Domain ownership does not permit bypassing shared security requirements.</p>
 <p><strong>Interview question: Who owns a dataset assembled from several domains?</strong> Assign an accountable owner for the published product and document source-domain responsibilities. Define who resolves disputed definitions, manages consumer incidents, and approves changes. Upstream ownership does not remove responsibility for the derived output.</p>
-</section><section class="chapter" aria-labelledby="3-data-contracts-and-schema-governance"><h2 id="3-data-contracts-and-schema-governance">3. Data Contracts and Schema Governance</h2><h3 id="govern-the-contract">Govern the contract</h3>
+</section><section aria-labelledby="3-data-contracts-and-schema-governance" class="chapter"><h2 id="3-data-contracts-and-schema-governance">Data Contracts and Schema Governance</h2><h3 id="govern-the-contract">Govern the contract</h3>
 <p>A compatible schema change can still introduce data that a consumer is not permitted to use. Governance supplies the approval process, permitted-use decisions, and policy obligations that follow the dataset. The technical interface is covered in <a href="data-contracts.html">Data contracts and schema management</a>: contract structure, serialization, registries, compatibility directions, versioning, and tests.</p>
 <p>An illustrative order contract could state:</p>
-<pre><code class="language-text">Asset: commerce.order_events, version 1
+<div class="obj-code" data-object="code" data-source="code-migration-13"><p class="obj-label">Example · Govern the contract</p><pre aria-label="Example · Govern the contract" tabindex="0"><code class="language-text">Asset: commerce.order_events, version 1
 Owner: commerce data team
 Grain: one event for a change to an order
 Event identity: (tenant_id, event_id); retries preserve this identity
@@ -211,12 +490,12 @@ Delivery: duplicates and late arrivals are possible; consumers deduplicate
 Quality: required identifiers are non-null; event identity is unique after deduplication
 Privacy: customer_id is a personal-data link; free-text customer notes are excluded
 Changes: compatibility checked before release; semantic breaks need consumer migration
-</code></pre>
+</code></pre></div>
 <p>This is a design example, not a standard contract format. Its purpose is to expose assumptions that a field list would miss.</p>
 <h3 id="schema-compatibility">Schema compatibility</h3>
 <p>Use the <a href="data-contracts.html#4-backward-forward--full-compatibility">compatibility rules</a> and <a href="data-contracts.html#5-schema-evolution-breaking-changes--versioning">migration procedure</a> in the contracts guide. Governance must track supported consumers, retained schema versions, and approval of semantic breaks; registry acceptance alone is not that approval.</p>
 <h3 id="governing-changes-end-to-end">Governing changes end to end</h3>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-17">
 <li>Propose a change with its meaning, affected fields, and migration plan.</li>
 <li>Use lineage and consumer registration to identify affected systems.</li>
 <li>Check schema compatibility and semantic expectations before deployment.</li>
@@ -230,39 +509,39 @@ Changes: compatibility checked before release; semantic breaks need consumer mig
 <p>At ingestion, validate the actual payload and identity, not only the declared schema ID. For failures, choose a documented response: reject, stop publication, or quarantine and alert. Quarantine must inherit sensitive-data protections and retention limits. A rejected record may still contain a valid privacy deletion instruction that needs separate handling.</p>
 <p>Some constraints need state: duplicate detection and referential integrity cannot always be established by validating one event. Separate per-record checks from windowed or dataset-level checks, and make their timing explicit.</p>
 <p><strong>Interview question: Should every schema change stop a pipeline?</strong> No. Apply the agreed compatibility and publication rules. A compatible addition can proceed; an incompatible or unexplained semantic change should not silently publish corrupted results. Preserve recoverable inputs in a controlled place and make any resulting freshness gap visible.</p>
-</section><section class="chapter" aria-labelledby="4-pii-sensitive-data-discovery-masking-and-tokenization"><h2 id="4-pii-sensitive-data-discovery-masking-and-tokenization">4. PII, Sensitive Data Discovery, Masking, and Tokenization</h2><h3 id="pii-and-personal-data">PII and personal data</h3>
+</section><section aria-labelledby="4-pii-sensitive-data-discovery-masking-and-tokenization" class="chapter"><h2 id="4-pii-sensitive-data-discovery-masking-and-tokenization">PII, Sensitive Data Discovery, Masking, and Tokenization</h2><h3 id="pii-and-personal-data">PII and personal data</h3>
 <p>Removing names from a dataset does not settle whether people can be identified. <strong>Personally identifiable information (PII)</strong> is a common security term whose definition varies across frameworks. GDPR uses <strong>personal data</strong>, covering information about an identified or identifiable natural person. Discovery therefore needs to look beyond obvious names and government identifiers to the context and combinations that can identify someone.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="PII and personal data — Category / Examples / Why it matters" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>PII and personal data — Category / Examples / Why it matters</caption>
 <thead>
 <tr>
-<th>Category</th>
-<th>Examples</th>
-<th>Why it matters</th>
+<th scope="col">Category</th>
+<th scope="col">Examples</th>
+<th scope="col">Why it matters</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Direct identifiers</td>
+<th scope="row">Direct identifiers</th>
 <td>Name, email, national identifier</td>
 <td>Can identify a person directly or through a lookup</td>
 </tr>
 <tr>
-<td>Linkable identifiers</td>
+<th scope="row">Linkable identifiers</th>
 <td>Customer ID, device ID, IP address</td>
 <td>Can connect behavior to a person in context</td>
 </tr>
 <tr>
-<td>Quasi-identifiers</td>
+<th scope="row">Quasi-identifiers</th>
 <td>Birth date, postcode, occupation</td>
 <td>Combinations can identify someone</td>
 </tr>
 <tr>
-<td>Sensitive personal information</td>
+<th scope="row">Sensitive personal information</th>
 <td>Health information, biometrics used for identification</td>
 <td>May require additional legal and security safeguards</td>
 </tr>
 <tr>
-<td>Other sensitive data</td>
+<th scope="row">Other sensitive data</th>
 <td>Credentials, trade secrets, payment details</td>
 <td>Needs protection even when not personal data</td>
 </tr>
@@ -281,48 +560,48 @@ Changes: compatibility checked before release; semantic breaks need consumer mig
 <p>Scan raw, curated, temporary, quarantine, export, and log locations. Sampling reduces scanning cost but can miss rare sensitive values. Track coverage and confidence, review uncertain results, and repeat discovery as schemas and sources change.</p>
 <p>Do not log detected values in alerts. Record a field or object reference, classification, detector, and confidence instead. Give scanners only the access they need, and protect any retained samples.</p>
 <h3 id="comparing-protection-techniques">Comparing protection techniques</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Comparing protection techniques — Technique / What it does / Useful for / Main limitation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Comparing protection techniques — Technique / What it does / Useful for / Main limitation</caption>
 <thead>
 <tr>
-<th>Technique</th>
-<th>What it does</th>
-<th>Useful for</th>
-<th>Main limitation</th>
+<th scope="col">Technique</th>
+<th scope="col">What it does</th>
+<th scope="col">Useful for</th>
+<th scope="col">Main limitation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Redaction/suppression</td>
+<th scope="row">Redaction/suppression</th>
 <td>Removes a value or field</td>
 <td>Outputs that do not need the attribute</td>
 <td>Loses utility; other fields may still identify a person</td>
 </tr>
 <tr>
-<td>Static masking</td>
+<th scope="row">Static masking</th>
 <td>Creates a persistently transformed copy</td>
 <td>Development or controlled sharing</td>
 <td>Produces another dataset to govern; realism and privacy must be assessed</td>
 </tr>
 <tr>
-<td>Dynamic masking</td>
+<th scope="row">Dynamic masking</th>
 <td>Changes the value returned according to query policy</td>
 <td>Different views for different users</td>
 <td>Raw data remains; privileged or alternate paths may bypass it</td>
 </tr>
 <tr>
-<td>Tokenization</td>
+<th scope="row">Tokenization</th>
 <td>Substitutes a token for a sensitive value</td>
 <td>Restricted identity resolution and controlled joins</td>
 <td>Mapping, detokenization, and linkability require protection</td>
 </tr>
 <tr>
-<td>Encryption</td>
+<th scope="row">Encryption</th>
 <td>Uses a key to protect plaintext</td>
 <td>Storage, transport, or selected fields</td>
 <td>Authorized decryption reveals the original</td>
 </tr>
 <tr>
-<td>Hashing</td>
+<th scope="row">Hashing</th>
 <td>Produces a deterministic digest</td>
 <td>Integrity checks; carefully designed linking schemes</td>
 <td>Low-entropy identifiers are guessable; hashing alone does not anonymize</td>
@@ -339,44 +618,44 @@ Changes: compatibility checked before release; semantic breaks need consumer mig
 <h3 id="choosing-a-technique">Choosing a technique</h3>
 <p>For sales trends, omit direct identifiers and use only the dimensions needed for the question. For support, permit narrowly scoped customer lookup. For development, prefer generated data when production-like identity is unnecessary. Use tokenized identifiers for approved analytical joins, with the mapping service isolated from ordinary analytical roles.</p>
 <p><strong>Interview question: Can we anonymize customers by hashing email?</strong> Usually that claim is unjustified. Email has a guessable input space, a stable digest links records, and other fields may identify the customer. Explain the threat model and required utility before selecting tokenization, keyed matching, aggregation, or removal.</p>
-</section><section class="chapter" aria-labelledby="5-rbac-abac-and-rowcolumn-level-security"><h2 id="5-rbac-abac-and-rowcolumn-level-security">5. RBAC, ABAC, and Row/Column-Level Security</h2><h3 id="authentication-authorization-and-access-scope">Authentication, authorization, and access scope</h3>
+</section><section aria-labelledby="5-rbac-abac-and-rowcolumn-level-security" class="chapter"><h2 id="5-rbac-abac-and-rowcolumn-level-security">RBAC, ABAC, and Row/Column-Level Security</h2><h3 id="authentication-authorization-and-access-scope">Authentication, authorization, and access scope</h3>
 <p>A successful login tells the platform who is asking; it does not tell it which data that person may read. That is the distinction between <strong>authentication</strong>, which establishes identity, and <strong>authorization</strong>, which decides permitted actions. The access controls below make those decisions at different scopes.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Authentication, authorization, and access scope — Model/control / Decision basis / Example / Tradeoff" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Authentication, authorization, and access scope — Model/control / Decision basis / Example / Tradeoff</caption>
 <thead>
 <tr>
-<th>Model/control</th>
-<th>Decision basis</th>
-<th>Example</th>
-<th>Tradeoff</th>
+<th scope="col">Model/control</th>
+<th scope="col">Decision basis</th>
+<th scope="col">Example</th>
+<th scope="col">Tradeoff</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>RBAC</td>
+<th scope="row">RBAC</th>
 <td>Roles assigned to identities</td>
 <td>A sales analyst role can read approved sales tables</td>
 <td>Simple at stable job boundaries; too many combinations create role sprawl</td>
 </tr>
 <tr>
-<td>ABAC</td>
+<th scope="row">ABAC</th>
 <td>Subject, resource, action, and environment attributes</td>
 <td>Finance staff with approved purpose may read finance-tagged data</td>
 <td>Flexible; depends on trustworthy attributes and understandable policies</td>
 </tr>
 <tr>
-<td>Row-level security</td>
+<th scope="row">Row-level security</th>
 <td>Predicates over visible or writable rows</td>
 <td>A tenant principal accesses only its tenant's orders</td>
 <td>Must cover reads, writes, and alternate paths</td>
 </tr>
 <tr>
-<td>Column-level security</td>
+<th scope="row">Column-level security</th>
 <td>Permissions on attributes</td>
 <td>Analysts cannot select full payment identifiers</td>
 <td>Depends on projection, derived fields, and policy behavior</td>
 </tr>
 <tr>
-<td>Dynamic masking</td>
+<th scope="row">Dynamic masking</th>
 <td>Conditional representation of values</td>
 <td>Support sees a partial identifier</td>
 <td>Complements authorization; does not eliminate inference or bypass risks</td>
@@ -389,12 +668,12 @@ Changes: compatibility checked before release; semantic breaks need consumer mig
 <p>Use default denial for absent, invalid, or unrecognized attributes. Decide who can change classifications and how changes are reviewed. Record policy and attribute versions so a later audit can explain a decision.</p>
 <h3 id="tenant-isolation">Tenant isolation</h3>
 <p>For the retailer, a conceptual read policy is:</p>
-<pre><code class="language-text">ALLOW SELECT only when:
+<div class="obj-code" data-object="code" data-source="code-migration-14"><p class="obj-label">Example · Tenant isolation</p><pre aria-label="Example · Tenant isolation" tabindex="0"><code class="language-text">ALLOW SELECT only when:
   authenticated identity has the approved reader permission
   AND row.tenant_id belongs to the identity's server-authorized tenant scope
   AND requested fields are permitted for that identity and purpose
 Otherwise DENY
-</code></pre>
+</code></pre></div>
 <p>The tenant scope comes from a trusted identity or entitlement lookup. A client-supplied tenant parameter is a request, not proof of authorization. An application may check the request, but enforce equivalent boundaries wherever users can query data directly.</p>
 <p>Include tenant identity in joins and keys when identifiers are only unique within a tenant. Filtering orders while joining an unrestricted customer table can disclose another tenant's data if customer IDs overlap.</p>
 <p>For write access, enforce which rows may be modified and which tenant values may be inserted or assigned. A read filter alone may not prevent cross-tenant inserts or updates. Exact policy semantics depend on the database and must be tested.</p>
@@ -412,43 +691,43 @@ Otherwise DENY
 <li>Revoked access stops working after the documented propagation and session limits.</li>
 </ul>
 <p><strong>Interview question: Why is a dashboard tenant filter insufficient?</strong> It can be omitted or changed, and other interfaces may reach the same data. Tie tenant scope to trusted identity and enforce it at the data access boundary, then test every exposed path.</p>
-</section><section class="chapter" aria-labelledby="6-iam-least-privilege-encryption-and-kms"><h2 id="6-iam-least-privilege-encryption-and-kms">6. IAM, Least Privilege, Encryption, and KMS</h2><h3 id="iam-across-people-and-workloads">IAM across people and workloads</h3>
+</section><section aria-labelledby="6-iam-least-privilege-encryption-and-kms" class="chapter"><h2 id="6-iam-least-privilege-encryption-and-kms">IAM, Least Privilege, Encryption, and KMS</h2><h3 id="iam-across-people-and-workloads">IAM across people and workloads</h3>
 <p>An analyst's table permission is only one link in the access path. Also ask who can assume a workload identity, reach raw storage, run queries, alter policies, and use decryption keys. <strong>Identity and access management (IAM)</strong> governs those identities, credentials, permissions, trust relationships, and their lifecycle across people and workloads.</p>
 <p>Prefer federated human identities with MFA and short-lived workload credentials over shared accounts and embedded long-lived secrets. Give ingestion, transformation, serving, and administration distinct identities when their duties differ. A consumer should not inherit the ingestion identity's broad raw-data access.</p>
 <p>Resource access and identity trust are separate questions. A role with narrow storage permissions can still be exposed if an unintended principal can assume it. Scope both the trust relationship and the allowed actions and resources.</p>
 <h3 id="least-privilege-and-separation-of-duties">Least privilege and separation of duties</h3>
 <p><strong>Least privilege</strong> means the minimum permissions needed for a defined task and period. It includes actions, resources, rows, columns, environments, and time. Read-only access can still enable a complete data export.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Least privilege and separation of duties — Identity / Needed access / Access to avoid" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Least privilege and separation of duties — Identity / Needed access / Access to avoid</caption>
 <thead>
 <tr>
-<th>Identity</th>
-<th>Needed access</th>
-<th>Access to avoid</th>
+<th scope="col">Identity</th>
+<th scope="col">Needed access</th>
+<th scope="col">Access to avoid</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>CDC ingestion workload</td>
+<th scope="row">CDC ingestion workload</th>
 <td>Read approved source changes; write restricted landing</td>
 <td>Broad analytical reads or policy administration</td>
 </tr>
 <tr>
-<td>Transformation workload</td>
+<th scope="row">Transformation workload</th>
 <td>Read approved inputs; write its outputs</td>
 <td>Changing its own role or encryption policy</td>
 </tr>
 <tr>
-<td>Analyst</td>
+<th scope="row">Analyst</th>
 <td>Query approved curated datasets</td>
 <td>Raw customer storage and token mappings</td>
 </tr>
 <tr>
-<td>Support agent</td>
+<th scope="row">Support agent</th>
 <td>Authorized customer lookup</td>
 <td>Bulk customer exports</td>
 </tr>
 <tr>
-<td>Security administrator</td>
+<th scope="row">Security administrator</th>
 <td>Manage defined security controls</td>
 <td>Unnecessary routine access to customer payloads</td>
 </tr>
@@ -466,7 +745,7 @@ Otherwise DENY
 <p>Encryption, authorization, and minimization solve different problems. Encrypting an unnecessary copy still leaves a copy to govern. A compromised workload that legitimately decrypts data may expose plaintext.</p>
 <h3 id="envelope-encryption-and-kms">Envelope encryption and KMS</h3>
 <p>A <strong>key management service (KMS)</strong> manages cryptographic keys and controlled cryptographic operations. In envelope encryption:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-18">
 <li>A data encryption key (<strong>DEK</strong>) encrypts the data.</li>
 <li>A key encryption key (<strong>KEK</strong>) wraps the DEK.</li>
 <li>The ciphertext and wrapped DEK are stored; the plaintext DEK is not persisted alongside them.</li>
@@ -479,55 +758,55 @@ Otherwise DENY
 <p>Audit key use and policy changes, restrict destruction, and test restoration with the actual key dependencies. Key disabling, deletion, regional unavailability, quotas, or a failed permission change can interrupt pipelines. A backup that exists but cannot be decrypted is not a working recovery mechanism.</p>
 <p><strong>Cryptographic erasure</strong> makes recovery infeasible by sanitizing the keys needed to decrypt target data. It requires appropriate key isolation and removal of recoverable key copies; it does not erase plaintext exports. Destroying a shared key may also destroy unrelated data. <a href="https://csrc.nist.gov/glossary/term/cryptographic_erase">NIST cryptographic erase definition</a>, <a href="https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-88r2.pdf">NIST SP 800-88 Rev. 2</a>.</p>
 <p><strong>Interview question: Does customer-managed encryption replace access control?</strong> No. It adds control over key use and lifecycle, but permitted workloads may still return plaintext. Explain who can query, who can use or administer keys, how the service decrypts, and what happens during key loss or revocation.</p>
-</section><section class="chapter" aria-labelledby="7-data-retention-deletion-and-gdpr-compliance"><h2 id="7-data-retention-deletion-and-gdpr-compliance">7. Data Retention, Deletion, and GDPR Compliance</h2><h3 id="retention-as-an-engineered-lifecycle">Retention as an engineered lifecycle</h3>
+</section><section aria-labelledby="7-data-retention-deletion-and-gdpr-compliance" class="chapter"><h2 id="7-data-retention-deletion-and-gdpr-compliance">Data Retention, Deletion, and GDPR Compliance</h2><h3 id="retention-as-an-engineered-lifecycle">Retention as an engineered lifecycle</h3>
 <p>Deleting a row from the main warehouse does not dispose of every copy. A <strong>retention policy</strong> needs to say what is kept, for which purpose, for how long, from which starting event, and how disposal covers copies. GDPR does not set one universal retention period; the purpose and applicable obligations determine the periods to use. <a href="https://dataprotection.ie/en/faqs/responsibilities-data-controllers/how-long-should-personal-data-be-held-meet-obligations-imposed-gdpr">Irish Data Protection Commission retention guidance</a>.</p>
 <p>For each data category, record the owner, purpose, retention trigger, duration, deletion mechanism, exceptions, and evidence. Triggers can differ: event time, account closure, contract expiry, or resolution of a support case. Specify how late arrivals and corrected timestamps affect expiry.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Retention as an engineered lifecycle — Location / Why deletion is easy to miss / Engineering response" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>Retention as an engineered lifecycle — Location / Why deletion is easy to miss / Engineering response</caption>
 <thead>
 <tr>
-<th>Location</th>
-<th>Why deletion is easy to miss</th>
-<th>Engineering response</th>
+<th scope="col">Location</th>
+<th scope="col">Why deletion is easy to miss</th>
+<th scope="col">Engineering response</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Raw/CDC landing</td>
+<th scope="row">Raw/CDC landing</th>
 <td>Treated as permanently replayable</td>
 <td>Bound retention and support subject deletion where required</td>
 </tr>
 <tr>
-<td>Curated tables and SCD history</td>
+<th scope="row">Curated tables and SCD history</th>
 <td>Current row deleted; historical versions remain</td>
 <td>Find relevant identity links and historical records</td>
 </tr>
 <tr>
-<td>Lakehouse snapshots and clones</td>
+<th scope="row">Lakehouse snapshots and clones</th>
 <td>Previous versions still reference old files</td>
 <td>Apply supported expiry and cleanup with recovery constraints</td>
 </tr>
 <tr>
-<td>Object versions</td>
+<th scope="row">Object versions</th>
 <td>A delete marker leaves older versions</td>
 <td>Address all required versions and replicas</td>
 </tr>
 <tr>
-<td>Streaming systems</td>
+<th scope="row">Streaming systems</th>
 <td>Tombstones, logs, and compaction have different lifecycles</td>
 <td>Verify when records become inaccessible and physically expire</td>
 </tr>
 <tr>
-<td>Backups</td>
+<th scope="row">Backups</th>
 <td>Selective removal may be technically constrained</td>
 <td>Restrict access, define expiry, and sanitize restores</td>
 </tr>
 <tr>
-<td>Exports, caches, search indexes</td>
+<th scope="row">Exports, caches, search indexes</th>
 <td>Outside the primary storage lifecycle</td>
 <td>Register destinations and propagate removal</td>
 </tr>
 <tr>
-<td>Logs and quarantine</td>
+<th scope="row">Logs and quarantine</th>
 <td>Sensitive records copied for debugging</td>
 <td>Minimize payloads and enforce their own retention</td>
 </tr>
@@ -540,40 +819,40 @@ Otherwise DENY
 <p>A legal hold preserves specifically required information under a defined authority and scope. It should not become a blanket reason to retain all copies forever. Restrict held data to the permitted use and review the hold's lifecycle.</p>
 <h3 id="gdpr-principles-translated-into-engineering">GDPR principles translated into engineering</h3>
 <p>The core principles include lawfulness, fairness and transparency; purpose limitation; minimization; accuracy; storage limitation; integrity and confidentiality; and accountability. <a href="https://commission.europa.eu/law/law-topic/data-protection/information-business-and-organisations/principles-gdpr_en">European Commission GDPR principles</a>.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="GDPR principles translated into engineering — Principle / Practical engineering implication" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-10" role="region" tabindex="0"><table><caption>GDPR principles translated into engineering — Principle / Practical engineering implication</caption>
 <thead>
 <tr>
-<th>Principle</th>
-<th>Practical engineering implication</th>
+<th scope="col">Principle</th>
+<th scope="col">Practical engineering implication</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Lawfulness and transparency</td>
+<th scope="row">Lawfulness and transparency</th>
 <td>Connect datasets to documented purposes and the approved processing basis</td>
 </tr>
 <tr>
-<td>Purpose limitation</td>
+<th scope="row">Purpose limitation</th>
 <td>Do not treat broad technical access as permission for unrelated reuse</td>
 </tr>
 <tr>
-<td>Data minimization</td>
+<th scope="row">Data minimization</th>
 <td>Exclude unnecessary identifiers and free-text fields at ingestion or publication</td>
 </tr>
 <tr>
-<td>Accuracy</td>
+<th scope="row">Accuracy</th>
 <td>Support corrections and propagate them to consumers</td>
 </tr>
 <tr>
-<td>Storage limitation</td>
+<th scope="row">Storage limitation</th>
 <td>Execute and verify retention schedules</td>
 </tr>
 <tr>
-<td>Integrity and confidentiality</td>
+<th scope="row">Integrity and confidentiality</th>
 <td>Apply risk-appropriate access, encryption, recovery, and monitoring</td>
 </tr>
 <tr>
-<td>Accountability</td>
+<th scope="row">Accountability</th>
 <td>Retain evidence of decisions and control operation</td>
 </tr>
 </tbody>
@@ -583,7 +862,7 @@ Otherwise DENY
 <p>International transfers require appropriate assessment and safeguards; GDPR is not a universal requirement to store all personal data only in the EU. <a href="https://commission.europa.eu/law/law-topic/data-protection/international-dimension-data-protection/rules-international-data-transfers_en">European Commission international-transfer rules</a>.</p>
 <p>For interviews, explain how the system supports rights such as access, rectification, and erasure. The owner and privacy function determine the applicable legal handling; the engineer implements traceable execution and evidence.</p>
 <h3 id="designing-an-erasure-workflow">Designing an erasure workflow</h3>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-19">
 <li><strong>Validate the request and authority.</strong> Verify identity without collecting unnecessary additional information. Resolve the relevant tenant, subject, aliases, and identifiers.</li>
 <li><strong>Determine scope and exceptions.</strong> Identify data eligible for erasure and any information that must be retained for a specific obligation or legal claim.</li>
 <li><strong>Discover copies.</strong> Combine the inventory, lineage, destination registry, and identity mappings. Include processors and exports where relevant.</li>
@@ -596,7 +875,7 @@ Otherwise DENY
 <p>The UK ICO describes backup data being put beyond use until it is overwritten according to an established schedule. This is UK-specific guidance, not an automatic EU GDPR exception for backups. For an EU implementation, define handling with the responsible privacy function and supervisory guidance. <a href="https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/individual-rights/individual-rights/right-to-erasure/">ICO right-to-erasure guidance</a>.</p>
 <p>Deleting a token mapping alone may not erase the subject: direct identifiers, other mappings, or identifiable attributes may remain elsewhere. Conversely, deleting the identity map before locating downstream copies can make coordinated deletion harder. Plan the order and preserve only the minimum protected information required to complete the workflow.</p>
 <p><strong>Interview question: How do you stop a backfill from restoring an erased customer?</strong> Make erasure part of replay and restore semantics. Apply the current deletion/suppression state to retained input before publication, verify all outputs, and protect the minimum suppression identifiers under an explicit purpose and retention rule.</p>
-</section><section class="chapter" aria-labelledby="8-audit-logs-access-monitoring-and-policy-enforcement"><h2 id="8-audit-logs-access-monitoring-and-policy-enforcement">8. Audit Logs, Access Monitoring, and Policy Enforcement</h2><h3 id="auditability-versus-debugging">Auditability versus debugging</h3>
+</section><section aria-labelledby="8-audit-logs-access-monitoring-and-policy-enforcement" class="chapter"><h2 id="8-audit-logs-access-monitoring-and-policy-enforcement">Audit Logs, Access Monitoring, and Policy Enforcement</h2><h3 id="auditability-versus-debugging">Auditability versus debugging</h3>
 <p>When someone asks who read a sensitive dataset, an application error log may not contain the evidence. <strong>Audit logs</strong> record security-relevant activity and decisions, while debug logs explain execution failures. <strong>Access monitoring</strong> evaluates the activity for misuse, policy drift, or anomalies. Collecting logs is therefore only a step toward reviewing activity and enforcing policy.</p>
 <p>Capture events across identity, storage, query, pipeline, catalog, and key services. Control-plane logs record actions such as granting a role; data-plane logs record actions such as reading a table. Verify which event types are enabled, whether coverage is complete, and what delivery delays apply.</p>
 <h3 id="what-an-audit-event-should-establish">What an audit event should establish</h3>
@@ -614,47 +893,47 @@ Otherwise DENY
 <p>Send audit events to a restricted destination with administration separated from the workloads being audited. Use tamper-resistant or append-only storage where appropriate, synchronized clocks, retention controls, and monitoring for missing events. Alert on logging being disabled, delivery failures, and access-policy changes.</p>
 <p>Logs can expose sensitive metadata and require their own access and retention policies. Integrity controls should make unexpected alteration detectable; they do not prove that all relevant events were captured in the first place.</p>
 <h3 id="useful-access-monitoring-signals">Useful access-monitoring signals</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Useful access-monitoring signals — Signal / Possible concern / Context needed" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-11" role="region" tabindex="0"><table><caption>Useful access-monitoring signals — Signal / Possible concern / Context needed</caption>
 <thead>
 <tr>
-<th>Signal</th>
-<th>Possible concern</th>
-<th>Context needed</th>
+<th scope="col">Signal</th>
+<th scope="col">Possible concern</th>
+<th scope="col">Context needed</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Unusually large query or export</td>
+<th scope="row">Unusually large query or export</th>
 <td>Bulk extraction</td>
 <td>Approved reporting/backfill jobs and normal volumes</td>
 </tr>
 <tr>
-<td>New raw-data access by an analyst</td>
+<th scope="row">New raw-data access by an analyst</th>
 <td>Bypassed curated boundary</td>
 <td>Entitlements and incident-related exceptions</td>
 </tr>
 <tr>
-<td>Repeated denied requests</td>
+<th scope="row">Repeated denied requests</th>
 <td>Misconfiguration or attempted access</td>
 <td>Deployment changes and principal history</td>
 </tr>
 <tr>
-<td>New role, trust, or sensitivity-tag changes</td>
+<th scope="row">New role, trust, or sensitivity-tag changes</th>
 <td>Privilege escalation or policy weakening</td>
 <td>Approved change record and actor authority</td>
 </tr>
 <tr>
-<td>Unusual key use or detokenization</td>
+<th scope="row">Unusual key use or detokenization</th>
 <td>Identity exposure</td>
 <td>Expected workloads and approved purpose</td>
 </tr>
 <tr>
-<td>Missing expected audit events</td>
+<th scope="row">Missing expected audit events</th>
 <td>Logging outage or tampering</td>
 <td>Ingestion health and actual activity</td>
 </tr>
 <tr>
-<td>Reads after access expiry</td>
+<th scope="row">Reads after access expiry</th>
 <td>Stale sessions, caches, or grants</td>
 <td>Revocation propagation and credential lifetime</td>
 </tr>
@@ -668,9 +947,9 @@ Otherwise DENY
 <p>Distinguish preventive controls from detective controls: denying an unauthorized export prevents that action; an alert after a successful export detects it. Both matter, but detection alone cannot guarantee confidentiality.</p>
 <p>For a policy-service outage, define fail-closed behavior and any explicitly approved cached-decision lifetime. Stale grants create a revocation window. Denial can interrupt production, so availability and emergency access need design and testing without silently permitting unknown requests.</p>
 <p><strong>Interview question: What happens after suspected data exfiltration?</strong> Contain the relevant sessions, identities, and destinations; preserve evidence; determine affected data and people; and involve the incident and privacy teams. Track recovery and correct the bypass or excessive grant. An audit trail supports that response but does not undo an export.</p>
-</section><section class="chapter" aria-labelledby="9-interview-practice"><h2 id="9-interview-practice">9. Interview Practice</h2><h3 id="a-structure-for-architecture-answers">A structure for architecture answers</h3>
+</section><section aria-labelledby="9-interview-practice" class="chapter"><h2 id="9-interview-practice">Interview Practice</h2><h3 id="a-structure-for-architecture-answers">A structure for architecture answers</h3>
 <p>For a governance design answer, follow one sensitive field from its source to a report, an export, and eventual deletion. Name the people accountable for its meaning and use, then show where the platform enforces each decision. That path makes both controls and gaps easier to explain.</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-20">
 <li><strong>Clarify use and sensitivity:</strong> who needs what data, for which purpose, across which tenants and jurisdictions?</li>
 <li><strong>Map the flow:</strong> include sources, raw storage, transformations, serving, copies, and recovery paths.</li>
 <li><strong>Assign accountability:</strong> name owners, stewards, producers, consumers, and exception authorities.</li>
@@ -696,72 +975,72 @@ Otherwise DENY
 </ul>
 <p><strong>Tradeoffs to mention:</strong> Tokenization preserves join utility but leaves linkability. Fine-grained policies reduce copies but increase policy and testing complexity. Shorter raw retention reduces exposure but limits replay. Central enforcement improves consistency but needs a defined outage behavior.</p>
 <h3 id="questions-to-rehearse">Questions to rehearse</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Questions to rehearse — Question / What a strong answer includes" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-12" role="region" tabindex="0"><table><caption>Questions to rehearse — Question / What a strong answer includes</caption>
 <thead>
 <tr>
-<th>Question</th>
-<th>What a strong answer includes</th>
+<th scope="col">Question</th>
+<th scope="col">What a strong answer includes</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Catalog versus metastore versus schema registry?</td>
+<th scope="row">Catalog versus metastore versus schema registry?</th>
 <td>Discovery/business context; engine storage/schema metadata; versioned message/schema compatibility. Products can overlap</td>
 </tr>
 <tr>
-<td>How do you trace a wrong dashboard number?</td>
+<th scope="row">How do you trace a wrong dashboard number?</th>
 <td>Upstream lineage, actual run/input versions, transformation semantics, reconciliation</td>
 </tr>
 <tr>
-<td>Who approves access?</td>
+<th scope="row">Who approves access?</th>
 <td>Accountable owner and applicable policy; platform enforces; decisions and expiry are recorded</td>
 </tr>
 <tr>
-<td>What belongs in a data contract?</td>
+<th scope="row">What belongs in a data contract?</th>
 <td>Structure, meaning, grain, keys, quality, delivery, ownership, changes, and handling rules</td>
 </tr>
 <tr>
-<td>Can a schema-compatible change break consumers?</td>
+<th scope="row">Can a schema-compatible change break consumers?</th>
 <td>Semantic changes, positional assumptions, strict readers, and downstream business logic</td>
 </tr>
 <tr>
-<td>How do you find PII in a data lake?</td>
+<th scope="row">How do you find PII in a data lake?</th>
 <td>Inventory, metadata and content detectors, free text, lineage, owner review, and coverage gaps</td>
 </tr>
 <tr>
-<td>Masking versus tokenization versus encryption?</td>
+<th scope="row">Masking versus tokenization versus encryption?</th>
 <td>Display transformation, substitution and controlled linking, keyed confidentiality; remaining exposure paths</td>
 </tr>
 <tr>
-<td>RBAC versus ABAC?</td>
+<th scope="row">RBAC versus ABAC?</th>
 <td>Roles versus trusted attributes; operational complexity and how both can combine</td>
 </tr>
 <tr>
-<td>How do you test tenant isolation?</td>
+<th scope="row">How do you test tenant isolation?</th>
 <td>Trusted tenant identity, joins and keys, negative read/write cases, bypass paths</td>
 </tr>
 <tr>
-<td>Why isn't read-only access harmless?</td>
+<th scope="row">Why isn't read-only access harmless?</th>
 <td>Bulk extraction, personal-data disclosure, and inference remain possible</td>
 </tr>
 <tr>
-<td>Does KMS rotation re-encrypt old data?</td>
+<th scope="row">Does KMS rotation re-encrypt old data?</th>
 <td>Depends on integration; separate new key versions, DEK rewrapping, and data rewriting</td>
 </tr>
 <tr>
-<td>How do you prove deletion?</td>
+<th scope="row">How do you prove deletion?</th>
 <td>Destination-level status, verification, remaining recovery copies, controlled exceptions, and replay suppression</td>
 </tr>
 <tr>
-<td>Are all personal-data uses consent-based?</td>
+<th scope="row">Are all personal-data uses consent-based?</th>
 <td>No; processing needs an applicable lawful basis and purpose-specific handling</td>
 </tr>
 <tr>
-<td>How do you audit a shared service identity?</td>
+<th scope="row">How do you audit a shared service identity?</th>
 <td>Trusted delegation and request/query correlation; direct user attribution gaps</td>
 </tr>
 <tr>
-<td>What if the policy service is unavailable?</td>
+<th scope="row">What if the policy service is unavailable?</th>
 <td>Defined denial behavior, bounded cached decisions, revocation limits, and controlled emergency access</td>
 </tr>
 </tbody>
@@ -781,7 +1060,7 @@ Otherwise DENY
 <li>“Immutable logs guarantee complete auditing.” They protect recorded evidence; coverage and delivery still need verification.</li>
 <li>“Policy as code means the policy is correct.” Review, negative tests, and deployed-state checks remain necessary.</li>
 </ul>
-</section><section class="chapter" aria-labelledby="10-sources-and-further-reading"><h2 id="10-sources-and-further-reading">10. Sources and Further Reading</h2><p>These primary sources support the definitions and controls above. Examples and interview scenarios are engineering applications, not claims that a particular product implements every control automatically.</p>
+</section><section aria-labelledby="10-sources-and-further-reading" class="chapter"><h2 id="10-sources-and-further-reading">Sources and Further Reading</h2><p>These primary sources support the definitions and controls above. Examples and interview scenarios are engineering applications, not claims that a particular product implements every control automatically.</p>
 <ul>
 <li><a href="https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng/">EU GDPR legal text</a> — definitions, lawful bases, rights, security, and transfer requirements.</li>
 <li><a href="https://commission.europa.eu/law/law-topic/data-protection/information-business-and-organisations/principles-gdpr_en">European Commission GDPR principles</a> — purposes, minimization, storage limitation, and accountability.</li>
@@ -794,4 +1073,96 @@ Otherwise DENY
 <li><a href="https://docs.confluent.io/platform/current/schema-registry/fundamentals/schema-evolution.html">Confluent schema evolution</a> — reader/writer compatibility and transitive checks.</li>
 <li><a href="https://docs.cloud.google.com/kms/docs/envelope-encryption">Google Cloud envelope encryption</a> — DEKs, KEKs, and wrapping.</li>
 </ul>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

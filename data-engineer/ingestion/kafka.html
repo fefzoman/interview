@@ -1,9 +1,288 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Apache Kafka: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Apache Kafka: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-architecture--fundamentals"><span>02</span>1. Architecture &amp; Fundamentals</a></li><li><a href="#2-producers"><span>03</span>2. Producers</a></li><li><a href="#3-consumers"><span>04</span>3. Consumers</a></li><li><a href="#4-storage--replication"><span>05</span>4. Storage &amp; Replication</a></li><li><a href="#5-delivery--processing-semantics"><span>06</span>5. Delivery &amp; Processing Semantics</a></li><li><a href="#6-performance--scalability"><span>07</span>6. Performance &amp; Scalability</a></li><li><a href="#7-kafka-ecosystem"><span>08</span>7. Kafka Ecosystem</a></li><li><a href="#8-security--operations"><span>09</span>8. Security &amp; Operations</a></li><li><a href="#9-production--advanced-topics"><span>10</span>9. Production &amp; Advanced Topics</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="apache-kafka-data-engineer-interview-guide">Apache Kafka: Data Engineer Interview Guide</h1></header><p>When an order is placed, billing, fulfillment, and analytics may all need the event at different speeds. Kafka lets those applications read independently from ordered, replicated logs and revisit retained history. Understanding it starts with a few practical questions: where is ordering guaranteed, who records progress, and what survives when a producer, consumer, or broker fails?</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Apache Kafka: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Apache Kafka: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-architecture--fundamentals"><span>02</span>Architecture &amp; Fundamentals</a></li><li><a href="#2-producers"><span>03</span>Producers</a></li><li><a href="#3-consumers"><span>04</span>Consumers</a></li><li><a href="#4-storage--replication"><span>05</span>Storage &amp; Replication</a></li><li><a href="#5-delivery--processing-semantics"><span>06</span>Delivery &amp; Processing Semantics</a></li><li><a href="#6-performance--scalability"><span>07</span>Performance &amp; Scalability</a></li><li><a href="#7-kafka-ecosystem"><span>08</span>Kafka Ecosystem</a></li><li><a href="#8-security--operations"><span>09</span>Security &amp; Operations</a></li><li><a href="#9-production--advanced-topics"><span>10</span>Production &amp; Advanced Topics</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="apache-kafka-data-engineer-interview-guide">Apache Kafka: Data Engineer Interview Guide</h1></header><p>When an order is placed, billing, fulfillment, and analytics may all need the event at different speeds. Kafka lets those applications read independently from ordered, replicated logs and revisit retained history. Understanding it starts with a few practical questions: where is ordering guaranteed, who records progress, and what survives when a producer, consumer, or broker fails?</p>
 <p><strong>Reference baseline:</strong> Apache Kafka 4.1 and the official Java clients unless stated otherwise. This is an explicit documentation baseline, not a claim about the latest release. Client libraries and managed services can have different defaults and feature support. Examples are illustrative; sizing requires workload measurements. Kafka 4.x uses KRaft; ZooKeeper belongs to older deployments. <a href="https://kafka.apache.org/41/getting-started/introduction/">Kafka introduction</a>, <a href="https://kafka.apache.org/41/getting-started/upgrade/">upgrade guide</a>.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-13">
 <li><a href="#1-architecture--fundamentals">Architecture &amp; Fundamentals</a></li>
 <li><a href="#2-producers">Producers</a></li>
 <li><a href="#3-consumers">Consumers</a></li>
@@ -14,41 +293,41 @@
 <li><a href="#8-security--operations">Security &amp; Operations</a></li>
 <li><a href="#9-production--advanced-topics">Production &amp; Advanced Topics</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-architecture--fundamentals"><h2 id="1-architecture--fundamentals">1. Architecture &amp; Fundamentals</h2><h3 id="brokers-topics-partitions-and-replicas">Brokers, topics, partitions, and replicas</h3>
+</section><section aria-labelledby="1-architecture--fundamentals" class="chapter"><h2 id="1-architecture--fundamentals">Architecture &amp; Fundamentals</h2><h3 id="brokers-topics-partitions-and-replicas">Brokers, topics, partitions, and replicas</h3>
 <p>Follow an order event into Kafka. Its topic gives the stream a name, its partition gives it an ordered position, and replicas keep copies on brokers. Those layers have distinct jobs; separating them makes both scaling and failure behavior easier to reason about.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Brokers, topics, partitions, and replicas — Concept / Meaning / Interview implication" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Brokers, topics, partitions, and replicas — Concept / Meaning / Interview implication</caption>
 <thead>
 <tr>
-<th>Concept</th>
-<th>Meaning</th>
-<th>Interview implication</th>
+<th scope="col">Concept</th>
+<th scope="col">Meaning</th>
+<th scope="col">Interview implication</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Broker</td>
+<th scope="row">Broker</th>
 <td>Server that stores partition replicas and serves Kafka requests</td>
 <td>One broker can lead some partitions and follow others</td>
 </tr>
 <tr>
-<td>Topic</td>
+<th scope="row">Topic</th>
 <td>Named event stream, such as <code>orders</code></td>
 <td>Configuration includes retention, cleanup policy, and partition count</td>
 </tr>
 <tr>
-<td>Partition</td>
+<th scope="row">Partition</th>
 <td>Ordered log within a topic</td>
 <td>Ordering and offsets are scoped to a partition</td>
 </tr>
 <tr>
-<td>Replica</td>
+<th scope="row">Replica</th>
 <td>Copy of a partition on another broker</td>
 <td>Replication improves fault tolerance, consuming disk and network capacity</td>
 </tr>
 </tbody>
 </table></div>
 <p>A record typically has a key, value, timestamp, and optional headers. Kafka stores serialized bytes; applications define their meaning. The producer discovers partition leaders through bootstrap brokers, then sends directly to the relevant broker. Bootstrap addresses are discovery endpoints, not a routing layer through which every record passes.</p>
-<pre><code class="language-text">Producer, key=order_id
+<div class="obj-code" data-object="code" data-source="code-migration-11"><p class="obj-label">Example · Brokers, topics, partitions, and replicas</p><pre aria-label="Example · Brokers, topics, partitions, and replicas" tabindex="0"><code class="language-text">Producer, key=order_id
         |
         v
 Topic: orders
@@ -58,7 +337,7 @@ Topic: orders
         |
         +--&gt; billing group:   consumer 1 owns P0/P1; consumer 2 owns P2
         +--&gt; analytics group: consumer 3 owns P0/P1/P2
-</code></pre>
+</code></pre></div>
 <p>Both groups can read the same records independently. Consuming a record does not remove it. <a href="https://kafka.apache.org/41/getting-started/introduction/">Kafka concepts</a>.</p>
 <h3 id="producers-consumers-and-consumer-groups">Producers, consumers, and consumer groups</h3>
 <p>Producers append records; consumers fetch them. A consumer group identifies a logical subscriber with its own progress. Within an ordinary subscribed consumer group, a partition belongs to one consumer at a time; a consumer can own several partitions. With three partitions and five consumers, at least two consumers have no partitions from that topic. Different groups can each read every partition.</p>
@@ -73,32 +352,32 @@ Topic: orders
 <p>KRaft stores cluster metadata in a replicated Raft log. Controller voters elect an active controller; brokers consume metadata updates. Metadata includes topic definitions, partition assignments, and leadership state. User records remain in partition logs, not the metadata log.</p>
 <p>A majority of controller voters must be available to make metadata progress. Three voters tolerate one failure; five tolerate two. Production deployments commonly separate controller and broker roles to isolate resources and failure domains. A quorum outage can leave existing data paths working temporarily, but prevents required metadata changes and failovers. <a href="https://kafka.apache.org/41/operations/kraft/">KRaft operations</a>.</p>
 <p><strong>Interview question:</strong> Does adding replicas increase consumer-group parallelism? No. Partitions determine assignment parallelism; replicas provide redundancy.</p>
-</section><section class="chapter" aria-labelledby="2-producers"><h2 id="2-producers">2. Producers</h2><h3 id="partitioning-strategies-and-message-keys">Partitioning strategies and message keys</h3>
+</section><section aria-labelledby="2-producers" class="chapter"><h2 id="2-producers">Producers</h2><h3 id="partitioning-strategies-and-message-keys">Partitioning strategies and message keys</h3>
 <p>If an order is created, paid, and then cancelled, you may need those events processed in sequence. A message key such as <code>order_id</code> gives the producer a way to keep them together. With the default Java behavior, a non-null key is hashed to select a partition; routing stays consistent while the serialized key, partitioning rules, and partition count stay the same.</p>
 <p>For records without keys, modern Java producers use batching-oriented sticky/adaptive partition selection rather than promising strict round-robin distribution. An explicit partition overrides normal selection; custom partitioners can implement application rules. Avoid custom routing unless the default cannot meet the requirement.</p>
 <p>Adding partitions can change the partition chosen for future records of a key. Existing records stay where they are, so ordering across the migration needs a deliberate plan. A dominant key also remains a bottleneck even with many partitions. <a href="https://kafka.apache.org/41/configuration/producer-configs/">Producer configuration</a>, <a href="https://kafka.apache.org/41/operations/basic-kafka-operations/">partition expansion</a>.</p>
 <h3 id="acknowledgments-retries-and-idempotence">Acknowledgments, retries, and idempotence</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Acknowledgments, retries, and idempotence — Setting / Successful send means / Failure exposure" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Acknowledgments, retries, and idempotence — Setting / Successful send means / Failure exposure</caption>
 <thead>
 <tr>
-<th>Setting</th>
-<th>Successful send means</th>
-<th>Failure exposure</th>
+<th scope="col">Setting</th>
+<th scope="col">Successful send means</th>
+<th scope="col">Failure exposure</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>acks=0</code></td>
+<th scope="row"><code>acks=0</code></th>
 <td>Producer does not wait for a broker acknowledgment</td>
 <td>Broker receipt is unknown; broker errors cannot drive reliable retries</td>
 </tr>
 <tr>
-<td><code>acks=1</code></td>
+<th scope="row"><code>acks=1</code></th>
 <td>Leader accepted the record locally</td>
 <td>Leader failure before replication can lose an acknowledged record</td>
 </tr>
 <tr>
-<td><code>acks=all</code></td>
+<th scope="row"><code>acks=all</code></th>
 <td>Required ISR replication completed</td>
 <td>Durability still depends on ISR policy and surviving replicas</td>
 </tr>
@@ -108,42 +387,42 @@ Topic: orders
 <p>A lost acknowledgment creates ambiguity: the broker may have stored a record even though the producer timed out. Retries can then duplicate it. Idempotence uses producer identity and per-partition sequence numbers to suppress duplicates from producer retries. It does not deduplicate two application calls that send the same business event, nor arbitrary replays across producer sessions.</p>
 <p>In the baseline Java client, idempotence defaults to enabled when configurations do not conflict. It requires <code>acks=all</code>, retries enabled, and <code>max.in.flight.requests.per.connection &lt;= 5</code>. Explicit incompatible settings can fail configuration validation. Check asynchronous send results; returning from <code>send()</code> alone does not prove broker acceptance. <a href="https://github.com/apache/kafka/blob/4.1/clients/src/main/java/org/apache/kafka/clients/producer/KafkaProducer.java">Producer guarantees</a>.</p>
 <h3 id="batching-compression-linger-and-buffer-memory">Batching, compression, linger, and buffer memory</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Batching, compression, linger, and buffer memory — Control / Purpose / Tradeoff" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Batching, compression, linger, and buffer memory — Control / Purpose / Tradeoff</caption>
 <thead>
 <tr>
-<th>Control</th>
-<th>Purpose</th>
-<th>Tradeoff</th>
+<th scope="col">Control</th>
+<th scope="col">Purpose</th>
+<th scope="col">Tradeoff</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>batch.size</code></td>
+<th scope="row"><code>batch.size</code></th>
 <td>Target batch capacity per partition</td>
 <td>Larger batches help throughput when traffic fills them</td>
 </tr>
 <tr>
-<td><code>linger.ms</code></td>
+<th scope="row"><code>linger.ms</code></th>
 <td>Wait briefly for more records before sending a batch</td>
 <td>Trades batching delay for fewer requests; Java default became 5 ms in Kafka 4.0</td>
 </tr>
 <tr>
-<td><code>compression.type</code></td>
+<th scope="row"><code>compression.type</code></th>
 <td>Compress record batches, for example with LZ4 or Zstandard</td>
 <td>Saves network/storage at a CPU cost</td>
 </tr>
 <tr>
-<td><code>buffer.memory</code></td>
+<th scope="row"><code>buffer.memory</code></th>
 <td>Budget for buffered producer records</td>
 <td>Absorbs bursts but cannot fix sustained overload; not a total process-memory cap</td>
 </tr>
 <tr>
-<td><code>max.block.ms</code></td>
+<th scope="row"><code>max.block.ms</code></th>
 <td>Bound waiting for metadata or buffer allocation during <code>send()</code></td>
 <td>Buffer exhaustion can surface as a caller-side timeout</td>
 </tr>
 <tr>
-<td><code>delivery.timeout.ms</code></td>
+<th scope="row"><code>delivery.timeout.ms</code></th>
 <td>Bound the delivery attempt after <code>send()</code> returns</td>
 <td>Includes batching and retries; must accommodate request timeout plus linger</td>
 </tr>
@@ -157,7 +436,7 @@ Topic: orders
 <p>Kafka provides partition order, not topic-wide order or event-time order. Multiple producers can interleave their writes. Without idempotence, retries with multiple requests in flight can reorder batches if a later batch succeeds before an earlier failed batch is retried.</p>
 <p>Retry transient leader/network errors within a bounded delivery budget. Serialization errors, invalid records, and authorization failures require correction. A timeout can be an uncertain outcome; blindly resending a business operation can duplicate it. Use a stable event ID when application retries must be safe. <a href="https://github.com/apache/kafka/blob/4.1/clients/src/main/java/org/apache/kafka/clients/producer/KafkaProducer.java">Producer API</a>.</p>
 <p><strong>Interview question:</strong> Does <code>acks=all</code> mean every configured replica acknowledged? No. It concerns the ISR, subject to minimum ISR enforcement.</p>
-</section><section class="chapter" aria-labelledby="3-consumers"><h2 id="3-consumers">3. Consumers</h2><h3 id="consumer-groups-and-partition-assignment">Consumer groups and partition assignment</h3>
+</section><section aria-labelledby="3-consumers" class="chapter"><h2 id="3-consumers">Consumers</h2><h3 id="consumer-groups-and-partition-assignment">Consumer groups and partition assignment</h3>
 <p>Suppose one analytics consumer cannot keep up with the orders topic. Starting another consumer with the same <code>group.id</code> lets the group share partitions, subject to available work and downstream capacity. Membership or partition changes can trigger reassignment. Under the classic protocol, client strategies include Range, RoundRobin, Sticky, and CooperativeSticky: Range can distribute multiple topics unevenly, while sticky strategies try to reduce movement.</p>
 <p>More consumers help only if partitions and downstream capacity allow it. An application can add worker concurrency within a consumer, but then must preserve any required per-partition processing order and commit only completed work.</p>
 <h3 id="automatic-versus-manual-offset-commits">Automatic versus manual offset commits</h3>
@@ -165,27 +444,27 @@ Topic: orders
 <p>For manual commits, disable auto-commit and commit after durable processing. If offsets 40 through 44 are complete, commit <strong>45</strong>, the next offset to read. With concurrent processing, never commit past an unfinished record in that partition. <code>commitSync()</code> waits for success or failure; <code>commitAsync()</code> needs callback error handling and care around overlapping attempts.</p>
 <p>If processing succeeds and the process crashes before committing, records are replayed. If the commit succeeds before processing, a crash can skip work. Handle partition revocation so workers do not keep processing or committing work they no longer own. <a href="https://github.com/apache/kafka/blob/4.1/clients/src/main/java/org/apache/kafka/clients/consumer/KafkaConsumer.java">Consumer API and commit examples</a>.</p>
 <h3 id="rebalancing-eager-cooperative-and-the-newer-protocol">Rebalancing: eager, cooperative, and the newer protocol</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Rebalancing: eager, cooperative, and the newer protocol — Mechanism / Assignment behavior / Operational effect" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Rebalancing: eager, cooperative, and the newer protocol — Mechanism / Assignment behavior / Operational effect</caption>
 <thead>
 <tr>
-<th>Mechanism</th>
-<th>Assignment behavior</th>
-<th>Operational effect</th>
+<th scope="col">Mechanism</th>
+<th scope="col">Assignment behavior</th>
+<th scope="col">Operational effect</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Classic eager rebalance</td>
+<th scope="row">Classic eager rebalance</th>
 <td>Revoke assignments before redistribution</td>
 <td>Group-wide processing interruption</td>
 </tr>
 <tr>
-<td>Classic cooperative rebalance</td>
+<th scope="row">Classic cooperative rebalance</th>
 <td>Incrementally revoke partitions that must move</td>
 <td>Less interruption; migration requires compatible assignors</td>
 </tr>
 <tr>
-<td>New consumer protocol, KIP-848</td>
+<th scope="row">New consumer protocol, KIP-848</th>
 <td>Broker computes assignments and members reconcile incrementally</td>
 <td>Removes the classic global synchronization barrier</td>
 </tr>
@@ -206,7 +485,7 @@ Topic: orders
 <p><code>auto.offset.reset</code> applies when a valid committed position is unavailable, such as a new group or an offset deleted by retention. <code>earliest</code> starts at retained history, <code>latest</code> at the current end, and <code>none</code> raises an error. It does not rewind a healthy existing group on every restart.</p>
 <p>Replay using a separate group or a coordinated seek/reset of the existing group. Stop its consumers before an administrative offset reset, inspect the proposed offsets, and ensure downstream writes tolerate replay. Deleted history cannot be recovered through an offset reset. <a href="https://kafka.apache.org/41/configuration/consumer-configs/">Consumer configuration</a>.</p>
 <p><strong>Interview question:</strong> Can heartbeats be healthy while rebalances continue? Yes. Processing can exceed <code>max.poll.interval.ms</code> even though the process remains connected.</p>
-</section><section class="chapter" aria-labelledby="4-storage--replication"><h2 id="4-storage--replication">4. Storage &amp; Replication</h2><h3 id="append-only-logs-segment-files-and-indexes">Append-only logs, segment files, and indexes</h3>
+</section><section aria-labelledby="4-storage--replication" class="chapter"><h2 id="4-storage--replication">Storage &amp; Replication</h2><h3 id="append-only-logs-segment-files-and-indexes">Append-only logs, segment files, and indexes</h3>
 <p>Kafka can replay an old event because the record remains in a partition log until cleanup makes it eligible for removal. New record batches append to the active segment; older segments can later be retained or cleaned according to policy. Sparse offset indexes point to nearby byte positions, and time indexes help locate offsets by timestamp. A reader scans from that position—these are navigation aids for the log, not indexes over arbitrary payload fields.</p>
 <p>Typical files include <code>.log</code>, <code>.index</code>, and <code>.timeindex</code>. Segment size and roll timing affect file count and retention granularity. “Append-only” describes normal writes; compaction rewrites eligible segments and recovery can truncate divergent tails. <a href="https://kafka.apache.org/41/implementation/">Kafka implementation</a>.</p>
 <h3 id="replication-factor-isr-and-leader-election">Replication factor, ISR, and leader election</h3>
@@ -221,27 +500,27 @@ Topic: orders
 </ul>
 <p>Do not confuse replication commit, transaction commit, and consumer offset commit. They solve different problems. An open transaction can hold back later records in its partition for <code>read_committed</code> readers, even when those later records are not transactional. <a href="https://kafka.apache.org/41/design/design/">Replication design</a>, <a href="https://github.com/apache/kafka/blob/4.1/clients/src/main/java/org/apache/kafka/clients/consumer/KafkaConsumer.java">consumer isolation behavior</a>.</p>
 <h3 id="log-retention-versus-log-compaction">Log retention versus log compaction</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Log retention versus log compaction — Cleanup policy / Purpose / Example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Log retention versus log compaction — Cleanup policy / Purpose / Example</caption>
 <thead>
 <tr>
-<th>Cleanup policy</th>
-<th>Purpose</th>
-<th>Example</th>
+<th scope="col">Cleanup policy</th>
+<th scope="col">Purpose</th>
+<th scope="col">Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>delete</code></td>
+<th scope="row"><code>delete</code></th>
 <td>Remove old eligible segments by time or size</td>
 <td>Keep seven days of click events</td>
 </tr>
 <tr>
-<td><code>compact</code></td>
+<th scope="row"><code>compact</code></th>
 <td>Eventually remove superseded values for each key</td>
 <td>Rebuild the latest customer state</td>
 </tr>
 <tr>
-<td><code>compact,delete</code></td>
+<th scope="row"><code>compact,delete</code></th>
 <td>Apply both mechanisms</td>
 <td>Maintain a state stream with a bounded history horizon</td>
 </tr>
@@ -254,29 +533,29 @@ Topic: orders
 <p>Unclean leader election allows a replica without the required safe history to become leader, potentially discarding acknowledged data. It exchanges data safety for availability. Conversely, disabling it can leave a partition unavailable until a safe replica returns.</p>
 <p>Replication is not a backup: deletion, bad events, and bad retention settings can affect every copy. Acknowledgments also do not imply an <code>fsync</code> on every replica for every record; correlated power/storage failures remain a separate durability concern. <a href="https://kafka.apache.org/41/configuration/broker-configs/">Broker replication settings</a>.</p>
 <p><strong>Interview question:</strong> Is compaction immediate deduplication? No. It is background storage cleanup by key, not business-event deduplication before processing.</p>
-</section><section class="chapter" aria-labelledby="5-delivery--processing-semantics"><h2 id="5-delivery--processing-semantics">5. Delivery &amp; Processing Semantics</h2><h3 id="at-most-once-at-least-once-and-exactly-once">At-most-once, at-least-once, and exactly-once</h3>
-<p>A producer retry, a Kafka-to-Kafka transformation, and a payment API call involve different failure boundaries. A guarantee about one does not automatically cover the others. Before using terms such as at-least-once or exactly-once, trace the input, durable effect, and acknowledgment across the particular boundary you mean.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="5-delivery--processing-semantics" class="chapter"><h2 id="5-delivery--processing-semantics">Delivery &amp; Processing Semantics</h2><h3 id="at-most-once-at-least-once-and-exactly-once">At-most-once, at-least-once, and exactly-once</h3>
+<p>A producer retry, a Kafka-to-Kafka transformation, and a payment API call involve different failure boundaries. A guarantee about one does not automatically cover the others. Before using terms such as at-least-once or exactly-once, trace the input, durable effect, and acknowledgment across the particular boundary you mean.</p><figure data-object="flow" data-source="flow-migration-14"><ol class="obj-flow"><li><div class="obj-panel"><strong>Read partition record</strong></div><span class="obj-edge">↓ process the record</span></li><li><div class="obj-panel"><strong>Apply destination change</strong></div><span class="obj-edge">↓ acknowledge progress</span></li><li><div class="obj-panel"><strong>Commit consumer offset</strong></div></li></ol><figcaption>The offset commit is a separate boundary. A crash after the destination write but before the offset commit can replay the record. A non-transactional destination needs an idempotent write.</figcaption></figure>
+<div aria-label="At-most-once, at-least-once, and exactly-once — Semantics / Typical processing arrangement / Crash outcome" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>At-most-once, at-least-once, and exactly-once — Semantics / Typical processing arrangement / Crash outcome</caption>
 <thead>
 <tr>
-<th>Semantics</th>
-<th>Typical processing arrangement</th>
-<th>Crash outcome</th>
+<th scope="col">Semantics</th>
+<th scope="col">Typical processing arrangement</th>
+<th scope="col">Crash outcome</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>At-most-once</td>
+<th scope="row">At-most-once</th>
 <td>Commit input progress before the effect</td>
 <td>Work can be lost; no replay for the committed input</td>
 </tr>
 <tr>
-<td>At-least-once</td>
+<th scope="row">At-least-once</th>
 <td>Make the effect durable, then commit input progress</td>
 <td>Replay can repeat the effect</td>
 </tr>
 <tr>
-<td>Exactly-once effect</td>
+<th scope="row">Exactly-once effect</th>
 <td>Atomically couple output with progress, or deduplicate atomically at the destination</td>
 <td>Retried execution does not duplicate the committed effect</td>
 </tr>
@@ -285,7 +564,7 @@ Topic: orders
 <p>Idempotent production addresses retry duplicates in Kafka writes. It does not atomically couple consuming, transforming, and publishing. Kafka transactions supply that coupling for Kafka data and offsets. <a href="https://github.com/apache/kafka/blob/4.1/clients/src/main/java/org/apache/kafka/clients/producer/KafkaProducer.java">Producer transaction API</a>.</p>
 <h3 id="atomic-kafka-processing-with-transactions">Atomic Kafka processing with transactions</h3>
 <p>For a consume-transform-produce application, disable consumer auto-commit and configure a transactional producer. Conceptually:</p>
-<pre><code class="language-text">Initialize transactional producer once for this process generation.
+<div class="obj-code" data-object="code" data-source="code-migration-12"><p class="obj-label">Example · Atomic Kafka processing with transactions</p><pre aria-label="Example · Atomic Kafka processing with transactions" tabindex="0"><code class="language-text">Initialize transactional producer once for this process generation.
 Repeat:
   Poll input records.
   Begin transaction.
@@ -296,7 +575,7 @@ On a recoverable abort:
   Abort as appropriate; return input positions to committed offsets before retry.
 On a fatal error or producer fencing:
   Stop this producer instance and recover through a controlled restart.
-</code></pre>
+</code></pre></div>
 <p>The Java API uses <code>initTransactions()</code>, <code>beginTransaction()</code>, <code>sendOffsetsToTransaction(...)</code>, and <code>commitTransaction()</code>. Do not separately commit the same input offsets outside that transaction. Aborting does <strong>not</strong> automatically rewind the consumer's in-memory position. Recreate the consumer or explicitly seek to committed positions before reprocessing. Readers use <code>read_committed</code>.</p>
 <p>This guarantees committed Kafka effects within the transaction boundary. Multiple output partitions do not become one globally ordered stream, and a consumer poll is not a cross-partition atomic snapshot. <a href="https://github.com/apache/kafka/blob/4.1/clients/src/main/java/org/apache/kafka/clients/producer/KafkaProducer.java">Transactional producer</a>, <a href="https://kafka.apache.org/41/design/design/">Kafka delivery semantics</a>.</p>
 <h3 id="external-outputs-duplicates-and-deduplication">External outputs, duplicates, and deduplication</h3>
@@ -307,39 +586,39 @@ On a fatal error or producer fencing:
 <p>Immediate retries preserve partition processing order but block later records. Retry topics let later records continue, so they can break per-key order when a failed event returns later. Kafka does not inherently schedule arbitrary delayed delivery; a retry consumer or framework must enforce delay.</p>
 <p>A dead-letter queue (DLQ) holds events that exceeded a deliberate retry policy or cannot be processed. Publish the failed event durably before committing past it. Kafka transactions can couple DLQ publication with the source offset; without that coupling, handle possible duplicate DLQ entries. A DLQ needs ownership, monitoring, and a safe redrive process.</p>
 <p><strong>Interview question:</strong> Does Kafka exactly-once mean a payment API is called once? No. Use a payment idempotency key or another destination-supported atomic mechanism.</p>
-</section><section class="chapter" aria-labelledby="6-performance--scalability"><h2 id="6-performance--scalability">6. Performance &amp; Scalability</h2><h3 id="partition-count-throughput-and-parallelism">Partition count, throughput, and parallelism</h3>
+</section><section aria-labelledby="6-performance--scalability" class="chapter"><h2 id="6-performance--scalability">Performance &amp; Scalability</h2><h3 id="partition-count-throughput-and-parallelism">Partition count, throughput, and parallelism</h3>
 <p>If consumers need more parallel work, additional partitions can provide independent appends and assignments. They also add metadata, files, replication work, and recovery overhead. Estimate the useful count from measured per-partition throughput and consumer processing capacity, then validate how the system behaves during failure.</p>
 <p>For example, if one consumer can durably process 5,000 records/second and input is 30,000 records/second, at least six equally loaded processing slots are needed before headroom. A single hot key can invalidate this estimate. Increasing partition count changes future key routing and cannot be reversed in place; adding brokers alone does not automatically move all existing partitions. <a href="https://kafka.apache.org/41/operations/basic-kafka-operations/">Partition operations</a>.</p>
 <h3 id="producer-batching-compression-and-tuning">Producer batching, compression, and tuning</h3>
 <p>Measure record size, records per batch, compression ratio, request latency, retries, and buffer exhaustion. Improve batching and compression before changing durability settings. Large batches help throughput only if traffic fills them or acceptable linger permits accumulation. Excessive partitions per producer can spread low traffic across many tiny batches.</p>
 <p>Tune against an end-to-end latency objective, not the lowest possible producer latency alone. A little batching delay can reduce broker load enough to improve overall tail latency. <a href="https://github.com/apache/kafka/blob/4.1/clients/src/main/java/org/apache/kafka/clients/producer/ProducerConfig.java">Producer configuration</a>.</p>
 <h3 id="consumer-fetch-optimization">Consumer fetch optimization</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Consumer fetch optimization — Setting / Effect" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Consumer fetch optimization — Setting / Effect</caption>
 <thead>
 <tr>
-<th>Setting</th>
-<th>Effect</th>
+<th scope="col">Setting</th>
+<th scope="col">Effect</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>fetch.min.bytes</code></td>
+<th scope="row"><code>fetch.min.bytes</code></th>
 <td>Prefer larger responses before returning; improves efficiency at low traffic at a latency cost</td>
 </tr>
 <tr>
-<td><code>fetch.max.wait.ms</code></td>
+<th scope="row"><code>fetch.max.wait.ms</code></th>
 <td>Bound broker waiting when the minimum bytes are unavailable</td>
 </tr>
 <tr>
-<td><code>fetch.max.bytes</code></td>
+<th scope="row"><code>fetch.max.bytes</code></th>
 <td>Target upper bound for a fetch response</td>
 </tr>
 <tr>
-<td><code>max.partition.fetch.bytes</code></td>
+<th scope="row"><code>max.partition.fetch.bytes</code></th>
 <td>Target upper bound per partition in a fetch</td>
 </tr>
 <tr>
-<td><code>max.poll.records</code></td>
+<th scope="row"><code>max.poll.records</code></th>
 <td>Bound records handed to the application per poll</td>
 </tr>
 </tbody>
@@ -352,7 +631,7 @@ On a fatal error or producer fencing:
 <p>A hot partition can come from skewed keys, oversized records, or unusually expensive processing. Inspect per-partition traffic and lag before scaling the entire group. Salting a key can distribute load but sacrifices straightforward per-key ordering and may require a later aggregation step.</p>
 <p>Reassignment moves partition replicas between brokers; it does not split a hot key or repartition the records. Throttle migration, preserve rack/zone placement, monitor replica catch-up, and remove temporary throttles afterward. Balance load by bytes and traffic, not partition count alone. <a href="https://kafka.apache.org/41/operations/basic-kafka-operations/">Replica reassignment</a>.</p>
 <p><strong>Interview question:</strong> Why did doubling consumers not improve throughput? Check partition ownership, key skew, broker limits, and downstream capacity before adding more instances.</p>
-</section><section class="chapter" aria-labelledby="7-kafka-ecosystem"><h2 id="7-kafka-ecosystem">7. Kafka Ecosystem</h2><h3 id="kafka-connect-sources-sinks-workers-and-tasks">Kafka Connect: sources, sinks, workers, and tasks</h3>
+</section><section aria-labelledby="7-kafka-ecosystem" class="chapter"><h2 id="7-kafka-ecosystem">Kafka Ecosystem</h2><h3 id="kafka-connect-sources-sinks-workers-and-tasks">Kafka Connect: sources, sinks, workers, and tasks</h3>
 <p>Moving records between Kafka and another system does not always need a custom consumer application. <strong>Kafka Connect</strong> runs connectors that integrate with external systems. A connector defines configuration and divides the work; its <strong>tasks</strong> perform the transfer, and <strong>workers</strong> host those connectors and tasks. Keeping those roles separate helps explain what can actually run in parallel.</p>
 <p>Distributed workers coordinate and redistribute tasks on failure. <code>tasks.max</code> is an upper bound, not a promise of that many useful tasks: source parallelism depends on connector capabilities, and sink parallelism is constrained by input partitions. Distributed Connect persists configuration, status, and source progress in internal Kafka topics.</p>
 <p>Converters handle serialization; single message transforms (SMTs) make small per-record changes. Connect is not a general join engine. Exactly-once support depends on the connector and destination; framework support alone does not make every source or sink exactly-once. <a href="https://kafka.apache.org/41/kafka-connect/user-guide/">Connect user guide</a>, <a href="https://kafka.apache.org/41/configuration/kafka-connect-configs/">source exactly-once configuration</a>.</p>
@@ -372,37 +651,37 @@ On a fatal error or producer fencing:
 <p>Debezium commonly runs as Kafka Connect source connectors reading database change logs, such as MySQL binlogs or PostgreSQL logical replication. A typical pipeline takes an initial snapshot and then streams changes from tracked source positions. Events can include before/after values, operation type, source metadata, and transaction information.</p>
 <p>Monitor connector lag and source-log retention together: losing the required database log position can force resnapshotting. PostgreSQL replication slots can retain WAL and consume database disk when capture falls behind. Handle deletes, snapshot overlap/recovery, schema changes, and duplicates explicitly. Ordering is not automatically global across tables/topics. <a href="https://debezium.io/documentation/reference/stable/architecture.html">Debezium architecture</a>, <a href="https://debezium.io/documentation/reference/stable/connectors/postgresql.html">PostgreSQL connector</a>.</p>
 <h3 id="kafka-versus-traditional-message-queues">Kafka versus traditional message queues</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Kafka versus traditional message queues — Concern / Ordinary Kafka consumer groups / Typical work queue" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Kafka versus traditional message queues — Concern / Ordinary Kafka consumer groups / Typical work queue</caption>
 <thead>
 <tr>
-<th>Concern</th>
-<th>Ordinary Kafka consumer groups</th>
-<th>Typical work queue</th>
+<th scope="col">Concern</th>
+<th scope="col">Ordinary Kafka consumer groups</th>
+<th scope="col">Typical work queue</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Progress</td>
+<th scope="row">Progress</th>
 <td>Per-partition offset position</td>
 <td>Per-message acknowledgment</td>
 </tr>
 <tr>
-<td>Retention</td>
+<th scope="row">Retention</th>
 <td>Independent of consumption</td>
 <td>Acknowledged messages commonly leave the queue</td>
 </tr>
 <tr>
-<td>Replay</td>
+<th scope="row">Replay</th>
 <td>Read retained offsets again</td>
 <td>Often requires separate storage or redrive facilities</td>
 </tr>
 <tr>
-<td>Fan-out</td>
+<th scope="row">Fan-out</th>
 <td>Separate groups read independently</td>
 <td>Separate queues/bindings often implement fan-out</td>
 </tr>
 <tr>
-<td>Scheduling</td>
+<th scope="row">Scheduling</th>
 <td>Partition ownership and ordered logs</td>
 <td>Per-message distribution, priorities, or delays may be native</td>
 </tr>
@@ -410,7 +689,7 @@ On a fatal error or producer fencing:
 </table></div>
 <p>Choose according to required replay, ordering, throughput, routing, and task scheduling. Products overlap; neither category universally replaces the other.</p>
 <p><strong>Interview question:</strong> Is Schema Registry enough to prevent all bad events? No. Producers can bypass its serializers, and schema checks do not validate every business rule.</p>
-</section><section class="chapter" aria-labelledby="8-security--operations"><h2 id="8-security--operations">8. Security &amp; Operations</h2><h3 id="tls-sasl-acls-authentication-and-authorization">TLS, SASL, ACLs, authentication, and authorization</h3>
+</section><section aria-labelledby="8-security--operations" class="chapter"><h2 id="8-security--operations">Security &amp; Operations</h2><h3 id="tls-sasl-acls-authentication-and-authorization">TLS, SASL, ACLs, authentication, and authorization</h3>
 <p>A client that reaches a Kafka listener still needs to prove who it is and receive permission for the operation. <strong>Authentication</strong> establishes identity; <strong>authorization</strong> controls actions. TLS encrypts connections and can authenticate clients with mutual TLS. SASL supports mechanisms such as SCRAM, Kerberos, and OAuth-based authentication, but SASL alone does not encrypt transport; combine it with TLS as appropriate.</p>
 <p>ACLs grant operations on resources such as topics, groups, and transactional IDs. A consumer needs topic and group access; a transactional producer also needs appropriate transaction permissions. Use separate service identities and least privilege. Secure inter-broker and controller communication as well as client listeners.</p>
 <p>Clients discover broker addresses through metadata: reaching a bootstrap endpoint is insufficient if <code>advertised.listeners</code> returns unreachable names or TLS certificates do not match. Protect Connect REST endpoints, schema services, secrets, and monitoring endpoints too. <a href="https://kafka.apache.org/41/security/">Kafka security</a>.</p>
@@ -419,52 +698,52 @@ On a fatal error or producer fencing:
 <p>For a dynamic quorum, let a new controller catch up before adding it as a voter; preserve majority availability during removals and maintenance. Never reformat a live node's storage as a routine failure fix. <a href="https://kafka.apache.org/41/operations/kraft/">KRaft membership management</a>.</p>
 <p>For broker failure, establish whether partitions have safe leaders and sufficient ISR, inspect disk/network faults, and restore the broker or replace replicas deliberately. Avoid restarting additional brokers while replication health is degraded.</p>
 <h3 id="monitoring-lag-isr-and-under-replicated-partitions">Monitoring: lag, ISR, and under-replicated partitions</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Monitoring: lag, ISR, and under-replicated partitions — Signal / What it tells you / First investigation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>Monitoring: lag, ISR, and under-replicated partitions — Signal / What it tells you / First investigation</caption>
 <thead>
 <tr>
-<th>Signal</th>
-<th>What it tells you</th>
-<th>First investigation</th>
+<th scope="col">Signal</th>
+<th scope="col">What it tells you</th>
+<th scope="col">First investigation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Per-partition lag and event age</td>
+<th scope="row">Per-partition lag and event age</th>
 <td>Processing delay</td>
 <td>Hot key, processing time, sink latency, recent deployment</td>
 </tr>
 <tr>
-<td>Under-replicated partitions</td>
+<th scope="row">Under-replicated partitions</th>
 <td>ISR smaller than assigned replica set</td>
 <td>Failed broker, follower I/O, network, reassignment</td>
 </tr>
 <tr>
-<td>Under-min-ISR partitions</td>
+<th scope="row">Under-min-ISR partitions</th>
 <td>Durability threshold cannot currently be met</td>
 <td>Write failures and which replicas are unavailable</td>
 </tr>
 <tr>
-<td>Offline partitions</td>
+<th scope="row">Offline partitions</th>
 <td>No available leader</td>
 <td>Safe replica availability and controller health</td>
 </tr>
 <tr>
-<td>ISR shrink/expand rate</td>
+<th scope="row">ISR shrink/expand rate</th>
 <td>Replica instability</td>
 <td>Disk stalls, network jitter, overloaded brokers</td>
 </tr>
 <tr>
-<td>Request latency, errors, throttling</td>
+<th scope="row">Request latency, errors, throttling</th>
 <td>Client/broker pressure</td>
 <td>Quotas, retries, request queues, disk/network saturation</td>
 </tr>
 <tr>
-<td>Rebalance rate and duration</td>
+<th scope="row">Rebalance rate and duration</th>
 <td>Assignment churn</td>
 <td>Poll overruns, restarts, membership instability</td>
 </tr>
 <tr>
-<td>Disk free space and growth</td>
+<th scope="row">Disk free space and growth</th>
 <td>Time until capacity exhaustion</td>
 <td>Retention, compaction backlog, ingress, replica movement</td>
 </tr>
@@ -478,7 +757,7 @@ On a fatal error or producer fencing:
 <p>MirrorMaker 2 uses Connect-based components to copy data and maintain offset translation/checkpoints between clusters. Cross-cluster replication is commonly asynchronous, so local acknowledgment does not imply remote durability. Target offsets can differ from source offsets; do not copy numeric positions blindly.</p>
 <p>Define recovery point objective (acceptable data loss) and recovery time objective (acceptable outage). Exercise failover and failback, offset translation, duplicate handling, and prevention of simultaneous conflicting writers. Recover schemas, identities, permissions, connector configuration, and applications alongside records. Independent backups are needed when deletion or corruption must not propagate to every recovery copy. <a href="https://kafka.apache.org/41/operations/geo-replication-cross-cluster-data-mirroring/">Kafka geo-replication</a>.</p>
 <p><strong>Interview question:</strong> Is replication factor 3 a disaster recovery strategy? It covers some local failures; regional loss and logical deletion require additional design.</p>
-</section><section class="chapter" aria-labelledby="9-production--advanced-topics"><h2 id="9-production--advanced-topics">9. Production &amp; Advanced Topics</h2><h3 id="rebalancing-storms-and-static-membership">Rebalancing storms and static membership</h3>
+</section><section aria-labelledby="9-production--advanced-topics" class="chapter"><h2 id="9-production--advanced-topics">Production &amp; Advanced Topics</h2><h3 id="rebalancing-storms-and-static-membership">Rebalancing storms and static membership</h3>
 <p>A consumer group may have enough capacity on paper yet spend much of its time stopping and redistributing partitions. That is a <strong>rebalance storm</strong>. Crashes, rolling deployments, unstable networks, coordinator pressure, and batches that exceed the poll interval can all contribute. Match rebalance timestamps to processing duration and deployment events before changing timeouts.</p>
 <p>Static membership uses a stable, unique <code>group.instance.id</code> per logical consumer instance. It can reduce reassignment during short restarts, but duplicates are fenced and failed members can take longer to replace. It does not prevent all rebalances. Cooperative assignment or the newer consumer protocol reduces movement/interruption but does not fix an overloaded consumer. <a href="https://kafka.apache.org/41/configuration/consumer-configs/">Static membership configuration</a>, <a href="https://kafka.apache.org/41/operations/consumer-rebalance-protocol/">rebalance protocol</a>.</p>
 <h3 id="backpressure-and-slow-consumers">Backpressure and slow consumers</h3>
@@ -495,27 +774,27 @@ On a fatal error or producer fencing:
 <p>For large objects, consider storing an immutable object externally and publishing its reference, checksum, and metadata. Then manage authorization, object lifetime, and the consistency of object publication with the event. Chunking instead requires explicit reassembly and missing-chunk handling.</p>
 <p>Retention errors can delete unread data or fill disks. Check effective topic overrides, time units, ingress growth, per-partition byte limits, and segment/cleaner behavior. Committed offsets do not protect data from retention, and increasing retention afterward cannot restore deleted records. Size retention for outage plus catch-up time with margin. <a href="https://kafka.apache.org/41/configuration/topic-configs/">Topic limits and retention</a>, <a href="https://kafka.apache.org/41/configuration/producer-configs/">producer limits</a>.</p>
 <h3 id="kafka-on-kubernetes-msk-and-confluent-cloud">Kafka on Kubernetes, MSK, and Confluent Cloud</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Kafka on Kubernetes, MSK, and Confluent Cloud — Deployment / Main benefit / Responsibilities that remain" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-10" role="region" tabindex="0"><table><caption>Kafka on Kubernetes, MSK, and Confluent Cloud — Deployment / Main benefit / Responsibilities that remain</caption>
 <thead>
 <tr>
-<th>Deployment</th>
-<th>Main benefit</th>
-<th>Responsibilities that remain</th>
+<th scope="col">Deployment</th>
+<th scope="col">Main benefit</th>
+<th scope="col">Responsibilities that remain</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Kafka on Kubernetes</td>
+<th scope="row">Kafka on Kubernetes</th>
 <td>Declarative operations, often through an operator such as Strimzi</td>
 <td>Persistent volume lifecycle/performance, stable identity, zone placement, disruption control, upgrades, recovery</td>
 </tr>
 <tr>
-<td>Amazon MSK</td>
+<th scope="row">Amazon MSK</th>
 <td>AWS-managed Kafka infrastructure</td>
 <td>Client networking/authentication, topic and application design, lag, capacity choices, service-specific limits</td>
 </tr>
 <tr>
-<td>Confluent Cloud</td>
+<th scope="row">Confluent Cloud</th>
 <td>Managed streaming service with ecosystem integrations</td>
 <td>Keys/schemas, client behavior, access policies, quotas/costs, retention and recovery design</td>
 </tr>
@@ -524,4 +803,96 @@ On a fatal error or producer fencing:
 <p>On Kubernetes, spread replicas across nodes/zones, preserve controller quorum, and plan storage attachment and replacement. Pod recreation is not data recovery, and a disruption budget only governs supported voluntary disruptions.</p>
 <p>For MSK, distinguish AWS control-plane permissions from Kafka data-plane permissions. MSK IAM access control, SASL/SCRAM, and mutual TLS have different policy requirements and support constraints. For either managed service, verify the selected service tier's limits and supported Kafka/client features rather than assuming every broker setting is exposed. <a href="https://strimzi.io/docs/operators/latest/deploying">Strimzi deployment guidance</a>, <a href="https://docs.aws.amazon.com/msk/latest/developerguide/kafka-actions.html">MSK IAM action semantics</a>, <a href="https://docs.confluent.io/cloud/current/overview.html">Confluent Cloud overview</a>.</p>
 <p><strong>Interview exercise:</strong> Design an orders pipeline from a transactional database to Kafka and a warehouse. Explain the CDC/outbox boundary, key choice, schema evolution, partition sizing, offset commits, destination deduplication, retry ordering, retention budget, and regional recovery. For every claimed guarantee, name the failure it handles and the system boundary it covers.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

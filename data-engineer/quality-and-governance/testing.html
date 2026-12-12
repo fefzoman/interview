@@ -1,9 +1,288 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Data Platform Testing: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Data Platform Testing: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-unit-integration-and-end-to-end-testing"><span>02</span>1. Unit, Integration, and End-to-End Testing</a></li><li><a href="#2-data-quality-schema-and-contract-testing"><span>03</span>2. Data Quality, Schema, and Contract Testing</a></li><li><a href="#3-source-target-reconciliation-and-checksums"><span>04</span>3. Source-Target Reconciliation and Checksums</a></li><li><a href="#4-property-based-and-parametrized-testing"><span>05</span>4. Property-Based and Parametrized Testing</a></li><li><a href="#5-incremental-pipeline-cdc-and-backfill-testing"><span>06</span>5. Incremental Pipeline, CDC, and Backfill Testing</a></li><li><a href="#6-idempotency-replay-and-failure-injection"><span>07</span>6. Idempotency, Replay, and Failure Injection</a></li><li><a href="#7-performance-load-and-scalability-testing"><span>08</span>7. Performance, Load, and Scalability Testing</a></li><li><a href="#8-cicd-quality-gates-and-test-environments"><span>09</span>8. CI/CD Quality Gates and Test Environments</a></li><li><a href="#9-interview-scenarios"><span>10</span>9. Interview Scenarios</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="data-platform-testing-data-engineer-interview-guide">Data Platform Testing: Data Engineer Interview Guide</h1></header><p>The most revealing test of an orders pipeline may be its second run. Does a replay duplicate revenue? Does an empty batch erase yesterday's output? Does a crash advance the checkpoint before the write is durable? Data platform testing asks these questions alongside the usual checks of transformation logic, integration, and performance, so consumers receive results they can trust.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Data Platform Testing: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Data Platform Testing: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-unit-integration-and-end-to-end-testing"><span>02</span>Unit, Integration, and End-to-End Testing</a></li><li><a href="#2-data-quality-schema-and-contract-testing"><span>03</span>Data Quality, Schema, and Contract Testing</a></li><li><a href="#3-source-target-reconciliation-and-checksums"><span>04</span>Source-Target Reconciliation and Checksums</a></li><li><a href="#4-property-based-and-parametrized-testing"><span>05</span>Property-Based and Parametrized Testing</a></li><li><a href="#5-incremental-pipeline-cdc-and-backfill-testing"><span>06</span>Incremental Pipeline, CDC, and Backfill Testing</a></li><li><a href="#6-idempotency-replay-and-failure-injection"><span>07</span>Idempotency, Replay, and Failure Injection</a></li><li><a href="#7-performance-load-and-scalability-testing"><span>08</span>Performance, Load, and Scalability Testing</a></li><li><a href="#8-cicd-quality-gates-and-test-environments"><span>09</span>CI/CD Quality Gates and Test Environments</a></li><li><a href="#9-interview-scenarios"><span>10</span>Interview Scenarios</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="data-platform-testing-data-engineer-interview-guide">Data Platform Testing: Data Engineer Interview Guide</h1></header><p>The most revealing test of an orders pipeline may be its second run. Does a replay duplicate revenue? Does an empty batch erase yesterday's output? Does a crash advance the checkpoint before the write is durable? Data platform testing asks these questions alongside the usual checks of transformation logic, integration, and performance, so consumers receive results they can trust.</p>
 <p>The running example is an orders pipeline: source database → ingestion → raw data → transformed tables → daily revenue. Orders have an <code>order_id</code>, <code>customer_id</code>, <code>amount_cents</code>, <code>status</code>, and update metadata. Examples assume refunds are modeled separately; real quality rules must follow the business definition.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-13">
 <li><a href="#1-unit-integration-and-end-to-end-testing">Unit, Integration, and End-to-End Testing</a></li>
 <li><a href="#2-data-quality-schema-and-contract-testing">Data Quality, Schema, and Contract Testing</a></li>
 <li><a href="#3-source-target-reconciliation-and-checksums">Source-Target Reconciliation and Checksums</a></li>
@@ -14,32 +293,32 @@
 <li><a href="#8-cicd-quality-gates-and-test-environments">CI/CD Quality Gates and Test Environments</a></li>
 <li><a href="#9-interview-scenarios">Interview Scenarios</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-unit-integration-and-end-to-end-testing"><h2 id="1-unit-integration-and-end-to-end-testing">1. Unit, Integration, and End-to-End Testing</h2><h3 id="what-each-level-proves">What each level proves</h3>
+</section><section aria-labelledby="1-unit-integration-and-end-to-end-testing" class="chapter"><h2 id="1-unit-integration-and-end-to-end-testing">Unit, Integration, and End-to-End Testing</h2><h3 id="what-each-level-proves">What each level proves</h3>
 <p>If a revenue calculation is wrong, a small fixture can isolate the business rule. If the driver commits incorrectly, that fixture will never expose it. Unit, integration, and end-to-end tests examine different boundaries; combine them around the failures the pipeline needs to prevent.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="What each level proves — Level / Scope / Orders pipeline example / Main limitation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>What each level proves — Level / Scope / Orders pipeline example / Main limitation</caption>
 <thead>
 <tr>
-<th>Level</th>
-<th>Scope</th>
-<th>Orders pipeline example</th>
-<th>Main limitation</th>
+<th scope="col">Level</th>
+<th scope="col">Scope</th>
+<th scope="col">Orders pipeline example</th>
+<th scope="col">Main limitation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Unit</td>
+<th scope="row">Unit</th>
 <td>One transformation or small piece of logic with controlled inputs</td>
 <td>Given paid, canceled, and refunded orders, calculate expected revenue</td>
 <td>Does not prove connectors or deployment configuration work</td>
 </tr>
 <tr>
-<td>Integration</td>
+<th scope="row">Integration</th>
 <td>A boundary between real components</td>
 <td>Write a batch through the actual database connector and verify committed rows</td>
 <td>Does not prove the complete consumer journey</td>
 </tr>
 <tr>
-<td>End-to-end (E2E)</td>
+<th scope="row">End-to-end (E2E)</th>
 <td>The deployed path from input to consumer output</td>
 <td>Insert a source order and verify its appearance in the revenue table</td>
 <td>Slower, harder to isolate, and more sensitive to shared infrastructure</td>
@@ -70,7 +349,7 @@
 </ul>
 <p>Mocks are useful for forcing a timeout or testing retry decisions. They do not establish that the real destination applies a merge correctly. A local substitute also cannot prove that production identity and network configuration work.</p>
 <h3 id="end-to-end-testing-asynchronous-pipelines">End-to-end testing asynchronous pipelines</h3>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-14">
 <li>Create a unique test tenant, key range, schema, or dataset.</li>
 <li>Submit a small, known source change through the normal ingestion path.</li>
 <li>Wait for a specific observable condition: the expected source position has been applied and the expected result is queryable.</li>
@@ -79,29 +358,29 @@
 </ol>
 <p>Use bounded polling with a deadline. A fixed sleep can be too short on a slow run and unnecessarily long on a fast run. Seeing one expected row is insufficient if duplicates or partial aggregates can still appear.</p>
 <p><strong>Interview question:</strong> Why do we need integration tests if unit tests have high coverage? Unit tests can verify transformation decisions while missing connector behavior, transactional boundaries, type conversions, and deployment configuration.</p>
-</section><section class="chapter" aria-labelledby="2-data-quality-schema-and-contract-testing"><h2 id="2-data-quality-schema-and-contract-testing">2. Data Quality, Schema, and Contract Testing</h2><h3 id="three-related-checks">Three related checks</h3>
+</section><section aria-labelledby="2-data-quality-schema-and-contract-testing" class="chapter"><h2 id="2-data-quality-schema-and-contract-testing">Data Quality, Schema, and Contract Testing</h2><h3 id="three-related-checks">Three related checks</h3>
 <p>A column can remain an integer and still break a report when its unit changes from cents to dollars. Testing the schema, the actual values, and the wider consumer agreement answers three related but different questions. Keep those claims explicit when deciding what a passing test proves.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Three related checks — Check / Question / Example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Three related checks — Check / Question / Example</caption>
 <thead>
 <tr>
-<th>Check</th>
-<th>Question</th>
-<th>Example</th>
+<th scope="col">Check</th>
+<th scope="col">Question</th>
+<th scope="col">Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Schema</td>
+<th scope="row">Schema</th>
 <td>Does the physical or serialized structure match expectations?</td>
 <td><code>amount_cents</code> is an integer and required columns exist</td>
 </tr>
 <tr>
-<td>Data quality</td>
+<th scope="row">Data quality</th>
 <td>Are the actual values fit for their intended use?</td>
 <td>Order keys are unique and paid orders have valid amounts</td>
 </tr>
 <tr>
-<td>Contract</td>
+<th scope="row">Contract</th>
 <td>Does the producer satisfy the consumer-facing agreement?</td>
 <td>Grain, meanings, units, schema evolution, freshness, ownership, and failure handling are defined</td>
 </tr>
@@ -113,26 +392,26 @@
 <p>Make fixtures reflect the declared grain: one current row per order differs from an order-history table. Include missing or late dimension records and idle-source progress, so tests cover agreed grace periods and heartbeat behavior.</p>
 <h3 id="sql-checks-should-return-violating-rows">SQL checks should return violating rows</h3>
 <p>For a current-state <code>orders</code> table with <code>order_id</code>, <code>customer_id</code>, <code>amount_cents</code>, and <code>status</code>, the following assertions pass when they return no rows:</p>
-<pre><code class="language-sql">SELECT order_id, COUNT(*) AS occurrences
+<div class="obj-code" data-object="code" data-source="code-migration-8"><p class="obj-label">SQL · SQL checks should return violating rows</p><pre aria-label="SQL · SQL checks should return violating rows" tabindex="0"><code class="language-sql">SELECT order_id, COUNT(*) AS occurrences
 FROM orders
 GROUP BY order_id
 HAVING order_id IS NULL OR COUNT(*) &gt; 1;
-</code></pre>
-<pre><code class="language-sql">SELECT order_id
+</code></pre></div>
+<div class="obj-code" data-object="code" data-source="code-migration-9"><p class="obj-label">SQL · SQL checks should return violating rows</p><pre aria-label="SQL · SQL checks should return violating rows" tabindex="0"><code class="language-sql">SELECT order_id
 FROM orders
 WHERE amount_cents IS NULL
    OR amount_cents &lt; 0
    OR status IS NULL
    OR status NOT IN ('pending', 'paid', 'canceled', 'refunded');
-</code></pre>
+</code></pre></div>
 <p>Explicit null checks matter: SQL comparisons involving null generally evaluate to unknown, so <code>amount_cents &lt; 0</code> alone does not catch a missing amount.</p>
 <p>Check relationships separately, with an agreed policy for missing or late customers:</p>
-<pre><code class="language-sql">SELECT o.order_id, o.customer_id
+<div class="obj-code" data-object="code" data-source="code-migration-10"><p class="obj-label">SQL · SQL checks should return violating rows</p><pre aria-label="SQL · SQL checks should return violating rows" tabindex="0"><code class="language-sql">SELECT o.order_id, o.customer_id
 FROM orders AS o
 LEFT JOIN customers AS c ON o.customer_id = c.customer_id
 WHERE o.customer_id IS NOT NULL
   AND c.customer_id IS NULL;
-</code></pre>
+</code></pre></div>
 <h3 id="schema-evolution-and-consumer-compatibility">Schema evolution and consumer compatibility</h3>
 <p>Use the reader/writer directions and format-specific examples in <a href="data-contracts.html#4-backward-forward--full-compatibility">contract compatibility</a>. Turn the supported combinations into fixtures using the <a href="data-contracts.html#8-contract-testing--consumer-driven-contracts">contract test matrix</a>.</p>
 <p>Test old fixtures with the new consumer and new fixtures with supported old consumers as required. Include semantic changes such as units, timezone interpretation, key meaning, and enum expansion. Keep historical schemas available for replay.</p>
@@ -145,13 +424,13 @@ WHERE o.customer_id IS NOT NULL
 </ul>
 <p>Store failure counts, affected partitions, rule versions, run IDs, and safe diagnostic samples. Mask sensitive values in test output. An empty dataset can pass every row-level rule, so independently check expected arrivals and freshness.</p>
 <p><strong>Interview question:</strong> Are data quality checks tests or monitoring? The same assertion can serve both. CI uses controlled fixtures to catch code regressions; production checks inspect changing real data and trigger operational action.</p>
-</section><section class="chapter" aria-labelledby="3-source-target-reconciliation-and-checksums"><h2 id="3-source-target-reconciliation-and-checksums">3. Source-Target Reconciliation and Checksums</h2><h3 id="establish-the-comparison-boundary-first">Establish the comparison boundary first</h3>
+</section><section aria-labelledby="3-source-target-reconciliation-and-checksums" class="chapter"><h2 id="3-source-target-reconciliation-and-checksums">Source-Target Reconciliation and Checksums</h2><h3 id="establish-the-comparison-boundary-first">Establish the comparison boundary first</h3>
 <p>Before asking whether two totals match, establish whether they should. <strong>Reconciliation</strong> checks that the target represents the expected source state after agreed transformations. Define the columns, keys, filters, time range, delete policy, and comparison position first, so a difference has an interpretable meaning.</p>
 <p>For a full copy, compare equivalent snapshots. For CDC, coordinate a source snapshot or known commit boundary with the target's applied progress. If the target has already advanced beyond that boundary, use a target snapshot/version or a controlled pause that represents the same state. A watermark alone does not freeze either side.</p>
 <p>A consistent source snapshot prevents its own queries from observing changing states, but does not automatically align another system. For an example of transaction-level snapshot behavior, see <a href="https://www.postgresql.org/docs/16/transaction-iso.html#XACT-REPEATABLE-READ">PostgreSQL's Repeatable Read documentation</a>.</p>
 <p>For transformed targets, compare the expected transformed source result with the target. A raw order count cannot equal a daily aggregate row count. For streaming systems, define a convergence deadline and account explicitly for permitted late arrivals.</p>
 <h3 id="a-practical-reconciliation-ladder">A practical reconciliation ladder</h3>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-15">
 <li>Verify schema mappings and the expected grain.</li>
 <li>Compare row counts by partition, date, tenant, or key range.</li>
 <li>Compare distinct key counts and check duplicate keys independently.</li>
@@ -163,7 +442,7 @@ WHERE o.customer_id IS NOT NULL
 <p>Equal counts can hide one missing row and one extra row. Equal sums can hide offsetting errors. Neither establishes equality.</p>
 <h3 id="missing-and-extra-keys">Missing and extra keys</h3>
 <p>Assume <code>expected_orders</code> and <code>actual_orders</code> already represent the same boundary and population. Both must pass non-null and unique-key checks first.</p>
-<pre><code class="language-sql">SELECT 'missing' AS problem, e.order_id
+<div class="obj-code" data-object="code" data-source="code-migration-11"><p class="obj-label">SQL · Missing and extra keys</p><pre aria-label="SQL · Missing and extra keys" tabindex="0"><code class="language-sql">SELECT 'missing' AS problem, e.order_id
 FROM expected_orders AS e
 WHERE NOT EXISTS (
     SELECT 1 FROM actual_orders AS a WHERE a.order_id = e.order_id
@@ -174,13 +453,13 @@ FROM actual_orders AS a
 WHERE NOT EXISTS (
     SELECT 1 FROM expected_orders AS e WHERE e.order_id = a.order_id
 );
-</code></pre>
+</code></pre></div>
 <p><code>NOT EXISTS</code> avoids the null-related surprises of <code>NOT IN</code>. Set operations such as <code>EXCEPT</code> may discard duplicate multiplicity; they do not replace uniqueness checks. Compare matched values separately with explicit null-safe rules appropriate to the engine.</p>
 <h3 id="checksums-and-canonical-representation">Checksums and canonical representation</h3>
 <p>A digest is useful only if equal logical values produce equal bytes on both systems. Define:</p>
 <ul>
 <li>Column order and data type markers.</li>
-<li>Null encoding distinct from empty strings and literal text such as <code>&quot;null&quot;</code>.</li>
+<li>Null encoding distinct from empty strings and literal text such as <code>"null"</code>.</li>
 <li>Unambiguous field boundaries, such as length prefixes or an agreed structured encoding.</li>
 <li>Decimal precision and scale, timestamp timezone and precision, and binary encoding.</li>
 <li>Whether Unicode normalization or case folding is intended; do not normalize away meaningful differences.</li>
@@ -191,63 +470,63 @@ WHERE NOT EXISTS (
 <p>An ordered digest must use a deterministic total order and preserve duplicates. A commutative digest must deliberately account for multiplicity; XOR alone can cancel identical pairs. Cryptographic hashes reduce collision risk but are probabilistic evidence, not a proof of equality. Checksums also do not establish that a published business definition is correct.</p>
 <p>Use bounded partitions and off-peak execution when reconciliation would burden the source. Sampling can detect problems cheaply, but a clean sample does not establish complete reconciliation.</p>
 <p><strong>Interview question:</strong> Source and target counts match. Are we done? No. Check equivalent boundaries, key sets, duplicates, mapped values, and business totals; decide whether exact comparison or digest-based evidence is required.</p>
-</section><section class="chapter" aria-labelledby="4-property-based-and-parametrized-testing"><h2 id="4-property-based-and-parametrized-testing">4. Property-Based and Parametrized Testing</h2><h3 id="parametrized-tests">Parametrized tests</h3>
+</section><section aria-labelledby="4-property-based-and-parametrized-testing" class="chapter"><h2 id="4-property-based-and-parametrized-testing">Property-Based and Parametrized Testing</h2><h3 id="parametrized-tests">Parametrized tests</h3>
 <p>A timestamp parser needs more than one happy-path example: a boundary value, a missing field, and a malformed value can each expose a different error. A <strong>parametrized test</strong> applies one assertion to several explicitly chosen cases. It keeps those boundaries visible without repeating the same test code.</p>
 <p>This standard-library example uses subtests so each failing case is identified independently:</p>
-<pre><code class="language-python">import unittest
+<div class="obj-code" data-object="code" data-source="code-migration-12"><p class="obj-label">Python · Parametrized tests</p><pre aria-label="Python · Parametrized tests" tabindex="0"><code class="language-python">import unittest
 
 
 class StatusNormalizationTest(unittest.TestCase):
     def test_normalization(self):
-        cases = [(&quot; paid &quot;, &quot;PAID&quot;), (&quot;Canceled&quot;, &quot;CANCELED&quot;), (&quot;&quot;, &quot;&quot;)]
+        cases = [(" paid ", "PAID"), ("Canceled", "CANCELED"), ("", "")]
         for raw, expected in cases:
             with self.subTest(raw=raw):
                 self.assertEqual(raw.strip().upper(), expected)
 
 
-if __name__ == &quot;__main__&quot;:
+if __name__ == "__main__":
     unittest.main()
-</code></pre>
+</code></pre></div>
 <p>In a real project, call the production normalization function in place of the inline expression. This example demonstrates the test structure; validation of unsupported statuses is a separate responsibility.</p>
 <p>Useful parameter sets include empty/single/many rows, supported operation types, null placement, partition boundaries, decimal limits, and timestamp precision. Avoid a huge Cartesian product when most combinations exercise the same behavior.</p>
 <h3 id="property-based-tests">Property-based tests</h3>
 <p>Instead of listing only examples, generate many inputs from a defined domain and assert an invariant. A generator should produce structurally meaningful cases, including boundaries. Tools can shrink a failing input into a smaller counterexample; retain that example as a regression test. See the <a href="https://hypothesis.readthedocs.io/en/latest/tutorial/introduction.html">Hypothesis introduction</a> and <a href="https://hypothesis.readthedocs.io/en/latest/settings.html#hypothesis.settings.phases">its testing phases</a>.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Property-based tests — Property / Data engineering example / Required assumption" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Property-based tests — Property / Data engineering example / Required assumption</caption>
 <thead>
 <tr>
-<th>Property</th>
-<th>Data engineering example</th>
-<th>Required assumption</th>
+<th scope="col">Property</th>
+<th scope="col">Data engineering example</th>
+<th scope="col">Required assumption</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Round trip</td>
+<th scope="row">Round trip</th>
 <td>Decode an encoded record and recover the original logical values</td>
 <td>Encoding preserves the tested types and precision</td>
 </tr>
 <tr>
-<td>Idempotence</td>
+<th scope="row">Idempotence</th>
 <td>Applying the same batch twice leaves the same final state</td>
 <td>Input identities and conflict rules are stable</td>
 </tr>
 <tr>
-<td>Partition invariance</td>
+<th scope="row">Partition invariance</th>
 <td>Whole-input aggregation equals combining partition aggregates</td>
 <td>Aggregation is decomposable and numerical rules are respected</td>
 </tr>
 <tr>
-<td>Order invariance</td>
+<th scope="row">Order invariance</th>
 <td>Shuffling rows leaves the result unchanged</td>
 <td>The operation is defined as order independent</td>
 </tr>
 <tr>
-<td>Conservation</td>
+<th scope="row">Conservation</th>
 <td>Accepted rows plus quarantined rows equal received rows</td>
 <td>Categories are disjoint and cover every input occurrence</td>
 </tr>
 <tr>
-<td>Reference equivalence</td>
+<th scope="row">Reference equivalence</th>
 <td>Optimized output equals a simple, trusted implementation</td>
 <td>Both implement the same specified semantics</td>
 </tr>
@@ -259,46 +538,46 @@ if __name__ == &quot;__main__&quot;:
 <p>Metamorphic testing checks a known relationship between related executions when a complete expected output is difficult to construct. For example, duplicating every input row should double a simple sum without deduplication, while rerunning a batch with identical event IDs should leave an idempotent target unchanged.</p>
 <p>Use controlled seeds or a framework's reproduction mechanism, retain failing examples, and keep fixture generation deterministic where possible. Generated coverage complements deliberately chosen business cases; it does not prove correctness for every possible input.</p>
 <p><strong>Interview question:</strong> How is property-based testing different from random data generation? It combines a meaningful input domain with an invariant and reproducible failures; random rows without an oracle may reveal little beyond crashes.</p>
-</section><section class="chapter" aria-labelledby="5-incremental-pipeline-cdc-and-backfill-testing"><h2 id="5-incremental-pipeline-cdc-and-backfill-testing">5. Incremental Pipeline, CDC, and Backfill Testing</h2><h3 id="incremental-processing-boundaries">Incremental processing boundaries</h3>
+</section><section aria-labelledby="5-incremental-pipeline-cdc-and-backfill-testing" class="chapter"><h2 id="5-incremental-pipeline-cdc-and-backfill-testing">Incremental Pipeline, CDC, and Backfill Testing</h2><h3 id="incremental-processing-boundaries">Incremental processing boundaries</h3>
 <p>The first run can be correct while the second skips a boundary row or retains a deleted order. Test the state carried between runs, not just each batch in isolation. Incremental correctness depends on the existing output and progress as well as the incoming records.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Incremental processing boundaries — Scenario / Expected assertion" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Incremental processing boundaries — Scenario / Expected assertion</caption>
 <thead>
 <tr>
-<th>Scenario</th>
-<th>Expected assertion</th>
+<th scope="col">Scenario</th>
+<th scope="col">Expected assertion</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Initial run</td>
+<th scope="row">Initial run</th>
 <td>Correct state is created with no prior checkpoint or target</td>
 </tr>
 <tr>
-<td>Empty next interval</td>
+<th scope="row">Empty next interval</th>
 <td>Existing data remains correct and progress follows the documented policy</td>
 </tr>
 <tr>
-<td>Record exactly on a boundary</td>
+<th scope="row">Record exactly on a boundary</th>
 <td>It is eventually included without an unintended duplicate</td>
 </tr>
 <tr>
-<td>Several rows share a timestamp</td>
+<th scope="row">Several rows share a timestamp</th>
 <td>Cursor pagination and filtering do not skip tied rows</td>
 </tr>
 <tr>
-<td>Record commits after an extraction started</td>
+<th scope="row">Record commits after an extraction started</th>
 <td>It appears in a later eligible run</td>
 </tr>
 <tr>
-<td>Late update outside the lookback</td>
+<th scope="row">Late update outside the lookback</th>
 <td>It is repaired or explicitly falls outside the promised guarantee</td>
 </tr>
 <tr>
-<td>Existing key changes partition</td>
+<th scope="row">Existing key changes partition</th>
 <td>The old partition is corrected as well as the new one</td>
 </tr>
 <tr>
-<td>Retry after partial failure</td>
+<th scope="row">Retry after partial failure</th>
 <td>The same logical result is obtained without loss</td>
 </tr>
 </tbody>
@@ -307,7 +586,7 @@ if __name__ == &quot;__main__&quot;:
 <p>Check the ordering between durable output and progress persistence. Advancing a checkpoint before durable writes can lose data; persisting it afterward can cause replay after a crash. Tests must verify the chosen recovery protocol.</p>
 <h3 id="cdc-operation-and-ordering-matrix">CDC operation and ordering matrix</h3>
 <p>Start with a known source state and track expected state after each change:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-16">
 <li>Insert an order, update its amount, then delete it.</li>
 <li>Deliver the same event again; verify the documented duplicate behavior.</li>
 <li>Deliver an older update after a newer update; verify version-aware application where promised.</li>
@@ -333,8 +612,8 @@ if __name__ == &quot;__main__&quot;:
 <p>Test safe publication using the platform's transaction, staging-and-swap, or atomic metadata commit mechanism where available. A backfill should not expose partly rewritten results when consumers require a complete version.</p>
 <p>For historical joins, use the dimension state valid at the event time when that is the business definition. Joining old facts to today's dimension can silently change historical reporting. Deleted raw inputs and expired schema versions can also make a faithful replay impossible.</p>
 <p><strong>Interview question:</strong> How would you test an incremental model? Run initial load, insert/update/delete sequences, boundary and late-arrival cases, retries, and overlapping runs; compare the converged result with a full recomputation over the same logical input state.</p>
-</section><section class="chapter" aria-labelledby="6-idempotency-replay-and-failure-injection"><h2 id="6-idempotency-replay-and-failure-injection">6. Idempotency, Replay, and Failure Injection</h2><h3 id="idempotency-is-an-observable-state-guarantee">Idempotency is an observable state guarantee</h3>
-<p>To test idempotency, observe what happens when the same logical work is applied twice. For state <code>S</code> and batch <code>B</code>, the result should satisfy <code>apply(apply(S, B), B) = apply(S, B)</code>. Define the scope before making that assertion: does it cover only the target table, or also notifications, audit records, billing, and other effects?</p>
+</section><section aria-labelledby="6-idempotency-replay-and-failure-injection" class="chapter"><h2 id="6-idempotency-replay-and-failure-injection">Idempotency, Replay, and Failure Injection</h2><h3 id="idempotency-is-an-observable-state-guarantee">Idempotency is an observable state guarantee</h3>
+<p>To test idempotency, observe what happens when the same logical work is applied twice. For state <code>S</code> and batch <code>B</code>, the result should satisfy <code>apply(apply(S, B), B) = apply(S, B)</code>. Define the scope before making that assertion: does it cover only the target table, or also notifications, audit records, billing, and other effects?</p><figure data-object="flow" data-source="flow-migration-18"><ol class="obj-flow"><li><div class="obj-panel"><strong>Controlled input</strong></div><span class="obj-edge">↓ exercise the real retry boundary</span></li><li><div class="obj-panel"><strong>Inject failure near a durable write</strong></div><span class="obj-edge">↓ resume from durable progress</span></li><li><div class="obj-panel"><strong>Replay the same input</strong></div><span class="obj-edge">↓ verify duplicates, omissions and external effects</span></li><li><div class="obj-panel"><strong>Compare the final observable result</strong></div></li></ol><figcaption>Replay the same input after a partial failure. A test that only asserts task success will miss duplicate effects even when replay completes.</figcaption></figure>
 <p>A merge on a stable key is not automatically idempotent. <code>total = total + incoming_amount</code>, nondeterministic timestamps, unstable event IDs, and arrival-order conflict handling can all change the result on retry.</p>
 <p>Test by applying the batch, recording its logical result, applying it again, and comparing keys, values, totals, and side effects. Ignore only explicitly permitted metadata changes, such as an attempt counter. Also test concurrent attempts; sequential reruns do not expose every race.</p>
 <h3 id="replay-and-deduplication">Replay and deduplication</h3>
@@ -348,52 +627,52 @@ if __name__ == &quot;__main__&quot;:
 </ul>
 <p>Distinguish reproducing the original output from recomputing history under new rules. Both are valid operations, but they have different expected results.</p>
 <h3 id="failure-injection-matrix">Failure injection matrix</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Failure injection matrix — Injected failure / What the test should establish" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Failure injection matrix — Injected failure / What the test should establish</caption>
 <thead>
 <tr>
-<th>Injected failure</th>
-<th>What the test should establish</th>
+<th scope="col">Injected failure</th>
+<th scope="col">What the test should establish</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Crash before any write</td>
+<th scope="row">Crash before any write</th>
 <td>Restart eventually processes the input</td>
 </tr>
 <tr>
-<td>Crash during a non-atomic batch</td>
+<th scope="row">Crash during a non-atomic batch</th>
 <td>Recovery removes or safely completes partial effects</td>
 </tr>
 <tr>
-<td>Target commits, but acknowledgment is lost</td>
+<th scope="row">Target commits, but acknowledgment is lost</th>
 <td>An uncertain success can be retried without duplicate business effects</td>
 </tr>
 <tr>
-<td>Crash after target commit, before checkpoint</td>
+<th scope="row">Crash after target commit, before checkpoint</th>
 <td>Replay preserves the intended final state</td>
 </tr>
 <tr>
-<td>Checkpoint write fails</td>
+<th scope="row">Checkpoint write fails</th>
 <td>Progress is not falsely reported as durable</td>
 </tr>
 <tr>
-<td>One destination succeeds and another fails</td>
+<th scope="row">One destination succeeds and another fails</th>
 <td>Recovery follows the documented cross-system consistency protocol</td>
 </tr>
 <tr>
-<td>Poison record</td>
+<th scope="row">Poison record</th>
 <td>The pipeline blocks or quarantines according to policy, with no silent loss</td>
 </tr>
 <tr>
-<td>Network timeout or rate limit</td>
+<th scope="row">Network timeout or rate limit</th>
 <td>Retries are bounded and do not amplify load indefinitely</td>
 </tr>
 <tr>
-<td>Disk full or unavailable storage</td>
+<th scope="row">Disk full or unavailable storage</th>
 <td>Failed publication does not corrupt the last good dataset</td>
 </tr>
 <tr>
-<td>Worker restart or rebalance</td>
+<th scope="row">Worker restart or rebalance</th>
 <td>Ownership changes preserve the documented ordering and delivery behavior</td>
 </tr>
 </tbody>
@@ -404,49 +683,49 @@ if __name__ == &quot;__main__&quot;:
 <p>Measure recovery time, maximum recoverable backlog, and data loss against stated objectives. Check alerts, runbooks, and reconciliation after recovery. A restarted job that reports success while skipping records has not recovered correctly.</p>
 <p>Run destructive failure experiments in isolated environments unless a controlled production exercise has an explicit scope and recovery process.</p>
 <p><strong>Interview question:</strong> What is the most revealing retry test? Let the destination commit, then lose its acknowledgment before progress is saved. The retry must handle an outcome the caller cannot distinguish from failure.</p>
-</section><section class="chapter" aria-labelledby="7-performance-load-and-scalability-testing"><h2 id="7-performance-load-and-scalability-testing">7. Performance, Load, and Scalability Testing</h2><h3 id="different-tests-answer-different-questions">Different tests answer different questions</h3>
+</section><section aria-labelledby="7-performance-load-and-scalability-testing" class="chapter"><h2 id="7-performance-load-and-scalability-testing">Performance, Load, and Scalability Testing</h2><h3 id="different-tests-answer-different-questions">Different tests answer different questions</h3>
 <p>Processing a normal day's input quickly does not prove a pipeline can absorb a reconnection burst or recover an outage backlog. Different performance tests vary the workload or duration to expose different limits. Pick the question first, then define the traffic and acceptance criteria that can answer it.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Different tests answer different questions — Type / Question / Example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Different tests answer different questions — Type / Question / Example</caption>
 <thead>
 <tr>
-<th>Type</th>
-<th>Question</th>
-<th>Example</th>
+<th scope="col">Type</th>
+<th scope="col">Question</th>
+<th scope="col">Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Performance baseline</td>
+<th scope="row">Performance baseline</th>
 <td>How fast and costly is a representative workload?</td>
 <td>Process a normal day's data and measure runtime and resource use</td>
 </tr>
 <tr>
-<td>Load</td>
+<th scope="row">Load</th>
 <td>Does expected traffic meet objectives?</td>
 <td>Sustain the peak expected arrival rate with concurrent consumers</td>
 </tr>
 <tr>
-<td>Stress</td>
+<th scope="row">Stress</th>
 <td>What happens beyond planned capacity?</td>
 <td>Increase arrival rate until lag grows or a resource saturates</td>
 </tr>
 <tr>
-<td>Spike</td>
+<th scope="row">Spike</th>
 <td>Can sudden changes be absorbed?</td>
 <td>Burst ingestion after a source reconnects</td>
 </tr>
 <tr>
-<td>Soak</td>
+<th scope="row">Soak</th>
 <td>Does behavior remain stable over time?</td>
 <td>Run long enough to expose leaks, state growth, and compaction pressure</td>
 </tr>
 <tr>
-<td>Scalability</td>
+<th scope="row">Scalability</th>
 <td>How does behavior change with more data or resources?</td>
 <td>Compare the same workload across worker counts and larger datasets</td>
 </tr>
 <tr>
-<td>Recovery/catch-up</td>
+<th scope="row">Recovery/catch-up</th>
 <td>Can the system drain an outage backlog?</td>
 <td>Resume ingestion while new data continues arriving</td>
 </tr>
@@ -472,39 +751,39 @@ if __name__ == &quot;__main__&quot;:
 <p>Adding workers does not guarantee linear speedup. Bottlenecks include source limits, partition parallelism, shuffle, hot keys, state-store access, metadata operations, and destination write contention. Measure the actual limiting stage and cost as resources increase.</p>
 <p>For a fixed workload, doubling resources and reducing runtime from 60 to 35 minutes gives about 1.71× speedup. Whether that is acceptable depends on the deadline and cost objective. Also test growing workloads at a proportional resource increase.</p>
 <p><strong>Interview question:</strong> A pipeline meets throughput targets but misses its freshness objective. How? Bursty arrival, queueing, skew, slow publication, or long tail latency can leave old records waiting even when average throughput looks healthy.</p>
-</section><section class="chapter" aria-labelledby="8-cicd-quality-gates-and-test-environments"><h2 id="8-cicd-quality-gates-and-test-environments">8. CI/CD Quality Gates and Test Environments</h2><h3 id="put-checks-where-their-feedback-is-useful">Put checks where their feedback is useful</h3>
+</section><section aria-labelledby="8-cicd-quality-gates-and-test-environments" class="chapter"><h2 id="8-cicd-quality-gates-and-test-environments">CI/CD Quality Gates and Test Environments</h2><h3 id="put-checks-where-their-feedback-is-useful">Put checks where their feedback is useful</h3>
 <p>A fast deterministic check can run on every edit; a long recovery exercise needs a different place in the release process. Put checks where their feedback is useful and where failure can still stop invalid data from reaching consumers. Publication deserves its own checks because deployment success does not prove the current dataset is complete.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Put checks where their feedback is useful — Stage / Typical checks / Gate" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Put checks where their feedback is useful — Stage / Typical checks / Gate</caption>
 <thead>
 <tr>
-<th>Stage</th>
-<th>Typical checks</th>
-<th>Gate</th>
+<th scope="col">Stage</th>
+<th scope="col">Typical checks</th>
+<th scope="col">Gate</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Local/pre-commit</td>
+<th scope="row">Local/pre-commit</th>
 <td>Parsing, linting, fast unit and fixture tests</td>
 <td>Catch obvious errors before review</td>
 </tr>
 <tr>
-<td>Pull request</td>
+<th scope="row">Pull request</th>
 <td>Changed transformations, relevant downstream tests, schema/contract compatibility, isolated integration tests</td>
 <td>Block incompatible or incorrect changes</td>
 </tr>
 <tr>
-<td>Pre-release</td>
+<th scope="row">Pre-release</th>
 <td>Representative E2E journeys, migrations, recovery tests for affected paths</td>
 <td>Establish deployment readiness</td>
 </tr>
 <tr>
-<td>Scheduled</td>
+<th scope="row">Scheduled</th>
 <td>Wider regression, reconciliation, performance, and longer recovery tests</td>
 <td>Detect issues too costly for every change</td>
 </tr>
 <tr>
-<td>Production publication</td>
+<th scope="row">Production publication</th>
 <td>Required quality, freshness, and reconciliation rules</td>
 <td>Publish, quarantine, or retain the last good version</td>
 </tr>
@@ -531,9 +810,9 @@ if __name__ == &quot;__main__&quot;:
 <p>Retain the commit/version, fixture or generator reproduction information, run ID, engine versions, source positions, query/job IDs, and masked failure samples. These make CI failures reproducible.</p>
 <p>Treat retries as a diagnostic or operational mechanism, not evidence that a failing assertion is harmless. Investigate time-dependent waits, shared fixtures, unordered results, eventual-consistency assumptions, and resource contention. Any temporary test quarantine needs an owner and a deadline, especially if it removes a release gate.</p>
 <p><strong>Interview question:</strong> Which checks should block a release? Deterministic correctness, incompatible contracts, and recovery regressions on affected critical paths should block it. Statistical anomalies and performance changes need defined thresholds, comparable measurements, and an explicit response policy.</p>
-</section><section class="chapter" aria-labelledby="9-interview-scenarios"><h2 id="9-interview-scenarios">9. Interview Scenarios</h2><h3 id="design-tests-for-a-new-orders-pipeline">Design tests for a new orders pipeline</h3>
+</section><section aria-labelledby="9-interview-scenarios" class="chapter"><h2 id="9-interview-scenarios">Interview Scenarios</h2><h3 id="design-tests-for-a-new-orders-pipeline">Design tests for a new orders pipeline</h3>
 <p>For a new orders pipeline, begin with the promises the output must keep: its grain, paid-order and revenue definitions, allowed lateness, freshness target, and recovery guarantee. Then choose tests that would expose a broken promise, working from isolated logic toward the full consumer path:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-17">
 <li>Unit fixtures for transformations, joins, and aggregation boundaries.</li>
 <li>Schema, uniqueness, relationship, amount, and freshness rules.</li>
 <li>Integration tests for connectors, types, transactions, and merges.</li>
@@ -551,4 +830,96 @@ if __name__ == &quot;__main__&quot;:
 <p>Reproduce a delete followed by stale replay. Inspect ordering/version checks, delete-marker retention, deduplication expiry, checkpoint recovery, and snapshot overwrite behavior. The regression test must cover both immediate retry and replay near the supported retention boundary.</p>
 <h3 id="everything-passes-in-ci-but-production-fails">Everything passes in CI, but production fails</h3>
 <p>Look for an untested boundary: different engine behavior, real identity/network configuration, historical schemas, skew, scale, concurrent runs, late data, or failure recovery. Add the smallest representative test for the actual failure mode instead of merely increasing coverage.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

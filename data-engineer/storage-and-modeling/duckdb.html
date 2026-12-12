@@ -1,12 +1,291 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="DuckDB: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>DuckDB: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-architecture--fundamentals"><span>02</span>1. Architecture &amp; Fundamentals</a></li><li><a href="#2-storage-engine--internals"><span>03</span>2. Storage Engine &amp; Internals</a></li><li><a href="#3-query-processing--optimization"><span>04</span>3. Query Processing &amp; Optimization</a></li><li><a href="#4-sql--analytical-capabilities"><span>05</span>4. SQL &amp; Analytical Capabilities</a></li><li><a href="#5-data-formats--external-storage"><span>06</span>5. Data Formats &amp; External Storage</a></li><li><a href="#6-python--arrow-integration"><span>07</span>6. Python &amp; Arrow Integration</a></li><li><a href="#7-lakehouse--extensions"><span>08</span>7. Lakehouse &amp; Extensions</a></li><li><a href="#8-performance--resource-management"><span>09</span>8. Performance &amp; Resource Management</a></li><li><a href="#9-production--advanced-topics"><span>10</span>9. Production &amp; Advanced Topics</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="duckdb-data-engineer-interview-guide">DuckDB: Data Engineer Interview Guide</h1></header><p>Documentation reviewed: 2026-10-27, using the DuckDB 2.0 documentation. Check <code>SELECT version()</code> in the interview or deployment environment: Python APIs, storage compatibility, Iceberg support, and Quack maturity differ across releases.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="DuckDB: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>DuckDB: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-architecture--fundamentals"><span>02</span>Architecture &amp; Fundamentals</a></li><li><a href="#2-storage-engine--internals"><span>03</span>Storage Engine &amp; Internals</a></li><li><a href="#3-query-processing--optimization"><span>04</span>Query Processing &amp; Optimization</a></li><li><a href="#4-sql--analytical-capabilities"><span>05</span>SQL &amp; Analytical Capabilities</a></li><li><a href="#5-data-formats--external-storage"><span>06</span>Data Formats &amp; External Storage</a></li><li><a href="#6-python--arrow-integration"><span>07</span>Python &amp; Arrow Integration</a></li><li><a href="#7-lakehouse--extensions"><span>08</span>Lakehouse &amp; Extensions</a></li><li><a href="#8-performance--resource-management"><span>09</span>Performance &amp; Resource Management</a></li><li><a href="#9-production--advanced-topics"><span>10</span>Production &amp; Advanced Topics</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="duckdb-data-engineer-interview-guide">DuckDB: Data Engineer Interview Guide</h1></header><p>Documentation reviewed: 2026-10-27, using the DuckDB 2.0 documentation. Check <code>SELECT version()</code> in the interview or deployment environment: Python APIs, storage compatibility, Iceberg support, and Quack maturity differ across releases.</p>
 <p>Suppose a daily pipeline reads Parquet from object storage, joins it to a small customer table, and produces a report. Running a distributed cluster may cost more time and money than the transformation itself. DuckDB lets the application run analytical SQL directly against those files, using the CPU cores, memory, and temporary disk of one machine. Understanding that boundary explains both its performance and its operational limits.</p>
 <p><strong>A useful interview answer:</strong> “DuckDB is an embedded analytical database with columnar storage and vectorized execution. It runs inside the calling process, parallelizes work across local cores, and can query Parquet without importing it. Its optimizer reduces data movement through pruning, pushdown, and join ordering. It can spill supported intermediate state to local disk, but it does not turn a query into distributed MPP execution.” <a href="https://duckdb.org/docs/2.0/internals/overview">DuckDB internals</a>, <a href="https://duckdb.org/2024/07/09/memory-management">Memory management</a></p>
 <p><strong>Priority:</strong> Explain vectorized execution, storage internals, query optimization, Parquet scans, Python/Arrow integration, and memory limits before memorizing extension options. For shared concepts, review <a href="../foundations/database.html">database internals</a>, <a href="../foundations/sql.html">SQL</a>, and <a href="../foundations/python.html">Python</a>.</p>
 <p>The local SQL examples build on the small <code>events</code> fixture below unless they define their own input. File examples use paths created earlier or explicitly describe a required external dataset. Python examples are independent. Local examples were checked with DuckDB 2.0.0 and PyArrow 26.0.0. Remote storage, catalogs, extensions, and service connections require their own setup and were not executed; illustrative remote paths are placeholders.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-33">
 <li><a href="#1-architecture--fundamentals">Architecture &amp; Fundamentals</a></li>
 <li><a href="#2-storage-engine--internals">Storage Engine &amp; Internals</a></li>
 <li><a href="#3-query-processing--optimization">Query Processing &amp; Optimization</a></li>
@@ -17,17 +296,17 @@
 <li><a href="#8-performance--resource-management">Performance &amp; Resource Management</a></li>
 <li><a href="#9-production--advanced-topics">Production &amp; Advanced Topics</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-architecture--fundamentals"><h2 id="1-architecture--fundamentals">1. Architecture &amp; Fundamentals</h2><h3 id="embedded-olap-and-in-process-execution">Embedded OLAP and in-process execution</h3>
+</section><section aria-labelledby="1-architecture--fundamentals" class="chapter"><h2 id="1-architecture--fundamentals">Architecture &amp; Fundamentals</h2><h3 id="embedded-olap-and-in-process-execution">Embedded OLAP and in-process execution</h3>
 <p>An embedded database is a library loaded by an application. A Python program can create a DuckDB connection and execute SQL without starting a separate database server. In this deployment, calls cross a function boundary rather than a network connection, and the engine shares the application's process and failure domain.</p>
 <p>OLAP queries usually scan many rows, select a subset of columns, join datasets, and aggregate. DuckDB targets that shape of work. Embedding makes notebooks, command-line tools, batch workers, and application analytics convenient, but the application must still control memory, concurrency, credentials, and lifecycle. “Serverless” here does not imply a managed cloud service.</p>
-<pre><code class="language-python">import duckdb
+<div class="obj-code" data-object="code" data-source="code-migration-8"><p class="obj-label">Python · Embedded OLAP and in-process execution</p><pre aria-label="Python · Embedded OLAP and in-process execution" tabindex="0"><code class="language-python">import duckdb
 
-memory = duckdb.connect(&quot;:memory:&quot;)
-persistent = duckdb.connect(&quot;analytics.duckdb&quot;)
-print(persistent.execute(&quot;SELECT version()&quot;).fetchone()[0])
+memory = duckdb.connect(":memory:")
+persistent = duckdb.connect("analytics.duckdb")
+print(persistent.execute("SELECT version()").fetchone()[0])
 memory.close()
 persistent.close()
-</code></pre>
+</code></pre></div>
 <p>The first connection has no durable database file; the second opens or creates one. In-memory mode can still read files and use temporary disk for supported spilling. Persistence describes the database's lifetime, not whether query processing uses RAM. <a href="https://duckdb.org/docs/2.0/clients/python/dbapi">Python connection API</a>, <a href="https://duckdb.org/docs/2.0/operations_manual/footprint_of_duckdb/files_created_by_duckdb">Files created by DuckDB</a></p>
 <h3 id="columnar-storage-and-vectorized-execution-solve-different-problems">Columnar storage and vectorized execution solve different problems</h3>
 <p>Columnar storage places values from the same column together, reducing reads for narrow projections and exposing patterns for compression. Vectorized execution describes how operators process data after reading it: batches of column values flow through compiled engine code.</p>
@@ -38,66 +317,66 @@ persistent.close()
 <p>This makes DuckDB attractive when one well-sized machine can finish within the required time. It avoids cluster scheduling and network shuffle overhead, but cannot add another machine's RAM or CPU to a normal embedded query. Reading a petabyte-scale lake does not mean a particular query processes a petabyte: selective partition and row-group pruning may reduce it dramatically. Conversely, a much smaller many-to-many join can create intermediates too large for the available disk and memory.</p>
 <p>In an interview, size the <strong>selected input, intermediate state, output, concurrency, and completion time</strong>. Dataset size alone is a poor engine-selection rule. Quack changes remote access; DuckLake changes shared table storage. Neither automatically distributes one DuckDB query across a cluster. <a href="https://duckdb.org/docs/2.0/connect/concurrency">Concurrency models</a>, <a href="https://duckdb.org/quack/faq">Quack FAQ</a></p>
 <h3 id="duckdb-versus-adjacent-systems">DuckDB versus adjacent systems</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="DuckDB versus adjacent systems — System / Typical role / Decision to explain" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>DuckDB versus adjacent systems — System / Typical role / Decision to explain</caption>
 <thead>
 <tr>
-<th>System</th>
-<th>Typical role</th>
-<th>Decision to explain</th>
+<th scope="col">System</th>
+<th scope="col">Typical role</th>
+<th scope="col">Decision to explain</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>DuckDB</td>
+<th scope="row">DuckDB</th>
 <td>Embedded batch analytics and SQL over files</td>
 <td>Few deployment components; each ordinary query uses one machine</td>
 </tr>
 <tr>
-<td>SQLite</td>
+<th scope="row">SQLite</th>
 <td>Embedded application state and transactional lookups</td>
 <td>Similar embedding model; row-oriented access serves a different workload</td>
 </tr>
 <tr>
-<td>PostgreSQL</td>
+<th scope="row">PostgreSQL</th>
 <td>Shared transactional database with rich server features</td>
 <td>Prefer it for application transactions and many independent clients; offload suitable analytics when scans burden the service</td>
 </tr>
 <tr>
-<td>ClickHouse</td>
+<th scope="row">ClickHouse</th>
 <td>Analytical serving and high-volume ingestion</td>
 <td>Server operations and distributed deployment support a different concurrency and availability requirement</td>
 </tr>
 <tr>
-<td>Spark</td>
+<th scope="row">Spark</th>
 <td>Distributed ETL and large-scale processing</td>
 <td>Cluster compute, shuffle, scheduling, and recovery can justify their overhead when one machine is insufficient</td>
 </tr>
 </tbody>
 </table></div>
 <p>These are workload choices, not universal speed rankings. Compare the actual SQL, storage layout, hardware, cold and warm reads, correctness requirements, and concurrent load. Continue with the <a href="clickhouse.html">ClickHouse</a> and <a href="../processing/spark.html">Spark</a> guides for their execution and operational models.</p>
-</section><section class="chapter" aria-labelledby="2-storage-engine--internals"><h2 id="2-storage-engine--internals">2. Storage Engine &amp; Internals</h2><h3 id="row-groups-column-segments-and-blocks">Row groups, column segments, and blocks</h3>
+</section><section aria-labelledby="2-storage-engine--internals" class="chapter"><h2 id="2-storage-engine--internals">Storage Engine &amp; Internals</h2><h3 id="row-groups-column-segments-and-blocks">Row groups, column segments, and blocks</h3>
 <p>Keep three units separate when explaining native DuckDB storage:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Row groups, column segments, and blocks — Unit / Purpose / Relevant default" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Row groups, column segments, and blocks — Unit / Purpose / Relevant default</caption>
 <thead>
 <tr>
-<th>Unit</th>
-<th>Purpose</th>
-<th>Relevant default</th>
+<th scope="col">Unit</th>
+<th scope="col">Purpose</th>
+<th scope="col">Relevant default</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Execution vector</td>
+<th scope="row">Execution vector</th>
 <td>Batch of values processed by operators</td>
 <td>2,048 values</td>
 </tr>
 <tr>
-<td>Row group</td>
+<th scope="row">Row group</th>
 <td>Horizontal range of table rows, with separate column storage</td>
 <td>122,880 rows</td>
 </tr>
 <tr>
-<td>Storage block</td>
+<th scope="row">Storage block</th>
 <td>Physical allocation unit in the database file</td>
 <td>256 KiB; configurable for new files</td>
 </tr>
@@ -114,7 +393,7 @@ persistent.close()
 <h3 id="mvcc-transactions-wal-and-checkpoints">MVCC, transactions, WAL, and checkpoints</h3>
 <p>Multi-version concurrency control lets a transaction read a consistent snapshot while other transactions make changes. Uncommitted changes remain isolated. DuckDB guarantees <strong>snapshot isolation</strong>, described as repeatable reads in its transaction documentation; do not claim that all possible serializable schedules or cross-row business invariants are enforced automatically. <a href="https://duckdb.org/docs/2.0/sql/statements/transactions">Transaction management</a></p>
 <p>For persistent databases, the write-ahead log records recoverable changes. A checkpoint incorporates logged state into the database file. After a crash, opening the database with its WAL allows recovery by replay. A checkpoint does not create an independent backup, and deleting a WAL after a crash can discard committed data needed for recovery. <a href="https://duckdb.org/docs/2.0/sql/statements/checkpoint">CHECKPOINT</a>, <a href="https://duckdb.org/docs/2.0/guides/troubleshooting/crashes">Crash recovery</a></p>
-<pre><code class="language-sql">CREATE TABLE events (
+<div class="obj-code" data-object="code" data-source="code-migration-9"><p class="obj-label">SQL · MVCC, transactions, WAL, and checkpoints</p><pre aria-label="SQL · MVCC, transactions, WAL, and checkpoints" tabindex="0"><code class="language-sql">CREATE TABLE events (
     event_id BIGINT PRIMARY KEY,
     customer_id BIGINT,
     country VARCHAR,
@@ -135,7 +414,7 @@ UPDATE events SET amount = 99.00 WHERE event_id = 1;
 ROLLBACK;
 
 SELECT amount FROM events WHERE event_id = 1;
-</code></pre>
+</code></pre></div>
 <p>The result remains <code>10.00</code>. Use explicit transactions when several statements must succeed together. The guarantees of a native transaction do not automatically cover a remote database plus output files plus orchestration metadata.</p>
 <h3 id="concurrency-inside-the-embedding-process">Concurrency inside the embedding process</h3>
 <p>One read-write process can run concurrent transactions through separate connections. DuckDB uses optimistic conflict detection: writers that update or delete the same rows can conflict. Appends do not conflict at the row-update level, although constraints such as a duplicate primary key can still reject them. Schema changes can also conflict with concurrent work.</p>
@@ -143,7 +422,7 @@ SELECT amount FROM events WHERE event_id = 1;
 <h3 id="buffer-management-and-temporary-state">Buffer management and temporary state</h3>
 <p>The buffer manager keeps useful database pages in memory and evicts them when other work needs space. Clean cached pages already exist in the database file, so eviction need not write another copy. Query intermediates are different: supported joins, sorts, and aggregations may need temporary files so that their state can be reloaded later.</p>
 <p>This distinction explains why scanning data larger than RAM can be cheap while grouping it into almost as many distinct groups as input rows can be expensive. The scan streams chunks; the aggregation must retain substantial state. <code>memory_limit</code> governs buffer-managed memory, not the entire host process. Section 8 connects that limit to Python objects, result materialization, and out-of-memory failures. <a href="https://duckdb.org/2024/07/09/memory-management">Memory management</a></p>
-</section><section class="chapter" aria-labelledby="3-query-processing--optimization"><h2 id="3-query-processing--optimization">3. Query Processing &amp; Optimization</h2><h3 id="from-sql-to-logical-and-physical-plans">From SQL to logical and physical plans</h3>
+</section><section aria-labelledby="3-query-processing--optimization" class="chapter"><h2 id="3-query-processing--optimization">Query Processing &amp; Optimization</h2><h3 id="from-sql-to-logical-and-physical-plans">From SQL to logical and physical plans</h3>
 <p>The parser recognizes SQL structure. The binder resolves tables, columns, functions, and types. A logical plan describes operations such as filtering, joining, and grouping. Optimization rewrites that plan; the physical plan selects concrete operators that execute it.</p>
 <p>For example, “join orders to customers” is a logical requirement. Building a hash table on filtered customers and probing it with orders is one physical strategy. The final plan can differ from the order in which the SQL is written, while preserving SQL semantics. <a href="https://duckdb.org/docs/2.0/internals/overview">Internals overview</a></p>
 <h3 id="vectorized-pipelines-and-blocking-operators">Vectorized pipelines and blocking operators</h3>
@@ -155,12 +434,12 @@ SELECT amount FROM events WHERE event_id = 1;
 <h3 id="predicate-pushdown-and-projection-pruning">Predicate pushdown and projection pruning</h3>
 <p>Predicate pushdown moves filters toward scans so fewer rows enter expensive work. Projection pruning removes columns that no later operator needs, including wide payloads that would otherwise enlarge join state. Columns used in predicates and joins remain necessary even when absent from the final output.</p>
 <p>For Parquet, these optimizations reach the reader: required column chunks can be selected, and statistics can eliminate row groups. Pushdown and pruning are related but different: a pushed filter may still match every row group's min/max range. An opaque Python UDF or an expression the reader cannot translate can limit scan-level filtering.</p>
-<pre><code class="language-sql">EXPLAIN
+<div class="obj-code" data-object="code" data-source="code-migration-10"><p class="obj-label">SQL · Predicate pushdown and projection pruning</p><pre aria-label="SQL · Predicate pushdown and projection pruning" tabindex="0"><code class="language-sql">EXPLAIN
 SELECT customer_id, sum(amount) AS revenue
 FROM events
 WHERE event_time &gt;= TIMESTAMP '2026-01-02 00:00:00'
 GROUP BY customer_id;
-</code></pre>
+</code></pre></div>
 <p>Look for the timestamp filter near the scan and the necessary projected columns. Exact plan labels depend on the version and data. Filter propagation across equality joins and Top-N optimization can further reduce work. <a href="https://duckdb.org/2024/11/14/optimizers">Optimizer examples</a></p>
 <h3 id="join-algorithms-join-order-and-aggregation">Join algorithms, join order, and aggregation</h3>
 <p>Hash joins commonly handle equality predicates: build hash state from one input, then probe it with the other. The build footprint depends on retained columns, key representation, and row count, not just source-file bytes. For larger-than-memory hash joins, partitioning permits subsets to be processed while others remain on disk. <a href="https://vldb.org/pvldb/vol18/p2748-kuiper.pdf">External hash join design</a></p>
@@ -168,14 +447,14 @@ GROUP BY customer_id;
 <p>Parallel grouped aggregation uses local pre-aggregation and partitioned combination. Grouping by country has little state; grouping by a nearly unique identifier can be much larger. Exact distinct counts and large list aggregates can also dominate memory. Pre-aggregate before a join only when the business grain and required columns make the rewrite equivalent. For example, averaging per-partition averages is wrong unless weighted by the corresponding counts. <a href="https://duckdb.org/2024/03/29/external-aggregation">External aggregation</a></p>
 <h3 id="explain-explain-analyze-and-profiling">EXPLAIN, EXPLAIN ANALYZE, and profiling</h3>
 <p><code>EXPLAIN</code> shows a plan and estimates without running the query. <code>EXPLAIN ANALYZE</code> runs it and reports observed rows and operator timings. On a data-changing statement, analyzing it can change data; use a safe environment. Parallel operator timings can overlap, so adding them does not reliably reproduce end-to-end latency. <a href="https://duckdb.org/docs/2.0/sql/statements/profiling">Query profiling</a></p>
-<pre><code class="language-sql">EXPLAIN ANALYZE
+<div class="obj-code" data-object="code" data-source="code-migration-11"><p class="obj-label">SQL · EXPLAIN, EXPLAIN ANALYZE, and profiling</p><pre aria-label="SQL · EXPLAIN, EXPLAIN ANALYZE, and profiling" tabindex="0"><code class="language-sql">EXPLAIN ANALYZE
 SELECT country, sum(amount) AS revenue
 FROM events
 WHERE event_time &gt;= TIMESTAMP '2026-01-02 00:00:00'
 GROUP BY country;
-</code></pre>
+</code></pre></div>
 <p>For deeper inspection, enable a JSON profile around the target query:</p>
-<pre><code class="language-sql">SET enable_profiling = 'json';
+<div class="obj-code" data-object="code" data-source="code-migration-12"><p class="obj-label">SQL · EXPLAIN, EXPLAIN ANALYZE, and profiling</p><pre aria-label="SQL · EXPLAIN, EXPLAIN ANALYZE, and profiling" tabindex="0"><code class="language-sql">SET enable_profiling = 'json';
 SET profiling_output = 'duckdb-profile.json';
 
 SELECT country, sum(amount) AS revenue
@@ -183,13 +462,13 @@ FROM events
 GROUP BY country;
 
 PRAGMA disable_profiling;
-</code></pre>
+</code></pre></div>
 <p>Read scan volume, intermediate cardinalities, operator time, and the memory/temp-storage metrics exposed by that version. Profile the same input snapshot and consume the full result when comparing runs. Separate cold remote reads from warm cached runs. <a href="https://duckdb.org/docs/2.0/dev/profiling">Profiling guide</a></p>
 <p><strong>Interview question: A query became slower after the data doubled. What do you check?</strong></p>
 <p>First establish whether bytes scanned, join output, or group count grew. Then compare plans and estimates, inspect pruning, and check whether intermediate state crossed the memory threshold and began spilling. Doubling source data need not double runtime when the plan or memory regime changes.</p>
-</section><section class="chapter" aria-labelledby="4-sql--analytical-capabilities"><h2 id="4-sql--analytical-capabilities">4. SQL &amp; Analytical Capabilities</h2><h3 id="windows-aggregations-ctes-and-qualify">Windows, aggregations, CTEs, and QUALIFY</h3>
+</section><section aria-labelledby="4-sql--analytical-capabilities" class="chapter"><h2 id="4-sql--analytical-capabilities">SQL &amp; Analytical Capabilities</h2><h3 id="windows-aggregations-ctes-and-qualify">Windows, aggregations, CTEs, and QUALIFY</h3>
 <p>An aggregation changes the row grain; a window function computes over related rows while retaining them. Specify the window frame and a deterministic order when the distinction matters. The following running sum uses a row frame and breaks timestamp ties with <code>event_id</code>:</p>
-<pre><code class="language-sql">SELECT event_id, customer_id, amount,
+<div class="obj-code" data-object="code" data-source="code-migration-13"><p class="obj-label">SQL · Windows, aggregations, CTEs, and QUALIFY</p><pre aria-label="SQL · Windows, aggregations, CTEs, and QUALIFY" tabindex="0"><code class="language-sql">SELECT event_id, customer_id, amount,
        sum(amount) OVER (
            PARTITION BY customer_id
            ORDER BY event_time, event_id
@@ -197,21 +476,21 @@ PRAGMA disable_profiling;
        ) AS running_amount
 FROM events
 ORDER BY customer_id, event_time, event_id;
-</code></pre>
+</code></pre></div>
 <p>Customer 101's running amounts are <code>10.00</code>, <code>35.00</code>, and <code>40.00</code>. <code>QUALIFY</code> filters after window evaluation, allowing a latest-record query without another nesting level:</p>
-<pre><code class="language-sql">SELECT *
+<div class="obj-code" data-object="code" data-source="code-migration-14"><p class="obj-label">SQL · Windows, aggregations, CTEs, and QUALIFY</p><pre aria-label="SQL · Windows, aggregations, CTEs, and QUALIFY" tabindex="0"><code class="language-sql">SELECT *
 FROM events
 QUALIFY row_number() OVER (
     PARTITION BY customer_id
     ORDER BY event_time DESC, event_id DESC
 ) = 1
 ORDER BY customer_id;
-</code></pre>
+</code></pre></div>
 <p><code>WHERE</code> filters input rows, <code>HAVING</code> filters groups, and <code>QUALIFY</code> filters window results. They cannot be interchanged freely. <a href="https://duckdb.org/docs/2.0/sql/functions/window_functions">Window functions</a>, <a href="https://duckdb.org/docs/2.0/sql/query_syntax/qualify">QUALIFY</a></p>
 <p>CTEs name intermediate logic, including recursive queries. DuckDB generally materializes CTEs but can inline eligible ones. <code>AS MATERIALIZED</code> and <code>AS NOT MATERIALIZED</code> influence this choice; neither is a universal optimization. Reusing an expensive result can justify materialization, while materializing a large result can add work or constrain rewrites. Inspect the resulting plan. <a href="https://duckdb.org/docs/2.0/sql/query_syntax/with">WITH and materialization</a></p>
 <h3 id="asof-join-positional-join-and-lateral-join">ASOF JOIN, POSITIONAL JOIN, and LATERAL JOIN</h3>
 <p>ASOF answers “which known value applied at this time?” With <code>&gt;=</code>, each trade matches the latest eligible earlier or equal price for its symbol. A left ASOF join preserves trades without an eligible price:</p>
-<pre><code class="language-sql">WITH trades(symbol, trade_time) AS (
+<div class="obj-code" data-object="code" data-source="code-migration-15"><p class="obj-label">SQL · ASOF JOIN, POSITIONAL JOIN, and LATERAL JOIN</p><pre aria-label="SQL · ASOF JOIN, POSITIONAL JOIN, and LATERAL JOIN" tabindex="0"><code class="language-sql">WITH trades(symbol, trade_time) AS (
     VALUES ('ABC', TIMESTAMP '2026-01-01 10:05:00'),
            ('XYZ', TIMESTAMP '2026-01-01 10:05:00')
 ), prices(symbol, price_time, price) AS (
@@ -223,15 +502,15 @@ FROM trades t
 ASOF LEFT JOIN prices p
   ON t.symbol = p.symbol AND t.trade_time &gt;= p.price_time
 ORDER BY t.symbol;
-</code></pre>
+</code></pre></div>
 <p>The prices are <code>105</code> and <code>NULL</code>. ASOF returns at most one right-side match per left row. If the reference data has duplicate symbol/timestamp keys, establish the business tie-breaking rule before joining.</p>
 <p>A <code>POSITIONAL JOIN</code> pairs the first row with the first row, then the second with the second. It is full outer: unmatched trailing rows receive <code>NULL</code>. Use it only when position is a real input contract, such as aligned arrays. Equal row counts do not prove alignment, and a filter or reorder can silently invalidate the relationship.</p>
-<pre><code class="language-sql">SELECT *
+<div class="obj-code" data-object="code" data-source="code-migration-16"><p class="obj-label">SQL · ASOF JOIN, POSITIONAL JOIN, and LATERAL JOIN</p><pre aria-label="SQL · ASOF JOIN, POSITIONAL JOIN, and LATERAL JOIN" tabindex="0"><code class="language-sql">SELECT *
 FROM (VALUES (10), (20), (30)) AS a(x)
 POSITIONAL JOIN (VALUES ('a'), ('b')) AS b(label);
-</code></pre>
+</code></pre></div>
 <p><code>LATERAL</code> lets a right-side subquery refer to preceding input rows and emit zero, one, or many rows for each. DuckDB can detect many lateral uses automatically. The syntax expresses correlation; the optimizer may transform execution rather than literally run an interpreter loop. <a href="https://duckdb.org/docs/2.0/sql/query_syntax/from">Join syntax and semantics</a></p>
-<pre><code class="language-sql">SELECT e.event_id, u.adjusted_amount
+<div class="obj-code" data-object="code" data-source="code-migration-17"><p class="obj-label">SQL · ASOF JOIN, POSITIONAL JOIN, and LATERAL JOIN</p><pre aria-label="SQL · ASOF JOIN, POSITIONAL JOIN, and LATERAL JOIN" tabindex="0"><code class="language-sql">SELECT e.event_id, u.adjusted_amount
 FROM events e,
 LATERAL (
     SELECT e.amount * multiplier AS adjusted_amount
@@ -239,81 +518,81 @@ LATERAL (
 ) u
 WHERE e.event_id = 1
 ORDER BY u.adjusted_amount;
-</code></pre>
+</code></pre></div>
 <h3 id="pivot-and-unpivot">PIVOT and UNPIVOT</h3>
 <p><code>PIVOT</code> turns category values into columns and aggregates within the chosen row grain:</p>
-<pre><code class="language-sql">PIVOT events
+<div class="obj-code" data-object="code" data-source="code-migration-18"><p class="obj-label">SQL · PIVOT and UNPIVOT</p><pre aria-label="SQL · PIVOT and UNPIVOT" tabindex="0"><code class="language-sql">PIVOT events
 ON country IN ('GB', 'US')
 USING sum(amount)
 GROUP BY customer_id
 ORDER BY customer_id;
-</code></pre>
+</code></pre></div>
 <p>Customer 101 has <code>US = 40.00</code>; customer 102 has <code>GB = 35.00</code>. Explicit categories stabilize the output schema. Dynamic pivots can add columns when new categories arrive, which matters to downstream contracts. <a href="https://duckdb.org/docs/2.0/sql/statements/pivot">PIVOT</a></p>
 <p><code>UNPIVOT</code> turns columns into name/value rows:</p>
-<pre><code class="language-sql">WITH monthly(customer_id, jan, feb) AS (
+<div class="obj-code" data-object="code" data-source="code-migration-19"><p class="obj-label">SQL · PIVOT and UNPIVOT</p><pre aria-label="SQL · PIVOT and UNPIVOT" tabindex="0"><code class="language-sql">WITH monthly(customer_id, jan, feb) AS (
     VALUES (101, 10, 20), (102, 30, 40)
 )
 UNPIVOT monthly
 ON jan, feb
 INTO NAME month VALUE amount;
-</code></pre>
+</code></pre></div>
 <p>It reshapes a wide dataset for analysis. It cannot reconstruct individual source rows lost through a pivot's aggregation. Check null handling and compatible value types when reshaping production data. <a href="https://duckdb.org/docs/2.0/sql/statements/unpivot">UNPIVOT</a></p>
 <h3 id="list-struct-map-and-unnest">LIST, STRUCT, MAP, and UNNEST</h3>
 <p>Nested types preserve structure without converting every operation to text parsing. A <code>LIST</code> contains ordered elements of one type, a <code>STRUCT</code> has a fixed set of named typed fields, and a <code>MAP</code> holds key/value entries with unique keys and consistent key/value types. These distinctions matter when choosing a schema for semi-structured input. <a href="https://duckdb.org/docs/2.0/sql/data_types/overview">Nested types</a></p>
-<pre><code class="language-sql">SELECT [10, 20, 30][1] AS first_value,
+<div class="obj-code" data-object="code" data-source="code-migration-20"><p class="obj-label">SQL · LIST, STRUCT, MAP, and UNNEST</p><pre aria-label="SQL · LIST, STRUCT, MAP, and UNNEST" tabindex="0"><code class="language-sql">SELECT [10, 20, 30][1] AS first_value,
        {'city': 'Kyiv', 'active': true}.city AS city,
        map(['source'], ['web'])['source'] AS source;
 
 SELECT customer_id, unnest(tags) AS tag
 FROM (VALUES (101, ['new', 'paid']), (102, []::VARCHAR[]))
      AS t(customer_id, tags);
-</code></pre>
+</code></pre></div>
 <p>The first query returns <code>10</code>, <code>Kyiv</code>, and <code>web</code>. The second emits two rows for customer 101 and none for customer 102. Empty and null lists unnest to zero rows. Multiple list unnests in the same <code>SELECT</code> align side by side and pad shorter lists with nulls; they do not create a Cartesian product. A struct unnest expands fields into columns. Losing parent rows with empty lists is a common correctness trap. <a href="https://duckdb.org/docs/2.0/sql/query_syntax/unnest">UNNEST</a></p>
 <h3 id="json-functions-and-sql-macros">JSON functions and SQL macros</h3>
 <p>DuckDB can read JSON documents into typed columns or operate on the <code>JSON</code> type. Use extraction functions for individual fields and <code>from_json</code>/<code>json_transform</code> when a known nested schema should be decoded in bulk. JSON arrays use zero-based indexing, while SQL lists and arrays use one-based indexing. <a href="https://duckdb.org/docs/2.0/data/json/overview">JSON overview</a>, <a href="https://duckdb.org/docs/2.0/data/json/json_functions">JSON functions</a></p>
-<pre><code class="language-sql">SELECT json_extract_string('{&quot;customer&quot;:{&quot;id&quot;:&quot;101&quot;}}', '$.customer.id')
+<div class="obj-code" data-object="code" data-source="code-migration-21"><p class="obj-label">SQL · JSON functions and SQL macros</p><pre aria-label="SQL · JSON functions and SQL macros" tabindex="0"><code class="language-sql">SELECT json_extract_string('{"customer":{"id":"101"}}', '$.customer.id')
        AS customer_id;
 
 CREATE MACRO cents_to_amount(cents) AS
     CAST(cents AS DECIMAL(18, 2)) / 100;
 
 SELECT cents_to_amount(1250) AS amount;
-</code></pre>
+</code></pre></div>
 <p>A SQL macro expands reusable SQL into the calling query, keeping the expression available to the optimizer. It is not a Python callback invoked for each row. For financial work, explicitly choose the final decimal type and rounding policy; division can change expression types, and a convenient conversion example is not a complete currency model. <a href="https://duckdb.org/docs/2.0/sql/statements/create_macro">CREATE MACRO</a></p>
-</section><section class="chapter" aria-labelledby="5-data-formats--external-storage"><h2 id="5-data-formats--external-storage">5. Data Formats &amp; External Storage</h2><h3 id="direct-file-queries-parquet-csv-json-and-arrow">Direct file queries: Parquet, CSV, JSON, and Arrow</h3>
+</section><section aria-labelledby="5-data-formats--external-storage" class="chapter"><h2 id="5-data-formats--external-storage">Data Formats &amp; External Storage</h2><h3 id="direct-file-queries-parquet-csv-json-and-arrow">Direct file queries: Parquet, CSV, JSON, and Arrow</h3>
 <p>External file queries need no <code>CREATE TABLE</code> import step. A view over files stores a query definition, not a durable copy of their contents. Materializing a native table can pay off for repeated joins and reuse, but duplicates data and creates another refresh responsibility.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Direct file queries: Parquet, CSV, JSON, and Arrow — Format/interface / Main advantage / Cost or correctness issue" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Direct file queries: Parquet, CSV, JSON, and Arrow — Format/interface / Main advantage / Cost or correctness issue</caption>
 <thead>
 <tr>
-<th>Format/interface</th>
-<th>Main advantage</th>
-<th>Cost or correctness issue</th>
+<th scope="col">Format/interface</th>
+<th scope="col">Main advantage</th>
+<th scope="col">Cost or correctness issue</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Parquet</td>
+<th scope="row">Parquet</th>
 <td>Typed columnar storage with row-group metadata</td>
 <td>Layout, statistics, compression, and file count affect scans</td>
 </tr>
 <tr>
-<td>CSV</td>
+<th scope="row">CSV</th>
 <td>Broad compatibility</td>
 <td>Text parsing, weak type information, and schema inference</td>
 </tr>
 <tr>
-<td>JSON</td>
+<th scope="row">JSON</th>
 <td>Flexible nested interchange</td>
 <td>Parsing cost and changes in inferred structure/types</td>
 </tr>
 <tr>
-<td>Arrow</td>
+<th scope="row">Arrow</th>
 <td>Typed columnar interchange in memory</td>
 <td>Producer lifetime, conversion rules, and result materialization</td>
 </tr>
 </tbody>
 </table></div>
-<pre><code class="language-sql">COPY (
+<div class="obj-code" data-object="code" data-source="code-migration-22"><p class="obj-label">SQL · Direct file queries: Parquet, CSV, JSON, and Arrow</p><pre aria-label="SQL · Direct file queries: Parquet, CSV, JSON, and Arrow" tabindex="0"><code class="language-sql">COPY (
     SELECT * FROM events ORDER BY event_time, event_id
 ) TO 'events.parquet' (
     FORMAT PARQUET, COMPRESSION ZSTD, ROW_GROUP_SIZE 122880
@@ -322,19 +601,19 @@ SELECT cents_to_amount(1250) AS amount;
 SELECT customer_id, sum(amount) AS revenue
 FROM read_parquet('events.parquet')
 GROUP BY customer_id;
-</code></pre>
+</code></pre></div>
 <p>The small fixture produces only a tiny file; the configured row-group size becomes relevant with more rows. DuckDB also supports glob patterns, explicit lists of files, and schema combination through <code>union_by_name = true</code>. Missing columns then become nulls; that convenience does not validate a schema contract. <a href="https://duckdb.org/docs/2.0/data/parquet/overview">Parquet reader/writer</a>, <a href="https://duckdb.org/docs/2.0/data/multiple_files/combining_schemas">Combining file schemas</a></p>
 <p>For production CSV and JSON feeds, specify expected types and parsing rules rather than trusting a sample to represent every file. A late string in an inferred numeric column can fail a pipeline or change its schema. Validate malformed records and required fields explicitly. <a href="https://duckdb.org/docs/2.0/data/csv/auto_detection">CSV auto-detection</a>, <a href="https://duckdb.org/docs/2.0/data/json/loading_json">Loading JSON</a></p>
 <h3 id="how-a-selective-parquet-scan-avoids-work">How a selective Parquet scan avoids work</h3>
 <p>Consider this query against an external dataset with Hive-style date folders:</p>
-<pre><code class="language-sql">SELECT customer_id, sum(amount) AS revenue
+<div class="obj-code" data-object="code" data-source="code-migration-23"><p class="obj-label">SQL · How a selective Parquet scan avoids work</p><pre aria-label="SQL · How a selective Parquet scan avoids work" tabindex="0"><code class="language-sql">SELECT customer_id, sum(amount) AS revenue
 FROM read_parquet('lake/event_date=*/*.parquet', hive_partitioning = true)
 WHERE event_date = DATE '2026-01-03'
   AND event_time &gt;= TIMESTAMP '2026-01-03 12:00:00'
 GROUP BY customer_id;
-</code></pre>
+</code></pre></div>
 <p>The stages eliminate different costs:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-34">
 <li><strong>Partition pruning</strong> uses <code>event_date=2026-01-03</code> in the path to exclude unrelated files.</li>
 <li><strong>Projection pruning</strong> selects columns required by the filter and aggregation.</li>
 <li><strong>Row-group pruning</strong> uses Parquet statistics to skip groups whose timestamp range cannot match.</li>
@@ -342,22 +621,22 @@ GROUP BY customer_id;
 </ol>
 <p>Metadata and file-discovery requests may still be necessary. Missing or broad statistics reduce pruning, and one giant row group limits scan parallelism. Filtering on a partition column explicitly is often clearer than relying on the optimizer to derive a partition predicate from another timestamp expression. <a href="https://duckdb.org/docs/2.0/data/partitioning/hive_partitioning">Hive partitioning</a>, <a href="https://duckdb.org/docs/2.0/data/parquet/overview">Parquet partial reads</a></p>
 <p>Inspect the actual layout rather than guessing:</p>
-<pre><code class="language-sql">SELECT row_group_id, row_group_num_rows, path_in_schema,
+<div class="obj-code" data-object="code" data-source="code-migration-24"><p class="obj-label">SQL · How a selective Parquet scan avoids work</p><pre aria-label="SQL · How a selective Parquet scan avoids work" tabindex="0"><code class="language-sql">SELECT row_group_id, row_group_num_rows, path_in_schema,
        stats_min_value, stats_max_value, compression
 FROM parquet_metadata('events.parquet');
-</code></pre>
+</code></pre></div>
 <p>For a larger dataset, compare the same filter on sorted and shuffled data. Sorting can tighten ranges; selecting only a few rows does not by itself prove that the reader skipped bytes. <a href="https://duckdb.org/docs/2.0/data/parquet/metadata">Parquet metadata</a></p>
 <h3 id="hive-partitioning-and-partitioned-writes">Hive partitioning and partitioned writes</h3>
 <p>Hive partitioning encodes values in folders such as <code>event_date=2026-01-03/</code>. DuckDB can expose those values as columns and use them during file selection. Write a local example with:</p>
-<pre><code class="language-sql">COPY (
+<div class="obj-code" data-object="code" data-source="code-migration-25"><p class="obj-label">SQL · Hive partitioning and partitioned writes</p><pre aria-label="SQL · Hive partitioning and partitioned writes" tabindex="0"><code class="language-sql">COPY (
     SELECT *, CAST(event_time AS DATE) AS event_date
     FROM events
 ) TO 'events_partitioned' (FORMAT PARQUET, PARTITION_BY (event_date));
-</code></pre>
+</code></pre></div>
 <p>Choose a partition column that queries filter and that produces reasonably sized partitions. Partitioning by a nearly unique identifier creates excessive folders and small files. Adding a partition level also does not guarantee good ordering inside each file. Repeated writes need a deliberate overwrite/append/publication policy; do not assume a directory write is an atomic table update. <a href="https://duckdb.org/docs/2.0/data/partitioning/partitioned_writes">Partitioned writes</a></p>
 <h3 id="s3-gcs-azure-blob-and-authentication">S3, GCS, Azure Blob, and authentication</h3>
 <p><code>httpfs</code> provides HTTP and S3-compatible access. S3 authentication can use the <code>aws</code> extension's credential chain, letting a workload use its configured role or short-lived credentials without embedding keys in SQL. The following is illustrative setup for an already authorized S3 environment; it does not provision access:</p>
-<pre><code class="language-sql">INSTALL httpfs;
+<div class="obj-code" data-object="code" data-source="code-migration-26"><p class="obj-label">SQL · S3, GCS, Azure Blob, and authentication</p><pre aria-label="SQL · S3, GCS, Azure Blob, and authentication" tabindex="0"><code class="language-sql">INSTALL httpfs;
 LOAD httpfs;
 INSTALL aws;
 LOAD aws;
@@ -371,37 +650,37 @@ CREATE SECRET lake_read (
 
 SELECT count(*)
 FROM read_parquet('s3://example-bucket/interview/*.parquet');
-</code></pre>
+</code></pre></div>
 <p>Secret scope chooses which credential configuration applies to a path. It does not grant or restrict IAM permissions by itself; the underlying identity must have appropriate storage permissions. <a href="https://duckdb.org/docs/2.0/core_extensions/httpfs/s3api">S3 authentication</a>, <a href="https://duckdb.org/docs/2.0/core_extensions/aws">AWS extension</a></p>
 <p>GCS can be queried through <code>httpfs</code> using its interoperability/HMAC credentials and <code>gs://</code> paths; do not assume an arbitrary Google OAuth token is interchangeable with an HMAC secret. Azure Blob/ADLS uses the <code>azure</code> extension and supports providers such as credential-chain authentication, including managed identity configurations. Use each provider's documented path scheme and authentication flow. <a href="https://duckdb.org/docs/2.0/guides/network_cloud_storage/gcs_import">GCS import</a>, <a href="https://duckdb.org/docs/2.0/core_extensions/azure">Azure extension</a></p>
 <h3 id="remote-io-range-requests-and-caching">Remote I/O, range requests, and caching</h3>
 <p>For remote Parquet, DuckDB can fetch metadata and issue HTTP range requests for needed file regions. This can avoid downloading entire files, provided the endpoint supports the necessary access. CSV generally requires much more sequential reading because it lacks Parquet's typed column chunks and row-group statistics. <a href="https://duckdb.org/docs/2.0/core_extensions/httpfs/https">HTTP partial reads</a></p>
 <p>DuckDB 2.0 adds asynchronous I/O for supported scans, including Parquet and native storage. Worker threads process available data while I/O requests run through a separate pool. <code>threads</code> and <code>async_threads</code> control different pools. More in-flight work can hide latency but increases request pressure and buffering needs; it cannot repair poor pruning or a bandwidth limit. <a href="https://duckdb.org/docs/2.0/data/io">I/O model</a></p>
 <p>Caching includes several different resources: OS pages, native database buffers, remote file data, HTTP metadata, and reusable connections. Current DuckDB enables an external file cache; cache behavior and available settings are version-dependent. A fast repeated query may be measuring cache reuse rather than object-storage throughput. Compare cold and warm runs and record request counts and transferred bytes. <a href="https://duckdb.org/docs/2.0/configuration/overview">Cache configuration</a></p>
-</section><section class="chapter" aria-labelledby="6-python--arrow-integration"><h2 id="6-python--arrow-integration">6. Python &amp; Arrow Integration</h2><h3 id="keep-computation-in-the-engine-and-choose-the-output-boundary">Keep computation in the engine and choose the output boundary</h3>
+</section><section aria-labelledby="6-python--arrow-integration" class="chapter"><h2 id="6-python--arrow-integration">Python &amp; Arrow Integration</h2><h3 id="keep-computation-in-the-engine-and-choose-the-output-boundary">Keep computation in the engine and choose the output boundary</h3>
 <p>DuckDB can scan pandas DataFrames and Arrow objects through Python integration. Explicit registration gives a SQL name to an object without importing it into a persistent table. Python replacement scans can also resolve an in-scope variable by name, which is convenient interactively but creates a less visible dependency than registration.</p>
 <p>The relational API builds query expressions lazily; fetching, exporting, or writing a result triggers execution. Keep filters, joins, and aggregation in SQL when they can reduce data before it crosses into Python. Fetching a large input into Python only to discard most of it adds allocations and work. <a href="https://duckdb.org/docs/2.0/guides/python/sql_on_pandas">SQL on pandas</a>, <a href="https://duckdb.org/docs/2.0/clients/python/relational_api">Relational API</a></p>
 <h3 id="arrow-input-and-bounded-output-batches">Arrow input and bounded output batches</h3>
 <p>Arrow provides typed columnar buffers and an interchange interface that can avoid row-by-row Python object conversion. DuckDB can scan supported Arrow inputs with little copying, but <strong>zero-copy end to end is not a general guarantee</strong>. Type conversion, expression evaluation, joins, and output construction may allocate new buffers. Arrow is an in-memory representation; Parquet is a storage format. <a href="https://duckdb.org/docs/2.0/guides/python/sql_on_arrow">SQL on Arrow</a>, <a href="https://duckdb.org/docs/2.0/clients/python/conversion">Python conversions</a></p>
 <p>This independent example requires <code>duckdb</code> and <code>pyarrow</code>:</p>
-<pre><code class="language-python">import duckdb
+<div class="obj-code" data-object="code" data-source="code-migration-27"><p class="obj-label">Python · Arrow input and bounded output batches</p><pre aria-label="Python · Arrow input and bounded output batches" tabindex="0"><code class="language-python">import duckdb
 import pyarrow as pa
 
 source = pa.table({
-    &quot;customer_id&quot;: [101, 101, 102],
-    &quot;amount_cents&quot;: [100, 250, 80],
+    "customer_id": [101, 101, 102],
+    "amount_cents": [100, 250, 80],
 })
 
 with duckdb.connect() as con:
-    con.register(&quot;arrow_events&quot;, source)
+    con.register("arrow_events", source)
     reader = con.sql(
-        &quot;&quot;&quot;
+        """
         SELECT customer_id, sum(amount_cents) AS revenue_cents
         FROM arrow_events
         WHERE amount_cents &gt;= ?
         GROUP BY customer_id
         ORDER BY customer_id
-        &quot;&quot;&quot;,
+        """,
         params=[100],
     ).to_arrow_reader(1024)
 
@@ -409,8 +688,8 @@ with duckdb.connect() as con:
     for batch in reader:
         rows.extend(batch.to_pylist())
 
-    assert rows == [{&quot;customer_id&quot;: 101, &quot;revenue_cents&quot;: 350}]
-</code></pre>
+    assert rows == [{"customer_id": 101, "revenue_cents": 350}]
+</code></pre></div>
 <p>The tiny example collects rows only to assert the answer. A large pipeline should send each batch to its consumer rather than retain them all. Keep the connection and registered input alive until the reader is consumed, and consume or close the reader before reusing its connection for another operation. Batch iteration bounds the output handed to Python; it does not remove an upstream sort or aggregation's state requirements. <a href="https://duckdb.org/docs/2.0/guides/python/export_arrow">Arrow export</a>, <a href="https://duckdb.org/docs/2.0/clients/python/reference">Python API reference</a></p>
 <h3 id="materialization-types-udfs-and-threads">Materialization, types, UDFs, and threads</h3>
 <p><code>fetchall()</code> creates Python row objects. <code>.df()</code>/<code>.to_df()</code> materializes a pandas DataFrame, and <code>.to_arrow_table()</code> materializes an Arrow table. A batch reader can avoid retaining the complete output, while <code>COPY ... TO</code> can avoid bringing output into Python at all. Choose the interface according to the consumer, not just convenience. <a href="https://duckdb.org/docs/2.0/clients/python/conversion">Python conversion methods</a></p>
@@ -418,7 +697,7 @@ with duckdb.connect() as con:
 <p>Prefer built-in SQL expressions when available. A scalar Python UDF can reintroduce per-value interpreter overhead; an Arrow UDF can work in batches but still needs correct null and exception behavior. DuckDB's native query execution can use local threads, but this does not make Python callbacks automatically parallel or remove Python runtime constraints. Use separate connection handles for concurrent queries and budget engine threads across the host process. <a href="https://duckdb.org/docs/2.0/clients/python/function">Python UDFs</a>, <a href="https://duckdb.org/docs/2.0/guides/python/multiple_threads">Threading</a></p>
 <p><strong>Interview question: The SQL finishes, then the notebook dies. Why?</strong></p>
 <p>The result may fit inside engine-managed memory while conversion creates a much larger Python object graph or DataFrame. Inspect the fetch step, output cardinality, types, process RSS, and retained notebook variables. Reduce output in SQL or consume batches; increasing <code>memory_limit</code> can make less headroom available to Python.</p>
-</section><section class="chapter" aria-labelledby="7-lakehouse--extensions"><h2 id="7-lakehouse--extensions">7. Lakehouse &amp; Extensions</h2><h3 id="file-formats-table-formats-and-catalogs">File formats, table formats, and catalogs</h3>
+</section><section aria-labelledby="7-lakehouse--extensions" class="chapter"><h2 id="7-lakehouse--extensions">Lakehouse &amp; Extensions</h2><h3 id="file-formats-table-formats-and-catalogs">File formats, table formats, and catalogs</h3>
 <p>Parquet describes files. A lakehouse table format additionally describes which files constitute a table snapshot, how changes become visible, and how schema and deletion metadata are interpreted. A catalog helps discover tables and coordinate metadata access. Querying a glob of Parquet files does not supply those table-level guarantees.</p>
 <p>DuckDB can act as a lakehouse query and transformation engine: read a snapshot, join and transform its rows, then write through the supported table integration. The catalog and object store remain separate dependencies with their own permissions and failure modes. See the <a href="iceberg.html">Iceberg guide</a> for format fundamentals. <a href="https://duckdb.org/docs/2.0/lakehouse_formats">DuckDB lakehouse formats</a></p>
 <h3 id="apache-iceberg-and-rest-catalogs">Apache Iceberg and REST catalogs</h3>
@@ -427,10 +706,10 @@ with duckdb.connect() as con:
 <p>Catalog authentication and data-file authentication are distinct. An OAuth token for a REST catalog does not necessarily authorize object storage; some catalogs vend scoped credentials for the files. Match the extension version, catalog implementation, storage backend, Iceberg format version, and required operations before promising compatibility. The extension repository still marks the integration experimental. <a href="https://duckdb.org/docs/2.0/core_extensions/iceberg/catalogs">Iceberg catalogs</a>, <a href="https://github.com/duckdb/duckdb-iceberg">Iceberg extension status</a></p>
 <h3 id="ducklake-architecture-and-metadata-management">DuckLake architecture and metadata management</h3>
 <p>DuckLake is a separate lakehouse format: bulk data lives in Parquet, while an ACID SQL database stores table metadata. DuckDB accesses it through the <code>ducklake</code> extension. A server catalog such as PostgreSQL allows separate DuckDB processes to coordinate access through shared transactional metadata; they are not all opening one native <code>.duckdb</code> file for writes. <a href="https://ducklake.select/">DuckLake architecture</a>, <a href="https://ducklake.select/docs">DuckLake documentation</a></p>
-<figure class="lesson-diagram vector-figure" aria-labelledby="figure-1-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-1-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 370" width="800" height="370" role="img" aria-labelledby="figure-1-title figure-1-desc"><title id="figure-1-title">DuckLake architecture and metadata management</title><desc id="figure-1-desc">DuckDB worker A → SQL metadata catalog; DuckDB worker B → SQL metadata catalog; DuckDB worker A → Parquet files in shared storage; DuckDB worker B → Parquet files in shared storage</desc><defs><marker id="figure-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M180.0,128.0 L180.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M620.0,128.0 L620.0,175.0 L180.0,175.0 L180.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,128.0 L180.0,175.0 L620.0,175.0 L620.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M620.0,128.0 L620.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><rect x="40.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="85.0" class="v-small" text-anchor="middle">DuckDB worker A</text><rect x="480.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="85.0" class="v-small" text-anchor="middle">DuckDB worker B</text><rect x="40.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="275.0" class="v-small" text-anchor="middle">SQL metadata catalog</text><rect x="480.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="620.0" y="275.0" class="v-small" text-anchor="middle">Parquet files in shared storage</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">DuckDB worker A → SQL metadata catalog; DuckDB worker B → SQL metadata catalog; DuckDB worker A → Parquet files in shared storage; DuckDB worker B → Parquet files in shared storage</p><figcaption id="figure-1-caption">DuckLake architecture and metadata management</figcaption></figure>
+<figure aria-labelledby="figure-1-caption" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-36"><div aria-labelledby="figure-1-caption" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="figure-1-title figure-1-desc" class="vector-diagram obj-svg" height="370" role="img" viewBox="0 0 800 370" width="800" xmlns="http://www.w3.org/2000/svg"><title id="figure-1-title">DuckLake architecture and metadata management</title><desc id="figure-1-desc">DuckDB worker A → SQL metadata catalog; DuckDB worker B → SQL metadata catalog; DuckDB worker A → Parquet files in shared storage; DuckDB worker B → Parquet files in shared storage</desc><defs><marker id="figure-1-arrow" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker></defs><path class="v-wire" d="M180.0,128.0 L180.0,222.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M620.0,128.0 L620.0,175.0 L180.0,175.0 L180.0,222.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,128.0 L180.0,175.0 L620.0,175.0 L620.0,222.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M620.0,128.0 L620.0,222.0" marker-end="url(#figure-1-arrow)"></path><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="85.0">DuckDB worker A</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="85.0">DuckDB worker B</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="275.0">SQL metadata catalog</text><rect class="v-panel" height="96" rx="8" width="280" x="480.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="620.0" y="275.0">Parquet files in shared storage</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">DuckDB worker A → SQL metadata catalog; DuckDB worker B → SQL metadata catalog; DuckDB worker A → Parquet files in shared storage; DuckDB worker B → Parquet files in shared storage</p><figcaption id="figure-1-caption">DuckLake architecture and metadata management</figcaption></figure>
 <p>Snapshots identify visible table state. Schema evolution, partition information, data-file references, and deletion information are tracked through the format. Small inserts can be inlined into the metadata database instead of creating tiny Parquet files immediately. Data inlining means that a complete backup may need actual row data from the catalog as well as files from storage. <a href="https://ducklake.select/docs/stable/duckdb/introduction">DuckLake introduction</a>, <a href="https://ducklake.select/docs/stable/duckdb/advanced_features/data_inlining">Data inlining</a></p>
 <p>A local learning example uses a DuckDB file as the metadata catalog:</p>
-<pre><code class="language-sql">INSTALL ducklake;
+<div class="obj-code" data-object="code" data-source="code-migration-28"><p class="obj-label">SQL · DuckLake architecture and metadata management</p><pre aria-label="SQL · DuckLake architecture and metadata management" tabindex="0"><code class="language-sql">INSTALL ducklake;
 LOAD ducklake;
 
 ATTACH 'ducklake:interview.ducklake' AS lake (
@@ -442,41 +721,41 @@ SELECT CAST(event_time AS DATE) AS event_date,
        sum(amount) AS revenue
 FROM events
 GROUP BY event_date;
-</code></pre>
+</code></pre></div>
 <p>This demonstrates the format, not a multi-process server catalog. Native metadata-file concurrency limits still apply to this local setup. For shared writers, choose a catalog backend with the required concurrency behavior and compatible client versions. DuckLake 1.1 requires DuckDB 2.0 or later. <a href="https://ducklake.select/docs/stable/duckdb/usage/connecting">Connecting to DuckLake</a>, <a href="https://ducklake.select/docs/stable/duckdb/introduction">Client requirements</a></p>
 <p>Maintenance remains necessary: compact small files when useful, reconcile delete overhead, expire snapshots according to retention, and clean unreferenced files through supported procedures. Never delete old-looking Parquet files blindly; retained snapshots or active readers may still reference them. <a href="https://ducklake.select/docs/stable/duckdb/maintenance/recommended_maintenance">DuckLake maintenance</a></p>
 <h3 id="httpfs-postgres-spatial-and-extension-lifecycle">httpfs, postgres, spatial, and extension lifecycle</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="httpfs, postgres, spatial, and extension lifecycle — Extension / What it adds / Operational implication" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>httpfs, postgres, spatial, and extension lifecycle — Extension / What it adds / Operational implication</caption>
 <thead>
 <tr>
-<th>Extension</th>
-<th>What it adds</th>
-<th>Operational implication</th>
+<th scope="col">Extension</th>
+<th scope="col">What it adds</th>
+<th scope="col">Operational implication</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>httpfs</code></td>
+<th scope="row"><code>httpfs</code></th>
 <td>HTTP/S3-compatible file access</td>
 <td>Credentials, request costs, network behavior, and endpoint support</td>
 </tr>
 <tr>
-<td><code>postgres</code></td>
+<th scope="row"><code>postgres</code></th>
 <td>Read/write access to PostgreSQL through DuckDB</td>
 <td>Source load, network transfer, connection limits, and remote transaction behavior</td>
 </tr>
 <tr>
-<td><code>spatial</code></td>
+<th scope="row"><code>spatial</code></th>
 <td>Geospatial functions and data access</td>
 <td>Coordinate reference systems, geometry semantics, and explicit loading</td>
 </tr>
 <tr>
-<td><code>iceberg</code></td>
+<th scope="row"><code>iceberg</code></th>
 <td>Iceberg scans and catalog integration</td>
 <td>Format and catalog compatibility</td>
 </tr>
 <tr>
-<td><code>ducklake</code></td>
+<th scope="row"><code>ducklake</code></th>
 <td>DuckLake table access</td>
 <td>Shared metadata service plus data-file lifecycle</td>
 </tr>
@@ -484,9 +763,9 @@ GROUP BY event_date;
 </table></div>
 <p><code>INSTALL</code> obtains an extension artifact; <code>LOAD</code> activates it in the process. Some known extensions autoinstall/autoload, while <code>spatial</code> requires explicit loading. Pin compatible engine and extension artifacts when reproducibility matters. Extensions run native code inside the application, so repository trust is part of the deployment boundary. <a href="https://duckdb.org/docs/2.0/extensions/installing_extensions">Extension installation</a>, <a href="https://duckdb.org/docs/2.0/core_extensions/spatial/overview">Spatial extension</a></p>
 <p>For PostgreSQL, use a read-only attachment when analytics should not modify the source. Projection and available filter pushdown can reduce transfer, but do not assume an arbitrary join is fully delegated to PostgreSQL. Inspect the plan and source load; a direct analytical scan can compete with application traffic. Store credentials through secrets rather than password-bearing connection strings. <a href="https://duckdb.org/docs/2.0/core_extensions/postgres/overview">PostgreSQL extension</a></p>
-</section><section class="chapter" aria-labelledby="8-performance--resource-management"><h2 id="8-performance--resource-management">8. Performance &amp; Resource Management</h2><h3 id="configure-a-budget-for-the-whole-application">Configure a budget for the whole application</h3>
+</section><section aria-labelledby="8-performance--resource-management" class="chapter"><h2 id="8-performance--resource-management">Performance &amp; Resource Management</h2><h3 id="configure-a-budget-for-the-whole-application">Configure a budget for the whole application</h3>
 <p>The following values illustrate a budget; they are not universal production defaults. Run them before the workload, with enough free space for the chosen temporary directory:</p>
-<pre><code class="language-sql">SET threads = 4;
+<div class="obj-code" data-object="code" data-source="code-migration-29"><p class="obj-label">SQL · Configure a budget for the whole application</p><pre aria-label="SQL · Configure a budget for the whole application" tabindex="0"><code class="language-sql">SET threads = 4;
 SET memory_limit = '2GB';
 SET temp_directory = 'duckdb_tmp';
 SET max_temp_directory_size = '10GB';
@@ -495,19 +774,19 @@ SELECT name, value
 FROM duckdb_settings()
 WHERE name IN ('threads', 'memory_limit', 'temp_directory',
                'max_temp_directory_size');
-</code></pre>
+</code></pre></div>
 <p>More threads can improve throughput when enough scan tasks and CPU work exist. They can also add intermediate state, compete for memory bandwidth, and worsen performance under concurrent load. Several orchestrated workers each using all cores can oversubscribe the host. In 2.0, budget the asynchronous I/O pool too; lowering query-worker threads alone does not describe every thread in the process. <a href="https://duckdb.org/docs/2.0/guides/performance/how_to_tune_workloads">Workload tuning</a>, <a href="https://duckdb.org/docs/2.0/data/io">Asynchronous I/O</a></p>
 <p>The default memory budget is based on roughly 80% of system RAM, but it is not a hard process-RSS cap. Python objects, result buffers, some engine allocations, and other libraries need headroom. Container limits and multiple database instances also matter. Lowering the engine limit can help the process survive by reserving space for allocations outside the buffer manager. <a href="https://duckdb.org/docs/2.0/configuration/pragmas">Memory-limit scope</a>, <a href="https://duckdb.org/docs/2.0/guides/performance/oom">OOM guidance</a></p>
 <h3 id="out-of-core-execution-what-spilling-does-and-cannot-do">Out-of-core execution: what spilling does and cannot do</h3>
 <p>Supported operators partition or write intermediate state to temporary storage and reload manageable pieces. This trades additional I/O for lower resident memory requirements. A large streaming scan with a small aggregate may need little state; a high-cardinality group-by, sort, distinct, or join can spill heavily.</p>
 <p>Spilling is not a promise that every query will complete. Some complex aggregate states, including large <code>list()</code> and <code>string_agg()</code> states, have spilling limitations. Multiple blocking operators can compete for memory, and <code>PIVOT</code> can inherit list-aggregation limits. A full or unwritable temporary disk is another failure mode. <a href="https://duckdb.org/docs/2.0/guides/performance/how_to_tune_workloads">Larger-than-memory limits</a></p>
 <p>Use a fast local temporary disk with sufficient capacity, observe its usage, and reduce unnecessary state before increasing limits. Reducing threads can reduce simultaneous allocations. Disabling insertion-order preservation can help eligible bulk operations if the pipeline does not require that ordering; correctness must use explicit <code>ORDER BY</code> where order matters. <a href="https://duckdb.org/docs/2.0/guides/performance/oom">OOM troubleshooting</a></p>
-<pre><code class="language-sql">SELECT tag, memory_usage_bytes, temporary_storage_bytes
+<div class="obj-code" data-object="code" data-source="code-migration-30"><p class="obj-label">SQL · Out-of-core execution: what spilling does and cannot do</p><pre aria-label="SQL · Out-of-core execution: what spilling does and cannot do" tabindex="0"><code class="language-sql">SELECT tag, memory_usage_bytes, temporary_storage_bytes
 FROM duckdb_memory()
 ORDER BY memory_usage_bytes DESC;
 
 SELECT * FROM duckdb_temporary_files();
-</code></pre>
+</code></pre></div>
 <p>These functions show engine-managed allocations and current spill files, not every allocation in the application. A snapshot after completion may miss a query's peak; combine it with profiling and operating-system metrics. <a href="https://duckdb.org/2024/07/09/memory-management">Memory inspection</a></p>
 <h3 id="optimize-joins-and-aggregation-by-reducing-state">Optimize joins and aggregation by reducing state</h3>
 <p>Start with correctness: verify join-key uniqueness, null behavior, required grain, and expected output cardinality. A duplicate dimension key can multiply a fact table and inflate both runtime and revenue. No memory setting repairs that logical mistake.</p>
@@ -517,76 +796,76 @@ SELECT * FROM duckdb_temporary_files();
 <p>The performance guide suggests roughly <strong>100,000 to 1,000,000 rows per row group</strong> as a starting range, not a guarantee. Row width, selectivity, ordering, storage latency, and compression change the result. Provide enough total row groups across scanned files to occupy the query workers. Consolidate tiny files when discovery and request overhead dominate, while retaining useful partition granularity. <a href="https://duckdb.org/docs/2.0/guides/performance/file_formats">Parquet sizing guidance</a>, <a href="https://duckdb.org/docs/2.0/data/parquet/tips">Parquet writing tips</a></p>
 <p>For the fixture export, <code>ROW_GROUP_SIZE 122880</code> is an explicit starting choice. A production benchmark should vary one layout factor at a time and measure bytes read, elapsed time, CPU, peak memory, and request counts against representative filters. “Bigger Parquet files are faster” is too broad: file size and row-group size control different units of work.</p>
 <h3 id="diagnose-cpu-memory-disk-and-remote-io-bottlenecks">Diagnose CPU, memory, disk, and remote-I/O bottlenecks</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Diagnose CPU, memory, disk, and remote-I/O bottlenecks — Observation / Likely explanation to investigate / Useful next step" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Diagnose CPU, memory, disk, and remote-I/O bottlenecks — Observation / Likely explanation to investigate / Useful next step</caption>
 <thead>
 <tr>
-<th>Observation</th>
-<th>Likely explanation to investigate</th>
-<th>Useful next step</th>
+<th scope="col">Observation</th>
+<th scope="col">Likely explanation to investigate</th>
+<th scope="col">Useful next step</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>High CPU and little I/O</td>
+<th scope="row">High CPU and little I/O</th>
 <td>Decoding, expressions, hashing, or sorting</td>
 <td>Inspect expensive operators and projected types/columns</td>
 </tr>
 <tr>
-<td>Low CPU, many remote requests</td>
+<th scope="row">Low CPU, many remote requests</th>
 <td>Latency, small files, metadata discovery</td>
 <td>Measure requests and pruning; inspect I/O concurrency</td>
 </tr>
 <tr>
-<td>High local disk traffic and temp growth</td>
+<th scope="row">High local disk traffic and temp growth</th>
 <td>Spilling intermediates</td>
 <td>Reduce retained state and check join/group cardinality</td>
 </tr>
 <tr>
-<td>One busy core</td>
+<th scope="row">One busy core</th>
 <td>Too few scan tasks or a serial stage</td>
 <td>Inspect row groups and pipeline boundaries</td>
 </tr>
 <tr>
-<td>Process dies without a DuckDB OOM</td>
+<th scope="row">Process dies without a DuckDB OOM</th>
 <td>OS/container kill or host-side allocations</td>
 <td>Check RSS, runtime limits, fetch conversion, and competing processes</td>
 </tr>
 <tr>
-<td>Large warm-run improvement</td>
+<th scope="row">Large warm-run improvement</th>
 <td>Reused metadata or cached data</td>
 <td>Compare cold/warm runs with the same snapshot</td>
 </tr>
 </tbody>
 </table></div>
 <p>Treat these as hypotheses to test, not diagnoses from one metric. First validate results, then inspect a profile, identify the limiting resource, change one variable, and rerun representative work. Include result consumption and publication in an end-to-end pipeline measurement.</p>
-</section><section class="chapter" aria-labelledby="9-production--advanced-topics"><h2 id="9-production--advanced-topics">9. Production &amp; Advanced Topics</h2><h3 id="embedded-deployment-and-multi-process-access">Embedded deployment and multi-process access</h3>
+</section><section aria-labelledby="9-production--advanced-topics" class="chapter"><h2 id="9-production--advanced-topics">Production &amp; Advanced Topics</h2><h3 id="embedded-deployment-and-multi-process-access">Embedded deployment and multi-process access</h3>
 <p>Native embedded access has two common modes: one process opens a database read-write, or multiple processes open it read-only with no writer. Multiple threads and connections inside the writer process are supported; independent processes directly writing the same file are not the ordinary native-file model. A shared filesystem does not change this contract and may introduce locking hazards. <a href="https://duckdb.org/docs/2.0/connect/concurrency">Native concurrency</a></p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Embedded deployment and multi-process access — Requirement / Suitable approach to evaluate" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Embedded deployment and multi-process access — Requirement / Suitable approach to evaluate</caption>
 <thead>
 <tr>
-<th>Requirement</th>
-<th>Suitable approach to evaluate</th>
+<th scope="col">Requirement</th>
+<th scope="col">Suitable approach to evaluate</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>One scheduled batch worker</td>
+<th scope="row">One scheduled batch worker</th>
 <td>Embedded connection, optionally with a durable local database</td>
 </tr>
 <tr>
-<td>Several immutable-file readers</td>
+<th scope="row">Several immutable-file readers</th>
 <td>Independent workers querying published Parquet or read-only databases</td>
 </tr>
 <tr>
-<td>Several clients sharing one native database</td>
+<th scope="row">Several clients sharing one native database</th>
 <td>A service that owns the database, including evaluation of Quack</td>
 </tr>
 <tr>
-<td>Independent workers sharing lakehouse tables</td>
+<th scope="row">Independent workers sharing lakehouse tables</th>
 <td>DuckLake with a concurrent server catalog, or a supported Iceberg catalog</td>
 </tr>
 <tr>
-<td>One query needs several machines</td>
+<th scope="row">One query needs several machines</th>
 <td>A distributed engine such as Spark; remote DuckDB access alone is insufficient</td>
 </tr>
 </tbody>
@@ -599,16 +878,16 @@ SELECT * FROM duckdb_temporary_files();
 <h3 id="persistence-backup-and-recovery">Persistence, backup, and recovery</h3>
 <p>For a physical backup of a native database, quiesce writers, finish transactions, checkpoint and close the database cleanly, then copy the stable file. Do not assume copying a live <code>.duckdb</code> file alone creates a consistent backup. Preserve the file and WAL together after a crash and let DuckDB attempt recovery; a missing WAL can prevent complete recovery. <a href="https://duckdb.org/docs/2.0/operations_manual/footprint_of_duckdb/files_created_by_duckdb">Database files and WAL</a>, <a href="https://duckdb.org/docs/2.0/guides/troubleshooting/crashes">Recovery</a></p>
 <p>A logical export writes schema/load SQL and table data. These commands are separate source and restore sessions:</p>
-<pre><code class="language-sql">EXPORT DATABASE 'duckdb_backup' (FORMAT PARQUET);
-</code></pre>
-<pre><code class="language-sql">IMPORT DATABASE 'duckdb_backup';
-</code></pre>
+<div class="obj-code" data-object="code" data-source="code-migration-31"><p class="obj-label">SQL · Persistence, backup, and recovery</p><pre aria-label="SQL · Persistence, backup, and recovery" tabindex="0"><code class="language-sql">EXPORT DATABASE 'duckdb_backup' (FORMAT PARQUET);
+</code></pre></div>
+<div class="obj-code" data-object="code" data-source="code-migration-32"><p class="obj-label">SQL · Persistence, backup, and recovery</p><pre aria-label="SQL · Persistence, backup, and recovery" tabindex="0"><code class="language-sql">IMPORT DATABASE 'duckdb_backup';
+</code></pre></div>
 <p>Import into a fresh database and test representative queries and counts. An export is not a backup of every external dependency or secret. DuckDB 2.0.0 also omits triggers from exports, so databases that use them need explicit restoration steps. <a href="https://duckdb.org/docs/2.0/sql/statements/export">EXPORT and IMPORT</a></p>
 <p>Storage compatibility is separate from SQL compatibility. A database created with the default 2.0 storage format cannot be opened by pre-2.0 engines. Validate rollback plans before upgrading files. For DuckLake, coordinate metadata backup, inlined data, object retention, and recovery to the same recoverable table state; copying only the catalog or only the Parquet files is incomplete. <a href="https://duckdb.org/docs/2.0/internals/storage">Storage versions</a>, <a href="https://ducklake.select/docs/stable/duckdb/advanced_features/data_inlining">DuckLake data inlining</a></p>
 <h3 id="orchestration-idempotency-and-testing">Orchestration, idempotency, and testing</h3>
 <p>DuckDB is an execution component; Airflow, Dagster, another scheduler, or a simple job runner can own retries and dependencies. Give each task an explicit input snapshot or immutable file list, logical processing interval, output destination, and resource budget.</p>
 <p>For a daily report, a reliable publication sequence is:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-35">
 <li>Read the intended input version, validate its schema, and transform the day's data.</li>
 <li>Write to a unique staging/run location and validate output counts, keys, and business totals.</li>
 <li>Publish through a transactional table commit or an explicitly designed manifest/pointer mechanism.</li>
@@ -625,47 +904,139 @@ SELECT * FROM duckdb_temporary_files();
 <p>Choose Spark when distributing work and recovery across machines addresses a demonstrated capacity or reliability requirement, or when an existing Spark platform supplies needed integrations and operations. Its scheduling, serialization, and shuffle overhead may be justified by the workload. Avoid fixed claims such as “DuckDB below 100 GB, Spark above 100 GB”: pruning, group cardinality, join expansion, hardware, skew, and SLA make that boundary unreliable.</p>
 <p>A useful hybrid is Spark for broad distributed processing and DuckDB for development samples, quality checks, and selective downstream analysis. Validate SQL semantics, decimals, timestamps, null ordering, and supported table features before treating results from two engines as interchangeable. See the <a href="../processing/spark.html">Spark guide</a>.</p>
 <h3 id="interview-scenarios-and-common-traps">Interview scenarios and common traps</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Interview scenarios and common traps — Interview prompt / Strong answer should connect" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Interview scenarios and common traps — Interview prompt / Strong answer should connect</caption>
 <thead>
 <tr>
-<th>Interview prompt</th>
-<th>Strong answer should connect</th>
+<th scope="col">Interview prompt</th>
+<th scope="col">Strong answer should connect</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>“Why is DuckDB fast?”</td>
+<th scope="row">“Why is DuckDB fast?”</th>
 <td>Selected columns, compression, pruning, optimized plans, vectorized execution, and local parallelism</td>
 </tr>
 <tr>
-<td>“Why is this selective Parquet query slow?”</td>
+<th scope="row">“Why is this selective Parquet query slow?”</th>
 <td>File discovery, missing/broad statistics, row-group layout, required columns, remote requests, and actual bytes scanned</td>
 </tr>
 <tr>
-<td>“Why did a small query run out of memory?”</td>
+<th scope="row">“Why did a small query run out of memory?”</th>
 <td>Intermediate cardinality and state, blocking operators, output conversion, process headroom, and spill limits</td>
 </tr>
 <tr>
-<td>“Can two Airflow tasks write the same database?”</td>
+<th scope="row">“Can two Airflow tasks write the same database?”</th>
 <td>Processes versus connections; ownership of the native file; shared catalog or service alternatives</td>
 </tr>
 <tr>
-<td>“Does Arrow mean zero-copy?”</td>
+<th scope="row">“Does Arrow mean zero-copy?”</th>
 <td>Efficient columnar interchange, supported types, buffer ownership, and allocations introduced by computation/conversion</td>
 </tr>
 <tr>
-<td>“Can DuckDB replace Spark?”</td>
+<th scope="row">“Can DuckDB replace Spark?”</th>
 <td>Selected workload and SLA, one-machine limits, concurrency, failure recovery, and measured cost</td>
 </tr>
 <tr>
-<td>“What changes with DuckLake or Quack?”</td>
+<th scope="row">“What changes with DuckLake or Quack?”</th>
 <td>Shared lakehouse metadata versus remote server access; neither inherently adds distributed execution</td>
 </tr>
 <tr>
-<td>“Is a Parquet folder a transactional table?”</td>
+<th scope="row">“Is a Parquet folder a transactional table?”</th>
 <td>File format versus snapshots, commit coordination, deletes, schema evolution, and publication</td>
 </tr>
 </tbody>
 </table></div>
 <p>Avoid claiming that columnar storage implies vectorization, that in-memory mode forbids disk use, that a pushed filter guarantees row-group skipping, or that a memory limit caps the whole Python process. These mistakes conflate different layers. In a strong answer, trace one query from file discovery through pruning, execution, intermediate state, result conversion, and publication, then explain where correctness or resource limits can fail.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

@@ -1,11 +1,295 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Core Engineering Concepts: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Core Engineering Concepts: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-distributed-systems-fundamentals"><span>02</span>1. Distributed Systems Fundamentals</a></li><li><a href="#2-distributed-data-processing"><span>03</span>2. Distributed Data Processing</a></li><li><a href="#3-distributed-transactions--exactly-once-effects"><span>04</span>3. Distributed Transactions &amp; Exactly-Once Effects</a></li><li><a href="#4-data-storage--file-systems"><span>05</span>4. Data Storage &amp; File Systems</a></li><li><a href="#5-performance-engineering"><span>06</span>5. Performance Engineering</a></li><li><a href="#6-networking--infrastructure"><span>07</span>6. Networking &amp; Infrastructure</a></li><li><a href="#7-reliability--production-engineering"><span>08</span>7. Reliability &amp; Production Engineering</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="core-engineering-concepts-data-engineer-interview-guide">Core Engineering Concepts: Data Engineer Interview Guide</h1></header><p>An orders pipeline can run perfectly for weeks, then count the same sale twice after a worker restarts. It can also slow down as traffic grows, even after you add more machines. Understanding why takes more than knowing the tools: it takes a working model of coordination, storage, and failure. This guide builds that model by following the decisions behind a reliable data pipeline.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Core Engineering Concepts: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Core Engineering Concepts: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+.calc-fields,.calc-results {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.75rem 1rem;text-align:left}
+.calc-fields label {display:grid;align-content:end;gap:.25rem;font-size:.88rem}
+.calc-fields input {min-width:0;width:100%;padding:.45rem .55rem;border:1px solid var(--muted);border-radius:var(--radius-sm);color:var(--ink);background:var(--paper)}
+.calc button {margin-top:1rem}.calc-results dt {font-size:.85rem;color:var(--muted)}.calc-results dd {margin:.25rem 0;font-weight:650;font-variant-numeric:tabular-nums}.calc [data-calc-error] {color:var(--orange);font-weight:650}.calc [data-calc-error]:empty {display:none}
+@media print {.calc button {display:none!important}.calc-results>div {break-inside:avoid}}
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-distributed-systems-fundamentals"><span>02</span>Distributed Systems Fundamentals</a></li><li><a href="#2-distributed-data-processing"><span>03</span>Distributed Data Processing</a></li><li><a href="#3-distributed-transactions--exactly-once-effects"><span>04</span>Distributed Transactions &amp; Exactly-Once Effects</a></li><li><a href="#4-data-storage--file-systems"><span>05</span>Data Storage &amp; File Systems</a></li><li><a href="#5-performance-engineering"><span>06</span>Performance Engineering</a></li><li><a href="#6-networking--infrastructure"><span>07</span>Networking &amp; Infrastructure</a></li><li><a href="#7-reliability--production-engineering"><span>08</span>Reliability &amp; Production Engineering</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="core-engineering-concepts-data-engineer-interview-guide">Core Engineering Concepts: Data Engineer Interview Guide</h1></header><p>An orders pipeline can run perfectly for weeks, then count the same sale twice after a worker restarts. It can also slow down as traffic grows, even after you add more machines. Understanding why takes more than knowing the tools: it takes a working model of coordination, storage, and failure. This guide builds that model by following the decisions behind a reliable data pipeline.</p>
 <p><strong>Scope:</strong> Distributed systems, cross-system transactions, storage and file systems, performance, networking, and production reliability. Product behavior depends on version and configuration; linked papers and official documentation support the implementation-specific details. Examples and sizing calculations illustrate reasoning rather than prescribe production settings.</p>
 <p><strong>Running example:</strong> An online store writes orders to a transactional database. Change data capture publishes order changes to a broker. Processing jobs validate and enrich events, store analytical tables, and calculate revenue. The pipeline must handle duplicate events, late changes, worker failures, and growing traffic without counting an order twice.</p>
 <p><strong>Related foundations:</strong> <a href="database.html">Database engines and query planning</a>, <a href="sql.html">SQL implementation and tuning</a>, <a href="../storage-and-modeling/dwh.html">warehouse architecture and modeling</a>, and <a href="../system-design/data-platform-system-design.html">end-to-end platform design</a> have their own guides.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-16">
 <li><a href="#1-distributed-systems-fundamentals">Distributed Systems Fundamentals</a></li>
 <li><a href="#2-distributed-data-processing">Distributed Data Processing</a></li>
 <li><a href="#3-distributed-transactions--exactly-once-effects">Distributed Transactions &amp; Exactly-Once Effects</a></li>
@@ -13,28 +297,28 @@
 <li><a href="#5-performance-engineering">Performance Engineering</a></li>
 <li><a href="#6-networking--infrastructure">Networking &amp; Infrastructure</a></li>
 <li><a href="#7-reliability--production-engineering">Reliability &amp; Production Engineering</a></li>
-<li><a href="#8-advanced-engineering-trade-offs">Advanced Engineering Trade-offs</a></li>
+<li><a href="#capacity-planning-cost-optimization">Advanced Engineering Trade-offs</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-distributed-systems-fundamentals"><h2 id="1-distributed-systems-fundamentals">1. Distributed Systems Fundamentals</h2><h3 id="scalability-horizontal-vs-vertical-scaling">Scalability, horizontal vs. vertical scaling</h3>
+</section><section aria-labelledby="1-distributed-systems-fundamentals" class="chapter"><h2 id="1-distributed-systems-fundamentals">Distributed Systems Fundamentals</h2><h3 id="scalability-horizontal-vs-vertical-scaling">Scalability, horizontal vs. vertical scaling</h3>
 <p>Suppose your store doubles its order volume. Can the pipeline handle the increase without missing its freshness target? That is the question behind <strong>scalability</strong>: how much more work a system can handle, within its service objectives, as you give it more resources. Define the work first—records per second, dataset size, concurrent queries, or state size. <strong>Elasticity</strong> asks a related question: can the system adjust its capacity as demand rises and falls?</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Scalability, horizontal vs. vertical scaling — Approach / What changes / Benefits / Limits" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Scalability, horizontal vs. vertical scaling — Approach / What changes / Benefits / Limits</caption>
 <thead>
 <tr>
-<th>Approach</th>
-<th>What changes</th>
-<th>Benefits</th>
-<th>Limits</th>
+<th scope="col">Approach</th>
+<th scope="col">What changes</th>
+<th scope="col">Benefits</th>
+<th scope="col">Limits</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Vertical scaling, or scale up</td>
+<th scope="row">Vertical scaling, or scale up</th>
 <td>More CPU, RAM, or faster storage on one machine</td>
 <td>Simple topology; larger working sets fit in memory</td>
 <td>Hardware ceiling, larger failure impact, possible restart</td>
 </tr>
 <tr>
-<td>Horizontal scaling, or scale out</td>
+<th scope="row">Horizontal scaling, or scale out</th>
 <td>More machines or workers</td>
 <td>More aggregate capacity; work can survive individual node failures</td>
 <td>Requires partitioning, coordination, and management of skew</td>
@@ -48,27 +332,27 @@
 <p>If two replicas cannot communicate, accepting conflicting writes on both can violate consistency. Refusing some operations protects consistency but sacrifices availability. Partitions are a failure condition to handle, rather than a feature a networked system can simply omit.</p>
 <p>Avoid the slogan “pick any two.” The trade-off concerns behavior during partitions, can differ by operation, and does not describe all normal-operation latency choices. CAP availability also differs from an operational uptime percentage. <a href="https://groups.csail.mit.edu/tds/papers/Gilbert/Brewer2.pdf">Gilbert and Lynch: Perspectives on the CAP Theorem</a>.</p>
 <h3 id="strong-eventual-causal-consistency">Strong, eventual, causal consistency</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Strong, eventual, causal consistency — Model / Guarantee / Example and limitation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Strong, eventual, causal consistency — Model / Guarantee / Example and limitation</caption>
 <thead>
 <tr>
-<th>Model</th>
-<th>Guarantee</th>
-<th>Example and limitation</th>
+<th scope="col">Model</th>
+<th scope="col">Guarantee</th>
+<th scope="col">Example and limitation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Strong consistency, specifically linearizability here</td>
+<th scope="row">Strong consistency, specifically linearizability here</th>
 <td>Each operation takes effect at a point between invocation and response; real-time order is preserved</td>
 <td>A read started after a completed inventory update sees that update or a later one</td>
 </tr>
 <tr>
-<td>Eventual consistency</td>
+<th scope="row">Eventual consistency</th>
 <td>If updates stop and propagation succeeds, replicas converge</td>
 <td>A replica may temporarily show an older order status; the model alone gives no staleness bound</td>
 </tr>
 <tr>
-<td>Causal consistency</td>
+<th scope="row">Causal consistency</th>
 <td>Observers see causally dependent updates in dependency order</td>
 <td>A reply is not visible before the message it replies to; independent updates can appear in different orders</td>
 </tr>
@@ -85,7 +369,7 @@
 Raft is designed to be relatively easy to understand and implement.</li>
 </ol>
 <p>How it works:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-17">
 <li>
 <p>Leader Election: Nodes elect one leader using majority voting.</p>
 </li>
@@ -107,7 +391,7 @@ Paxos focuses on ensuring that distributed nodes agree on a single value despite
 </li>
 </ol>
 <p>How basic Paxos works:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-18">
 <li>Prepare: A proposer sends a proposal number to acceptors.</li>
 <li>Promise: A majority promises not to accept older proposals.</li>
 <li>Accept: The proposer requests acceptance of a value consistent with earlier accepted proposals.</li>
@@ -128,29 +412,29 @@ Unlike Raft, basic Paxos does not require a permanent leader, although practical
 <p>A <strong>retry</strong> repeats an operation after a transient failure or uncertain outcome. It increases load and may repeat a successful side effect. Set timeouts, cap attempts, use backoff with jitter, and retry only errors that can reasonably recover.</p>
 <p>An operation is <strong>idempotent</strong> when repeating it has the same intended effect as applying it once. Setting an order's status to a specified value can be idempotent; incrementing revenue is not. Even an idempotent status update needs version checks to prevent an old event from overwriting a newer status.</p>
 <p>Use a stable idempotency key, enforce its uniqueness, and atomically record the key with the business change. A separate “check whether processed” followed by an unprotected write has a race.</p>
-</section><section class="chapter" aria-labelledby="2-distributed-data-processing"><h2 id="2-distributed-data-processing">2. Distributed Data Processing</h2><h3 id="partitioning-sharding-replication">Partitioning, sharding, replication</h3>
+</section><section aria-labelledby="2-distributed-data-processing" class="chapter"><h2 id="2-distributed-data-processing">Distributed Data Processing</h2><h3 id="partitioning-sharding-replication">Partitioning, sharding, replication</h3>
 <p>Once the orders no longer fit comfortably on one worker, you need to divide the work. <strong>Partitioning</strong> splits the data into subsets; <strong>sharding</strong> usually places those subsets on different nodes. You may then copy each subset for durability, availability, or read capacity, which is <strong>replication</strong>. These choices solve different problems, so a system often uses all three together.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Partitioning, sharding, replication — Strategy / Useful property / Typical problem" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Partitioning, sharding, replication — Strategy / Useful property / Typical problem</caption>
 <thead>
 <tr>
-<th>Strategy</th>
-<th>Useful property</th>
-<th>Typical problem</th>
+<th scope="col">Strategy</th>
+<th scope="col">Useful property</th>
+<th scope="col">Typical problem</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Hash partitioning</td>
+<th scope="row">Hash partitioning</th>
 <td>Distributes many distinct keys; colocates equal keys</td>
 <td>A popular key remains hot; changing bucket count can move much data</td>
 </tr>
 <tr>
-<td>Range partitioning</td>
+<th scope="row">Range partitioning</th>
 <td>Efficient range access and ordered scans</td>
 <td>Uneven ranges or append-heavy keys create hotspots</td>
 </tr>
 <tr>
-<td>Round-robin partitioning</td>
+<th scope="row">Round-robin partitioning</th>
 <td>Spreads rows without a key dependency</td>
 <td>Equal keys need reshuffling before joins or aggregations</td>
 </tr>
@@ -160,27 +444,27 @@ Unlike Raft, basic Paxos does not require a permanent leader, although practical
 <h3 id="data-locality-shuffle-distributed-joins">Data locality, shuffle, distributed joins</h3>
 <p><strong>Data locality</strong> places computation near the data to reduce network transfer. With remote object storage, locality often means using a nearby region and warm worker caches rather than running on the disk-owning host.</p>
 <p>A <strong>shuffle</strong> redistributes rows between workers, usually by a join or grouping key. It can involve serialization, network transfer, intermediate files, sorting, and spill. An operation with little arithmetic can still be slow because it moves terabytes.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Data locality, shuffle, distributed joins — Distributed join strategy / How it works / Main constraint" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Data locality, shuffle, distributed joins — Distributed join strategy / How it works / Main constraint</caption>
 <thead>
 <tr>
-<th>Distributed join strategy</th>
-<th>How it works</th>
-<th>Main constraint</th>
+<th scope="col">Distributed join strategy</th>
+<th scope="col">How it works</th>
+<th scope="col">Main constraint</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Broadcast</td>
+<th scope="row">Broadcast</th>
 <td>Copy the small side to participating workers</td>
 <td>The expanded build side must fit within each worker's safe memory budget</td>
 </tr>
 <tr>
-<td>Repartitioned join</td>
+<th scope="row">Repartitioned join</th>
 <td>Shuffle both sides by compatible join keys</td>
 <td>Network cost, skew, and spill</td>
 </tr>
 <tr>
-<td>Colocated join</td>
+<th scope="row">Colocated join</th>
 <td>Match already compatible data distributions</td>
 <td>Matching keys, partitioning rules, and placement are required</td>
 </tr>
@@ -192,7 +476,7 @@ Unlike Raft, basic Paxos does not require a permanent leader, although practical
 <h3 id="mapreduce-dag-execution-models">MapReduce, DAG execution models</h3>
 <p><strong>MapReduce</strong> maps input records to intermediate key/value pairs, groups values by key through shuffle, and reduces each group. A word count maps words to <code>(word, 1)</code> and reduces by summing counts. A combiner can reduce network traffic only when its aggregation is safe under repeated and partial application; average needs a sum/count representation rather than averaging averages.</p>
 <p>A <strong>directed acyclic graph (DAG)</strong> represents operators and dependencies. Engines can pipeline compatible operations, divide work into stages around exchanges, and schedule ready tasks. General DAGs avoid expressing every workflow as separate map/reduce jobs. Some engines recover lost intermediate data by recomputing dependencies; others rely more heavily on persisted state. <a href="https://research.google/pubs/mapreduce-simplified-data-processing-on-large-clusters/">Original MapReduce paper</a>.</p>
-<figure class="lesson-diagram vector-figure" aria-labelledby="figure-1-caption"><div class="vector-scroll" role="region" aria-labelledby="figure-1-caption" tabindex="0"><svg class="vector-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 1130" width="680" height="1130" role="img" aria-labelledby="figure-1-title figure-1-desc"><title id="figure-1-title">MapReduce, DAG execution models</title><desc id="figure-1-desc">Read order partitions → Filter and project; Filter and project → Local partial sums; Local partial sums → Shuffle by customer; Shuffle by customer → Final sums; Final sums → Commit output</desc><defs><marker id="figure-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><path d="M180.0,128.0 L180.0,222.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,318.0 L180.0,412.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,508.0 L180.0,602.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,698.0 L180.0,792.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><path d="M180.0,888.0 L180.0,982.0" class="v-wire" marker-end="url(#figure-1-arrow)"/><rect x="40.0" y="32.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="85.0" class="v-small" text-anchor="middle">Read order partitions</text><rect x="40.0" y="222.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="275.0" class="v-small" text-anchor="middle">Filter and project</text><rect x="40.0" y="412.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="465.0" class="v-small" text-anchor="middle">Local partial sums</text><rect x="40.0" y="602.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="655.0" class="v-small" text-anchor="middle">Shuffle by customer</text><rect x="40.0" y="792.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="845.0" class="v-small" text-anchor="middle">Final sums</text><rect x="40.0" y="982.0" width="280" height="96" rx="8" class="v-panel"/><text x="180.0" y="1035.0" class="v-small" text-anchor="middle">Commit output</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Read order partitions → Filter and project; Filter and project → Local partial sums; Local partial sums → Shuffle by customer; Shuffle by customer → Final sums; Final sums → Commit output</p><figcaption id="figure-1-caption">MapReduce, DAG execution models</figcaption></figure>
+<figure aria-labelledby="figure-1-caption" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-21"><div aria-labelledby="figure-1-caption" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="figure-1-title figure-1-desc" class="vector-diagram obj-svg" height="1130" role="img" viewBox="0 0 680 1130" width="680" xmlns="http://www.w3.org/2000/svg"><title id="figure-1-title">MapReduce, DAG execution models</title><desc id="figure-1-desc">Read order partitions → Filter and project; Filter and project → Local partial sums; Local partial sums → Shuffle by customer; Shuffle by customer → Final sums; Final sums → Commit output</desc><defs><marker id="figure-1-arrow" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker></defs><path class="v-wire" d="M180.0,128.0 L180.0,222.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,318.0 L180.0,412.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,508.0 L180.0,602.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,698.0 L180.0,792.0" marker-end="url(#figure-1-arrow)"></path><path class="v-wire" d="M180.0,888.0 L180.0,982.0" marker-end="url(#figure-1-arrow)"></path><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="32.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="85.0">Read order partitions</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="222.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="275.0">Filter and project</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="412.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="465.0">Local partial sums</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="602.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="655.0">Shuffle by customer</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="792.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="845.0">Final sums</text><rect class="v-panel" height="96" rx="8" width="280" x="40.0" y="982.0"></rect><text class="v-small" text-anchor="middle" x="180.0" y="1035.0">Commit output</text></svg></div><p class="vector-hint">Scroll horizontally to follow every connection.</p><p class="diagram-print">Read order partitions → Filter and project; Filter and project → Local partial sums; Local partial sums → Shuffle by customer; Shuffle by customer → Final sums; Final sums → Commit output</p><figcaption id="figure-1-caption">MapReduce, DAG execution models</figcaption></figure>
 <p>The shuffle is a distribution boundary. Partial sums reduce the rows crossing it, while the final commit determines which output attempts become visible.</p>
 <h3 id="batch-vs-stream-processing">Batch vs. stream processing</h3>
 <p><strong>Batch processing</strong> operates on bounded input, such as yesterday's files. <strong>Stream processing</strong> handles potentially unbounded input and continuously updates results. Micro-batching processes successive bounded chunks of a stream.</p>
@@ -203,27 +487,27 @@ Unlike Raft, basic Paxos does not require a permanent leader, although practical
 <p>A <strong>checkpoint</strong> captures recoverable operator state and input progress at a consistent boundary. After failure, the engine restores that state and replays input from the recorded positions. Checkpoints require durable storage and replayable input; source retention must cover recovery delay.</p>
 <p>Frequent checkpoints reduce replay work but add overhead. Recovery time includes detecting failure, allocating resources, restoring state, and catching up. A checkpoint also preserves bad state, so it is not a substitute for historical backups or reconciliation.</p>
 <h3 id="delivery-guarantees-ordering-deduplication">Delivery guarantees, ordering, deduplication</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Delivery guarantees, ordering, deduplication — Guarantee / Behavior under failure / Typical consequence" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Delivery guarantees, ordering, deduplication — Guarantee / Behavior under failure / Typical consequence</caption>
 <thead>
 <tr>
-<th>Guarantee</th>
-<th>Behavior under failure</th>
-<th>Typical consequence</th>
+<th scope="col">Guarantee</th>
+<th scope="col">Behavior under failure</th>
+<th scope="col">Typical consequence</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>At-most-once</td>
+<th scope="row">At-most-once</th>
 <td>An input can be lost but is not redelivered by the delivery protocol</td>
 <td>Acknowledging before durable processing risks loss</td>
 </tr>
 <tr>
-<td>At-least-once</td>
+<th scope="row">At-least-once</th>
 <td>Unacknowledged input can be redelivered</td>
 <td>Processing must tolerate duplicates</td>
 </tr>
 <tr>
-<td>Exactly-once effects</td>
+<th scope="row">Exactly-once effects</th>
 <td>Each logical input's intended effect becomes visible once within a defined boundary</td>
 <td>Requires transactional coordination or an equivalent deduplication design</td>
 </tr>
@@ -231,11 +515,11 @@ Unlike Raft, basic Paxos does not require a permanent leader, although practical
 </table></div>
 <p><strong>Ordering</strong> must name its scope: connection, partition, key, or entire dataset. Per-partition order does not create global order. Independent retries or concurrent consumers can change the order in which effects appear.</p>
 <p><strong>Deduplication</strong> needs stable event identity and durable state. A TTL-bounded set forgets old IDs, so a replay older than its retention can reapply effects. For changing entities, also compare source versions or sequence numbers; different events for the same order are not necessarily duplicates.</p>
-</section><section class="chapter" aria-labelledby="3-distributed-transactions--exactly-once-effects"><h2 id="3-distributed-transactions--exactly-once-effects">3. Distributed Transactions &amp; Exactly-Once Effects</h2><p>For single-database ACID, MVCC, isolation anomalies, locking, and optimistic concurrency, use <a href="database.html#4-mvcc-transaction-isolation-and-locking">Database engine internals</a>. This section covers coordination across systems and atomic processing effects.</p>
+</section><section aria-labelledby="3-distributed-transactions--exactly-once-effects" class="chapter"><h2 id="3-distributed-transactions--exactly-once-effects">Distributed Transactions &amp; Exactly-Once Effects</h2><p>For single-database ACID, MVCC, isolation anomalies, locking, and optimistic concurrency, use <a href="database.html#4-mvcc-transaction-isolation-and-locking">Database engine internals</a>. This section covers coordination across systems and atomic processing effects.</p>
 <h3 id="distributed-transactions-2pc-saga">Distributed transactions, 2PC, Saga</h3>
 <p>An order may need to update inventory in one system and payment state in another. What should happen if only one update succeeds? A <strong>distributed transaction</strong> coordinates changes across participants, but the useful guarantee comes from its explicit atomicity and isolation contract. Putting the changes on different machines supplies neither guarantee by itself.</p>
 <p><strong>Two-phase commit (2PC)</strong> coordinates an atomic outcome:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-19">
 <li><strong>Prepare:</strong> Each participant durably records whether it can commit and retains required resources.</li>
 <li><strong>Decide:</strong> The coordinator durably records commit if every participant prepared successfully, otherwise abort, then communicates the decision.</li>
 </ol>
@@ -244,17 +528,17 @@ Unlike Raft, basic Paxos does not require a permanent leader, although practical
 <h3 id="exactly-once-effects-atomic-commits">Exactly-once effects, atomic commits</h3>
 <p>An <strong>atomic commit</strong> publishes a set of related changes together within a stated boundary. To obtain exactly-once effects, make input identity or progress and the business effect participate in the same atomic decision, or use a sink with an equivalent idempotency contract.</p>
 <p>For a database-backed consumer, the logical transaction is:</p>
-<pre><code class="language-text">BEGIN
+<div class="obj-code" data-object="code" data-source="code-migration-13"><p class="obj-label">Example · Exactly-once effects, atomic commits</p><pre aria-label="Example · Exactly-once effects, atomic commits" tabindex="0"><code class="language-text">BEGIN
   Attempt to insert event_id into processed_events with a uniqueness constraint.
   If this transaction inserted it, apply the business change.
   If it already exists, leave the business state unchanged.
 COMMIT
 Acknowledge the broker message only after a successful commit.
-</code></pre>
+</code></pre></div>
 <p>This is protocol pseudocode, not portable SQL. A failed business change must roll back the event marker too. Store enough identity information to reject reuse of the same key for a different operation. Deduplication records must outlive possible redelivery or replay.</p>
 <p>When writing a database and publishing an event, a <strong>transactional outbox</strong> stores the business change and outbound record together. A relay can publish more than once, so downstream deduplication remains necessary. Arbitrary external API calls cannot be included merely by surrounding local code with a database transaction.</p>
 <p><strong>Interview check:</strong> Identify the failure after every step: before commit, after commit but before acknowledgment, and during acknowledgment. State why recovery neither loses nor doubles the business effect.</p>
-</section><section class="chapter" aria-labelledby="4-data-storage--file-systems"><h2 id="4-data-storage--file-systems">4. Data Storage &amp; File Systems</h2><h3 id="hdd-vs-ssd-sequential-vs-random-io">HDD vs. SSD, sequential vs. random I/O</h3>
+</section><section aria-labelledby="4-data-storage--file-systems" class="chapter"><h2 id="4-data-storage--file-systems">Data Storage &amp; File Systems</h2><h3 id="hdd-vs-ssd-sequential-vs-random-io">HDD vs. SSD, sequential vs. random I/O</h3>
 <p>Reading a large file from beginning to end and fetching thousands of scattered records put very different demands on storage. On a <strong>hard disk drive (HDD)</strong>, each scattered access can require a seek and rotational wait. A <strong>solid-state drive (SSD)</strong> removes those mechanical delays and supports far more random I/O, but still has limits: controller queues, flash management, endurance, and bandwidth all affect the result.</p>
 <p>Sequential I/O and Random I/O describe how a computer reads or writes data on a storage device (HDD, SSD, NVMe).</p>
 <p>The fundamental difference is the pattern of accessing data.</p>
@@ -317,54 +601,54 @@ DELETE /silver/customers/part-0001.parquet</p>
 <p>Unlike a regular filesystem, object storage generally does not support modifying arbitrary bytes in an existing object. Updating usually requires replacing the object.</p>
 <p>Examples: Amazon S3, Google Cloud Storage, Azure Blob Storage, MinIO.</p>
 <p><strong>Performance characteristics</strong></p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Block storage vs. object storage vs. file storage — Workload / Block / File / Object" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Block storage vs. object storage vs. file storage — Workload / Block / File / Object</caption>
 <thead>
 <tr>
-<th>Workload</th>
-<th>Block</th>
-<th>File</th>
-<th>Object</th>
+<th scope="col">Workload</th>
+<th scope="col">Block</th>
+<th scope="col">File</th>
+<th scope="col">Object</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Random 4 KB reads</td>
+<th scope="row">Random 4 KB reads</th>
 <td>Excellent</td>
 <td>Good</td>
 <td>Poor</td>
 </tr>
 <tr>
-<td>Small random writes</td>
+<th scope="row">Small random writes</th>
 <td>Excellent</td>
 <td>Good</td>
 <td>Poor</td>
 </tr>
 <tr>
-<td>Large sequential reads</td>
+<th scope="row">Large sequential reads</th>
 <td>Excellent</td>
 <td>Excellent</td>
 <td>Excellent</td>
 </tr>
 <tr>
-<td>Frequent in-place updates</td>
+<th scope="row">Frequent in-place updates</th>
 <td>Excellent</td>
 <td>Good</td>
 <td>Poor</td>
 </tr>
 <tr>
-<td>Millions of independent files/objects</td>
+<th scope="row">Millions of independent files/objects</th>
 <td>Depends on filesystem</td>
 <td>Metadata can become bottleneck</td>
 <td>Designed for massive object counts</td>
 </tr>
 <tr>
-<td>Shared access across servers</td>
+<th scope="row">Shared access across servers</th>
 <td>Requires coordination</td>
 <td>Native strength</td>
 <td>API-based access</td>
 </tr>
 <tr>
-<td>Large immutable datasets</td>
+<th scope="row">Large immutable datasets</th>
 <td>Works</td>
 <td>Works</td>
 <td>Excellent</td>
@@ -457,27 +741,27 @@ HDFS can rename files efficiently within its namespace, which historically helpe
 <p>In S3, renaming a file generally requires copying the object and deleting the original. This makes traditional rename-based committers inefficient and potentially unsafe.</p>
 <p>Modern lakehouse architectures use formats such as Iceberg, Delta Lake, or Hudi with transaction protocols designed for object storage.</p>
 <h3 id="row-vs-columnar-formats-avro-parquet-orc">Row vs. columnar formats: Avro, Parquet, ORC</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Row vs. columnar formats: Avro, Parquet, ORC — Format / Organization / Common fit" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Row vs. columnar formats: Avro, Parquet, ORC — Format / Organization / Common fit</caption>
 <thead>
 <tr>
-<th>Format</th>
-<th>Organization</th>
-<th>Common fit</th>
+<th scope="col">Format</th>
+<th scope="col">Organization</th>
+<th scope="col">Common fit</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Avro</td>
+<th scope="row">Avro</th>
 <td>Schema-based record serialization; object container files organize records into blocks</td>
 <td>Event interchange and workflows reading complete records</td>
 </tr>
 <tr>
-<td>Parquet</td>
+<th scope="row">Parquet</th>
 <td>Column chunks within row groups, divided into pages</td>
 <td>Analytical projection, compression, and metadata-assisted skipping</td>
 </tr>
 <tr>
-<td>ORC</td>
+<th scope="row">ORC</th>
 <td>Columnar stripes with typed streams, indexes, and statistics</td>
 <td>Analytical scans and integrations that support its capabilities</td>
 </tr>
@@ -488,32 +772,32 @@ HDFS can rename files efficiently within its namespace, which historically helpe
 <h3 id="compression-and-encoding">Compression and encoding</h3>
 <p><strong>Encoding</strong> represents values efficiently by exploiting structure. Examples include run-length encoding for repeated values, delta encoding for nearby numbers, and bit packing for small integer ranges. <strong>Dictionary encoding</strong> maps repeated values to compact IDs plus a dictionary; it works well when repetition offsets the dictionary's size.</p>
 <p><strong>Encoding algorithms in practice:</strong></p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Compression and encoding — Encoding / How it works / Good fit and limitation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Compression and encoding — Encoding / How it works / Good fit and limitation</caption>
 <thead>
 <tr>
-<th>Encoding</th>
-<th>How it works</th>
-<th>Good fit and limitation</th>
+<th scope="col">Encoding</th>
+<th scope="col">How it works</th>
+<th scope="col">Good fit and limitation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Run-length encoding (RLE)</td>
+<th scope="row">Run-length encoding (RLE)</th>
 <td>Store a value and its consecutive repetition count: <code>A,A,A,B,B</code> → <code>(A,3),(B,2)</code></td>
 <td>Long runs of equal values; alternating values offer little benefit</td>
 </tr>
 <tr>
-<td>Dictionary encoding</td>
+<th scope="row">Dictionary encoding</th>
 <td>Store distinct values once and replace occurrences with IDs: <code>paid,pending,paid</code> → dictionary <code>{0:paid,1:pending}</code> plus <code>0,1,0</code></td>
 <td>Repeated strings or categories; mostly unique values can make the dictionary expensive</td>
 </tr>
 <tr>
-<td>Delta encoding</td>
+<th scope="row">Delta encoding</th>
 <td>Store an initial value and differences: <code>100,103,106,109</code> → <code>100</code> plus <code>3,3,3</code></td>
 <td>Sorted timestamps or nearby integers; large irregular jumps reduce the benefit</td>
 </tr>
 <tr>
-<td>Bit packing</td>
+<th scope="row">Bit packing</th>
 <td>Use only the bits needed for a known range: integers <code>0–7</code> need 3 bits each</td>
 <td>Small nonnegative integers, dictionary IDs, or transformed deltas; outliers can widen a block's bit width</td>
 </tr>
@@ -527,37 +811,37 @@ HDFS can rename files efficiently within its namespace, which historically helpe
 <li><strong>Entropy coding</strong> represents frequent symbols more cheaply than rare ones. Huffman coding builds a prefix code with shorter bit strings for more frequent symbols. Finite State Entropy (FSE), used by Zstandard, encodes symbols using a probability model and a carried state. A codec can first find repeated sequences and then entropy-code its literals and match instructions. <a href="https://www.rfc-editor.org/rfc/rfc1951">DEFLATE specification</a>, <a href="https://github.com/facebook/zstd/blob/dev/doc/zstd_compression_format.md">Zstandard format</a>.</li>
 </ul>
 <p><strong>Common codecs and compression formats:</strong></p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Compression and encoding — Codec / format / Algorithm and representation / Typical tradeoff" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>Compression and encoding — Codec / format / Algorithm and representation / Typical tradeoff</caption>
 <thead>
 <tr>
-<th>Codec / format</th>
-<th>Algorithm and representation</th>
-<th>Typical tradeoff</th>
+<th scope="col">Codec / format</th>
+<th scope="col">Algorithm and representation</th>
+<th scope="col">Typical tradeoff</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Zstandard (<code>zstd</code>, standalone <code>.zst</code>)</td>
+<th scope="row">Zstandard (<code>zstd</code>, standalone <code>.zst</code>)</th>
 <td>LZ77-style matches with Huffman coding for literals and FSE for match-related symbols; frames contain blocks and decoding metadata</td>
 <td>A candidate when both size and speed matter; compression levels trade write CPU for size, and optional trained dictionaries can help small similar records</td>
 </tr>
 <tr>
-<td>LZ4 (standalone <code>.lz4</code> frames)</td>
+<th scope="row">LZ4 (standalone <code>.lz4</code> frames)</th>
 <td>Byte-oriented literals and LZ77-style matches without an entropy-coding stage; raw blocks and framed streams are distinct representations</td>
 <td>Favors fast compression and decompression over maximum size reduction; useful when latency or CPU is the constraint</td>
 </tr>
 <tr>
-<td>Snappy</td>
+<th scope="row">Snappy</th>
 <td>Byte-oriented literals and backward-copy instructions without an entropy-coding stage; raw compressed data and the separate framed stream format differ</td>
 <td>Favors speed and simple decoding; a candidate for frequently read analytical data when supported by the engine</td>
 </tr>
 <tr>
-<td>gzip (<code>.gz</code>, usually DEFLATE)</td>
+<th scope="row">gzip (<code>.gz</code>, usually DEFLATE)</th>
 <td>gzip wraps compressed data with a header and a trailer containing CRC32 and original size modulo 2³²; DEFLATE combines LZ77-style matching and Huffman coding</td>
 <td>Broad interoperability; compare its CPU cost and size against faster codecs for the actual workload</td>
 </tr>
 <tr>
-<td>Brotli (<code>.br</code>)</td>
+<th scope="row">Brotli (<code>.br</code>)</th>
 <td>LZ77-style matching, Huffman coding, context modeling, and a built-in static dictionary</td>
 <td>A candidate for text-heavy data; higher quality settings can make compression expensive</td>
 </tr>
@@ -575,40 +859,40 @@ HDFS can rename files efficiently within its namespace, which historically helpe
 <p><strong>Storage partitioning</strong> groups data by values such as event date, allowing partition pruning. Very high-cardinality directory partitioning can create many tiny files. Choose a granularity that matches both query filters and data volume.</p>
 <p><strong>Clustering</strong> groups similar values physically within files or storage units. Sorting by customer can narrow min/max ranges and improve skipping for customer predicates, but exact clustering semantics vary by engine.</p>
 <p><strong>Compaction</strong> merges or rewrites data to reduce small files, overlapping sorted runs, or obsolete versions. It consumes compute and I/O, and publication must preserve a consistent table view. Deletion of old files must respect active readers, retained snapshots, and recovery requirements.</p>
-</section><section class="chapter" aria-labelledby="5-performance-engineering"><h2 id="5-performance-engineering">5. Performance Engineering</h2><h3 id="latency-vs-throughput">Latency vs. throughput</h3>
+</section><section aria-labelledby="5-performance-engineering" class="chapter"><h2 id="5-performance-engineering">Performance Engineering</h2><h3 id="latency-vs-throughput">Latency vs. throughput</h3>
 <p>A pipeline can process more orders per second while making each order wait longer. Batching and concurrency often create exactly that trade-off. <strong>Throughput</strong> measures completed work per unit of time; <strong>latency</strong> measures the time for one operation across a boundary you define. Keep both in view, because a higher throughput number does not tell you whether a particular user or event received a faster response.</p>
 <p><strong>Example:</strong> A pipeline processes 100,000 records per second but buffers for five minutes. It has high throughput and poor freshness; both metrics are needed.</p>
 <h3 id="cpu-bound-vs-memory-bound-vs-io-bound-workloads">CPU-bound vs. memory-bound vs. I/O-bound workloads</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="CPU-bound vs. memory-bound vs. I/O-bound workloads — Bottleneck / What limits progress / Evidence to seek / Possible response" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-10" role="region" tabindex="0"><table><caption>CPU-bound vs. memory-bound vs. I/O-bound workloads — Bottleneck / What limits progress / Evidence to seek / Possible response</caption>
 <thead>
 <tr>
-<th>Bottleneck</th>
-<th>What limits progress</th>
-<th>Evidence to seek</th>
-<th>Possible response</th>
+<th scope="col">Bottleneck</th>
+<th scope="col">What limits progress</th>
+<th scope="col">Evidence to seek</th>
+<th scope="col">Possible response</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>CPU-bound</td>
+<th scope="row">CPU-bound</th>
 <td>Instruction execution</td>
 <td>Hot functions, sustained compute use, serialization or codec time</td>
 <td>Reduce computation, improve execution efficiency, then add useful CPU parallelism</td>
 </tr>
 <tr>
-<td>Memory-bound</td>
+<th scope="row">Memory-bound</th>
 <td>Memory bandwidth or access latency</td>
 <td>Cache misses, stalls, large working sets</td>
 <td>Improve locality, reduce width, use compact layouts</td>
 </tr>
 <tr>
-<td>Memory-capacity constrained</td>
+<th scope="row">Memory-capacity constrained</th>
 <td>Working set does not fit</td>
 <td>Spill, garbage collection, allocation failures</td>
 <td>Reduce state/build size, repartition safely, or add memory</td>
 </tr>
 <tr>
-<td>Storage or network I/O-bound</td>
+<th scope="row">Storage or network I/O-bound</th>
 <td>Data transfer or request latency</td>
 <td>I/O queues, transfer rates, read waits</td>
 <td>Read fewer bytes, batch requests, improve layout or available I/O capacity</td>
@@ -619,9 +903,9 @@ HDFS can rename files efficiently within its namespace, which historically helpe
 <h3 id="network-bandwidth-latency-serialization-overhead">Network bandwidth, latency, serialization overhead</h3>
 <p><strong>Bandwidth</strong> limits how many bytes can move per second. <strong>Latency</strong>, including round trips and queueing, penalizes request-heavy workflows. <strong>Serialization</strong> converts structured data into bytes; deserialization, copying, compression, and TLS consume resources around the transfer.</p>
 <p>A simple lower-bound model is:</p>
-<pre><code class="language-text">transfer time &gt;= bytes / effective bandwidth
+<div class="obj-code" data-object="code" data-source="code-migration-14"><p class="obj-label">Example · Network bandwidth, latency, serialization overhead</p><pre aria-label="Example · Network bandwidth, latency, serialization overhead" tabindex="0"><code class="language-text">transfer time &gt;= bytes / effective bandwidth
 serial request time ≈ number of dependent round trips × round-trip latency
-</code></pre>
+</code></pre></div>
 <p>Moving 100 GB over an effective 1 GB/s path takes at least about 100 seconds, before other work. A thousand dependent requests at 10 ms each spend about 10 seconds in round trips even with tiny payloads. Parallel requests can overlap latency but do not eliminate bandwidth or concurrency limits.</p>
 <p>Reduce unnecessary shuffle, project unused fields away, and batch where latency permits. Compression can shorten transfers while making a CPU bottleneck worse.</p>
 <h3 id="memory-hierarchy-cpu-cache-ram-disk">Memory hierarchy: CPU cache, RAM, disk</h3>
@@ -630,8 +914,8 @@ serial request time ≈ number of dependent round trips × round-trip latency
 <p><strong>Example:</strong> A hash table with many per-row objects may use far more memory and CPU time than a compact representation of the same logical keys. Size the in-memory representation, including indexes and buffers, rather than the compressed source file.</p>
 <h3 id="parallelism-limits-amdahls-law">Parallelism limits, Amdahl's Law</h3>
 <p><strong>Amdahl's Law</strong> bounds speedup for a fixed-size workload with serial fraction <code>s</code> and <code>p</code> parallel workers:</p>
-<pre><code class="language-text">speedup(p) = 1 / (s + (1 - s) / p)
-</code></pre>
+<div class="obj-code" data-object="code" data-source="code-migration-15"><p class="obj-label">Example · Parallelism limits, Amdahl's Law</p><pre aria-label="Example · Parallelism limits, Amdahl's Law" tabindex="0"><code class="language-text">speedup(p) = 1 / (s + (1 - s) / p)
+</code></pre></div>
 <p>If 10% is serial, ten workers yield an ideal speedup of about <code>5.26×</code>; even infinitely many workers cannot exceed <code>10×</code>. Scheduling, network transfer, contention, and skew reduce real speedup further.</p>
 <p>Use this to challenge “double the workers, halve the runtime.” Identify the serial coordinator, metadata bottleneck, final single-partition write, or unavoidable ordering first. The model holds workload size fixed; scaling both data and resources asks a different question.</p>
 <h3 id="data-skew-hot-partitions-load-balancing">Data skew, hot partitions, load balancing</h3>
@@ -642,7 +926,7 @@ serial request time ≈ number of dependent round trips × round-trip latency
 <h3 id="profiling-benchmarking-bottleneck-analysis">Profiling, benchmarking, bottleneck analysis</h3>
 <p><strong>Profiling</strong> attributes time or resources to functions, operators, waits, or allocations. <strong>Benchmarking</strong> compares behavior under a defined workload. <strong>Bottleneck analysis</strong> identifies the resource or dependency that currently limits useful progress.</p>
 <p>Use a controlled sequence:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-20">
 <li>Define success: runtime, sustained throughput, P99, freshness, and cost.</li>
 <li>Measure a representative baseline with realistic volume, skew, concurrency, and data distribution.</li>
 <li>Inspect plans, CPU profiles, I/O, network, memory, queueing, and task distributions.</li>
@@ -650,39 +934,54 @@ serial request time ≈ number of dependent round trips × round-trip latency
 <li>Check whether the bottleneck moved and whether the improvement survives repeated runs.</li>
 </ol>
 <p>Separate cold and warm caches, account for startup and autoscaling, and avoid reporting only the fastest run. A speedup caused by silently dropping late records is a correctness failure.</p>
-</section><section class="chapter" aria-labelledby="6-networking--infrastructure"><h2 id="6-networking--infrastructure">6. Networking &amp; Infrastructure</h2><h3 id="tcpip-dns-http-tls">TCP/IP, DNS, HTTP, TLS</h3>
+<section class="obj-panel calc" data-object="custom" data-component="calculator" data-source="calc-speedup" id="calc-speedup"><h3>Explore Amdahl’s limit</h3><p id="speedup-assumptions">The chapter’s illustrative defaults assume a fixed workload and perfectly divided parallel work. Scheduling, network transfer, contention and skew can lower real speedup.</p>
+<form hidden aria-describedby="speedup-assumptions" data-calc-form><div class="calc-fields">
+<label for="speedup-workers">Parallel workers (workers)<input type="number" id="speedup-workers" name="workers" step="1" value="10" min="1" required></label>
+<label for="speedup-serial">Serial share of one-worker runtime (%)<input type="number" id="speedup-serial" name="serial" step="any" value="10" min="0" max="100"></label>
+</div><button type="reset">Reset assumptions</button></form><noscript><p>JavaScript is disabled. Default scenario inputs:</p><dl class="calc-results">
+<div><dt>Parallel workers</dt><dd>10 workers</dd></div>
+<div><dt>Serial share of one-worker runtime</dt><dd>10 %</dd></div>
+</dl></noscript><p data-calc-error role="status"></p><div data-calc-results><dl class="calc-results" aria-live="polite">
+<div><dt>Ideal speedup</dt><dd id="speedup-ideal">5.2632 ×</dd></div>
+<div><dt>Upper bound as workers increase</dt><dd id="speedup-limit">10 ×</dd></div>
+</dl>
+<figure data-object="bars" data-source="calc-speedup-bars-0" data-calc-bars="0"><ol class="obj-bars">
+<li><span>Ideal speedup</span><strong data-calc-label="ideal">5.2632 ×</strong><meter aria-label="Ideal speedup ×" data-calc-meter="ideal" min="0" max="10" value="5.2631578947368425"></meter></li>
+<li><span>Upper bound as workers increase</span><strong data-calc-label="limit">10 ×</strong><meter aria-label="Upper bound as workers increase ×" data-calc-meter="limit" min="0" max="10" value="10"></meter></li>
+</ol><figcaption>Speedup on a common scale · Common scale: 0–<span data-calc-scale>10</span> ×</figcaption></figure>
+</div><script type="application/json" data-calc-spec>{"id":"speedup","title":"Explore Amdahl\u2019s limit","assumptions":"The chapter\u2019s illustrative defaults assume a fixed workload and perfectly divided parallel work. Scheduling, network transfer, contention and skew can lower real speedup.","inputs":[{"id":"workers","label":"Parallel workers","unit":"workers","default":10,"optional":false,"integer":true,"min":1},{"id":"serial","label":"Serial share of one-worker runtime","unit":"%","default":10,"optional":true,"integer":false,"min":0,"max":100}],"outputs":[{"id":"ideal","label":"Ideal speedup","unit":"\u00d7","expr":["/",["literal",1],["+",["/",["ref","serial"],["literal",100]],["/",["-",["literal",1],["/",["ref","serial"],["literal",100]]],["ref","workers"]]]],"unknown":"Enter the serial share"},{"id":"limit","label":"Upper bound as workers increase","unit":"\u00d7","expr":["if",["and",["known",["ref","serial"]],[">",["ref","serial"],["literal",0]]],["/",["literal",100],["ref","serial"]],["literal",null]],"unknown":"No finite bound in the ideal model at 0% serial work"}],"constraints":[],"bars":[{"label":"Speedup on a common scale","fields":["ideal","limit"]}]}</script></section></section><section aria-labelledby="6-networking--infrastructure" class="chapter"><h2 id="6-networking--infrastructure">Networking &amp; Infrastructure</h2><h3 id="tcpip-dns-http-tls">TCP/IP, DNS, HTTP, TLS</h3>
 <p>Before an ingestion worker receives a single byte from an HTTPS API, it may need to resolve a name, establish a connection, and negotiate encryption. Each step has its own job and its own failure modes. Following that request through the stack makes a timeout much easier to investigate.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="TCP/IP, DNS, HTTP, TLS — Component / Responsibility / What it does not guarantee" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-11" role="region" tabindex="0"><table><caption>TCP/IP, DNS, HTTP, TLS — Component / Responsibility / What it does not guarantee</caption>
 <thead>
 <tr>
-<th>Component</th>
-<th>Responsibility</th>
-<th>What it does not guarantee</th>
+<th scope="col">Component</th>
+<th scope="col">Responsibility</th>
+<th scope="col">What it does not guarantee</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>IP</td>
+<th scope="row">IP</th>
 <td>Address and route packets across networks</td>
 <td>Reliable delivery or application identity</td>
 </tr>
 <tr>
-<td>TCP</td>
+<th scope="row">TCP</th>
 <td>Reliable, ordered byte stream within a connection</td>
 <td>Message boundaries, cross-connection ordering, or exactly-once business effects</td>
 </tr>
 <tr>
-<td>DNS</td>
+<th scope="row">DNS</th>
 <td>Resolve names to records such as addresses</td>
 <td>Immediate visibility of every service change; caches and TTLs matter</td>
 </tr>
 <tr>
-<td>HTTP</td>
+<th scope="row">HTTP</th>
 <td>Define request/response semantics and status codes</td>
 <td>A failed response means no server-side effect occurred</td>
 </tr>
 <tr>
-<td>TLS</td>
+<th scope="row">TLS</th>
 <td>Protect transport confidentiality and integrity; authenticate peers according to configuration</td>
 <td>Application authorization or protection for data after decryption</td>
 </tr>
@@ -716,47 +1015,47 @@ serial request time ≈ number of dependent round trips × round-trip latency
 <p><strong>Identity and access management (IAM)</strong> determines who may perform which actions on which resources under specified conditions. Network access does not imply authorization, and authorization does not create a network route.</p>
 <p>Use least-privilege workload identities, short-lived credentials where supported, secret management, encryption, and audit trails. Validate untrusted inputs at service boundaries, parameterize database queries, and avoid logging secrets or sensitive records. Separate read, write, and destructive maintenance permissions according to actual duties.</p>
 <p><strong>Interview check:</strong> A worker cannot read storage. Separate DNS and routing, connection and TLS, authentication, resource authorization, and encryption-key access instead of treating every error as “networking.”</p>
-</section><section class="chapter" aria-labelledby="7-reliability--production-engineering"><h2 id="7-reliability--production-engineering">7. Reliability &amp; Production Engineering</h2><h3 id="high-availability-disaster-recovery">High availability, disaster recovery</h3>
+</section><section aria-labelledby="7-reliability--production-engineering" class="chapter"><h2 id="7-reliability--production-engineering">Reliability &amp; Production Engineering</h2><h3 id="high-availability-disaster-recovery">High availability, disaster recovery</h3>
 <p>If one worker fails, you usually want another to take over without interrupting the service. If a deployment corrupts the data or an entire region goes down, you need a way to restore it. Those are the different jobs of <strong>high availability (HA)</strong> and <strong>disaster recovery (DR)</strong>: HA keeps a service usable through expected component failures, often with redundancy and automated failover; DR restores service and data after a larger incident.</p>
 <p>HA and DR address different scopes. An online replica can reproduce a destructive delete, so it does not replace independent historical recovery. Define failure domains, dependencies, capacity after failure, and who can execute the recovery procedure.</p>
 <p><strong>Example:</strong> Multiple workers in one region can survive a worker failure; recovering after the region is unavailable may require another region's data, credentials, encryption keys, catalog metadata, and compute capacity.</p>
 <h3 id="rpo-rto-sla-slo-error-budgets">RPO, RTO, SLA, SLO, error budgets</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="RPO, RTO, SLA, SLO, error budgets — Term / Meaning / Example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-12" role="region" tabindex="0"><table><caption>RPO, RTO, SLA, SLO, error budgets — Term / Meaning / Example</caption>
 <thead>
 <tr>
-<th>Term</th>
-<th>Meaning</th>
-<th>Example</th>
+<th scope="col">Term</th>
+<th scope="col">Meaning</th>
+<th scope="col">Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Recovery point objective (RPO)</td>
+<th scope="row">Recovery point objective (RPO)</th>
 <td>Maximum acceptable loss of recent data, expressed as a time gap</td>
 <td>Recover to a point no more than five minutes before the incident</td>
 </tr>
 <tr>
-<td>Recovery time objective (RTO)</td>
+<th scope="row">Recovery time objective (RTO)</th>
 <td>Target time to restore the defined service after disruption</td>
 <td>Resume correct ingestion within one hour</td>
 </tr>
 <tr>
-<td>Service level indicator (SLI)</td>
+<th scope="row">Service level indicator (SLI)</th>
 <td>Measured service behavior</td>
 <td>Fraction of expected order changes available within ten minutes</td>
 </tr>
 <tr>
-<td>Service level objective (SLO)</td>
+<th scope="row">Service level objective (SLO)</th>
 <td>Internal target for an SLI over a window</td>
 <td>At least 99.9% of changes meet that freshness target monthly</td>
 </tr>
 <tr>
-<td>Service level agreement (SLA)</td>
+<th scope="row">Service level agreement (SLA)</th>
 <td>An agreement with consequences for missing commitments</td>
 <td>Contractual service credits</td>
 </tr>
 <tr>
-<td>Error budget</td>
+<th scope="row">Error budget</th>
 <td>Allowed unreliability under the SLO</td>
 <td>At a 99.9% success target, 0.1% of eligible events may miss it</td>
 </tr>
@@ -790,4 +1089,177 @@ serial request time ≈ number of dependent round trips × round-trip latency
 <p><strong>Reconciliation</strong> compares independent views: source versus target counts, sums by business key or time range, unmatched keys, and source progress. Matching row counts alone can hide one missing and one duplicate record; monetary totals can also cancel unrelated errors.</p>
 <p><strong>Recovery</strong> needs retained input, compatible schemas, deterministic or versioned transformation logic, and safe publication. Backfills should use the same identity and version rules as live processing. Validate staged results before an atomic cutover when supported; coordinate overlapping live changes rather than overwrite them blindly.</p>
 <p><strong>Interview check:</strong> A day of revenue is wrong although every task succeeded. Explain how to locate the affected input range, correct the computation, replay safely, reconcile the result, and publish without double counting.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer>
+<script>
+/* Restricted expression tree interpreter. Never evaluates arbitrary source text. */
+(function () {
+  'use strict';
+  const finite = x => typeof x === 'number' && Number.isFinite(x);
+  function evaluate(tree, values) {
+    const [op, ...args] = tree;
+    if (op === 'literal') return args[0];
+    if (op === 'ref') return Object.hasOwn(values,args[0]) ? values[args[0]] : null;
+    const get = i => evaluate(args[i],values);
+    const a = get(0);
+    if (op === 'known') return a !== null;
+    if (op === 'if') return a === null ? null : get(a ? 1 : 2);
+    if (op === 'and' || op === 'or') {
+      for (let i=0;i<args.length;i++) { const v=get(i); if(v===null) return null; if(op==='and'&&!v) return false; if(op==='or'&&v) return true; }
+      return op==='and';
+    }
+    if (a === null) return null;
+    if(op==='not') return !a;
+    if(op==='neg') return -a;
+    if(op==='pos') return +a;
+    if(op==='ceil') return Math.ceil(a);
+    if(op==='floor') return Math.floor(a);
+    if(op==='abs') return Math.abs(a);
+    const b=get(1); if(b===null) return null;
+    switch(op) {
+      case '+': return a+b; case '-': return a-b; case '*': return a*b; case '/': return a/b;
+      case '%': return ((a%b)+b)%b;
+      case '<': return a<b; case '<=': return a<=b; case '>': return a>b; case '>=': return a>=b;
+      case '==': return a===b; case '!=': return a!==b; case 'min': return Math.min(a,b); case 'max': return Math.max(a,b);
+      default: throw new Error('Invalid expression operation');
+    }
+  }
+  const format = (v,unit) => (Math.abs(v)>=1e12 || (v!==0&&Math.abs(v)<0.0001) ? v.toExponential(4) : new Intl.NumberFormat('en',{maximumSignificantDigits:5}).format(v))+(unit?' '+unit:'');
+  function compute(s,input) {
+    const values=Object.create(null), formatted=Object.create(null);
+    for (const f of s.inputs) {
+      const v=input[f.id];
+      if(v===null&&f.optional) { values[f.id]=null; formatted[f.id]='Unknown'; continue; }
+      if(!finite(v)||v<(f.min??-Infinity)||v>(f.max??Infinity)||(f.integer&&!Number.isInteger(v))) return {error:'Invalid input: '+f.label};
+      values[f.id]=v; formatted[f.id]=format(v,f.unit);
+    }
+    for (const c of s.constraints) if(evaluate(c.expr,values)!==true) return {error:c.message};
+    for (const f of s.outputs) {
+      const v=evaluate(f.expr,values);
+      if(v!==null&&!finite(v)) return {error:'Result outside numeric range: '+f.label};
+      values[f.id]=v; formatted[f.id]=v===null?f.unknown:format(v,f.unit);
+    }
+    return {values,formatted};
+  }
+  if(typeof module!=='undefined'&&module.exports) {
+    module.exports={compute,evaluate};
+    if(require.main===module&&process.argv.includes('--defaults')) {
+      const specs=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
+      const results=specs.map(s=>compute(s,Object.fromEntries(s.inputs.map(f=>[f.id,f.default]))));
+      if(results.some(r=>r.error)) { console.error(results.filter(r=>r.error)); process.exitCode=1; }
+      else process.stdout.write(JSON.stringify(results));
+    }
+    return;
+  }
+  for(const root of document.querySelectorAll('[data-component="calculator"]')) {
+    const spec=JSON.parse(root.querySelector('[data-calc-spec]').textContent), form=root.querySelector('[data-calc-form]');
+    const results=root.querySelector('[data-calc-results]'), error=root.querySelector('[data-calc-error]');
+    function update() {
+      const data=Object.fromEntries(spec.inputs.map(f=>{const el=form.elements.namedItem(f.id); return [f.id,el.value===''&&!el.validity.badInput?null:el.valueAsNumber];}));
+      const r=compute(spec,data); error.textContent=r.error??''; results.hidden=!!r.error;
+      if(r.error) return;
+      for(const f of spec.outputs) root.querySelector('#'+spec.id+'-'+f.id).textContent=r.formatted[f.id];
+      spec.bars.forEach((b,i)=>{
+        const fig=root.querySelector('[data-calc-bars="'+i+'"]'), vals=b.fields.map(k=>r.values[k]);
+        fig.hidden=vals.some(v=>!finite(v)||v<0); if(fig.hidden)return;
+        const max=Math.max(1,...vals); fig.querySelector('[data-calc-scale]').textContent=format(max,'');
+        for(const k of b.fields){const m=fig.querySelector('[data-calc-meter="'+k+'"]'); m.max=max; m.value=r.values[k]; fig.querySelector('[data-calc-label="'+k+'"]').textContent=r.formatted[k];}
+      });
+    }
+    form.addEventListener('input',update); form.addEventListener('submit',e=>{e.preventDefault();update();}); form.addEventListener('reset',()=>requestAnimationFrame(update));
+    update(); form.hidden=false;
+  }
+})();
+
+</script></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

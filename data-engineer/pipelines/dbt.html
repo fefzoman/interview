@@ -1,9 +1,288 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="dbt: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>dbt: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-architecture--fundamentals"><span>02</span>1. Architecture &amp; Fundamentals</a></li><li><a href="#2-data-modeling--materializations"><span>03</span>2. Data Modeling &amp; Materializations</a></li><li><a href="#3-incremental-processing"><span>04</span>3. Incremental Processing</a></li><li><a href="#4-testing--data-quality"><span>05</span>4. Testing &amp; Data Quality</a></li><li><a href="#5-jinja-macros--packages"><span>06</span>5. Jinja, Macros &amp; Packages</a></li><li><a href="#6-snapshots--historization"><span>07</span>6. Snapshots &amp; Historization</a></li><li><a href="#7-dag-execution--state-management"><span>08</span>7. DAG Execution &amp; State Management</a></li><li><a href="#8-performance--optimization"><span>09</span>8. Performance &amp; Optimization</a></li><li><a href="#9-production--advanced-topics"><span>10</span>9. Production &amp; Advanced Topics</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="dbt-data-engineer-interview-guide">dbt: Data Engineer Interview Guide</h1></header><p>An orders transformation may begin as one SQL file, then grow into a network of staging models, facts, tests, and reports. dbt makes that network explicit: it builds datasets from transformation code, manages their dependencies, and keeps tests and documentation alongside them. The useful questions remain concrete: what does one output row mean, how is it built, and what happens when a run is repeated?</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="dbt: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>dbt: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-architecture--fundamentals"><span>02</span>Architecture &amp; Fundamentals</a></li><li><a href="#2-data-modeling--materializations"><span>03</span>Data Modeling &amp; Materializations</a></li><li><a href="#3-incremental-processing"><span>04</span>Incremental Processing</a></li><li><a href="#4-testing--data-quality"><span>05</span>Testing &amp; Data Quality</a></li><li><a href="#5-jinja-macros--packages"><span>06</span>Jinja, Macros &amp; Packages</a></li><li><a href="#6-snapshots--historization"><span>07</span>Snapshots &amp; Historization</a></li><li><a href="#7-dag-execution--state-management"><span>08</span>DAG Execution &amp; State Management</a></li><li><a href="#8-performance--optimization"><span>09</span>Performance &amp; Optimization</a></li><li><a href="#9-production--advanced-topics"><span>10</span>Production &amp; Advanced Topics</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="dbt-data-engineer-interview-guide">dbt: Data Engineer Interview Guide</h1></header><p>An orders transformation may begin as one SQL file, then grow into a network of staging models, facts, tests, and reports. dbt makes that network explicit: it builds datasets from transformation code, manages their dependencies, and keeps tests and documentation alongside them. The useful questions remain concrete: what does one output row mean, how is it built, and what happens when a run is repeated?</p>
 <p><strong>Example baseline:</strong> dbt Core v1.10.5+ syntax, with a compatible adapter. This is a documentation baseline, not a claim about the latest release. Unit tests require v1.8+; YAML snapshots and microbatch require v1.9+, with adapter support. Current documentation also covers the Rust-based dbt v2 engine; engine generation, adapter version, and Platform features are separate compatibility questions. Examples use SQL models; date arithmetic marked <strong>Snowflake</strong> must be adapted for other warehouses. These are teaching snippets, not a complete runnable project. <a href="https://docs.getdbt.com/docs/introduction">dbt engines and versions</a>.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-49">
 <li><a href="#1-architecture--fundamentals">Architecture &amp; Fundamentals</a></li>
 <li><a href="#2-data-modeling--materializations">Data Modeling &amp; Materializations</a></li>
 <li><a href="#3-incremental-processing">Incremental Processing</a></li>
@@ -14,39 +293,39 @@
 <li><a href="#8-performance--optimization">Performance &amp; Optimization</a></li>
 <li><a href="#9-production--advanced-topics">Production &amp; Advanced Topics</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-architecture--fundamentals"><h2 id="1-architecture--fundamentals">1. Architecture &amp; Fundamentals</h2><h3 id="dbt-core-vs-dbt-platform">dbt Core vs. dbt Platform</h3>
+</section><section aria-labelledby="1-architecture--fundamentals" class="chapter"><h2 id="1-architecture--fundamentals">Architecture &amp; Fundamentals</h2><h3 id="dbt-core-vs-dbt-platform">dbt Core vs. dbt Platform</h3>
 <p>Choosing dbt also means choosing who operates its development and execution environment. dbt Core provides the transformation framework and CLI; dbt Platform adds managed services around that work. Both normally rely on connected data-platform compute for processing, so distinguish the operating model from where the SQL runs.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="dbt Core vs. dbt Platform — Aspect / dbt Core / dbt Platform" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>dbt Core vs. dbt Platform — Aspect / dbt Core / dbt Platform</caption>
 <thead>
 <tr>
-<th>Aspect</th>
-<th>dbt Core</th>
-<th>dbt Platform</th>
+<th scope="col">Aspect</th>
+<th scope="col">dbt Core</th>
+<th scope="col">dbt Platform</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Role</td>
+<th scope="row">Role</th>
 <td>Open-source transformation framework and CLI</td>
 <td>Managed development, deployment, and collaboration services around dbt</td>
 </tr>
 <tr>
-<td>Running jobs</td>
+<th scope="row">Running jobs</th>
 <td>Your infrastructure and scheduler</td>
 <td>Managed jobs, scheduling, and CI capabilities</td>
 </tr>
 <tr>
-<td>Development</td>
+<th scope="row">Development</th>
 <td>Your editor, CLI, Git workflows</td>
 <td>Hosted development tools and integrations, including Studio IDE</td>
 </tr>
 <tr>
-<td>Operations</td>
+<th scope="row">Operations</th>
 <td>You maintain runtime, secrets, artifacts, and monitoring</td>
 <td>Managed capabilities vary by plan and environment</td>
 </tr>
 <tr>
-<td>Data processing</td>
+<th scope="row">Data processing</th>
 <td>Normally executes transformation SQL on the connected data platform</td>
 <td>Also uses connected compute; Platform hosting does not imply storing your warehouse tables</td>
 </tr>
@@ -55,7 +334,7 @@
 <p>dbt Core can run production pipelines. Choosing Platform is an operating-model decision: managed services versus infrastructure your team maintains. Do not describe Core and Platform as two SQL dialects. The hosted Studio IDE supports editing, version control, compilation, and execution against your database. <a href="https://docs.getdbt.com/docs/platform/studio-ide/develop-in-studio">Studio IDE</a>, <a href="https://www.getdbt.com/product/dbt">dbt product overview</a>.</p>
 <h3 id="projects-models-resources-and-dag">Projects, models, resources, and DAG</h3>
 <p>A <strong>project</strong> groups transformation code and configuration. A SQL <strong>model</strong> usually contains a <code>select</code> statement; its materialization determines how dbt persists the result. <strong>Resources</strong> also include sources, seeds, snapshots, tests, macros, and exposures.</p>
-<pre><code class="language-text">analytics/
+<div class="obj-code" data-object="code" data-source="code-migration-20"><p class="obj-label">Example · Projects, models, resources, and DAG</p><pre aria-label="Example · Projects, models, resources, and DAG" tabindex="0"><code class="language-text">analytics/
   dbt_project.yml
   models/
     staging/
@@ -71,10 +350,10 @@
   seeds/
   snapshots/
   selectors.yml
-</code></pre>
+</code></pre></div>
 <p>The <strong>DAG</strong>, or directed acyclic graph, expresses resource dependencies. A model can run after its required upstream work succeeds. A cycle such as <code>orders -&gt; customers -&gt; orders</code> prevents a valid build order. Folder names organize code; dependencies come from references, not folder position.</p>
 <h3 id="compilation-execution-ref-and-source">Compilation, execution, ref(), and source()</h3>
-<pre><code class="language-yaml"># models/staging/sources.yml
+<div class="obj-code" data-object="code" data-source="code-migration-21"><p class="obj-label">YAML · Compilation, execution, ref(), and source()</p><pre aria-label="YAML · Compilation, execution, ref(), and source()" tabindex="0"><code class="language-yaml"># models/staging/sources.yml
 version: 2
 
 sources:
@@ -83,8 +362,8 @@ sources:
     schema: commerce
     tables:
       - name: orders
-</code></pre>
-<pre><code class="language-sql">-- models/staging/stg_orders.sql
+</code></pre></div>
+<div class="obj-code" data-object="code" data-source="code-migration-22"><p class="obj-label">SQL · Compilation, execution, ref(), and source()</p><pre aria-label="SQL · Compilation, execution, ref(), and source()" tabindex="0"><code class="language-sql">-- models/staging/stg_orders.sql
 select
     id as order_id,
     customer_id,
@@ -92,14 +371,14 @@ select
     status,
     updated_at
 from {{ source('commerce', 'orders') }}
-</code></pre>
-<pre><code class="language-sql">-- models/marts/fct_orders.sql
+</code></pre></div>
+<div class="obj-code" data-object="code" data-source="code-migration-23"><p class="obj-label">SQL · Compilation, execution, ref(), and source()</p><pre aria-label="SQL · Compilation, execution, ref(), and source()" tabindex="0"><code class="language-sql">-- models/marts/fct_orders.sql
 select order_id, customer_id, amount, status, updated_at
 from {{ ref('stg_orders') }}
-</code></pre>
+</code></pre></div>
 <p><code>source()</code> resolves a declared external relation and records source lineage; it does not ingest that table. <code>ref()</code> resolves a model, seed, or snapshot and records an internal dependency. It handles the physical relation name for the selected environment, including schema and alias configuration. Hardcoded table names bypass this dependency information. <a href="https://docs.getdbt.com/docs/build/sources">Sources</a>, <a href="https://docs.getdbt.com/reference/dbt-jinja-functions/ref">ref reference</a>.</p>
 <p>Think of execution in three steps:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-50">
 <li><strong>Parse:</strong> read project resources, configuration, and dependencies into a manifest.</li>
 <li><strong>Compile:</strong> render Jinja and resolve references into SQL.</li>
 <li><strong>Execute:</strong> materialization logic issues warehouse DDL/DML and records results.</li>
@@ -110,33 +389,33 @@ from {{ ref('stg_orders') }}
 <p>For local Core execution, <code>dbt_project.yml</code> names a profile, and <code>profiles.yml</code> defines connection outputs such as <code>dev</code> and <code>prod</code>. <code>--target</code> chooses an output. Connection fields differ by adapter; hosted Platform environments manage these settings through their own configuration. Keep credentials outside committed project files, using an appropriate secret mechanism. <a href="https://docs.getdbt.com/docs/local/profiles.yml">profiles.yml</a>.</p>
 <p>Development should have separate writable schemas and limited permissions. Changing <code>target.name</code> alone provides no isolation if both targets resolve to the same relations. Verify database, schema, role, and any custom schema-generation macro.</p>
 <h3 id="sql-jinja-and-yaml-configuration">SQL, Jinja, and YAML configuration</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="SQL, Jinja, and YAML configuration — Language / Purpose / Example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>SQL, Jinja, and YAML configuration — Language / Purpose / Example</caption>
 <thead>
 <tr>
-<th>Language</th>
-<th>Purpose</th>
-<th>Example</th>
+<th scope="col">Language</th>
+<th scope="col">Purpose</th>
+<th scope="col">Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>SQL</td>
+<th scope="row">SQL</th>
 <td>Row transformations, joins, aggregations</td>
 <td><code>select customer_id, sum(amount) ...</code></td>
 </tr>
 <tr>
-<td>Jinja</td>
+<th scope="row">Jinja</th>
 <td>Generate SQL and invoke dbt context functions</td>
 <td><code>{{ ref('stg_orders') }}</code></td>
 </tr>
 <tr>
-<td>YAML</td>
+<th scope="row">YAML</th>
 <td>Project settings, resource properties, tests, documentation</td>
 <td><code>materialized: table</code></td>
 </tr>
 </tbody>
 </table></div>
-<pre><code class="language-yaml"># dbt_project.yml
+<div class="obj-code" data-object="code" data-source="code-migration-24"><p class="obj-label">YAML · SQL, Jinja, and YAML configuration</p><pre aria-label="YAML · SQL, Jinja, and YAML configuration" tabindex="0"><code class="language-yaml"># dbt_project.yml
 name: interview_analytics
 version: '1.0.0'
 config-version: 2
@@ -148,41 +427,41 @@ models:
       +materialized: view
     marts:
       +materialized: table
-</code></pre>
+</code></pre></div>
 <p>The model-file <code>config()</code> block can override inherited settings. Use folder defaults for shared behavior and local overrides for exceptions. A YAML properties file named <code>schema.yml</code> can describe many resources; the filename itself does not create a warehouse schema.</p>
 <p><strong>Interview answer:</strong> “dbt parses dependencies, compiles transformation code, and executes it through an adapter. The warehouse normally processes the rows; dbt manages how the transformations are built, tested, and documented.”</p>
-</section><section class="chapter" aria-labelledby="2-data-modeling--materializations"><h2 id="2-data-modeling--materializations">2. Data Modeling &amp; Materializations</h2><h3 id="view-table-incremental-and-ephemeral">View, table, incremental, and ephemeral</h3>
+</section><section aria-labelledby="2-data-modeling--materializations" class="chapter"><h2 id="2-data-modeling--materializations">Data Modeling &amp; Materializations</h2><h3 id="view-table-incremental-and-ephemeral">View, table, incremental, and ephemeral</h3>
 <p>A model's SQL describes its result, but its <strong>materialization</strong> determines how consumers get that result and when you pay to compute it. A small staging query, a frequently read report, and a large changing fact table can justify different choices. Consider build cost and consumer cost together.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="View, table, incremental, and ephemeral — Materialization / What dbt builds / Good fit / Main cost or limitation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>View, table, incremental, and ephemeral — Materialization / What dbt builds / Good fit / Main cost or limitation</caption>
 <thead>
 <tr>
-<th>Materialization</th>
-<th>What dbt builds</th>
-<th>Good fit</th>
-<th>Main cost or limitation</th>
+<th scope="col">Materialization</th>
+<th scope="col">What dbt builds</th>
+<th scope="col">Good fit</th>
+<th scope="col">Main cost or limitation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>view</code></td>
+<th scope="row"><code>view</code></th>
 <td>A stored query definition</td>
 <td>Lightweight staging with current upstream data</td>
 <td>Consumers repeatedly pay for the query; nested views can be expensive</td>
 </tr>
 <tr>
-<td><code>table</code></td>
+<th scope="row"><code>table</code></th>
 <td>A persisted result rebuilt on runs</td>
 <td>Reused datasets with affordable rebuilds</td>
 <td>Recompute and storage; contents stay as of the last build</td>
 </tr>
 <tr>
-<td><code>incremental</code></td>
+<th scope="row"><code>incremental</code></th>
 <td>A table maintained with selected changes</td>
 <td>Large datasets with a reliable change-processing rule</td>
 <td>Correctness depends on filtering, keys, strategy, and repair procedures</td>
 </tr>
 <tr>
-<td><code>ephemeral</code></td>
+<th scope="row"><code>ephemeral</code></th>
 <td>A CTE incorporated into downstream SQL</td>
 <td>Small internal transformations</td>
 <td>Repeated computation, larger compiled SQL, no standalone relation</td>
@@ -195,33 +474,33 @@ models:
 <p>A custom materialization defines a new persistence lifecycle using dbt's materialization blocks and adapter operations. It can implement behavior absent from built-ins, but becomes responsible for existing relations, full refresh, hooks, transactions, cleanup, and relation-cache consistency. Returning the built relations is part of that integration.</p>
 <p>A macro that generates a <code>case</code> expression is not a custom materialization. Prefer built-in configurations when they already implement the required behavior; a custom lifecycle needs adapter-specific validation and upgrade maintenance. <a href="https://docs.getdbt.com/guides/create-new-materializations">Creating materializations</a>.</p>
 <h3 id="staging-intermediate-and-marts">Staging, intermediate, and marts</h3>
-<pre><code class="language-text">source orders ----&gt; stg_orders ------+
+<div class="obj-code" data-object="code" data-source="code-migration-25"><p class="obj-label">Example · Staging, intermediate, and marts</p><pre aria-label="Example · Staging, intermediate, and marts" tabindex="0"><code class="language-text">source orders ----&gt; stg_orders ------+
                                     +--&gt; int_order_payments --&gt; fct_orders
 source payments --&gt; stg_payments ----+
 
 source customers -&gt; stg_customers ----------------------------&gt; dim_customers
-</code></pre>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</code></pre></div>
+<div aria-label="Staging, intermediate, and marts — Layer / Responsibility / Typical grain" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Staging, intermediate, and marts — Layer / Responsibility / Typical grain</caption>
 <thead>
 <tr>
-<th>Layer</th>
-<th>Responsibility</th>
-<th>Typical grain</th>
+<th scope="col">Layer</th>
+<th scope="col">Responsibility</th>
+<th scope="col">Typical grain</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Staging</td>
+<th scope="row">Staging</th>
 <td>Rename, cast, standardize, apply source-specific cleanup</td>
 <td>Usually the source record grain</td>
 </tr>
 <tr>
-<td>Intermediate</td>
+<th scope="row">Intermediate</th>
 <td>Joins, pivots, deduplication, reusable business steps</td>
 <td>Explicit grain required by the next transformation</td>
 </tr>
 <tr>
-<td>Marts</td>
+<th scope="row">Marts</th>
 <td>Publish business entities, facts, dimensions, aggregates</td>
 <td>Consumer-facing business grain</td>
 </tr>
@@ -242,44 +521,44 @@ source customers -&gt; stg_customers ----------------------------&gt; dim_custom
 <p>Use <code>ref()</code> for internal dependencies and keep them acyclic. Split a model when the step has a clear grain, reuse value, or operational purpose. Combining trivial layers may simplify the graph; persisting expensive shared work may reduce repeated scans.</p>
 <p>Wall-clock time depends on the <strong>critical path</strong>, the longest chain of required work, as well as concurrency and warehouse contention. Ten independent two-minute models can overlap; ten two-minute models in a chain need roughly twenty minutes before overhead. Extra threads cannot remove that chain.</p>
 <p><strong>Interview pitfall:</strong> Choosing incremental for every large-looking table before defining its change semantics. An incorrect fast table is harder to operate than a correct affordable rebuild.</p>
-</section><section class="chapter" aria-labelledby="3-incremental-processing"><h2 id="3-incremental-processing">3. Incremental Processing</h2><h3 id="strategies-what-changes-in-the-target">Strategies: what changes in the target?</h3>
-<p>Selecting only changed input is half of an incremental design. The other half is deciding what those rows do to the target: append, replace matching keys, or rebuild complete partitions or time batches. Each strategy below needs a different completeness and replay rule.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="3-incremental-processing" class="chapter"><h2 id="3-incremental-processing">Incremental Processing</h2><h3 id="strategies-what-changes-in-the-target">Strategies: what changes in the target?</h3>
+<p>Selecting only changed input is half of an incremental design. The other half is deciding what those rows do to the target: append, replace matching keys, or rebuild complete partitions or time batches. Each strategy below needs a different completeness and replay rule.</p><figure data-object="flow" data-source="flow-migration-54"><ol class="obj-flow"><li><div class="obj-panel"><strong>New or changed source rows</strong></div><span class="obj-edge">↓ filter candidate records without missing updates</span></li><li><div class="obj-panel"><strong>Incremental model SQL</strong></div><span class="obj-edge">↓ apply the configured materialization strategy</span></li><li><div class="obj-panel"><strong>Target relation</strong></div></li></ol><figcaption>An incremental run changes an existing relation. Filtering and writing are different choices; verify which records change and how reruns behave.</figcaption></figure>
+<div aria-label="Strategies: what changes in the target? — Strategy / Basic behavior / Suitable use / Correctness requirement" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Strategies: what changes in the target? — Strategy / Basic behavior / Suitable use / Correctness requirement</caption>
 <thead>
 <tr>
-<th>Strategy</th>
-<th>Basic behavior</th>
-<th>Suitable use</th>
-<th>Correctness requirement</th>
+<th scope="col">Strategy</th>
+<th scope="col">Basic behavior</th>
+<th scope="col">Suitable use</th>
+<th scope="col">Correctness requirement</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>append</code></td>
+<th scope="row"><code>append</code></th>
 <td>Insert all selected rows</td>
 <td>Immutable events with controlled ingestion</td>
 <td>Replays must not append duplicate logical records</td>
 </tr>
 <tr>
-<td><code>merge</code></td>
+<th scope="row"><code>merge</code></th>
 <td>Match keys, update matched rows, insert unmatched rows</td>
 <td>Mutable records and current-state tables</td>
 <td>Deterministic source row per key and correct matching scope</td>
 </tr>
 <tr>
-<td><code>delete+insert</code></td>
+<th scope="row"><code>delete+insert</code></th>
 <td>Remove matching target keys, then insert selected rows</td>
 <td>Replacing complete records for selected keys</td>
 <td>Each selected key needs its complete replacement data</td>
 </tr>
 <tr>
-<td><code>insert_overwrite</code></td>
+<th scope="row"><code>insert_overwrite</code></th>
 <td>Replace selected partitions or adapter-defined overwrite scope</td>
 <td>Rebuilding affected date partitions</td>
 <td>Supply all rows belonging to each replacement scope</td>
 </tr>
 <tr>
-<td><code>microbatch</code></td>
+<th scope="row"><code>microbatch</code></th>
 <td>Process configured event-time batches</td>
 <td>Large time-series datasets</td>
 <td>Appropriate event-time boundaries and complete batch recomputation</td>
@@ -291,7 +570,7 @@ source customers -&gt; stg_customers ----------------------------&gt; dim_custom
 <p><code>is_incremental()</code> is true when the model is configured as incremental, its target already exists as a table, and full refresh is not in effect. Both branches must produce valid SQL. <code>{{ this }}</code> refers to the model's target relation. <a href="https://docs.getdbt.com/docs/build/incremental-models">Configuring incremental models</a>.</p>
 <p><code>unique_key</code> tells a supported strategy how rows match. It does not create a uniqueness assertion, deduplicate the input, or necessarily create a physical constraint. Test it for uniqueness and nulls. For a composite key, supported adapters accept a column list such as <code>['order_id', 'line_id']</code>; avoid ambiguous string concatenation.</p>
 <p>The following <strong>Snowflake</strong> example maintains one current row per order. Assume <code>stg_order_changes</code> retains complete row images, non-null <code>updated_at</code>, and an <code>ingestion_sequence</code> that breaks ties within each order. This example processes inserts and updates; CDC deletes require a separate rule.</p>
-<pre><code class="language-sql">{{ config(
+<div class="obj-code" data-object="code" data-source="code-migration-26"><p class="obj-label">SQL · is_incremental() and unique_key</p><pre aria-label="SQL · is_incremental() and unique_key" tabindex="0"><code class="language-sql">{{ config(
     materialized='incremental',
     incremental_strategy='merge',
     unique_key='order_id',
@@ -323,42 +602,42 @@ ranked as (
 select order_id, customer_id, amount, updated_at, ingestion_sequence
 from ranked
 where row_num = 1
-</code></pre>
+</code></pre></div>
 <p>Reason through the cases before calling this production-ready:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="is_incremental() and unique_key — Case / Expected behavior or required action" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>is_incremental() and unique_key — Case / Expected behavior or required action</caption>
 <thead>
 <tr>
-<th>Case</th>
-<th>Expected behavior or required action</th>
+<th scope="col">Case</th>
+<th scope="col">Expected behavior or required action</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>First run</td>
+<th scope="row">First run</th>
 <td>No target-dependent filter; build from available history</td>
 </tr>
 <tr>
-<td>Existing empty target</td>
+<th scope="row">Existing empty target</th>
 <td><code>coalesce</code> prevents a null watermark from excluding all rows</td>
 </tr>
 <tr>
-<td>Retry with unchanged input</td>
+<th scope="row">Retry with unchanged input</th>
 <td>Re-select and merge the same deterministic winners</td>
 </tr>
 <tr>
-<td>Two changes with the same timestamp</td>
+<th scope="row">Two changes with the same timestamp</th>
 <td>Sequence determines the winning row</td>
 </tr>
 <tr>
-<td>Update arriving two days late</td>
+<th scope="row">Update arriving two days late</th>
 <td>Overlap can include it</td>
 </tr>
 <tr>
-<td>Update older than the overlap</td>
+<th scope="row">Update older than the overlap</th>
 <td>It can be missed; repair or a different change cursor is required</td>
 </tr>
 <tr>
-<td>Future-dated source timestamp</td>
+<th scope="row">Future-dated source timestamp</th>
 <td>Can advance the watermark incorrectly; validate timestamp quality</td>
 </tr>
 </tbody>
@@ -366,39 +645,39 @@ where row_num = 1
 <p>If older event versions can arrive after newer ones, selecting only a narrow arrival batch and blindly merging can regress target state. Use a reliable change ordering and compare with existing target versions where necessary. An ingestion cursor can discover arrivals more reliably than business event time, but still requires deterministic conflict resolution.</p>
 <h3 id="incremental_predicates-and-partition-pruning">incremental_predicates and partition pruning</h3>
 <p>There are two different scan problems:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-51">
 <li>The model's <code>where</code> clause limits source rows and transformation work.</li>
 <li><code>incremental_predicates</code> can limit which existing target rows participate in matching.</li>
 </ol>
 <p>For example, on Snowflake a target predicate could be:</p>
-<pre><code class="language-yaml">incremental_predicates:
-  - &quot;DBT_INTERNAL_DEST.order_date &gt;= dateadd(day, -7, current_date)&quot;
-</code></pre>
+<div class="obj-code" data-object="code" data-source="code-migration-27"><p class="obj-label">YAML · incremental_predicates and partition pruning</p><pre aria-label="YAML · incremental_predicates and partition pruning" tabindex="0"><code class="language-yaml">incremental_predicates:
+  - "DBT_INTERNAL_DEST.order_date &gt;= dateadd(day, -7, current_date)"
+</code></pre></div>
 <p><strong>Correctness trap:</strong> suppose an incoming correction has key 42, whose existing row is thirty days old. The predicate hides that target row from the merge. The correction can be treated as unmatched and inserted as a duplicate. A three-day source arrival lookback does not prove that all matching target rows are seven days old or newer.</p>
 <p>Use target pruning only with a defensible invariant about match locations. Separately, align source filters with partition columns and inspect the query plan; a selective SQL condition does not always yield physical partition pruning.</p>
 <h3 id="on_schema_change-and-schema-evolution">on_schema_change and schema evolution</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="on_schema_change and schema evolution — Setting / Intent" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>on_schema_change and schema evolution — Setting / Intent</caption>
 <thead>
 <tr>
-<th>Setting</th>
-<th>Intent</th>
+<th scope="col">Setting</th>
+<th scope="col">Intent</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>ignore</code></td>
+<th scope="row"><code>ignore</code></th>
 <td>Default behavior; do not automatically synchronize the target schema</td>
 </tr>
 <tr>
-<td><code>fail</code></td>
+<th scope="row"><code>fail</code></th>
 <td>Stop when a supported schema comparison detects a mismatch</td>
 </tr>
 <tr>
-<td><code>append_new_columns</code></td>
+<th scope="row"><code>append_new_columns</code></th>
 <td>Add newly selected columns without removing old ones</td>
 </tr>
 <tr>
-<td><code>sync_all_columns</code></td>
+<th scope="row"><code>sync_all_columns</code></th>
 <td>Synchronize additions/removals and supported type changes</td>
 </tr>
 </tbody>
@@ -416,7 +695,7 @@ where row_num = 1
 <p>A changed order can alter an older customer's aggregate or a historical daily total. Filtering input events by recent arrival alone is insufficient if the output must recompute all contributing rows for an affected aggregate. Discover changed groups first, then rebuild each group's complete result.</p>
 <h3 id="microbatch">Microbatch</h3>
 <p>Microbatch uses <code>event_time</code>, <code>begin</code>, and <code>batch_size</code> to define bounded batches. <code>lookback</code> reprocesses previous batches; upstream models/sources need appropriate <code>event_time</code> configuration for automatic input filtering. Independent batches can be retried, and supported execution can parallelize them. It remains scheduled batch processing. <a href="https://docs.getdbt.com/docs/build/incremental-microbatch">Microbatch models</a>.</p>
-<pre><code class="language-sql">{{ config(
+<div class="obj-code" data-object="code" data-source="code-migration-28"><p class="obj-label">SQL · Microbatch</p><pre aria-label="SQL · Microbatch" tabindex="0"><code class="language-sql">{{ config(
     materialized='incremental',
     incremental_strategy='microbatch',
     event_time='event_at',
@@ -427,56 +706,56 @@ where row_num = 1
 
 select event_id, customer_id, event_at, amount
 from {{ ref('stg_events') }}
-</code></pre>
-<pre><code class="language-yaml">models:
+</code></pre></div>
+<div class="obj-code" data-object="code" data-source="code-migration-29"><p class="obj-label">YAML · Microbatch</p><pre aria-label="YAML · Microbatch" tabindex="0"><code class="language-yaml">models:
   - name: stg_events
     config:
       event_time: event_at
-</code></pre>
-<pre><code class="language-bash">dbt run --select fct_events_microbatch \
+</code></pre></div>
+<div class="obj-code" data-object="code" data-source="code-migration-30"><p class="obj-label">Shell · Microbatch</p><pre aria-label="Shell · Microbatch" tabindex="0"><code class="language-bash">dbt run --select fct_events_microbatch \
   --event-time-start '2025-02-01' \
   --event-time-end '2025-02-08'
-</code></pre>
+</code></pre></div>
 <p>For this example, name the model file <code>fct_events_microbatch.sql</code>. The explicit range describes a backfill; the end boundary is exclusive. A correction outside the lookback still requires explicit reprocessing. Data without an event-time annotation may be read repeatedly rather than automatically filtered.</p>
 <h3 id="idempotency-deduplication-and-cdc">Idempotency, deduplication, and CDC</h3>
 <p><strong>Idempotency</strong> means replaying the same logical input leaves the same logical output. It needs a stable key, deterministic transformations, correct replacement scope, and a strategy that handles replay. <code>current_timestamp</code> in business output, random identifiers, or accumulating deltas can make repeated execution change results.</p>
 <p>For CDC, establish whether the source contains full images or partial patches, how ordering works, and how deletes are encoded. Deduplicate to the final change per key using a reliable sequence. Partial patches need reconstruction before replacing complete rows. A tombstone must either remain as a deleted state or trigger explicit deletion through supported logic; simply filtering tombstones out leaves old target rows behind.</p>
 <p><strong>Interview answer:</strong> “Incremental is a correctness contract: which changes can arrive, how I detect them, what output they affect, and how I replay or repair them. The strategy only implements part of that contract.”</p>
-</section><section class="chapter" aria-labelledby="4-testing--data-quality"><h2 id="4-testing--data-quality">4. Testing &amp; Data Quality</h2><h3 id="generic-and-singular-data-tests">Generic and singular data tests</h3>
+</section><section aria-labelledby="4-testing--data-quality" class="chapter"><h2 id="4-testing--data-quality">Testing &amp; Data Quality</h2><h3 id="generic-and-singular-data-tests">Generic and singular data tests</h3>
 <p>A model can build successfully and still contain duplicate keys or invalid relationships. dbt data tests express queries that identify those violations: normally, zero violating records means success, subject to configured thresholds. A <strong>generic test</strong> is reusable, parameterized SQL in a <code>{% test ... %}</code> block and attached through YAML; a <strong>singular test</strong> is a standalone query in the test directory.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Generic and singular data tests — Built-in test / Checks / Important boundary" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Generic and singular data tests — Built-in test / Checks / Important boundary</caption>
 <thead>
 <tr>
-<th>Built-in test</th>
-<th>Checks</th>
-<th>Important boundary</th>
+<th scope="col">Built-in test</th>
+<th scope="col">Checks</th>
+<th scope="col">Important boundary</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>unique</code></td>
+<th scope="row"><code>unique</code></th>
 <td>Non-null values do not repeat</td>
 <td>Add <code>not_null</code> separately</td>
 </tr>
 <tr>
-<td><code>not_null</code></td>
+<th scope="row"><code>not_null</code></th>
 <td>Required values are populated</td>
 <td>Does not enforce uniqueness</td>
 </tr>
 <tr>
-<td><code>relationships</code></td>
+<th scope="row"><code>relationships</code></th>
 <td>Non-null child keys exist in the referenced parent</td>
 <td>Does not prove parent uniqueness or join cardinality</td>
 </tr>
 <tr>
-<td><code>accepted_values</code></td>
+<th scope="row"><code>accepted_values</code></th>
 <td>Non-null values belong to an allowed set</td>
 <td>Add <code>not_null</code> if nulls are prohibited</td>
 </tr>
 </tbody>
 </table></div>
 <p>Tests assess actual data; defining YAML does not install equivalent database constraints. <a href="https://docs.getdbt.com/docs/build/data-tests">Data tests</a>.</p>
-<pre><code class="language-yaml">version: 2
+<div class="obj-code" data-object="code" data-source="code-migration-31"><p class="obj-label">YAML · Generic and singular data tests</p><pre aria-label="YAML · Generic and singular data tests" tabindex="0"><code class="language-yaml">version: 2
 
 models:
   - name: fct_orders
@@ -498,31 +777,31 @@ models:
           - accepted_values:
               arguments:
                 values: ['placed', 'paid', 'cancelled']
-</code></pre>
+</code></pre></div>
 <p>This uses the v1.10.5+ <code>arguments</code> form. The <code>relationships</code> example assumes <code>dim_customers</code> has one row per <code>customer_id</code>, rather than multiple SCD versions.</p>
-<pre><code class="language-sql">-- tests/order_amount_must_be_nonnegative.sql
+<div class="obj-code" data-object="code" data-source="code-migration-32"><p class="obj-label">SQL · Generic and singular data tests</p><pre aria-label="SQL · Generic and singular data tests" tabindex="0"><code class="language-sql">-- tests/order_amount_must_be_nonnegative.sql
 select order_id, amount
 from {{ ref('fct_orders') }}
 where amount &lt; 0
-</code></pre>
+</code></pre></div>
 <h3 id="custom-tests-macros-and-severity">Custom tests, macros, and severity</h3>
-<pre><code class="language-sql">-- tests/generic/nonnegative.sql
+<div class="obj-code" data-object="code" data-source="code-migration-33"><p class="obj-label">SQL · Custom tests, macros, and severity</p><pre aria-label="SQL · Custom tests, macros, and severity" tabindex="0"><code class="language-sql">-- tests/generic/nonnegative.sql
 {% test nonnegative(model, column_name) %}
 select {{ column_name }}
 from {{ model }}
 where {{ column_name }} &lt; 0
 {% endtest %}
-</code></pre>
+</code></pre></div>
 <p>Attach it as <code>data_tests: [nonnegative]</code> on a column. Its null behavior is deliberate: combine it with <code>not_null</code> when needed. This is useful once the rule is reused; a single model-specific rule can remain a singular test.</p>
 <p><code>severity: error</code> evaluates <code>error_if</code> first, then <code>warn_if</code>; <code>severity: warn</code> only evaluates the warning condition. Defaults use nonzero failures. Warning promotion flags can make warnings fail a job. Define policy deliberately rather than downgrading a broken key constraint to keep the pipeline green. <a href="https://docs.getdbt.com/reference/resource-configs/severity">Test severity</a>.</p>
 <p>Useful production assertions include source-to-mart reconciliation at the same grain, SCD interval non-overlap, and an explicit tolerance for monetary rounding. Persisted failing rows can help diagnosis, but may contain sensitive data and need appropriate access and retention.</p>
 <h3 id="unit-tests">Unit tests</h3>
 <p>Unit tests compare a SQL model's output against expected rows using small fixture inputs. They test logic before full materialization, rather than validating production data. In the baseline they still use the warehouse; fixture-driven does not mean connection-free. Support and restrictions depend on the engine and adapter. <a href="https://docs.getdbt.com/docs/build/unit-tests">Unit tests</a>.</p>
-<pre><code class="language-sql">-- models/marts/order_flags.sql
+<div class="obj-code" data-object="code" data-source="code-migration-34"><p class="obj-label">SQL · Unit tests</p><pre aria-label="SQL · Unit tests" tabindex="0"><code class="language-sql">-- models/marts/order_flags.sql
 select order_id, amount &gt; 0 as is_positive
 from {{ ref('stg_orders') }}
-</code></pre>
-<pre><code class="language-yaml">unit_tests:
+</code></pre></div>
+<div class="obj-code" data-object="code" data-source="code-migration-35"><p class="obj-label">YAML · Unit tests</p><pre aria-label="YAML · Unit tests" tabindex="0"><code class="language-yaml">unit_tests:
   - name: classify_positive_zero_and_negative_amounts
     model: order_flags
     given:
@@ -536,11 +815,11 @@ from {{ ref('stg_orders') }}
         - {order_id: 1, is_positive: true}
         - {order_id: 2, is_positive: false}
         - {order_id: 3, is_positive: false}
-</code></pre>
+</code></pre></div>
 <p>Put the YAML under <code>models/</code>. For incremental logic, test both <code>is_incremental()</code> branches using supported overrides and fixture the existing <code>this</code> relation when required. These tests validate selected query output; warehouse integration tests must still verify actual merge/overwrite behavior across runs.</p>
 <h3 id="source-freshness">Source freshness</h3>
 <p>Freshness checks whether the source is recent enough according to its configured timestamp or supported metadata. It does not prove completeness: one recent row can hide a missing historical partition.</p>
-<pre><code class="language-yaml">sources:
+<div class="obj-code" data-object="code" data-source="code-migration-36"><p class="obj-label">YAML · Source freshness</p><pre aria-label="YAML · Source freshness" tabindex="0"><code class="language-yaml">sources:
   - name: commerce
     schema: commerce
     config:
@@ -550,11 +829,11 @@ from {{ ref('stg_orders') }}
         error_after: {count: 4, period: hour}
     tables:
       - name: orders
-</code></pre>
+</code></pre></div>
 <p>This is a separate illustrative source declaration; merge its settings into the earlier source rather than declaring the same source twice. <code>_loaded_at</code> must exist and represent the intended loading time. In the baseline, run <code>dbt source freshness</code> explicitly; <code>dbt build</code> does not perform it. Current v2 also provides <code>dbt freshness</code> for sources and models. <a href="https://docs.getdbt.com/reference/resource-configs/freshness">Freshness configuration</a>.</p>
 <h3 id="contracts-and-schema-enforcement">Contracts and schema enforcement</h3>
 <p>A contract enforces a model's declared output names and types for supported materializations/adapters. Column <code>data_type</code> declarations without <code>contract.enforced</code> are not equivalent enforcement.</p>
-<pre><code class="language-yaml">models:
+<div class="obj-code" data-object="code" data-source="code-migration-37"><p class="obj-label">YAML · Contracts and schema enforcement</p><pre aria-label="YAML · Contracts and schema enforcement" tabindex="0"><code class="language-yaml">models:
   - name: order_flags
     config:
       contract:
@@ -564,15 +843,15 @@ from {{ ref('stg_orders') }}
         data_type: integer
       - name: is_positive
         data_type: boolean
-</code></pre>
+</code></pre></div>
 <p>Types must match actual warehouse output; the example assumes an integer source key. Contracts cover structure; data tests cover values. Physical constraint enforcement varies by warehouse. In the baseline, ephemeral models do not support contracts, and contracted incremental models require <code>on_schema_change: fail</code> or <code>append_new_columns</code>. <a href="https://docs.getdbt.com/docs/mesh/govern/model-contracts">Model contracts</a>.</p>
 <h3 id="ci-testing-and-validation">CI testing and validation</h3>
 <p>Use unit fixtures for edge cases, data tests for built results, and integration runs for materialization behavior. For a merge model, build an isolated target, replay the same input, introduce an update and duplicate, then verify key uniqueness and expected final rows. Check a schema mismatch and a late correction too.</p>
 <p>In <code>dbt build</code>, unit tests can gate model construction, while error-level data test failures can block downstream resources. This is not a transaction over the whole DAG: upstream relations may already have changed. A failed job can leave partially updated datasets. <a href="https://docs.getdbt.com/reference/commands/build">build behavior</a>.</p>
 <p><strong>Interview pitfall:</strong> “All tests passed, so the data is correct.” Tests only demonstrate the asserted properties on the selected data; they can miss incorrect grain, omitted records, or an untested business definition.</p>
-</section><section class="chapter" aria-labelledby="5-jinja-macros--packages"><h2 id="5-jinja-macros--packages">5. Jinja, Macros &amp; Packages</h2><h3 id="templating-variables-and-environment-variables">Templating, variables, and environment variables</h3>
+</section><section aria-labelledby="5-jinja-macros--packages" class="chapter"><h2 id="5-jinja-macros--packages">Jinja, Macros &amp; Packages</h2><h3 id="templating-variables-and-environment-variables">Templating, variables, and environment variables</h3>
 <p>If a model repeats the same expression for several statuses, Jinja can generate that SQL before the warehouse executes it. <code>{{ ... }}</code> renders an expression, <code>{% ... %}</code> controls generation, and <code>{# ... #}</code> marks a template comment. A Jinja loop therefore repeats SQL text at generation time; it does not run a distributed loop over warehouse rows.</p>
-<pre><code class="language-sql">{% set statuses = ['paid', 'cancelled'] %}
+<div class="obj-code" data-object="code" data-source="code-migration-38"><p class="obj-label">SQL · Templating, variables, and environment variables</p><pre aria-label="SQL · Templating, variables, and environment variables" tabindex="0"><code class="language-sql">{% set statuses = ['paid', 'cancelled'] %}
 
 select
     customer_id,
@@ -582,21 +861,21 @@ select
     {% endfor %}
 from {{ ref('stg_orders') }}
 group by customer_id
-</code></pre>
+</code></pre></div>
 <p>The example uses a trusted fixed list. Do not insert untrusted strings into SQL identifiers or literals without validation and appropriate quoting.</p>
 <p><code>var('name', default)</code> reads project/CLI variables; <code>env_var('NAME')</code> reads process environment variables. For example, <code>dbt run --vars '{lookback_days: 3}'</code> supplies a variable; a macro must still validate a variable if it changes SQL structure. Environment variables are strings unless converted; secret values belong in supported credential configuration and must not be rendered into model SQL or logs.</p>
 <h3 id="macros-dispatch-and-adapter-specific-sql">Macros, dispatch, and adapter-specific SQL</h3>
 <p>A macro is a reusable Jinja function. It can render SQL, return a value, or perform a supported dbt operation. Keep repeated business logic understandable; generating a thousand columns makes compilation compact but the query expensive.</p>
-<pre><code class="language-sql">-- macros/cents_to_currency.sql
+<div class="obj-code" data-object="code" data-source="code-migration-39"><p class="obj-label">SQL · Macros, dispatch, and adapter-specific SQL</p><pre aria-label="SQL · Macros, dispatch, and adapter-specific SQL" tabindex="0"><code class="language-sql">-- macros/cents_to_currency.sql
 {% macro cents_to_currency(column_name) %}
 ({{ column_name }} / 100.0)
 {% endmacro %}
-</code></pre>
+</code></pre></div>
 <p>Use it as <code>{{ cents_to_currency('amount_cents') }}</code> for a trusted column expression. Money still needs an explicit precision and rounding policy in the resulting model.</p>
 <p><code>adapter.dispatch()</code> resolves an adapter-specific implementation, using macro prefixes such as <code>snowflake__</code> and <code>default__</code> plus configured namespace search order. A package can expose one interface with different SQL underneath; dispatch does not translate arbitrary SQL. <a href="https://docs.getdbt.com/reference/dbt-jinja-functions/dispatch">Dispatch</a>.</p>
 <h3 id="run_query-and-statement-blocks">run_query() and statement blocks</h3>
 <p>In Core v1, <code>run_query()</code> returns an Agate table for a result-producing query and can return <code>none</code> for statements without a result. It does not automatically start a transaction. Guard result-dependent Jinja during parsing and keep compile-time queries bounded. <a href="https://docs.getdbt.com/reference/dbt-jinja-functions/run_query">run_query</a>.</p>
-<pre><code class="language-sql">-- macros/log_order_count.sql
+<div class="obj-code" data-object="code" data-source="code-migration-40"><p class="obj-label">SQL · run_query() and statement blocks</p><pre aria-label="SQL · run_query() and statement blocks" tabindex="0"><code class="language-sql">-- macros/log_order_count.sql
 {% macro log_order_count() %}
     {% if execute %}
         {% set query %}
@@ -608,36 +887,36 @@ group by customer_id
         {% endif %}
     {% endif %}
 {% endmacro %}
-</code></pre>
+</code></pre></div>
 <p>Invoke this deliberately with <code>dbt run-operation log_order_count</code>; do not call it from every model. Its full count can be expensive. <code>execute</code> protects parsing, not compilation from warehouse access.</p>
 <p>For more control, <code>statement(name, fetch_result=True, auto_begin=True)</code> exposes execution settings; <code>load_result(name)</code> retrieves response metadata and fetched data. Dependencies hidden inside execution-only branches or statement blocks may require an explicit SQL dependency comment such as <code>-- depends_on: {{ ref('stg_orders') }}</code>. <a href="https://docs.getdbt.com/reference/dbt-jinja-functions/statement-blocks">Statement blocks</a>.</p>
 <h3 id="hooks">Hooks</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Hooks — Hook / Scope / Typical purpose" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>Hooks — Hook / Scope / Typical purpose</caption>
 <thead>
 <tr>
-<th>Hook</th>
-<th>Scope</th>
-<th>Typical purpose</th>
+<th scope="col">Hook</th>
+<th scope="col">Scope</th>
+<th scope="col">Typical purpose</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>pre-hook</code></td>
+<th scope="row"><code>pre-hook</code></th>
 <td>Before a resource is materialized</td>
 <td>Required session or preparation SQL</td>
 </tr>
 <tr>
-<td><code>post-hook</code></td>
+<th scope="row"><code>post-hook</code></th>
 <td>After a resource is materialized</td>
 <td>Adapter-specific maintenance or auditing</td>
 </tr>
 <tr>
-<td><code>on-run-start</code></td>
+<th scope="row"><code>on-run-start</code></th>
 <td>Start of supported command invocation</td>
 <td>Shared setup</td>
 </tr>
 <tr>
-<td><code>on-run-end</code></td>
+<th scope="row"><code>on-run-end</code></th>
 <td>End of supported command invocation</td>
 <td>Summarize execution results</td>
 </tr>
@@ -649,26 +928,26 @@ group by customer_id
 <p>Packages are dbt projects containing reusable macros, models, tests, and other resources. Install declared dependencies with <code>dbt deps</code>. Pin compatible versions and commit the dependency lockfile so development, CI, and deployment resolve consistently. Review package code and enabled resources as part of the project's execution surface. <a href="https://docs.getdbt.com/docs/build/packages">Packages</a>.</p>
 <p><code>dbt_utils</code>, for example, supplies reusable transformation and testing helpers. A package is useful for established functionality, but a two-line expression does not automatically justify a dependency. Macro reuse is not equivalent to sharing a governed model across independently deployed projects.</p>
 <p><strong>Interview answer:</strong> “Jinja runs in dbt to generate or inspect SQL; the warehouse runs the resulting SQL. I use macros for repeated rules and dispatch where the warehouse dialect genuinely differs.”</p>
-</section><section class="chapter" aria-labelledby="6-snapshots--historization"><h2 id="6-snapshots--historization">6. Snapshots &amp; Historization</h2><h3 id="scd-type-2-and-change-detection-strategies">SCD Type 2 and change-detection strategies</h3>
+</section><section aria-labelledby="6-snapshots--historization" class="chapter"><h2 id="6-snapshots--historization">Snapshots &amp; Historization</h2><h3 id="scd-type-2-and-change-detection-strategies">SCD Type 2 and change-detection strategies</h3>
 <p>If a source keeps only the customer's current region, today's row cannot by itself explain last year's report. <strong>Snapshots</strong> preserve observed versions of mutable records as SCD Type 2 history. A stable business <code>unique_key</code> connects those versions; the change-detection strategy determines when dbt records a new one.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="SCD Type 2 and change-detection strategies — Strategy / Detects change using / Best when / Failure mode" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-10" role="region" tabindex="0"><table><caption>SCD Type 2 and change-detection strategies — Strategy / Detects change using / Best when / Failure mode</caption>
 <thead>
 <tr>
-<th>Strategy</th>
-<th>Detects change using</th>
-<th>Best when</th>
-<th>Failure mode</th>
+<th scope="col">Strategy</th>
+<th scope="col">Detects change using</th>
+<th scope="col">Best when</th>
+<th scope="col">Failure mode</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>timestamp</code></td>
+<th scope="row"><code>timestamp</code></th>
 <td>A newer <code>updated_at</code></td>
 <td>Every relevant source update advances a reliable timestamp</td>
 <td>Changes with unchanged, null, or regressed timestamps can be missed</td>
 </tr>
 <tr>
-<td><code>check</code></td>
+<th scope="row"><code>check</code></th>
 <td>Differences in configured <code>check_cols</code></td>
 <td>No trustworthy update timestamp</td>
 <td>Unlisted columns are not tracked; volatile columns create noise</td>
@@ -676,7 +955,7 @@ group by customer_id
 </tbody>
 </table></div>
 <p>Prefer timestamp when the source provides a reliable update time. Both approaches observe source state at snapshot execution; neither reconstructs changes that occur and disappear between runs. <a href="https://docs.getdbt.com/docs/build/snapshots">Snapshots</a>.</p>
-<pre><code class="language-yaml"># snapshots/customers_snapshot.yml
+<div class="obj-code" data-object="code" data-source="code-migration-41"><p class="obj-label">YAML · SCD Type 2 and change-detection strategies</p><pre aria-label="YAML · SCD Type 2 and change-detection strategies" tabindex="0"><code class="language-yaml"># snapshots/customers_snapshot.yml
 version: 2
 
 snapshots:
@@ -688,27 +967,27 @@ snapshots:
       strategy: timestamp
       updated_at: updated_at
       hard_deletes: invalidate
-</code></pre>
+</code></pre></div>
 <p>Declare <code>commerce.customers</code> as a source before using this example. This is v1.9+ YAML snapshot syntax and assumes an adapter supporting <code>hard_deletes</code>. For the check alternative, use <code>strategy: check</code> and <code>check_cols: ['name', 'segment']</code> instead of relying on <code>updated_at</code> for detection. Older projects may use SQL <code>{% snapshot %}</code> blocks.</p>
 <h3 id="validity-intervals-and-historical-joins">Validity intervals and historical joins</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Validity intervals and historical joins — customer_id / segment / dbt_valid_from / dbt_valid_to" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-11" role="region" tabindex="0"><table><caption>Validity intervals and historical joins — customer_id / segment / dbt_valid_from / dbt_valid_to</caption>
 <thead>
 <tr>
-<th>customer_id</th>
-<th>segment</th>
-<th>dbt_valid_from</th>
-<th>dbt_valid_to</th>
+<th scope="col">customer_id</th>
+<th scope="col">segment</th>
+<th scope="col">dbt_valid_from</th>
+<th scope="col">dbt_valid_to</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>7</td>
+<th scope="row">7</th>
 <td>standard</td>
 <td>2025-01-01</td>
 <td>2025-03-01</td>
 </tr>
 <tr>
-<td>7</td>
+<th scope="row">7</th>
 <td>premium</td>
 <td>2025-03-01</td>
 <td>NULL</td>
@@ -716,34 +995,34 @@ snapshots:
 </tbody>
 </table></div>
 <p>Use half-open validity intervals: <code>[dbt_valid_from, dbt_valid_to)</code>. A fact at the boundary belongs to the new version. The current version normally has null <code>dbt_valid_to</code>; <code>dbt_valid_to_current</code> can configure a sentinel instead. <code>dbt_scd_id</code> identifies a snapshot version, while <code>dbt_updated_at</code> records snapshot change-detection metadata.</p>
-<pre><code class="language-sql">select o.order_id, c.segment
+<div class="obj-code" data-object="code" data-source="code-migration-42"><p class="obj-label">SQL · Validity intervals and historical joins</p><pre aria-label="SQL · Validity intervals and historical joins" tabindex="0"><code class="language-sql">select o.order_id, c.segment
 from {{ ref('fct_orders') }} as o
 left join {{ ref('customers_snapshot') }} as c
   on o.customer_id = c.customer_id
  and o.ordered_at &gt;= c.dbt_valid_from
  and (o.ordered_at &lt; c.dbt_valid_to or c.dbt_valid_to is null)
-</code></pre>
+</code></pre></div>
 <p>This assumes compatible timestamp semantics, the default null current marker, and no overlapping intervals. The earlier minimal <code>fct_orders</code> example must expose <code>ordered_at</code> before using this join. Joining only on <code>customer_id</code> multiplies facts across versions.</p>
 <p>Timestamp strategy uses source update times for ordinary version boundaries; check strategy typically uses snapshot observation time when no update timestamp is supplied. Observation history is not necessarily exact business-effective history. A source timestamp alone also cannot recover unobserved intermediate states.</p>
 <h3 id="hard-deletes-and-historical-tracking">Hard deletes and historical tracking</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Hard deletes and historical tracking — hard_deletes value / Deleted source record behavior" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-12" role="region" tabindex="0"><table><caption>Hard deletes and historical tracking — hard_deletes value / Deleted source record behavior</caption>
 <thead>
 <tr>
-<th><code>hard_deletes</code> value</th>
-<th>Deleted source record behavior</th>
+<th scope="col"><code>hard_deletes</code> value</th>
+<th scope="col">Deleted source record behavior</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>ignore</code></td>
+<th scope="row"><code>ignore</code></th>
 <td>Keep the previously current version open</td>
 </tr>
 <tr>
-<td><code>invalidate</code></td>
+<th scope="row"><code>invalidate</code></th>
 <td>Close the current version when deletion is observed</td>
 </tr>
 <tr>
-<td><code>new_record</code></td>
+<th scope="row"><code>new_record</code></th>
 <td>Add an explicit deleted version with <code>dbt_is_deleted</code> metadata</td>
 </tr>
 </tbody>
@@ -752,32 +1031,32 @@ left join {{ ref('customers_snapshot') }} as c
 <p>Deletion detection requires a complete view of the intended source population. Snapshotting only today's source partition can falsely interpret older missing rows as deletions. A temporary empty source after an ingestion failure can likewise invalidate history if treated as authoritative.</p>
 <p>Protect snapshot tables as historical state. Starting a snapshot today does not recover yesterday's overwritten values, and dropping/recreating it loses observations unless they exist elsewhere. Snapshot execution is not full-refreshable in the same way as an incremental model.</p>
 <h3 id="snapshots-vs-incremental-models">Snapshots vs. incremental models</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Snapshots vs. incremental models — Question / Snapshot / Incremental model" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-13" role="region" tabindex="0"><table><caption>Snapshots vs. incremental models — Question / Snapshot / Incremental model</caption>
 <thead>
 <tr>
-<th>Question</th>
-<th>Snapshot</th>
-<th>Incremental model</th>
+<th scope="col">Question</th>
+<th scope="col">Snapshot</th>
+<th scope="col">Incremental model</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Primary goal</td>
+<th scope="row">Primary goal</th>
 <td>Capture observed historical versions</td>
 <td>Efficiently maintain a transformed dataset</td>
 </tr>
 <tr>
-<td>Typical row identity</td>
+<th scope="row">Typical row identity</th>
 <td>Business key plus historical version</td>
 <td>Model's configured grain/key</td>
 </tr>
 <tr>
-<td>History automatic?</td>
+<th scope="row">History automatic?</th>
 <td>Yes, according to the snapshot strategy</td>
 <td>No; implement it explicitly if required</td>
 </tr>
 <tr>
-<td>Rebuild from raw history?</td>
+<th scope="row">Rebuild from raw history?</th>
 <td>Only if equivalent observations/history exist</td>
 <td>Possible when source history and logic are sufficient</td>
 </tr>
@@ -785,44 +1064,44 @@ left join {{ ref('customers_snapshot') }} as c
 </table></div>
 <p>A common design snapshots mutable customer source records and derives an SCD dimension downstream, while incrementally processing order facts. If a complete ordered CDC log already exists, it can be a more precise basis for history than periodic observations.</p>
 <p><strong>Interview pitfall:</strong> “A snapshot captures every update.” It captures states visible at execution, subject to its detection strategy and source reliability.</p>
-</section><section class="chapter" aria-labelledby="7-dag-execution--state-management"><h2 id="7-dag-execution--state-management">7. DAG Execution &amp; State Management</h2><h3 id="commands">Commands</h3>
+</section><section aria-labelledby="7-dag-execution--state-management" class="chapter"><h2 id="7-dag-execution--state-management">DAG Execution &amp; State Management</h2><h3 id="commands">Commands</h3>
 <p>The command you run defines which work dbt attempts. Building models, testing existing relations, compiling SQL, and updating snapshots are distinct operations. Know that boundary before interpreting a successful exit as proof that the entire dataset or project was validated.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Commands — Command / Purpose / Boundary to remember" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-14" role="region" tabindex="0"><table><caption>Commands — Command / Purpose / Boundary to remember</caption>
 <thead>
 <tr>
-<th>Command</th>
-<th>Purpose</th>
-<th>Boundary to remember</th>
+<th scope="col">Command</th>
+<th scope="col">Purpose</th>
+<th scope="col">Boundary to remember</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>dbt run</code></td>
+<th scope="row"><code>dbt run</code></th>
 <td>Materialize selected models</td>
 <td>Does not also run all data tests</td>
 </tr>
 <tr>
-<td><code>dbt build</code></td>
+<th scope="row"><code>dbt build</code></th>
 <td>Build selected models, seeds, snapshots, and tests in DAG order</td>
 <td>Not an atomic deployment of the entire project</td>
 </tr>
 <tr>
-<td><code>dbt test</code></td>
+<th scope="row"><code>dbt test</code></th>
 <td>Execute selected data/unit tests</td>
 <td>Data tests need their referenced relations</td>
 </tr>
 <tr>
-<td><code>dbt compile</code></td>
+<th scope="row"><code>dbt compile</code></th>
 <td>Render selected resources into SQL</td>
 <td>Can access the warehouse; does not build model relations</td>
 </tr>
 <tr>
-<td><code>dbt seed</code></td>
+<th scope="row"><code>dbt seed</code></th>
 <td>Load version-controlled CSV reference data</td>
 <td>Intended for small controlled datasets, not general ingestion</td>
 </tr>
 <tr>
-<td><code>dbt snapshot</code></td>
+<th scope="row"><code>dbt snapshot</code></th>
 <td>Update snapshot history</td>
 <td>Preserves state rather than recreating all past observations</td>
 </tr>
@@ -830,85 +1109,85 @@ left join {{ ref('customers_snapshot') }} as c
 </table></div>
 <p>Also know <code>dbt debug</code> for connection/configuration diagnosis, <code>dbt deps</code> for dependencies, and <code>dbt ls</code> for inspecting selections. The table uses the stated v1 baseline; later versions add resource types and capabilities. <a href="https://docs.getdbt.com/reference/commands/build">Command reference</a>.</p>
 <h3 id="node-selection-graph-operators-tags-selectors">Node selection: graph operators, tags, selectors</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Node selection: graph operators, tags, selectors — Selection / Meaning" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-15" role="region" tabindex="0"><table><caption>Node selection: graph operators, tags, selectors — Selection / Meaning</caption>
 <thead>
 <tr>
-<th>Selection</th>
-<th>Meaning</th>
+<th scope="col">Selection</th>
+<th scope="col">Meaning</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>fct_orders</code></td>
+<th scope="row"><code>fct_orders</code></th>
 <td>The named node, subject to command resource filtering</td>
 </tr>
 <tr>
-<td><code>+fct_orders</code></td>
+<th scope="row"><code>+fct_orders</code></th>
 <td>Node and its ancestors</td>
 </tr>
 <tr>
-<td><code>fct_orders+</code></td>
+<th scope="row"><code>fct_orders+</code></th>
 <td>Node and its descendants</td>
 </tr>
 <tr>
-<td><code>+fct_orders+</code></td>
+<th scope="row"><code>+fct_orders+</code></th>
 <td>Ancestors, node, and descendants</td>
 </tr>
 <tr>
-<td><code>1+fct_orders</code></td>
+<th scope="row"><code>1+fct_orders</code></th>
 <td>Node and one upstream generation</td>
 </tr>
 <tr>
-<td><code>tag:finance</code></td>
+<th scope="row"><code>tag:finance</code></th>
 <td>Resources carrying the finance tag</td>
 </tr>
 <tr>
-<td><code>tag:finance,config.materialized:incremental</code></td>
+<th scope="row"><code>tag:finance,config.materialized:incremental</code></th>
 <td>Intersection of both conditions</td>
 </tr>
 <tr>
-<td><code>tag:finance tag:daily</code></td>
+<th scope="row"><code>tag:finance tag:daily</code></th>
 <td>Union of the two selections</td>
 </tr>
 </tbody>
 </table></div>
 <p>Graph selection does not override the command's purpose: <code>dbt run</code> will not load a selected seed. Quote selectors so the shell does not interpret them. <a href="https://docs.getdbt.com/reference/node-selection/graph-operators">Graph operators</a>.</p>
 <p>For a reused selection, define <code>selectors.yml</code>:</p>
-<pre><code class="language-yaml">selectors:
+<div class="obj-code" data-object="code" data-source="code-migration-43"><p class="obj-label">YAML · Node selection: graph operators, tags, selectors</p><pre aria-label="YAML · Node selection: graph operators, tags, selectors" tabindex="0"><code class="language-yaml">selectors:
   - name: finance
     definition:
       method: tag
       value: finance
-</code></pre>
+</code></pre></div>
 <p>Run <code>dbt ls --selector finance</code> to inspect it before <code>dbt build --selector finance</code>. Tests can be indirectly selected through their parents; multi-parent tests and indirect-selection modes affect the actual set. Inspect the selected tests rather than assuming a model selector isolates one table.</p>
 <h3 id="state-based-selection-and-artifacts">State-based selection and artifacts</h3>
 <p><strong>State selection</strong> compares the current project to prior artifacts. <code>state:modified</code> detects changes to resource definitions and relevant dependencies, not new rows in a warehouse table. A macro change may mark many dependent nodes modified. Variable/environment-value changes have comparison caveats. <a href="https://docs.getdbt.com/reference/node-selection/state-comparison-caveats">State comparison caveats</a>.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="State-based selection and artifacts — Artifact / What it describes / Useful for" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-16" role="region" tabindex="0"><table><caption>State-based selection and artifacts — Artifact / What it describes / Useful for</caption>
 <thead>
 <tr>
-<th>Artifact</th>
-<th>What it describes</th>
-<th>Useful for</th>
+<th scope="col">Artifact</th>
+<th scope="col">What it describes</th>
+<th scope="col">Useful for</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>manifest.json</code></td>
+<th scope="row"><code>manifest.json</code></th>
 <td>Parsed project, dependencies, resource metadata</td>
 <td>State comparison, deferral, lineage</td>
 </tr>
 <tr>
-<td><code>run_results.json</code></td>
+<th scope="row"><code>run_results.json</code></th>
 <td>Results and timings for executed resources</td>
 <td>Failures, performance analysis, status monitoring</td>
 </tr>
 <tr>
-<td><code>catalog.json</code></td>
+<th scope="row"><code>catalog.json</code></th>
 <td>Warehouse relation/column metadata from v1 docs generation</td>
 <td>Generated documentation</td>
 </tr>
 <tr>
-<td><code>sources.json</code></td>
+<th scope="row"><code>sources.json</code></th>
 <td>Source freshness observations in the baseline</td>
 <td>Source freshness monitoring</td>
 </tr>
@@ -917,13 +1196,13 @@ left join {{ ref('customers_snapshot') }} as c
 <p>Artifacts are versioned schemas, normally written under <code>target/</code>. A manifest describes the project; it does not prove every relation was successfully built. Publish a trusted successful production artifact set with its commit and invocation metadata. <a href="https://docs.getdbt.com/reference/artifacts/dbt-artifacts">Artifacts</a>.</p>
 <h3 id="slim-ci-and-defer">Slim CI and defer</h3>
 <p><strong>Slim CI</strong> builds changed resources and relevant descendants while reusing unchanged upstream production relations through deferral:</p>
-<pre><code class="language-bash">dbt build --target ci \
+<div class="obj-code" data-object="code" data-source="code-migration-44"><p class="obj-label">Shell · Slim CI and defer</p><pre aria-label="Shell · Slim CI and defer" tabindex="0"><code class="language-bash">dbt build --target ci \
   --select 'state:modified+' \
   --state artifacts/production \
   --defer \
   --favor-state \
   --target-path target/ci
-</code></pre>
+</code></pre></div>
 <p>Assume <code>artifacts/production/manifest.json</code> is a compatible manifest from a successful production deployment. The CI target must resolve to an isolated writable namespace.</p>
 <p>State answers <strong>what changed</strong>; defer answers <strong>where an unselected reference resolves</strong>. By default, an eligible unselected node defers when its relation does not exist in the current target; <code>--favor-state</code> prefers the state relation even if a current-target relation exists. Ephemeral models are not deferred. <a href="https://docs.getdbt.com/reference/node-selection/defer">Deferral</a>.</p>
 <p>Keep the state input separate from the output <code>target-path</code>, so a command does not overwrite its comparison baseline. Selected models still build in CI. Deferral needs read access to referenced production relations; tests can compare mixed environments.</p>
@@ -933,36 +1212,36 @@ left join {{ ref('customers_snapshot') }} as c
 <p>A failed model normally blocks descendants; independent branches can continue unless fail-fast behavior stops the invocation. Error-level tests in <code>build</code> can also gate descendants; multi-parent tests have more specific blocking rules. Warnings normally do not block downstream work unless promoted. Capture the final exit status and resource results rather than reading only the last successful query.</p>
 <p>Rerunning only the failed node may leave skipped descendants stale. Select the required downstream scope, verify already-applied side effects, and avoid overlapping writers to the same target.</p>
 <p><strong>Interview answer:</strong> “A state manifest lets me compare project definitions, and defer lets CI reuse unchanged upstream relations. Neither mechanism proves an incremental replay works or that source data is unchanged.”</p>
-</section><section class="chapter" aria-labelledby="8-performance--optimization"><h2 id="8-performance--optimization">8. Performance &amp; Optimization</h2><h3 id="incremental-vs-full-refresh">Incremental vs. full refresh</h3>
+</section><section aria-labelledby="8-performance--optimization" class="chapter"><h2 id="8-performance--optimization">Performance &amp; Optimization</h2><h3 id="incremental-vs-full-refresh">Incremental vs. full refresh</h3>
 <p>An incremental model can process very little new data and still spend most of its time scanning the target for a merge. Count the whole cost: source reads, transformations, target matching and writes, and consumer queries. Incremental processing helps when the affected scope is much smaller than the table and maintenance stays efficient. Large merge scans, repeated small-file work, or difficult repair procedures can erase that advantage.</p>
 <p>A full rebuild can be simpler and competitive for small dimensions or frequently rewritten datasets. Compare total compute, elapsed time, freshness, and operating burden. Maintain a rebuild/backfill procedure even when the normal run is incremental.</p>
 <h3 id="warehouse-specific-sql-optimization">Warehouse-specific SQL optimization</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Warehouse-specific SQL optimization — Platform / Investigate / Common mistake" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-17" role="region" tabindex="0"><table><caption>Warehouse-specific SQL optimization — Platform / Investigate / Common mistake</caption>
 <thead>
 <tr>
-<th>Platform</th>
-<th>Investigate</th>
-<th>Common mistake</th>
+<th scope="col">Platform</th>
+<th scope="col">Investigate</th>
+<th scope="col">Common mistake</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Snowflake</td>
+<th scope="row">Snowflake</th>
 <td>Query profile, pruning, clustering, spilling, warehouse size/concurrency</td>
 <td>Assuming a selective predicate guarantees micro-partition pruning</td>
 </tr>
 <tr>
-<td>BigQuery</td>
+<th scope="row">BigQuery</th>
 <td>Bytes scanned, partition filters, clustering, shuffle</td>
 <td>Reading all partitions to update a small date range</td>
 </tr>
 <tr>
-<td>Databricks/Spark</td>
+<th scope="row">Databricks/Spark</th>
 <td>Plan, shuffle/skew, file layout, partition/cluster choices, maintenance</td>
 <td>Repeatedly scanning many small files or overpartitioning</td>
 </tr>
 <tr>
-<td>Postgres/Redshift</td>
+<th scope="row">Postgres/Redshift</th>
 <td>Plans, statistics, appropriate indexes or sort/distribution design</td>
 <td>Reusing a physical-design recipe from a different engine</td>
 </tr>
@@ -974,7 +1253,7 @@ left join {{ ref('customers_snapshot') }} as c
 <p>Moving a filter can change meaning: ranking all versions and then filtering is not equivalent to filtering versions before ranking. Similarly, applying a <code>where</code> condition to the right side of a left join can remove unmatched rows. Optimize after identifying the intended output, not by mechanically moving every condition upward.</p>
 <h3 id="dag-parallelism-and-bottlenecks">DAG parallelism and bottlenecks</h3>
 <p>An interview investigation can follow this sequence:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-52">
 <li>Compare wall-clock time with per-node timing in <code>run_results.json</code>.</li>
 <li>Find the critical dependency chain and repeated expensive subqueries.</li>
 <li>Separate warehouse queue time, execution time, and dbt parsing/compilation overhead.</li>
@@ -986,9 +1265,9 @@ left join {{ ref('customers_snapshot') }} as c
 <p>Measure the workload, not just build duration. A table may cost more to build than a view but save money when hundreds of dashboards reuse it. An ephemeral model may avoid storage but repeat its expensive logic in multiple consumers.</p>
 <p>Track processed bytes or platform-equivalent compute, rows affected, query history identifiers, build frequency, and downstream latency. Include tests, freshness queries, hooks, and documentation introspection in total cost. Avoid truncating CI data in a way that removes the edge cases the change is meant to validate.</p>
 <p><strong>Interview answer:</strong> “I identify whether time is spent waiting in the DAG, queued in the warehouse, scanning data, matching target rows, or executing expensive operators. Then I optimize that cause and verify output equivalence.”</p>
-</section><section class="chapter" aria-labelledby="9-production--advanced-topics"><h2 id="9-production--advanced-topics">9. Production &amp; Advanced Topics</h2><h3 id="cicd-environments-and-deployment">CI/CD, environments, and deployment</h3>
+</section><section aria-labelledby="9-production--advanced-topics" class="chapter"><h2 id="9-production--advanced-topics">Production &amp; Advanced Topics</h2><h3 id="cicd-environments-and-deployment">CI/CD, environments, and deployment</h3>
 <p>A tested SQL change is ready to release only when the deployed environment, selected models, and affected consumers are accounted for. A practical release flow carries the same reviewed revision from reproducible execution through validation and publication:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-53">
 <li>Pin the engine, adapter, and package dependencies; run from a reproducible environment.</li>
 <li>Parse/compile and run unit tests plus selected integration/data checks in an isolated CI target.</li>
 <li>Review breaking contracts, changed grains, migration needs, and replay behavior.</li>
@@ -1000,20 +1279,20 @@ left join {{ ref('customers_snapshot') }} as c
 <p>Deployment can partially succeed. Rolling back Git restores code but does not restore overwritten data, snapshot history, or an incompatible schema change. For risky changes, plan the data migration and recovery path alongside the code release. A two-phase versioned model migration can preserve old consumers while new ones move.</p>
 <h3 id="airflow-integration-and-scheduling">Airflow integration and scheduling</h3>
 <p>Airflow manages dependencies across ingestion, dbt, and consumers. dbt manages transformations inside its own graph. Typical coordination is:</p>
-<pre><code class="language-text">ingest + validate source availability
+<div class="obj-code" data-object="code" data-source="code-migration-45"><p class="obj-label">Example · Airflow integration and scheduling</p><pre aria-label="Example · Airflow integration and scheduling" tabindex="0"><code class="language-text">ingest + validate source availability
               |
        check source freshness
               |
        dbt build selected DAG
               |
        publish success / refresh consumers
-</code></pre>
+</code></pre></div>
 <p>Run dbt through a controlled command/container task or trigger and monitor a managed dbt job. Choose the integration according to who owns scheduling and runtime. A single dbt invocation is often sufficient; one Airflow task per model adds coordination and artifact complexity and needs a concrete benefit.</p>
 <p>Wait for completion, propagate nonzero exit status, retain artifacts, and make retry behavior safe. Do not mark a managed job successful merely because its trigger request was accepted. Avoid independent schedules writing the same relations concurrently, and pass historical intervals explicitly for backfills instead of using only wall-clock “today.”</p>
 <h3 id="documentation-lineage-and-exposures">Documentation, lineage, and exposures</h3>
 <p>Document grain, business definitions, ownership, freshness expectations, and important limitations near the model. In the v1 baseline, <code>dbt docs generate</code> creates documentation artifacts and <code>dbt docs serve</code> previews the site. Source/model references provide lineage; hardcoded SQL references can leave gaps. Current v2 and Platform documentation hosting have different artifact and publishing workflows. <a href="https://docs.getdbt.com/docs/build/documentation">Documentation</a>.</p>
 <p>An <strong>exposure</strong> describes a downstream dashboard, application, or analysis and its dependencies. It supports impact analysis and selection; it does not run the dashboard.</p>
-<pre><code class="language-yaml">exposures:
+<div class="obj-code" data-object="code" data-source="code-migration-46"><p class="obj-label">YAML · Documentation, lineage, and exposures</p><pre aria-label="YAML · Documentation, lineage, and exposures" tabindex="0"><code class="language-yaml">exposures:
   - name: revenue_dashboard
     type: dashboard
     owner:
@@ -1021,114 +1300,206 @@ left join {{ ref('customers_snapshot') }} as c
       email: analytics@example.com
     depends_on:
       - ref('fct_orders')
-</code></pre>
+</code></pre></div>
 <p>Ask which consumers depend on a model before changing its grain or dropping a column. Exposure metadata makes that conversation easier, but only reflects declared or integrated consumers. <a href="https://docs.getdbt.com/docs/build/exposures">Exposures</a>.</p>
 <h3 id="semantic-layer-and-metrics">Semantic Layer and metrics</h3>
 <p>Use <a href="../storage-and-modeling/semantic-layer.html#3-dbt-semantic-layer--metricflow">Semantic Layer and MetricFlow</a> for semantic model configuration and query planning, and <a href="../storage-and-modeling/semantic-layer.html#2-metric-definitions--business-logic-centralization">metric definitions</a> for business rules and aggregation behavior.</p>
 <p>The dbt models supplying these definitions still need tested grain, keys, and historical validity. Keep semantic configuration aligned with the installed product/version.</p>
 <h3 id="model-versioning-and-contracts">Model versioning and contracts</h3>
 <p>Model versions allow an old interface and a breaking new interface to coexist. They are separate from Git commits and from a package's release version.</p>
-<pre><code class="language-yaml">models:
+<div class="obj-code" data-object="code" data-source="code-migration-47"><p class="obj-label">YAML · Model versioning and contracts</p><pre aria-label="YAML · Model versioning and contracts" tabindex="0"><code class="language-yaml">models:
   - name: dim_customers
     latest_version: 2
     versions:
       - v: 1
       - v: 2
-</code></pre>
+</code></pre></div>
 <p>With the default naming convention, implement <code>dim_customers_v1.sql</code> and <code>dim_customers_v2.sql</code>. Consumers can pin <code>{{ ref('dim_customers', version=1) }}</code>; an unversioned reference resolves to the configured latest version. Use contracts, tests, documentation, and an explicit migration/deprecation process together. Versioning alone does not enforce equivalent business meaning or migrate downstream consumers. <a href="https://docs.getdbt.com/docs/mesh/govern/model-versions">Model versions</a>.</p>
 <h3 id="debugging-compilation-and-execution-failures">Debugging compilation and execution failures</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Debugging compilation and execution failures — Symptom / First checks / Likely area" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-18" role="region" tabindex="0"><table><caption>Debugging compilation and execution failures — Symptom / First checks / Likely area</caption>
 <thead>
 <tr>
-<th>Symptom</th>
-<th>First checks</th>
-<th>Likely area</th>
+<th scope="col">Symptom</th>
+<th scope="col">First checks</th>
+<th scope="col">Likely area</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Missing <code>ref</code> or source</td>
+<th scope="row">Missing <code>ref</code> or source</th>
 <td>Resource name, package, enabled state, YAML declaration</td>
 <td>Project/dependency definition</td>
 </tr>
 <tr>
-<td>Jinja undefined variable</td>
+<th scope="row">Jinja undefined variable</th>
 <td>Macro arguments, <code>var</code>, environment, parse-time guards</td>
 <td>Template context</td>
 </tr>
 <tr>
-<td>SQL syntax/type error</td>
+<th scope="row">SQL syntax/type error</th>
 <td>Rendered SQL, adapter dialect, actual column types</td>
 <td>Compilation output or warehouse SQL</td>
 </tr>
 <tr>
-<td>Permission or missing relation</td>
+<th scope="row">Permission or missing relation</th>
 <td>Current role/database/schema, defer target, build order</td>
 <td>Environment/access or missing upstream build</td>
 </tr>
 <tr>
-<td>Merge duplicate-match error</td>
+<th scope="row">Merge duplicate-match error</th>
 <td>Source duplicates, deterministic winner, target key quality</td>
 <td>Incremental grain/order</td>
 </tr>
 <tr>
-<td>Successful run, missing updates</td>
+<th scope="row">Successful run, missing updates</th>
 <td>Watermark, lateness, target predicates, source retention</td>
 <td>Incremental completeness</td>
 </tr>
 <tr>
-<td>Slow run</td>
+<th scope="row">Slow run</th>
 <td>Node timings, query history, queueing, plans, macro queries</td>
 <td>DAG, warehouse, or compilation</td>
 </tr>
 </tbody>
 </table></div>
 <p>A focused baseline workflow is:</p>
-<pre><code class="language-bash">dbt debug --target dev
+<div class="obj-code" data-object="code" data-source="code-migration-48"><p class="obj-label">Shell · Debugging compilation and execution failures</p><pre aria-label="Shell · Debugging compilation and execution failures" tabindex="0"><code class="language-bash">dbt debug --target dev
 dbt ls --select '+fct_orders'
 dbt compile --target dev --select fct_orders
 dbt run --target dev --select fct_orders --debug
-</code></pre>
+</code></pre></div>
 <p>Run these deliberately in an isolated development environment; <code>run</code> changes its target. Inspect rendered SQL under <code>target/compiled</code>, executable materialization SQL under <code>target/run</code> when generated, and <code>logs/dbt.log</code>. Match the failure to warehouse query history where possible. A compile success does not prove permissions, data quality, or materialization success.</p>
 <p>Do not immediately “fix” a merge failure with full refresh. Identify the duplicate grain or faulty matching rule first, then repair affected data and add the assertion that would have exposed it.</p>
 <h3 id="interview-scenarios-to-practice">Interview scenarios to practice</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Interview scenarios to practice — Question / A strong answer should cover" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-19" role="region" tabindex="0"><table><caption>Interview scenarios to practice — Question / A strong answer should cover</caption>
 <thead>
 <tr>
-<th>Question</th>
-<th>A strong answer should cover</th>
+<th scope="col">Question</th>
+<th scope="col">A strong answer should cover</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>An incremental table has duplicate keys after retries. Why?</td>
+<th scope="row">An incremental table has duplicate keys after retries. Why?</th>
 <td>Append/replay behavior, source deduplication, null keys, target pruning, concurrent writers</td>
 </tr>
 <tr>
-<td>Revenue corrections arrive thirty days late. What changes?</td>
+<th scope="row">Revenue corrections arrive thirty days late. What changes?</th>
 <td>Arrival detection, affected output grain, complete recomputation scope, bounded backfill, reconciliation</td>
 </tr>
 <tr>
-<td>CI passed but production incremental execution failed. Why?</td>
+<th scope="row">CI passed but production incremental execution failed. Why?</th>
 <td>Missing existing target in CI, untested incremental branch, representative replay/integration checks</td>
 </tr>
 <tr>
-<td>Customer history is missing intermediate changes. Can snapshots recover it?</td>
+<th scope="row">Customer history is missing intermediate changes. Can snapshots recover it?</th>
 <td>Observation frequency, change strategy, whether ordered CDC or other historical evidence exists</td>
 </tr>
 <tr>
-<td>The project has more threads but no speedup. What next?</td>
+<th scope="row">The project has more threads but no speedup. What next?</th>
 <td>Critical path, warehouse queueing, repeated work, actual query profiles</td>
 </tr>
 <tr>
-<td>A model's column must be renamed without breaking dashboards. How?</td>
+<th scope="row">A model's column must be renamed without breaking dashboards. How?</th>
 <td>Consumer inventory, new version/contract, coexistence, migration and retirement</td>
 </tr>
 <tr>
-<td>A job failed halfway through. Is the old dataset still intact?</td>
+<th scope="row">A job failed halfway through. Is the old dataset still intact?</th>
 <td>Per-resource changes, adapter transactions, partial deployment, downstream staleness, recovery plan</td>
 </tr>
 </tbody>
 </table></div>
 <p>For each answer, name the invariant, give a concrete failure example, describe the smallest correction, and explain the validation that would prove it works.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

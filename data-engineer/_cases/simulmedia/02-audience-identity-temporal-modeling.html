@@ -1,110 +1,394 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Case 2 — Audience identity resolution and point-in-time modeling"><meta name="theme-color" content="#f7f5ef"><title>Case 2 — Audience identity resolution and point-in-time modeling</title><script src="assets/theme.js"></script><link rel="stylesheet" href="assets/design-system.css"><link rel="stylesheet" href="assets/collection.css"><script src="assets/design-system.js" defer></script></head><body><a class="skip" href="#main">Skip to article</a><header class="site-header"><a class="brand" href="README.html">simulmedia<span> / </span>cases</a><span class="edition">Data engineering · Interview practice</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Article sections"><ol><li><a href="#1-problem-and-requirements"><span>01</span>1. Problem and requirements</a></li><li><a href="#2-architecture-and-trust-boundary"><span>02</span>2. Architecture and trust boundary</a></li><li><a href="#3-core-schemas-and-grains"><span>03</span>3. Core schemas and grains</a></li><li><a href="#4-scd-type-2--temporal-join-deep-dive"><span>04</span>4. SCD Type 2 / temporal join deep dive</a></li><li><a href="#5-identity-resolution-correctness-and-privacy"><span>05</span>5. Identity resolution: correctness and privacy</a></li><li><a href="#6-spark-performance-plan-at-billions-of-rows"><span>06</span>6. Spark performance plan at billions of rows</a></li><li><a href="#7-unique-reach-and-statistical-pitfalls"><span>07</span>7. Unique reach and statistical pitfalls</a></li><li><a href="#8-orchestration-and-data-contract-slas"><span>08</span>8. Orchestration and data-contract SLAs</a></li><li><a href="#9-technology-deployment-in-this-case"><span>09</span>9. Technology deployment in this case</a></li><li><a href="#10-failure-scenarios-interview-drills-and-acceptance-criteria"><span>10</span>10. Failure scenarios, interview drills and acceptance criteria</a></li><li><a href="#sources--further-reading"><span>11</span>Sources / further reading</a></li></ol></nav></aside><main id="main"><header class="hero"><div class="eyebrow">Simulmedia / Interview practice</div><h1>Case 2 — Audience identity resolution and point-in-time modeling</h1></header>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Case 2 — Audience identity resolution and point-in-time modeling"><meta name="theme-color" content="#f7f5ef"><title>Case 2 — Audience identity resolution and point-in-time modeling</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+main { overflow-wrap: anywhere; }
+.architecture-diagram { width:1700px; min-width:1700px; max-width:none; }
+.architecture-node { stroke:var(--muted); stroke-width:1.5; }
+@media print { .architecture-diagram { width:100%; min-width:0; } .vector-scroll { overflow:visible; } }
+.case-diagram { width:var(--diagram-width); min-width:var(--diagram-width); max-width:none; }
+@media print { .case-diagram { width:100%; min-width:0; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to article</a><header class="site-header"><a class="brand" href="README.html">simulmedia<span> / </span>cases</a><span class="edition">Data engineering · Interview practice</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#1-problem-and-requirements"><span>01</span>Problem and requirements</a></li><li><a href="#2-architecture-and-trust-boundary"><span>02</span>Architecture and trust boundary</a></li><li><a href="#3-core-schemas-and-grains"><span>03</span>Core schemas and grains</a></li><li><a href="#4-scd-type-2--temporal-join-deep-dive"><span>04</span>SCD Type 2 / temporal join deep dive</a></li><li><a href="#5-identity-resolution-correctness-and-privacy"><span>05</span>Identity resolution: correctness and privacy</a></li><li><a href="#6-spark-performance-plan-at-billions-of-rows"><span>06</span>Spark performance plan at billions of rows</a></li><li><a href="#7-unique-reach-and-statistical-pitfalls"><span>07</span>Unique reach and statistical pitfalls</a></li><li><a href="#8-orchestration-and-data-contract-slas"><span>08</span>Orchestration and data-contract SLAs</a></li><li><a href="#9-technology-deployment-in-this-case"><span>09</span>Technology deployment in this case</a></li><li><a href="#10-failure-scenarios-interview-drills-and-acceptance-criteria"><span>10</span>Failure scenarios, interview drills and acceptance criteria</a></li><li><a href="#sources--further-reading"><span>11</span>Sources / further reading</a></li></ol></nav></aside><main id="main">
+<header class="hero"><div class="eyebrow">Simulmedia / Interview practice</div><h1>Case 2 — Audience identity resolution and point-in-time modeling</h1></header>
 <blockquote>
 <p><strong>Interview prompt:</strong> Join billions of TV-viewership observations to changing household attributes and audience segments, combine permitted identities across linear TV and CTV, and produce historically correct audience and unique-reach metrics—even when providers send late corrections.</p>
-<p><strong>Status:</strong> Hypothetical design exercise. Vendors&#39; identifiers, identity graph accuracy, consent restrictions, and contracts are unspecified; the architecture deliberately treats them as constraints, not solved facts.</p>
+<p><strong>Status:</strong> Hypothetical design exercise. Vendors' identifiers, identity graph accuracy, consent restrictions, and contracts are unspecified; the architecture deliberately treats them as constraints, not solved facts.</p>
 </blockquote>
 <p><strong>Navigation:</strong> <a href="README.html">All cases</a> · <a href="01-end-to-end-viewership-platform.html">Case 1: End-to-end platform</a> · <a href="04-campaign-measurement-attribution.html">Case 4: Campaign measurement</a></p>
-<figure id="architecture-03_audience_temporal_modeling" class="lesson-diagram vector-figure" aria-labelledby="architecture-03_audience_temporal_modeling-caption"><div class="vector-scroll" role="region" aria-labelledby="architecture-03_audience_temporal_modeling-caption" tabindex="0"><svg class="vector-diagram architecture-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1700 1010" width="1700" height="1010" role="img" aria-labelledby="architecture-03_audience_temporal_modeling-title architecture-03_audience_temporal_modeling-desc"><title id="architecture-03_audience_temporal_modeling-title">03 | Audience identity and temporal enrichment</title><desc id="architecture-03_audience_temporal_modeling-desc">Point-in-time correctness: use the audience state effective when the viewing event occurred. Four labelled lanes preserve system boundaries. Solid and dashed arrows preserve the source connection styles. Connections: Viewership events to Canonicalized event fact; Audience snapshots / CDC to Audience SCD Type 2; Pseudonymous identity map to Effective-dated ID resolution; Canonicalized event fact to Point-in-time enrichment; Audience SCD Type 2 to Point-in-time enrichment; Effective-dated ID resolution to Point-in-time enrichment; Point-in-time enrichment to Enriched viewership fact; Enriched viewership fact to Audience forecasting features; History correction engine to Reproducible metrics; Audience SCD Type 2 to History correction engine; Reproducible metrics to Audience forecasting features. SCD2: business effective time   ·   BITEMPORAL: add knowledge time if historical report replay is required   ·   PII: governed linkage</desc><defs><marker id="architecture-03_audience_temporal_modeling-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><rect x="40" y="150" width="385" height="770" rx="12" class="v-panel"/><text x="58" y="181" font-size="16" font-weight="650" text-anchor="start">SILVER INPUT DATA</text><rect x="445" y="150" width="410" height="770" rx="12" class="v-panel"/><text x="463" y="181" font-size="16" font-weight="650" text-anchor="start">HISTORICAL MODELING</text><rect x="875" y="150" width="360" height="770" rx="12" class="v-panel"/><text x="893" y="181" font-size="16" font-weight="650" text-anchor="start">JOIN + CORRECTNESS</text><rect x="1255" y="150" width="405" height="770" rx="12" class="v-panel"/><text x="1273" y="181" font-size="16" font-weight="650" text-anchor="start">CURATED OUTPUTS</text><path data-source="events" data-target="eventclean" d="M401,289.5 L472,289.5" class="v-wire" marker-end="url(#architecture-03_audience_temporal_modeling-arrow)"/><path data-source="snapshots" data-target="scd" d="M401,522.5 L472,522.5" class="v-wire" marker-end="url(#architecture-03_audience_temporal_modeling-arrow)"/><path data-source="idmap" data-target="mapping" d="M401,765.5 L472,765.5" class="v-wire" marker-end="url(#architecture-03_audience_temporal_modeling-arrow)"/><path data-source="eventclean" data-target="asof" d="M826,289.5 L870,290 L870,413 L902,413.5" class="v-wire" marker-end="url(#architecture-03_audience_temporal_modeling-arrow)"/><path data-source="scd" data-target="asof" d="M826,522.5 L870,522 L870,435 L902,413.5" class="v-wire" marker-end="url(#architecture-03_audience_temporal_modeling-arrow)"/><path data-source="mapping" data-target="asof" d="M826,765.5 L858,767 L858,455 L902,413.5" class="v-wire" marker-end="url(#architecture-03_audience_temporal_modeling-arrow)"/><path data-source="asof" data-target="enriched" d="M1208,413.5 L1244,414 L1244,306 L1282,306" class="v-wire" marker-end="url(#architecture-03_audience_temporal_modeling-arrow)"/><path data-source="enriched" data-target="features" d="M1457,374 L1457,459" class="v-wire" marker-end="url(#architecture-03_audience_temporal_modeling-arrow)"/><path data-source="recon" data-target="version" d="M1208,738.5 L1245,738.5 L1245,750.5 L1282,750.5" class="v-wire" marker-end="url(#architecture-03_audience_temporal_modeling-arrow)"/><path data-source="scd" data-target="recon" d="M649,588 L660,644 L891,644 L902,738.5" class="v-wire" stroke-dasharray="8 5" marker-end="url(#architecture-03_audience_temporal_modeling-arrow)"/><path data-source="version" data-target="features" d="M1457,684 L1457,595" class="v-wire" stroke-dasharray="8 5" marker-end="url(#architecture-03_audience_temporal_modeling-arrow)"/><text x="45" y="58" font-size="28" font-weight="650" text-anchor="start">03 | Audience identity and temporal enrichment</text><text x="45" y="106" font-size="16" font-weight="400" text-anchor="start">Point-in-time correctness: use the audience state effective when the viewing event occurred</text><g data-node="events"><rect x="65" y="224" width="336" height="131" rx="10" class="v-soft architecture-node"/><text x="81" y="274" font-size="17" font-weight="650" text-anchor="start">Viewership events</text><text x="81" y="303" font-size="14" font-weight="400" text-anchor="start">household_source_id, event_time</text><text x="81" y="321" font-size="14" font-weight="400" text-anchor="start">network_id, viewing_duration</text></g><g data-node="snapshots"><rect x="65" y="457" width="336" height="131" rx="10" class="v-soft architecture-node"/><text x="81" y="507" font-size="17" font-weight="650" text-anchor="start">Audience snapshots / CDC</text><text x="81" y="536" font-size="14" font-weight="400" text-anchor="start">household_source_id, segment</text><text x="81" y="554" font-size="14" font-weight="400" text-anchor="start">effective_date, vendor_version</text></g><g data-node="idmap"><rect x="65" y="700" width="336" height="131" rx="10" class="v-soft architecture-node"/><text x="81" y="750" font-size="17" font-weight="650" text-anchor="start">Pseudonymous identity map</text><text x="81" y="779" font-size="14" font-weight="400" text-anchor="start">vendor IDs ↔ canonical household IDs</text><text x="81" y="797" font-size="14" font-weight="400" text-anchor="start">Effective-dated + privacy controlled</text></g><g data-node="eventclean"><rect x="472" y="224" width="354" height="131" rx="10" class="v-soft architecture-node"/><text x="488" y="274" font-size="17" font-weight="650" text-anchor="start">Canonicalized event fact</text><text x="488" y="303" font-size="14" font-weight="400" text-anchor="start">Normalize timestamps + ID scheme</text><text x="488" y="321" font-size="14" font-weight="400" text-anchor="start">Deduplication and event time</text></g><g data-node="scd"><rect x="472" y="457" width="354" height="131" rx="10" class="v-soft architecture-node"/><text x="488" y="498" font-size="17" font-weight="650" text-anchor="start">Audience SCD Type 2</text><text x="488" y="527" font-size="14" font-weight="400" text-anchor="start">household_id / segment</text><text x="488" y="545" font-size="14" font-weight="400" text-anchor="start">valid_from / valid_to</text><text x="488" y="563" font-size="14" font-weight="400" text-anchor="start">Reject overlapping intervals</text></g><g data-node="mapping"><rect x="472" y="700" width="354" height="131" rx="10" class="v-soft architecture-node"/><text x="488" y="750" font-size="17" font-weight="650" text-anchor="start">Effective-dated ID resolution</text><text x="488" y="779" font-size="14" font-weight="400" text-anchor="start">Identity mapping as of event_time</text><text x="488" y="797" font-size="14" font-weight="400" text-anchor="start">No unauthorized joins</text></g><g data-node="asof"><rect x="902" y="322" width="306" height="183" rx="10" class="v-soft architecture-node"/><text x="918" y="389" font-size="17" font-weight="650" text-anchor="start">Point-in-time enrichment</text><text x="918" y="418" font-size="14" font-weight="400" text-anchor="start">Join on household + event_time</text><text x="918" y="436" font-size="14" font-weight="400" text-anchor="start">valid_from ≤ t &lt; valid_to</text><text x="918" y="454" font-size="14" font-weight="400" text-anchor="start">Explicit missing-match policy</text></g><g data-node="recon"><rect x="902" y="670" width="306" height="137" rx="10" class="v-focus"/><text x="918" y="723" font-size="17" font-weight="650" text-anchor="start">History correction engine</text><text x="918" y="752" font-size="14" font-weight="400" text-anchor="start">Detect retroactive changes</text><text x="918" y="770" font-size="14" font-weight="400" text-anchor="start">Reprocess impacted event windows</text></g><g data-node="enriched"><rect x="1282" y="238" width="350" height="136" rx="10" class="v-core"/><text x="1298" y="290.5" font-size="17" font-weight="650" text-anchor="start">Enriched viewership fact</text><text x="1298" y="319.5" font-size="14" font-weight="400" text-anchor="start">Canonical household + viewer segments</text><text x="1298" y="337.5" font-size="14" font-weight="400" text-anchor="start">Versioned output and quality checks</text></g><g data-node="features"><rect x="1282" y="459" width="350" height="136" rx="10" class="v-core"/><text x="1298" y="511.5" font-size="17" font-weight="650" text-anchor="start">Audience forecasting features</text><text x="1298" y="540.5" font-size="14" font-weight="400" text-anchor="start">Network / daypart / segment</text><text x="1298" y="558.5" font-size="14" font-weight="400" text-anchor="start">Daily or weekly aggregates</text></g><g data-node="version"><rect x="1282" y="684" width="350" height="133" rx="10" class="v-soft architecture-node"/><text x="1298" y="735" font-size="17" font-weight="650" text-anchor="start">Reproducible metrics</text><text x="1298" y="764" font-size="14" font-weight="400" text-anchor="start">Publication version, source versions</text><text x="1298" y="782" font-size="14" font-weight="400" text-anchor="start">Rebuild affected downstream marts</text></g><text x="45" y="976" font-size="16" font-weight="400" text-anchor="start">SCD2: business effective time   ·   BITEMPORAL: add knowledge time if historical report replay is required   ·   PII: governed linkage</text></svg></div><p class="vector-hint">Scroll horizontally to read all four system boundaries and their connections.</p><figcaption id="architecture-03_audience_temporal_modeling-caption">03 | Audience identity and temporal enrichment. SCD2: business effective time   ·   BITEMPORAL: add knowledge time if historical report replay is required   ·   PII: governed linkage</figcaption></figure>
-<section class="chapter" aria-labelledby="1-problem-and-requirements"><h2 id="1-problem-and-requirements">1. Problem and requirements</h2>
+<figure aria-labelledby="architecture-03_audience_temporal_modeling-caption" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-12" id="architecture-03_audience_temporal_modeling"><div aria-labelledby="architecture-03_audience_temporal_modeling-caption" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="architecture-03_audience_temporal_modeling-title architecture-03_audience_temporal_modeling-desc" class="vector-diagram architecture-diagram obj-svg" height="1010" role="img" viewBox="0 0 1700 1010" width="1700" xmlns="http://www.w3.org/2000/svg"><title id="architecture-03_audience_temporal_modeling-title">03 | Audience identity and temporal enrichment</title><desc id="architecture-03_audience_temporal_modeling-desc">Point-in-time correctness: use the audience state effective when the viewing event occurred. Four labelled lanes preserve system boundaries. Solid and dashed arrows preserve the source connection styles. Connections: Viewership events to Canonicalized event fact; Audience snapshots / CDC to Audience SCD Type 2; Pseudonymous identity map to Effective-dated ID resolution; Canonicalized event fact to Point-in-time enrichment; Audience SCD Type 2 to Point-in-time enrichment; Effective-dated ID resolution to Point-in-time enrichment; Point-in-time enrichment to Enriched viewership fact; Enriched viewership fact to Audience forecasting features; History correction engine to Reproducible metrics; Audience SCD Type 2 to History correction engine; Reproducible metrics to Audience forecasting features. SCD2: business effective time   ·   BITEMPORAL: add knowledge time if historical report replay is required   ·   PII: governed linkage</desc><defs><marker id="architecture-03_audience_temporal_modeling-arrow" markerHeight="6" markerWidth="6" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker></defs><rect class="v-panel" height="770" rx="12" width="385" x="40" y="150"></rect><text font-size="16" font-weight="650" text-anchor="start" x="58" y="181">SILVER INPUT DATA</text><rect class="v-panel" height="770" rx="12" width="410" x="445" y="150"></rect><text font-size="16" font-weight="650" text-anchor="start" x="463" y="181">HISTORICAL MODELING</text><rect class="v-panel" height="770" rx="12" width="360" x="875" y="150"></rect><text font-size="16" font-weight="650" text-anchor="start" x="893" y="181">JOIN + CORRECTNESS</text><rect class="v-panel" height="770" rx="12" width="405" x="1255" y="150"></rect><text font-size="16" font-weight="650" text-anchor="start" x="1273" y="181">CURATED OUTPUTS</text><path class="v-wire" d="M401,289.5 L472,289.5" data-source="events" data-target="eventclean" marker-end="url(#architecture-03_audience_temporal_modeling-arrow)"></path><path class="v-wire" d="M401,522.5 L472,522.5" data-source="snapshots" data-target="scd" marker-end="url(#architecture-03_audience_temporal_modeling-arrow)"></path><path class="v-wire" d="M401,765.5 L472,765.5" data-source="idmap" data-target="mapping" marker-end="url(#architecture-03_audience_temporal_modeling-arrow)"></path><path class="v-wire" d="M826,289.5 L870,290 L870,413 L902,413.5" data-source="eventclean" data-target="asof" marker-end="url(#architecture-03_audience_temporal_modeling-arrow)"></path><path class="v-wire" d="M826,522.5 L870,522 L870,435 L902,413.5" data-source="scd" data-target="asof" marker-end="url(#architecture-03_audience_temporal_modeling-arrow)"></path><path class="v-wire" d="M826,765.5 L858,767 L858,455 L902,413.5" data-source="mapping" data-target="asof" marker-end="url(#architecture-03_audience_temporal_modeling-arrow)"></path><path class="v-wire" d="M1208,413.5 L1244,414 L1244,306 L1282,306" data-source="asof" data-target="enriched" marker-end="url(#architecture-03_audience_temporal_modeling-arrow)"></path><path class="v-wire" d="M1457,374 L1457,459" data-source="enriched" data-target="features" marker-end="url(#architecture-03_audience_temporal_modeling-arrow)"></path><path class="v-wire" d="M1208,738.5 L1245,738.5 L1245,750.5 L1282,750.5" data-source="recon" data-target="version" marker-end="url(#architecture-03_audience_temporal_modeling-arrow)"></path><path class="v-wire" d="M649,588 L660,644 L891,644 L902,738.5" data-source="scd" data-target="recon" marker-end="url(#architecture-03_audience_temporal_modeling-arrow)" stroke-dasharray="8 5"></path><path class="v-wire" d="M1457,684 L1457,595" data-source="version" data-target="features" marker-end="url(#architecture-03_audience_temporal_modeling-arrow)" stroke-dasharray="8 5"></path><text font-size="28" font-weight="650" text-anchor="start" x="45" y="58">03 | Audience identity and temporal enrichment</text><text font-size="16" font-weight="400" text-anchor="start" x="45" y="106">Point-in-time correctness: use the audience state effective when the viewing event occurred</text><g data-node="events"><rect class="v-soft architecture-node" height="131" rx="10" width="336" x="65" y="224"></rect><text font-size="17" font-weight="650" text-anchor="start" x="81" y="274">Viewership events</text><text font-size="14" font-weight="400" text-anchor="start" x="81" y="303">household_source_id, event_time</text><text font-size="14" font-weight="400" text-anchor="start" x="81" y="321">network_id, viewing_duration</text></g><g data-node="snapshots"><rect class="v-soft architecture-node" height="131" rx="10" width="336" x="65" y="457"></rect><text font-size="17" font-weight="650" text-anchor="start" x="81" y="507">Audience snapshots / CDC</text><text font-size="14" font-weight="400" text-anchor="start" x="81" y="536">household_source_id, segment</text><text font-size="14" font-weight="400" text-anchor="start" x="81" y="554">effective_date, vendor_version</text></g><g data-node="idmap"><rect class="v-soft architecture-node" height="131" rx="10" width="336" x="65" y="700"></rect><text font-size="17" font-weight="650" text-anchor="start" x="81" y="750">Pseudonymous identity map</text><text font-size="14" font-weight="400" text-anchor="start" x="81" y="779">vendor IDs ↔ canonical household IDs</text><text font-size="14" font-weight="400" text-anchor="start" x="81" y="797">Effective-dated + privacy controlled</text></g><g data-node="eventclean"><rect class="v-soft architecture-node" height="131" rx="10" width="354" x="472" y="224"></rect><text font-size="17" font-weight="650" text-anchor="start" x="488" y="274">Canonicalized event fact</text><text font-size="14" font-weight="400" text-anchor="start" x="488" y="303">Normalize timestamps + ID scheme</text><text font-size="14" font-weight="400" text-anchor="start" x="488" y="321">Deduplication and event time</text></g><g data-node="scd"><rect class="v-soft architecture-node" height="131" rx="10" width="354" x="472" y="457"></rect><text font-size="17" font-weight="650" text-anchor="start" x="488" y="498">Audience SCD Type 2</text><text font-size="14" font-weight="400" text-anchor="start" x="488" y="527">household_id / segment</text><text font-size="14" font-weight="400" text-anchor="start" x="488" y="545">valid_from / valid_to</text><text font-size="14" font-weight="400" text-anchor="start" x="488" y="563">Reject overlapping intervals</text></g><g data-node="mapping"><rect class="v-soft architecture-node" height="131" rx="10" width="354" x="472" y="700"></rect><text font-size="17" font-weight="650" text-anchor="start" x="488" y="750">Effective-dated ID resolution</text><text font-size="14" font-weight="400" text-anchor="start" x="488" y="779">Identity mapping as of event_time</text><text font-size="14" font-weight="400" text-anchor="start" x="488" y="797">No unauthorized joins</text></g><g data-node="asof"><rect class="v-soft architecture-node" height="183" rx="10" width="306" x="902" y="322"></rect><text font-size="17" font-weight="650" text-anchor="start" x="918" y="389">Point-in-time enrichment</text><text font-size="14" font-weight="400" text-anchor="start" x="918" y="418">Join on household + event_time</text><text font-size="14" font-weight="400" text-anchor="start" x="918" y="436">valid_from ≤ t &lt; valid_to</text><text font-size="14" font-weight="400" text-anchor="start" x="918" y="454">Explicit missing-match policy</text></g><g data-node="recon"><rect class="v-focus" height="137" rx="10" width="306" x="902" y="670"></rect><text font-size="17" font-weight="650" text-anchor="start" x="918" y="723">History correction engine</text><text font-size="14" font-weight="400" text-anchor="start" x="918" y="752">Detect retroactive changes</text><text font-size="14" font-weight="400" text-anchor="start" x="918" y="770">Reprocess impacted event windows</text></g><g data-node="enriched"><rect class="v-core" height="136" rx="10" width="350" x="1282" y="238"></rect><text font-size="17" font-weight="650" text-anchor="start" x="1298" y="290.5">Enriched viewership fact</text><text font-size="14" font-weight="400" text-anchor="start" x="1298" y="319.5">Canonical household + viewer segments</text><text font-size="14" font-weight="400" text-anchor="start" x="1298" y="337.5">Versioned output and quality checks</text></g><g data-node="features"><rect class="v-core" height="136" rx="10" width="350" x="1282" y="459"></rect><text font-size="17" font-weight="650" text-anchor="start" x="1298" y="511.5">Audience forecasting features</text><text font-size="14" font-weight="400" text-anchor="start" x="1298" y="540.5">Network / daypart / segment</text><text font-size="14" font-weight="400" text-anchor="start" x="1298" y="558.5">Daily or weekly aggregates</text></g><g data-node="version"><rect class="v-soft architecture-node" height="133" rx="10" width="350" x="1282" y="684"></rect><text font-size="17" font-weight="650" text-anchor="start" x="1298" y="735">Reproducible metrics</text><text font-size="14" font-weight="400" text-anchor="start" x="1298" y="764">Publication version, source versions</text><text font-size="14" font-weight="400" text-anchor="start" x="1298" y="782">Rebuild affected downstream marts</text></g><text font-size="16" font-weight="400" text-anchor="start" x="45" y="976">SCD2: business effective time   ·   BITEMPORAL: add knowledge time if historical report replay is required   ·   PII: governed linkage</text></svg></div><p class="vector-hint">Scroll horizontally to read all four system boundaries and their connections.</p><figcaption id="architecture-03_audience_temporal_modeling-caption">03 | Audience identity and temporal enrichment. SCD2: business effective time   ·   BITEMPORAL: add knowledge time if historical report replay is required   ·   PII: governed linkage</figcaption></figure>
+<section aria-labelledby="1-problem-and-requirements" class="chapter"><h2 id="1-problem-and-requirements">Problem and requirements</h2>
 <p>A common analytical mistake is enriching historical observations with the <em>current</em> household record. Consider:</p>
 <ul>
 <li>1 January: an audience partner classifies household <code>H-7</code> as <code>Sports</code>.</li>
 <li>1 March: partner changes <code>H-7</code> to <code>Travel</code>.</li>
 <li>15 March: an analyst recalculates a January report.</li>
 </ul>
-<p>January viewership must be interpreted using the membership <strong>effective on the January event date</strong>, unless the business explicitly asks for today&#39;s classification retroactively. A correction discovered in April introduces a further question: do we want <em>current best knowledge of January</em>, or <em>exactly what the January report showed at publication time</em>?</p>
+<p>January viewership must be interpreted using the membership <strong>effective on the January event date</strong>, unless the business explicitly asks for today's classification retroactively. A correction discovered in April introduces a further question: do we want <em>current best knowledge of January</em>, or <em>exactly what the January report showed at publication time</em>?</p>
 <h3 id="confirm-these-business-semantics">Confirm these business semantics</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Confirm these business semantics — Concern / Interview clarification / Example requirement" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Confirm these business semantics — Concern / Interview clarification / Example requirement</caption>
 <thead>
 <tr>
-<th>Concern</th>
-<th>Interview clarification</th>
-<th>Example requirement</th>
+<th scope="col">Concern</th>
+<th scope="col">Interview clarification</th>
+<th scope="col">Example requirement</th>
 </tr>
 </thead>
 <tbody><tr>
-<td>Identity entity</td>
+<th scope="row">Identity entity</th>
 <td>Household, individual, device, account?</td>
 <td>Privacy-approved canonical household, no individual-level claim</td>
 </tr>
 <tr>
-<td>Linking</td>
+<th scope="row">Linking</th>
 <td>Deterministic link, probabilistic model, third-party safe haven?</td>
 <td>Approved vendor-scoped pseudonyms; link confidence and validity tracked</td>
 </tr>
 <tr>
-<td>Segment membership</td>
+<th scope="row">Segment membership</th>
 <td>Single exclusive label or multiple overlapping memberships?</td>
 <td>Multiple segments may overlap; never collapse without business rule</td>
 </tr>
 <tr>
-<td>Validity</td>
+<th scope="row">Validity</th>
 <td>Event-time effective history, ingestion-time history, or both?</td>
 <td>Business-effective-time and system-known-time available</td>
 </tr>
 <tr>
-<td>Corrections</td>
+<th scope="row">Corrections</th>
 <td>What if vendor restates past snapshots?</td>
 <td>Maintain version history and selectively recompute affected aggregates</td>
 </tr>
 <tr>
-<td>Grain</td>
+<th scope="row">Grain</th>
 <td>Per viewership event, per household/program, daily segment?</td>
 <td>Canonical event, identity bridge, membership history, Gold at chosen grain</td>
 </tr>
 <tr>
-<td>Privacy</td>
+<th scope="row">Privacy</th>
 <td>Purpose limitations and join restrictions?</td>
 <td>Approved linking only; short retention for raw linkage keys; audit use</td>
 </tr>
 <tr>
-<td>Scale</td>
+<th scope="row">Scale</th>
 <td>Distinct household count, bridge size, skew?</td>
 <td>2B viewing rows/day; dimension size measured before choosing broadcast</td>
 </tr>
 </tbody></table></div>
 <p><strong>Functional output:</strong> event-to-household mapping with traceable quality, correct as-of audience segment membership, and metrics that do not double count reach across permitted channels.</p>
-</section><section class="chapter" aria-labelledby="2-architecture-and-trust-boundary"><h2 id="2-architecture-and-trust-boundary">2. Architecture and trust boundary</h2>
-<figure class="lesson-diagram vector-figure" aria-labelledby="diagram-1"><strong class="diagram-title">2. Architecture and trust boundary</strong><div class="vector-scroll" role="region" aria-labelledby="diagram-1" tabindex="0"><svg class="vector-diagram case-diagram" style="--diagram-width:1080px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1430" width="1080" height="1430" role="img" aria-labelledby="case-2-diagram-1-title case-2-diagram-1-desc"><title id="case-2-diagram-1-title">2. Architecture and trust boundary</title><desc id="case-2-diagram-1-desc">Directed flow. Vendor viewing logs to Bronze viewing; Audience provider snapshots / CDC to Bronze attributes; Approved identity partner / safe haven to Restricted identity edges; Restricted identity edges to Resolve identity under policy; Resolve identity under policy to Silver identity bridge SCD2; Bronze attributes to Normalize + build effective history; Normalize + build effective history to Silver segment membership SCD2; Bronze viewing to Silver canonical views; Silver canonical views to Point-in-time household + segment join; Silver identity bridge SCD2 to Point-in-time household + segment join; Silver segment membership SCD2 to Point-in-time household + segment join; Point-in-time household + segment join to Silver enriched events; Silver enriched events to Gold unique reach base; Silver enriched events to Gold audience features; Gold unique reach base to Databricks SQL / reporting; Gold audience features to Forecasting / authorized Python APIs; Gold unique reach base to Forecasting / authorized Python APIs (only aggregated or approved exports) [dashed]</desc><defs><marker id="case-2-diagram-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker><marker id="case-2-diagram-1-one" viewBox="0 0 20 20" refX="20" refY="10" markerWidth="16" markerHeight="16" orient="auto-start-reverse"><path d="M5 3V17 M11 3V17" fill="none" stroke="var(--muted)" stroke-width="1.5"/></marker><marker id="case-2-diagram-1-many" viewBox="0 0 26 20" refX="25" refY="10" markerWidth="23" markerHeight="18" orient="auto"><circle cx="5" cy="10" r="4" fill="var(--card)" stroke="var(--muted)" stroke-width="1.5"/><path d="M12 10L25 2 M12 10L25 18 M12 10H25" fill="none" stroke="var(--muted)" stroke-width="1.5"/></marker></defs><rect x="748" y="201" width="284" height="516" rx="14" class="v-panel"/><text x="762" y="222" font-size="14" text-anchor="start" font-weight="650">Unity Catalog restricted</text><text x="762" y="241" font-size="14" text-anchor="start" font-weight="650">identity domain</text><path class="v-wire" data-from="V" data-to="B" d="M190,185 L190,255" marker-end="url(#case-2-diagram-1-arrow)"/><path class="v-wire" data-from="D" data-to="BD" d="M540,185 L540,255" marker-end="url(#case-2-diagram-1-arrow)"/><path class="v-wire" data-from="I" data-to="ID" d="M1010,135 L1034,135 L1034,305 L1010,305" marker-end="url(#case-2-diagram-1-arrow)"/><path class="v-wire" data-from="ID" data-to="RES" d="M890,355 L890,425" marker-end="url(#case-2-diagram-1-arrow)"/><path class="v-wire" data-from="RES" data-to="BR" d="M890,525 L890,595" marker-end="url(#case-2-diagram-1-arrow)"/><path class="v-wire" data-from="BD" data-to="HIST" d="M540,355 L540,425" marker-end="url(#case-2-diagram-1-arrow)"/><path class="v-wire" data-from="HIST" data-to="SEG" d="M540,525 L540,595" marker-end="url(#case-2-diagram-1-arrow)"/><path class="v-wire" data-from="B" data-to="C" d="M190,355 L190,425" marker-end="url(#case-2-diagram-1-arrow)"/><path class="v-wire" data-from="C" data-to="JOIN" d="M310,475 L334,475 L334,815 L420,815" marker-end="url(#case-2-diagram-1-arrow)"/><path class="v-wire" data-from="BR" data-to="JOIN" d="M770,645 L746,645 L746,815 L660,815" marker-end="url(#case-2-diagram-1-arrow)"/><path class="v-wire" data-from="SEG" data-to="JOIN" d="M540,695 L540,765" marker-end="url(#case-2-diagram-1-arrow)"/><path class="v-wire" data-from="JOIN" data-to="ENR" d="M540,865 L540,935" marker-end="url(#case-2-diagram-1-arrow)"/><path class="v-wire" data-from="ENR" data-to="REACH" d="M420,985 L396,985 L396,1146.67 L310,1146.67" marker-end="url(#case-2-diagram-1-arrow)"/><path class="v-wire" data-from="ENR" data-to="AUD" d="M660,985 L684,985 L684,1155 L770,1155" marker-end="url(#case-2-diagram-1-arrow)"/><path class="v-wire" data-from="REACH" data-to="DASH" d="M190,1205 L190,1275" marker-end="url(#case-2-diagram-1-arrow)"/><path class="v-wire" data-from="AUD" data-to="FEAT" d="M890,1205 L890,1275" marker-end="url(#case-2-diagram-1-arrow)"/><path class="v-wire" data-from="REACH" data-to="FEAT" d="M310,1163.33 L746,1163.33 L746,1325 L770,1325" marker-end="url(#case-2-diagram-1-arrow)" stroke-dasharray="7 5"/><g data-node="V" data-label="Vendor viewing logs" data-box="70,85,240,100"><rect x="70" y="85" width="240" height="100" rx="10" class="v-core"/><text x="190" y="140" font-size="15" text-anchor="middle" font-weight="500">Vendor viewing logs</text></g><g data-node="B" data-label="Bronze viewing" data-box="70,255,240,100"><path class="v-core" d="M70,267 C70,250 310,250 310,267 V343 C310,360 70,360 70,343Z"/><path class="v-wire" d="M70,267 C70,284 310,284 310,267"/><text x="190" y="310" font-size="15" text-anchor="middle" font-weight="500">Bronze viewing</text></g><g data-node="D" data-label="Audience provider snapshots / CDC" data-box="420,85,240,100"><rect x="420" y="85" width="240" height="100" rx="10" class="v-core"/><text x="540" y="130" font-size="15" text-anchor="middle" font-weight="500">Audience provider</text><text x="540" y="150" font-size="15" text-anchor="middle" font-weight="500">snapshots / CDC</text></g><g data-node="BD" data-label="Bronze attributes" data-box="420,255,240,100"><path class="v-core" d="M420,267 C420,250 660,250 660,267 V343 C660,360 420,360 420,343Z"/><path class="v-wire" d="M420,267 C420,284 660,284 660,267"/><text x="540" y="310" font-size="15" text-anchor="middle" font-weight="500">Bronze attributes</text></g><g data-node="I" data-label="Approved identity partner / safe haven" data-box="770,85,240,100"><rect x="770" y="85" width="240" height="100" rx="10" class="v-core"/><text x="890" y="130" font-size="15" text-anchor="middle" font-weight="500">Approved identity</text><text x="890" y="150" font-size="15" text-anchor="middle" font-weight="500">partner / safe haven</text></g><g data-node="ID" data-label="Restricted identity edges" data-box="770,255,240,100"><path class="v-core" d="M770,267 C770,250 1010,250 1010,267 V343 C1010,360 770,360 770,343Z"/><path class="v-wire" d="M770,267 C770,284 1010,284 1010,267"/><text x="890" y="300" font-size="15" text-anchor="middle" font-weight="500">Restricted identity</text><text x="890" y="320" font-size="15" text-anchor="middle" font-weight="500">edges</text></g><g data-node="RES" data-label="Resolve identity under policy" data-box="770,425,240,100"><rect x="770" y="425" width="240" height="100" rx="10" class="v-core"/><text x="890" y="470" font-size="15" text-anchor="middle" font-weight="500">Resolve identity under</text><text x="890" y="490" font-size="15" text-anchor="middle" font-weight="500">policy</text></g><g data-node="BR" data-label="Silver identity bridge SCD2" data-box="770,595,240,100"><path class="v-core" d="M770,607 C770,590 1010,590 1010,607 V683 C1010,700 770,700 770,683Z"/><path class="v-wire" d="M770,607 C770,624 1010,624 1010,607"/><text x="890" y="640" font-size="15" text-anchor="middle" font-weight="500">Silver identity bridge</text><text x="890" y="660" font-size="15" text-anchor="middle" font-weight="500">SCD2</text></g><g data-node="HIST" data-label="Normalize + build effective history" data-box="420,425,240,100"><rect x="420" y="425" width="240" height="100" rx="10" class="v-core"/><text x="540" y="470" font-size="15" text-anchor="middle" font-weight="500">Normalize + build</text><text x="540" y="490" font-size="15" text-anchor="middle" font-weight="500">effective history</text></g><g data-node="SEG" data-label="Silver segment membership SCD2" data-box="420,595,240,100"><path class="v-core" d="M420,607 C420,590 660,590 660,607 V683 C660,700 420,700 420,683Z"/><path class="v-wire" d="M420,607 C420,624 660,624 660,607"/><text x="540" y="640" font-size="15" text-anchor="middle" font-weight="500">Silver segment</text><text x="540" y="660" font-size="15" text-anchor="middle" font-weight="500">membership SCD2</text></g><g data-node="C" data-label="Silver canonical views" data-box="70,425,240,100"><path class="v-core" d="M70,437 C70,420 310,420 310,437 V513 C310,530 70,530 70,513Z"/><path class="v-wire" d="M70,437 C70,454 310,454 310,437"/><text x="190" y="480" font-size="15" text-anchor="middle" font-weight="500">Silver canonical views</text></g><g data-node="JOIN" data-label="Point-in-time household + segment join" data-box="420,765,240,100"><rect x="420" y="765" width="240" height="100" rx="10" class="v-core"/><text x="540" y="810" font-size="15" text-anchor="middle" font-weight="500">Point-in-time household</text><text x="540" y="830" font-size="15" text-anchor="middle" font-weight="500">+ segment join</text></g><g data-node="ENR" data-label="Silver enriched events" data-box="420,935,240,100"><path class="v-core" d="M420,947 C420,930 660,930 660,947 V1023 C660,1040 420,1040 420,1023Z"/><path class="v-wire" d="M420,947 C420,964 660,964 660,947"/><text x="540" y="990" font-size="15" text-anchor="middle" font-weight="500">Silver enriched events</text></g><g data-node="REACH" data-label="Gold unique reach base" data-box="70,1105,240,100"><path class="v-core" d="M70,1117 C70,1100 310,1100 310,1117 V1193 C310,1210 70,1210 70,1193Z"/><path class="v-wire" d="M70,1117 C70,1134 310,1134 310,1117"/><text x="190" y="1160" font-size="15" text-anchor="middle" font-weight="500">Gold unique reach base</text></g><g data-node="AUD" data-label="Gold audience features" data-box="770,1105,240,100"><path class="v-core" d="M770,1117 C770,1100 1010,1100 1010,1117 V1193 C1010,1210 770,1210 770,1193Z"/><path class="v-wire" d="M770,1117 C770,1134 1010,1134 1010,1117"/><text x="890" y="1160" font-size="15" text-anchor="middle" font-weight="500">Gold audience features</text></g><g data-node="DASH" data-label="Databricks SQL / reporting" data-box="70,1275,240,100"><rect x="70" y="1275" width="240" height="100" rx="10" class="v-core"/><text x="190" y="1320" font-size="15" text-anchor="middle" font-weight="500">Databricks SQL /</text><text x="190" y="1340" font-size="15" text-anchor="middle" font-weight="500">reporting</text></g><g data-node="FEAT" data-label="Forecasting / authorized Python APIs" data-box="770,1275,240,100"><rect x="770" y="1275" width="240" height="100" rx="10" class="v-core"/><text x="890" y="1320" font-size="15" text-anchor="middle" font-weight="500">Forecasting /</text><text x="890" y="1340" font-size="15" text-anchor="middle" font-weight="500">authorized Python APIs</text></g><g data-edge-label="only aggregated or approved exports"><rect x="453.5" y="1109.33" width="149" height="48" rx="5" class="v-surface"/><text x="528" y="1128.33" font-size="13" text-anchor="middle" font-weight="400">only aggregated or</text><text x="528" y="1146.33" font-size="13" text-anchor="middle" font-weight="400">approved exports</text></g></svg></div><p class="vector-hint">Scroll horizontally to follow the complete diagram.</p><figcaption id="diagram-1">2. Architecture and trust boundary</figcaption></figure><p><strong>Privacy rule:</strong> a resolved <code>household_key</code> is a controlled analytical surrogate, <strong>not proof of person-level identity</strong>. If a provider cannot legally or reliably be linked to the canonical household, keep its reach estimates separate or use formally approved aggregate modeling. Never assume IP addresses are unique household identifiers.</p>
-</section><section class="chapter" aria-labelledby="3-core-schemas-and-grains"><h2 id="3-core-schemas-and-grains">3. Core schemas and grains</h2>
-<figure class="lesson-diagram vector-figure" aria-labelledby="diagram-2"><strong class="diagram-title">3. Core schemas and grains</strong><div class="vector-scroll" role="region" aria-labelledby="diagram-2" tabindex="0"><svg class="vector-diagram case-diagram" style="--diagram-width:900px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1000" width="900" height="1000" role="img" aria-labelledby="case-2-diagram-2-title case-2-diagram-2-desc"><title id="case-2-diagram-2-title">3. Core schemas and grains</title><desc id="case-2-diagram-2-desc">Entity relationship model. PK marks primary-key fields. Each relationship joins exactly one parent to zero or more child records. VIEWING_EVENT to ENRICHED_VIEWING: may_expand_to_segments; IDENTITY_BRIDGE to ENRICHED_VIEWING: resolves; SEGMENT_MEMBERSHIP to ENRICHED_VIEWING: enriches</desc><defs><marker id="case-2-diagram-2-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker><marker id="case-2-diagram-2-one" viewBox="0 0 20 20" refX="20" refY="10" markerWidth="16" markerHeight="16" orient="auto-start-reverse"><path d="M5 3V17 M11 3V17" fill="none" stroke="var(--muted)" stroke-width="1.5"/></marker><marker id="case-2-diagram-2-many" viewBox="0 0 26 20" refX="25" refY="10" markerWidth="23" markerHeight="18" orient="auto"><circle cx="5" cy="10" r="4" fill="var(--card)" stroke="var(--muted)" stroke-width="1.5"/><path d="M12 10L25 2 M12 10L25 18 M12 10H25" fill="none" stroke="var(--muted)" stroke-width="1.5"/></marker></defs><path class="v-wire" data-from="VIEWING_EVENT" data-to="ENRICHED_VIEWING" d="M390,168 L414,168 L414,481 L500,481" marker-start="url(#case-2-diagram-2-one)" marker-end="url(#case-2-diagram-2-many)"/><path class="v-wire" data-from="IDENTITY_BRIDGE" data-to="ENRICHED_VIEWING" d="M390,520.5 L476,520.5 L476,508 L500,508" marker-start="url(#case-2-diagram-2-one)" marker-end="url(#case-2-diagram-2-many)"/><path class="v-wire" data-from="SEGMENT_MEMBERSHIP" data-to="ENRICHED_VIEWING" d="M390,848 L414,848 L414,535 L500,535" marker-start="url(#case-2-diagram-2-one)" marker-end="url(#case-2-diagram-2-many)"/><g data-node="VIEWING_EVENT" data-box="60,60,330,216"><rect x="60" y="60" width="330" height="216" rx="10" class="v-panel"/><rect x="60" y="60" width="330" height="44" rx="10" class="v-core"/><text x="75" y="88" font-size="16" text-anchor="start" font-weight="650">VIEWING_EVENT</text><text x="75" y="129" font-size="14" text-anchor="start" font-weight="400">string event_key PK</text><text x="75" y="154" font-size="14" text-anchor="start" font-weight="400">string vendor_id</text><text x="75" y="179" font-size="14" text-anchor="start" font-weight="400">string source_household_token</text><text x="75" y="204" font-size="14" text-anchor="start" font-weight="400">timestamp event_at</text><text x="75" y="229" font-size="14" text-anchor="start" font-weight="400">string channel_id</text><text x="75" y="254" font-size="14" text-anchor="start" font-weight="400">int duration_seconds</text></g><g data-node="IDENTITY_BRIDGE" data-box="60,400,330,241"><rect x="60" y="400" width="330" height="241" rx="10" class="v-panel"/><rect x="60" y="400" width="330" height="44" rx="10" class="v-core"/><text x="75" y="428" font-size="16" text-anchor="start" font-weight="650">IDENTITY_BRIDGE</text><text x="75" y="469" font-size="14" text-anchor="start" font-weight="400">string vendor_id PK</text><text x="75" y="494" font-size="14" text-anchor="start" font-weight="400">string source_household_token PK</text><text x="75" y="519" font-size="14" text-anchor="start" font-weight="400">string household_key</text><text x="75" y="544" font-size="14" text-anchor="start" font-weight="400">timestamp valid_from PK</text><text x="75" y="569" font-size="14" text-anchor="start" font-weight="400">timestamp valid_to</text><text x="75" y="594" font-size="14" text-anchor="start" font-weight="400">string resolution_method</text><text x="75" y="619" font-size="14" text-anchor="start" font-weight="400">double confidence</text></g><g data-node="SEGMENT_MEMBERSHIP" data-box="60,740,330,216"><rect x="60" y="740" width="330" height="216" rx="10" class="v-panel"/><rect x="60" y="740" width="330" height="44" rx="10" class="v-core"/><text x="75" y="768" font-size="16" text-anchor="start" font-weight="650">SEGMENT_MEMBERSHIP</text><text x="75" y="809" font-size="14" text-anchor="start" font-weight="400">string household_key PK</text><text x="75" y="834" font-size="14" text-anchor="start" font-weight="400">string segment_id PK</text><text x="75" y="859" font-size="14" text-anchor="start" font-weight="400">timestamp valid_from PK</text><text x="75" y="884" font-size="14" text-anchor="start" font-weight="400">timestamp valid_to</text><text x="75" y="909" font-size="14" text-anchor="start" font-weight="400">timestamp system_from</text><text x="75" y="934" font-size="14" text-anchor="start" font-weight="400">timestamp system_to</text></g><g data-node="ENRICHED_VIEWING" data-box="500,400,330,216"><rect x="500" y="400" width="330" height="216" rx="10" class="v-panel"/><rect x="500" y="400" width="330" height="44" rx="10" class="v-core"/><text x="515" y="428" font-size="16" text-anchor="start" font-weight="650">ENRICHED_VIEWING</text><text x="515" y="469" font-size="14" text-anchor="start" font-weight="400">string event_key PK</text><text x="515" y="494" font-size="14" text-anchor="start" font-weight="400">string household_key</text><text x="515" y="519" font-size="14" text-anchor="start" font-weight="400">string segment_id</text><text x="515" y="544" font-size="14" text-anchor="start" font-weight="400">timestamp event_at</text><text x="515" y="569" font-size="14" text-anchor="start" font-weight="400">string identity_version</text><text x="515" y="594" font-size="14" text-anchor="start" font-weight="400">string membership_version</text></g><g data-edge-label="may_expand_to_segments"><rect x="422" y="309.5" width="179" height="30" rx="5" class="v-surface"/><text x="511.5" y="328.5" font-size="13" text-anchor="middle" font-weight="400">may_expand_to_segments</text></g><g data-edge-label="resolves"><rect x="415.35" y="540.5" width="74" height="30" rx="5" class="v-surface"/><text x="452.35" y="559.5" font-size="13" text-anchor="middle" font-weight="400">resolves</text></g><g data-edge-label="enriches"><rect x="422" y="676.5" width="74" height="30" rx="5" class="v-surface"/><text x="459" y="695.5" font-size="13" text-anchor="middle" font-weight="400">enriches</text></g><text x="30" y="982" font-size="14" text-anchor="start" font-weight="400">|| exactly one     o&lt; zero or more     PK primary key</text></svg></div><p class="vector-hint">Scroll horizontally to follow the complete diagram.</p><figcaption id="diagram-2">3. Core schemas and grains</figcaption></figure><h3 id="explicit-grain-decisions">Explicit grain decisions</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="2-architecture-and-trust-boundary" class="chapter"><h2 id="2-architecture-and-trust-boundary">Architecture and trust boundary</h2>
+<figure aria-labelledby="diagram-1" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-13"><strong class="diagram-title">2. Architecture and trust boundary</strong><div aria-labelledby="diagram-1" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="case-2-diagram-1-title case-2-diagram-1-desc" class="vector-diagram case-diagram obj-svg" height="1430" role="img" style="--diagram-width:1080px" viewBox="0 0 1080 1430" width="1080" xmlns="http://www.w3.org/2000/svg"><title id="case-2-diagram-1-title">2. Architecture and trust boundary</title><desc id="case-2-diagram-1-desc">Directed flow. Vendor viewing logs to Bronze viewing; Audience provider snapshots / CDC to Bronze attributes; Approved identity partner / safe haven to Restricted identity edges; Restricted identity edges to Resolve identity under policy; Resolve identity under policy to Silver identity bridge SCD2; Bronze attributes to Normalize + build effective history; Normalize + build effective history to Silver segment membership SCD2; Bronze viewing to Silver canonical views; Silver canonical views to Point-in-time household + segment join; Silver identity bridge SCD2 to Point-in-time household + segment join; Silver segment membership SCD2 to Point-in-time household + segment join; Point-in-time household + segment join to Silver enriched events; Silver enriched events to Gold unique reach base; Silver enriched events to Gold audience features; Gold unique reach base to Databricks SQL / reporting; Gold audience features to Forecasting / authorized Python APIs; Gold unique reach base to Forecasting / authorized Python APIs (only aggregated or approved exports) [dashed]</desc><defs><marker id="case-2-diagram-1-arrow" markerHeight="6" markerWidth="6" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker><marker id="case-2-diagram-1-one" markerHeight="16" markerWidth="16" orient="auto-start-reverse" refX="20" refY="10" viewBox="0 0 20 20"><path d="M5 3V17 M11 3V17" fill="none" stroke="var(--muted)" stroke-width="1.5"></path></marker><marker id="case-2-diagram-1-many" markerHeight="18" markerWidth="23" orient="auto" refX="25" refY="10" viewBox="0 0 26 20"><circle cx="5" cy="10" fill="var(--card)" r="4" stroke="var(--muted)" stroke-width="1.5"></circle><path d="M12 10L25 2 M12 10L25 18 M12 10H25" fill="none" stroke="var(--muted)" stroke-width="1.5"></path></marker></defs><rect class="v-panel" height="516" rx="14" width="284" x="748" y="201"></rect><text font-size="14" font-weight="650" text-anchor="start" x="762" y="222">Unity Catalog restricted</text><text font-size="14" font-weight="650" text-anchor="start" x="762" y="241">identity domain</text><path class="v-wire" d="M190,185 L190,255" data-from="V" data-to="B" marker-end="url(#case-2-diagram-1-arrow)"></path><path class="v-wire" d="M540,185 L540,255" data-from="D" data-to="BD" marker-end="url(#case-2-diagram-1-arrow)"></path><path class="v-wire" d="M1010,135 L1034,135 L1034,305 L1010,305" data-from="I" data-to="ID" marker-end="url(#case-2-diagram-1-arrow)"></path><path class="v-wire" d="M890,355 L890,425" data-from="ID" data-to="RES" marker-end="url(#case-2-diagram-1-arrow)"></path><path class="v-wire" d="M890,525 L890,595" data-from="RES" data-to="BR" marker-end="url(#case-2-diagram-1-arrow)"></path><path class="v-wire" d="M540,355 L540,425" data-from="BD" data-to="HIST" marker-end="url(#case-2-diagram-1-arrow)"></path><path class="v-wire" d="M540,525 L540,595" data-from="HIST" data-to="SEG" marker-end="url(#case-2-diagram-1-arrow)"></path><path class="v-wire" d="M190,355 L190,425" data-from="B" data-to="C" marker-end="url(#case-2-diagram-1-arrow)"></path><path class="v-wire" d="M310,475 L334,475 L334,815 L420,815" data-from="C" data-to="JOIN" marker-end="url(#case-2-diagram-1-arrow)"></path><path class="v-wire" d="M770,645 L746,645 L746,815 L660,815" data-from="BR" data-to="JOIN" marker-end="url(#case-2-diagram-1-arrow)"></path><path class="v-wire" d="M540,695 L540,765" data-from="SEG" data-to="JOIN" marker-end="url(#case-2-diagram-1-arrow)"></path><path class="v-wire" d="M540,865 L540,935" data-from="JOIN" data-to="ENR" marker-end="url(#case-2-diagram-1-arrow)"></path><path class="v-wire" d="M420,985 L396,985 L396,1146.67 L310,1146.67" data-from="ENR" data-to="REACH" marker-end="url(#case-2-diagram-1-arrow)"></path><path class="v-wire" d="M660,985 L684,985 L684,1155 L770,1155" data-from="ENR" data-to="AUD" marker-end="url(#case-2-diagram-1-arrow)"></path><path class="v-wire" d="M190,1205 L190,1275" data-from="REACH" data-to="DASH" marker-end="url(#case-2-diagram-1-arrow)"></path><path class="v-wire" d="M890,1205 L890,1275" data-from="AUD" data-to="FEAT" marker-end="url(#case-2-diagram-1-arrow)"></path><path class="v-wire" d="M310,1163.33 L746,1163.33 L746,1325 L770,1325" data-from="REACH" data-to="FEAT" marker-end="url(#case-2-diagram-1-arrow)" stroke-dasharray="7 5"></path><g data-box="70,85,240,100" data-label="Vendor viewing logs" data-node="V"><rect class="v-core" height="100" rx="10" width="240" x="70" y="85"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="140">Vendor viewing logs</text></g><g data-box="70,255,240,100" data-label="Bronze viewing" data-node="B"><path class="v-core" d="M70,267 C70,250 310,250 310,267 V343 C310,360 70,360 70,343Z"></path><path class="v-wire" d="M70,267 C70,284 310,284 310,267"></path><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="310">Bronze viewing</text></g><g data-box="420,85,240,100" data-label="Audience provider snapshots / CDC" data-node="D"><rect class="v-core" height="100" rx="10" width="240" x="420" y="85"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="130">Audience provider</text><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="150">snapshots / CDC</text></g><g data-box="420,255,240,100" data-label="Bronze attributes" data-node="BD"><path class="v-core" d="M420,267 C420,250 660,250 660,267 V343 C660,360 420,360 420,343Z"></path><path class="v-wire" d="M420,267 C420,284 660,284 660,267"></path><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="310">Bronze attributes</text></g><g data-box="770,85,240,100" data-label="Approved identity partner / safe haven" data-node="I"><rect class="v-core" height="100" rx="10" width="240" x="770" y="85"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="890" y="130">Approved identity</text><text font-size="15" font-weight="500" text-anchor="middle" x="890" y="150">partner / safe haven</text></g><g data-box="770,255,240,100" data-label="Restricted identity edges" data-node="ID"><path class="v-core" d="M770,267 C770,250 1010,250 1010,267 V343 C1010,360 770,360 770,343Z"></path><path class="v-wire" d="M770,267 C770,284 1010,284 1010,267"></path><text font-size="15" font-weight="500" text-anchor="middle" x="890" y="300">Restricted identity</text><text font-size="15" font-weight="500" text-anchor="middle" x="890" y="320">edges</text></g><g data-box="770,425,240,100" data-label="Resolve identity under policy" data-node="RES"><rect class="v-core" height="100" rx="10" width="240" x="770" y="425"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="890" y="470">Resolve identity under</text><text font-size="15" font-weight="500" text-anchor="middle" x="890" y="490">policy</text></g><g data-box="770,595,240,100" data-label="Silver identity bridge SCD2" data-node="BR"><path class="v-core" d="M770,607 C770,590 1010,590 1010,607 V683 C1010,700 770,700 770,683Z"></path><path class="v-wire" d="M770,607 C770,624 1010,624 1010,607"></path><text font-size="15" font-weight="500" text-anchor="middle" x="890" y="640">Silver identity bridge</text><text font-size="15" font-weight="500" text-anchor="middle" x="890" y="660">SCD2</text></g><g data-box="420,425,240,100" data-label="Normalize + build effective history" data-node="HIST"><rect class="v-core" height="100" rx="10" width="240" x="420" y="425"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="470">Normalize + build</text><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="490">effective history</text></g><g data-box="420,595,240,100" data-label="Silver segment membership SCD2" data-node="SEG"><path class="v-core" d="M420,607 C420,590 660,590 660,607 V683 C660,700 420,700 420,683Z"></path><path class="v-wire" d="M420,607 C420,624 660,624 660,607"></path><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="640">Silver segment</text><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="660">membership SCD2</text></g><g data-box="70,425,240,100" data-label="Silver canonical views" data-node="C"><path class="v-core" d="M70,437 C70,420 310,420 310,437 V513 C310,530 70,530 70,513Z"></path><path class="v-wire" d="M70,437 C70,454 310,454 310,437"></path><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="480">Silver canonical views</text></g><g data-box="420,765,240,100" data-label="Point-in-time household + segment join" data-node="JOIN"><rect class="v-core" height="100" rx="10" width="240" x="420" y="765"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="810">Point-in-time household</text><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="830">+ segment join</text></g><g data-box="420,935,240,100" data-label="Silver enriched events" data-node="ENR"><path class="v-core" d="M420,947 C420,930 660,930 660,947 V1023 C660,1040 420,1040 420,1023Z"></path><path class="v-wire" d="M420,947 C420,964 660,964 660,947"></path><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="990">Silver enriched events</text></g><g data-box="70,1105,240,100" data-label="Gold unique reach base" data-node="REACH"><path class="v-core" d="M70,1117 C70,1100 310,1100 310,1117 V1193 C310,1210 70,1210 70,1193Z"></path><path class="v-wire" d="M70,1117 C70,1134 310,1134 310,1117"></path><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="1160">Gold unique reach base</text></g><g data-box="770,1105,240,100" data-label="Gold audience features" data-node="AUD"><path class="v-core" d="M770,1117 C770,1100 1010,1100 1010,1117 V1193 C1010,1210 770,1210 770,1193Z"></path><path class="v-wire" d="M770,1117 C770,1134 1010,1134 1010,1117"></path><text font-size="15" font-weight="500" text-anchor="middle" x="890" y="1160">Gold audience features</text></g><g data-box="70,1275,240,100" data-label="Databricks SQL / reporting" data-node="DASH"><rect class="v-core" height="100" rx="10" width="240" x="70" y="1275"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="1320">Databricks SQL /</text><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="1340">reporting</text></g><g data-box="770,1275,240,100" data-label="Forecasting / authorized Python APIs" data-node="FEAT"><rect class="v-core" height="100" rx="10" width="240" x="770" y="1275"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="890" y="1320">Forecasting /</text><text font-size="15" font-weight="500" text-anchor="middle" x="890" y="1340">authorized Python APIs</text></g><g data-edge-label="only aggregated or approved exports"><rect class="v-surface" height="48" rx="5" width="149" x="453.5" y="1109.33"></rect><text font-size="13" font-weight="400" text-anchor="middle" x="528" y="1128.33">only aggregated or</text><text font-size="13" font-weight="400" text-anchor="middle" x="528" y="1146.33">approved exports</text></g></svg></div><p class="vector-hint">Scroll horizontally to follow the complete diagram.</p><figcaption id="diagram-1">2. Architecture and trust boundary</figcaption></figure><p><strong>Privacy rule:</strong> a resolved <code>household_key</code> is a controlled analytical surrogate, <strong>not proof of person-level identity</strong>. If a provider cannot legally or reliably be linked to the canonical household, keep its reach estimates separate or use formally approved aggregate modeling. Never assume IP addresses are unique household identifiers.</p>
+</section><section aria-labelledby="3-core-schemas-and-grains" class="chapter"><h2 id="3-core-schemas-and-grains">Core schemas and grains</h2>
+<figure aria-labelledby="diagram-2" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-14"><strong class="diagram-title">3. Core schemas and grains</strong><div aria-labelledby="diagram-2" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="case-2-diagram-2-title case-2-diagram-2-desc" class="vector-diagram case-diagram obj-svg" height="1000" role="img" style="--diagram-width:900px" viewBox="0 0 900 1000" width="900" xmlns="http://www.w3.org/2000/svg"><title id="case-2-diagram-2-title">3. Core schemas and grains</title><desc id="case-2-diagram-2-desc">Entity relationship model. PK marks primary-key fields. Each relationship joins exactly one parent to zero or more child records. VIEWING_EVENT to ENRICHED_VIEWING: may_expand_to_segments; IDENTITY_BRIDGE to ENRICHED_VIEWING: resolves; SEGMENT_MEMBERSHIP to ENRICHED_VIEWING: enriches</desc><defs><marker id="case-2-diagram-2-arrow" markerHeight="6" markerWidth="6" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker><marker id="case-2-diagram-2-one" markerHeight="16" markerWidth="16" orient="auto-start-reverse" refX="20" refY="10" viewBox="0 0 20 20"><path d="M5 3V17 M11 3V17" fill="none" stroke="var(--muted)" stroke-width="1.5"></path></marker><marker id="case-2-diagram-2-many" markerHeight="18" markerWidth="23" orient="auto" refX="25" refY="10" viewBox="0 0 26 20"><circle cx="5" cy="10" fill="var(--card)" r="4" stroke="var(--muted)" stroke-width="1.5"></circle><path d="M12 10L25 2 M12 10L25 18 M12 10H25" fill="none" stroke="var(--muted)" stroke-width="1.5"></path></marker></defs><path class="v-wire" d="M390,168 L414,168 L414,481 L500,481" data-from="VIEWING_EVENT" data-to="ENRICHED_VIEWING" marker-end="url(#case-2-diagram-2-many)" marker-start="url(#case-2-diagram-2-one)"></path><path class="v-wire" d="M390,520.5 L476,520.5 L476,508 L500,508" data-from="IDENTITY_BRIDGE" data-to="ENRICHED_VIEWING" marker-end="url(#case-2-diagram-2-many)" marker-start="url(#case-2-diagram-2-one)"></path><path class="v-wire" d="M390,848 L414,848 L414,535 L500,535" data-from="SEGMENT_MEMBERSHIP" data-to="ENRICHED_VIEWING" marker-end="url(#case-2-diagram-2-many)" marker-start="url(#case-2-diagram-2-one)"></path><g data-box="60,60,330,216" data-node="VIEWING_EVENT"><rect class="v-panel" height="216" rx="10" width="330" x="60" y="60"></rect><rect class="v-core" height="44" rx="10" width="330" x="60" y="60"></rect><text font-size="16" font-weight="650" text-anchor="start" x="75" y="88">VIEWING_EVENT</text><text font-size="14" font-weight="400" text-anchor="start" x="75" y="129">string event_key PK</text><text font-size="14" font-weight="400" text-anchor="start" x="75" y="154">string vendor_id</text><text font-size="14" font-weight="400" text-anchor="start" x="75" y="179">string source_household_token</text><text font-size="14" font-weight="400" text-anchor="start" x="75" y="204">timestamp event_at</text><text font-size="14" font-weight="400" text-anchor="start" x="75" y="229">string channel_id</text><text font-size="14" font-weight="400" text-anchor="start" x="75" y="254">int duration_seconds</text></g><g data-box="60,400,330,241" data-node="IDENTITY_BRIDGE"><rect class="v-panel" height="241" rx="10" width="330" x="60" y="400"></rect><rect class="v-core" height="44" rx="10" width="330" x="60" y="400"></rect><text font-size="16" font-weight="650" text-anchor="start" x="75" y="428">IDENTITY_BRIDGE</text><text font-size="14" font-weight="400" text-anchor="start" x="75" y="469">string vendor_id PK</text><text font-size="14" font-weight="400" text-anchor="start" x="75" y="494">string source_household_token PK</text><text font-size="14" font-weight="400" text-anchor="start" x="75" y="519">string household_key</text><text font-size="14" font-weight="400" text-anchor="start" x="75" y="544">timestamp valid_from PK</text><text font-size="14" font-weight="400" text-anchor="start" x="75" y="569">timestamp valid_to</text><text font-size="14" font-weight="400" text-anchor="start" x="75" y="594">string resolution_method</text><text font-size="14" font-weight="400" text-anchor="start" x="75" y="619">double confidence</text></g><g data-box="60,740,330,216" data-node="SEGMENT_MEMBERSHIP"><rect class="v-panel" height="216" rx="10" width="330" x="60" y="740"></rect><rect class="v-core" height="44" rx="10" width="330" x="60" y="740"></rect><text font-size="16" font-weight="650" text-anchor="start" x="75" y="768">SEGMENT_MEMBERSHIP</text><text font-size="14" font-weight="400" text-anchor="start" x="75" y="809">string household_key PK</text><text font-size="14" font-weight="400" text-anchor="start" x="75" y="834">string segment_id PK</text><text font-size="14" font-weight="400" text-anchor="start" x="75" y="859">timestamp valid_from PK</text><text font-size="14" font-weight="400" text-anchor="start" x="75" y="884">timestamp valid_to</text><text font-size="14" font-weight="400" text-anchor="start" x="75" y="909">timestamp system_from</text><text font-size="14" font-weight="400" text-anchor="start" x="75" y="934">timestamp system_to</text></g><g data-box="500,400,330,216" data-node="ENRICHED_VIEWING"><rect class="v-panel" height="216" rx="10" width="330" x="500" y="400"></rect><rect class="v-core" height="44" rx="10" width="330" x="500" y="400"></rect><text font-size="16" font-weight="650" text-anchor="start" x="515" y="428">ENRICHED_VIEWING</text><text font-size="14" font-weight="400" text-anchor="start" x="515" y="469">string event_key PK</text><text font-size="14" font-weight="400" text-anchor="start" x="515" y="494">string household_key</text><text font-size="14" font-weight="400" text-anchor="start" x="515" y="519">string segment_id</text><text font-size="14" font-weight="400" text-anchor="start" x="515" y="544">timestamp event_at</text><text font-size="14" font-weight="400" text-anchor="start" x="515" y="569">string identity_version</text><text font-size="14" font-weight="400" text-anchor="start" x="515" y="594">string membership_version</text></g><g data-edge-label="may_expand_to_segments"><rect class="v-surface" height="30" rx="5" width="179" x="422" y="309.5"></rect><text font-size="13" font-weight="400" text-anchor="middle" x="511.5" y="328.5">may_expand_to_segments</text></g><g data-edge-label="resolves"><rect class="v-surface" height="30" rx="5" width="74" x="415.35" y="540.5"></rect><text font-size="13" font-weight="400" text-anchor="middle" x="452.35" y="559.5">resolves</text></g><g data-edge-label="enriches"><rect class="v-surface" height="30" rx="5" width="74" x="422" y="676.5"></rect><text font-size="13" font-weight="400" text-anchor="middle" x="459" y="695.5">enriches</text></g><text font-size="14" font-weight="400" text-anchor="start" x="30" y="982">|| exactly one     o&lt; zero or more     PK primary key</text></svg></div><p class="vector-hint">Scroll horizontally to follow the complete diagram.</p><figcaption id="diagram-2">3. Core schemas and grains</figcaption></figure><h3 id="explicit-grain-decisions">Explicit grain decisions</h3>
+<div aria-label="Explicit grain decisions — Table / Grain / Important uniqueness / quality constraint" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Explicit grain decisions — Table / Grain / Important uniqueness / quality constraint</caption>
 <thead>
 <tr>
-<th>Table</th>
-<th>Grain</th>
-<th>Important uniqueness / quality constraint</th>
+<th scope="col">Table</th>
+<th scope="col">Grain</th>
+<th scope="col">Important uniqueness / quality constraint</th>
 </tr>
 </thead>
 <tbody><tr>
-<td><code>silver.viewing_event</code></td>
+<th scope="row"><code>silver.viewing_event</code></th>
 <td>One latest accepted row per <code>(vendor, source_event_id)</code></td>
 <td>Stable version precedence; tombstones supported</td>
 </tr>
 <tr>
-<td><code>restricted.identity_bridge</code></td>
+<th scope="row"><code>restricted.identity_bridge</code></th>
 <td><code>(vendor, source_household_token, valid_from, identity_graph_version)</code></td>
 <td>At most one <em>accepted</em> canonical mapping at a point in time under the chosen resolution rule</td>
 </tr>
 <tr>
-<td><code>silver.segment_membership</code></td>
+<th scope="row"><code>silver.segment_membership</code></th>
 <td><code>(household_key, segment_id, valid_from, system_from)</code></td>
 <td>Membership intervals do not overlap for the same segment within a version</td>
 </tr>
 <tr>
-<td><code>silver.enriched_viewing</code></td>
+<th scope="row"><code>silver.enriched_viewing</code></th>
 <td><code>(event_key, segment_id, enrichment_version)</code></td>
 <td><strong>One event can match several segments by design</strong></td>
 </tr>
 <tr>
-<td><code>gold.campaign_household_reach</code></td>
+<th scope="row"><code>gold.campaign_household_reach</code></th>
 <td><code>(campaign_id, canonical_household_key, reporting_window, version)</code></td>
 <td>Dedup exposures within the chosen window, not across unrelated windows</td>
 </tr>
 </tbody></table></div>
 <h3 id="delta-ddl-example">Delta DDL (example)</h3>
-<pre><code class="language-sql">CREATE TABLE IF NOT EXISTS restricted.identity_bridge (
+<div class="obj-code" data-object="code" data-source="code-migration-6"><p class="obj-label">SQL · Delta DDL (example)</p><pre aria-label="SQL · Delta DDL (example)" tabindex="0"><code class="language-sql">CREATE TABLE IF NOT EXISTS restricted.identity_bridge (
   vendor_id             STRING NOT NULL,
   source_household_token STRING NOT NULL,
   household_key         STRING NOT NULL,
@@ -138,17 +422,17 @@ CREATE TABLE IF NOT EXISTS gold.campaign_household_reach (
   exposures         BIGINT,
   publish_version   STRING NOT NULL
 ) USING DELTA;
-</code></pre>
+</code></pre></div>
 <p><code>NOT NULL</code> does not mean a primary key is automatically enforced; enforce uniqueness, interval exclusivity, and required-link coverage through tests. A household assignment may legitimately be unavailable, producing a null canonical key in viewing or exposure fact tables.</p>
-</section><section class="chapter" aria-labelledby="4-scd-type-2--temporal-join-deep-dive"><h2 id="4-scd-type-2--temporal-join-deep-dive">4. SCD Type 2 / temporal join deep dive</h2>
-<figure class="lesson-diagram vector-figure" aria-labelledby="diagram-3"><strong class="diagram-title">Event time versus knowledge time</strong><div class="vector-scroll" role="region" aria-labelledby="diagram-3" tabindex="0"><svg class="vector-diagram case-diagram" style="--diagram-width:880px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 825" width="880" height="825" role="img" aria-labelledby="case-2-diagram-3-title case-2-diagram-3-desc"><title id="case-2-diagram-3-title">Event time versus knowledge time</title><desc id="case-2-diagram-3-desc">Timeline in source event order; spacing is not elapsed time. Jan 01: Household H7 classified as Sports (effective); Jan 15: Historical event observed; Mar 01: Membership changed to Travel (effective); Apr 05: Vendor corrects January membership to News; Apr 06: Recompute current-best January report</desc><defs><marker id="case-2-diagram-3-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker><marker id="case-2-diagram-3-one" viewBox="0 0 20 20" refX="20" refY="10" markerWidth="16" markerHeight="16" orient="auto-start-reverse"><path d="M5 3V17 M11 3V17" fill="none" stroke="var(--muted)" stroke-width="1.5"/></marker><marker id="case-2-diagram-3-many" viewBox="0 0 26 20" refX="25" refY="10" markerWidth="23" markerHeight="18" orient="auto"><circle cx="5" cy="10" r="4" fill="var(--card)" stroke="var(--muted)" stroke-width="1.5"/><path d="M12 10L25 2 M12 10L25 18 M12 10H25" fill="none" stroke="var(--muted)" stroke-width="1.5"/></marker></defs><path class="v-wire" d="M185,80 V760" marker-end="url(#case-2-diagram-3-arrow)"/><circle cx="185" cy="100" r="8" class="v-core"/><path class="v-wire" d="M195,100 H230"/><text x="150" y="105" font-size="17" text-anchor="end" font-weight="650">Jan 01</text><text x="250" y="105" font-size="17" text-anchor="start" font-weight="400">Household H7 classified as Sports (effective)</text><circle cx="185" cy="235" r="8" class="v-core"/><path class="v-wire" d="M195,235 H230"/><text x="150" y="240" font-size="17" text-anchor="end" font-weight="650">Jan 15</text><text x="250" y="240" font-size="17" text-anchor="start" font-weight="400">Historical event observed</text><circle cx="185" cy="370" r="8" class="v-core"/><path class="v-wire" d="M195,370 H230"/><text x="150" y="375" font-size="17" text-anchor="end" font-weight="650">Mar 01</text><text x="250" y="375" font-size="17" text-anchor="start" font-weight="400">Membership changed to Travel (effective)</text><circle cx="185" cy="505" r="8" class="v-core"/><path class="v-wire" d="M195,505 H230"/><text x="150" y="510" font-size="17" text-anchor="end" font-weight="650">Apr 05</text><text x="250" y="510" font-size="17" text-anchor="start" font-weight="400">Vendor corrects January membership to News</text><circle cx="185" cy="640" r="8" class="v-core"/><path class="v-wire" d="M195,640 H230"/><text x="150" y="645" font-size="17" text-anchor="end" font-weight="650">Apr 06</text><text x="250" y="645" font-size="17" text-anchor="start" font-weight="400">Recompute current-best January report</text><text x="250" y="790" font-size="14" text-anchor="start" font-weight="400">Event order only · spacing is not elapsed time</text></svg></div><p class="vector-hint">Scroll horizontally to follow the complete diagram.</p><figcaption id="diagram-3">Event time versus knowledge time</figcaption></figure><p>Two different questions have different correct answers:</p>
-<ol>
+</section><section aria-labelledby="4-scd-type-2--temporal-join-deep-dive" class="chapter"><h2 id="4-scd-type-2--temporal-join-deep-dive">SCD Type 2 / temporal join deep dive</h2>
+<figure aria-labelledby="diagram-3" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-15"><strong class="diagram-title">Event time versus knowledge time</strong><div aria-labelledby="diagram-3" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="case-2-diagram-3-title case-2-diagram-3-desc" class="vector-diagram case-diagram obj-svg" height="825" role="img" style="--diagram-width:880px" viewBox="0 0 880 825" width="880" xmlns="http://www.w3.org/2000/svg"><title id="case-2-diagram-3-title">Event time versus knowledge time</title><desc id="case-2-diagram-3-desc">Timeline in source event order; spacing is not elapsed time. Jan 01: Household H7 classified as Sports (effective); Jan 15: Historical event observed; Mar 01: Membership changed to Travel (effective); Apr 05: Vendor corrects January membership to News; Apr 06: Recompute current-best January report</desc><defs><marker id="case-2-diagram-3-arrow" markerHeight="6" markerWidth="6" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker><marker id="case-2-diagram-3-one" markerHeight="16" markerWidth="16" orient="auto-start-reverse" refX="20" refY="10" viewBox="0 0 20 20"><path d="M5 3V17 M11 3V17" fill="none" stroke="var(--muted)" stroke-width="1.5"></path></marker><marker id="case-2-diagram-3-many" markerHeight="18" markerWidth="23" orient="auto" refX="25" refY="10" viewBox="0 0 26 20"><circle cx="5" cy="10" fill="var(--card)" r="4" stroke="var(--muted)" stroke-width="1.5"></circle><path d="M12 10L25 2 M12 10L25 18 M12 10H25" fill="none" stroke="var(--muted)" stroke-width="1.5"></path></marker></defs><path class="v-wire" d="M185,80 V760" marker-end="url(#case-2-diagram-3-arrow)"></path><circle class="v-core" cx="185" cy="100" r="8"></circle><path class="v-wire" d="M195,100 H230"></path><text font-size="17" font-weight="650" text-anchor="end" x="150" y="105">Jan 01</text><text font-size="17" font-weight="400" text-anchor="start" x="250" y="105">Household H7 classified as Sports (effective)</text><circle class="v-core" cx="185" cy="235" r="8"></circle><path class="v-wire" d="M195,235 H230"></path><text font-size="17" font-weight="650" text-anchor="end" x="150" y="240">Jan 15</text><text font-size="17" font-weight="400" text-anchor="start" x="250" y="240">Historical event observed</text><circle class="v-core" cx="185" cy="370" r="8"></circle><path class="v-wire" d="M195,370 H230"></path><text font-size="17" font-weight="650" text-anchor="end" x="150" y="375">Mar 01</text><text font-size="17" font-weight="400" text-anchor="start" x="250" y="375">Membership changed to Travel (effective)</text><circle class="v-core" cx="185" cy="505" r="8"></circle><path class="v-wire" d="M195,505 H230"></path><text font-size="17" font-weight="650" text-anchor="end" x="150" y="510">Apr 05</text><text font-size="17" font-weight="400" text-anchor="start" x="250" y="510">Vendor corrects January membership to News</text><circle class="v-core" cx="185" cy="640" r="8"></circle><path class="v-wire" d="M195,640 H230"></path><text font-size="17" font-weight="650" text-anchor="end" x="150" y="645">Apr 06</text><text font-size="17" font-weight="400" text-anchor="start" x="250" y="645">Recompute current-best January report</text><text font-size="14" font-weight="400" text-anchor="start" x="250" y="790">Event order only · spacing is not elapsed time</text></svg></div><p class="vector-hint">Scroll horizontally to follow the complete diagram.</p><figcaption id="diagram-3">Event time versus knowledge time</figcaption></figure><p>Two different questions have different correct answers:</p>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-9">
 <li><strong>What segment applies to the January 15 event using latest accepted business history?</strong> <code>News</code> after the April correction.</li>
 <li><strong>What did the report published January 31 actually show?</strong> <code>Sports</code>, if that was the knowledge used then.</li>
 </ol>
 <p>SCD Type 2 keyed only by valid time can answer the first; a <strong>bitemporal</strong> model (valid time and system/recorded time) or retained versioned snapshots is required for the second.</p>
 <h3 id="correct-point-in-time-sql">Correct point-in-time SQL</h3>
-<pre><code class="language-sql">-- Use a selected &#39;knowledge_as_of&#39; publication timestamp to reproduce history.
+<div class="obj-code" data-object="code" data-source="code-migration-7"><p class="obj-label">SQL · Correct point-in-time SQL</p><pre aria-label="SQL · Correct point-in-time SQL" tabindex="0"><code class="language-sql">-- Use a selected 'knowledge_as_of' publication timestamp to reproduce history.
 -- Uses half-open [valid_from, valid_to) and [system_from, system_to) intervals.
 WITH joined AS (
   SELECT
@@ -175,11 +459,11 @@ WITH joined AS (
     AND e.event_at &lt;  :window_end
 )
 SELECT * FROM joined;
-</code></pre>
+</code></pre></div>
 <p>For full identity snapshot reproducibility, <strong>the identity bridge itself also needs system-time/version filtering</strong>; the simplified query only applies valid time to the bridge. A rigorous implementation chooses one identity graph version that is stable for the report and checks unique matches. SQL parameter syntax is illustrative for Databricks parameterized SQL execution.</p>
 <h3 id="scd2-update-algorithm">SCD2 update algorithm</h3>
 <p>For each <code>(household_key, segment_id)</code>:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-10">
 <li>Standardize source change events and choose deterministic source ordering (<code>effective_at</code>, explicit source revision, source event ID).</li>
 <li>Validate that a snapshot is complete or that CDC includes deletes and retractions.</li>
 <li>Generate or adjust half-open intervals; support <strong>retroactive insertion</strong> that splits an existing interval.</li>
@@ -188,8 +472,8 @@ SELECT * FROM joined;
 <li>Compute exactly which viewership dates and campaign aggregations are affected.</li>
 </ol>
 <p>Databricks Lakeflow <code>AUTO CDC</code> can be useful for ordered change feeds and SCD2. Snapshot-based sources may use <code>AUTO CDC FROM SNAPSHOT</code> where supported. But <strong>retroactive effective-time corrections and bitemporal reporting need a deliberately specified history model</strong>, not an assumption that every SCD2 mechanism automatically implements them.</p>
-</section><section class="chapter" aria-labelledby="5-identity-resolution-correctness-and-privacy"><h2 id="5-identity-resolution-correctness-and-privacy">5. Identity resolution: correctness and privacy</h2>
-<figure class="lesson-diagram vector-figure" aria-labelledby="diagram-4"><strong class="diagram-title">5. Identity resolution: correctness and privacy</strong><div class="vector-scroll" role="region" aria-labelledby="diagram-4" tabindex="0"><svg class="vector-diagram case-diagram" style="--diagram-width:730px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 730 1260" width="730" height="1260" role="img" aria-labelledby="case-2-diagram-4-title case-2-diagram-4-desc"><title id="case-2-diagram-4-title">5. Identity resolution: correctness and privacy</title><desc id="case-2-diagram-4-desc">Directed flow. Vendor-scoped household tokens to Legal / contractual link permitted?; Legal / contractual link permitted? to Keep source-specific attribution / aggregates (No); Legal / contractual link permitted? to Approved mapping / safe haven (Yes); Approved mapping / safe haven to Deterministic and unique link?; Deterministic and unique link? to Canonical household_key + effective interval (Yes); Deterministic and unique link? to Ambiguous mapping / low confidence (No); Ambiguous mapping / low confidence to Exclude from household-level exact reach or apply approved modeled estimate; Canonical household_key + effective interval to Controlled identity graph version; Controlled identity graph version to Point-in-time enrichment</desc><defs><marker id="case-2-diagram-4-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker><marker id="case-2-diagram-4-one" viewBox="0 0 20 20" refX="20" refY="10" markerWidth="16" markerHeight="16" orient="auto-start-reverse"><path d="M5 3V17 M11 3V17" fill="none" stroke="var(--muted)" stroke-width="1.5"/></marker><marker id="case-2-diagram-4-many" viewBox="0 0 26 20" refX="25" refY="10" markerWidth="23" markerHeight="18" orient="auto"><circle cx="5" cy="10" r="4" fill="var(--card)" stroke="var(--muted)" stroke-width="1.5"/><path d="M12 10L25 2 M12 10L25 18 M12 10H25" fill="none" stroke="var(--muted)" stroke-width="1.5"/></marker></defs><path class="v-wire" data-from="src" data-to="allow" d="M190,185 L190,235" marker-end="url(#case-2-diagram-4-arrow)"/><path class="v-wire" data-from="allow" data-to="sep" d="M320,305 L420,305" marker-end="url(#case-2-diagram-4-arrow)"/><path class="v-wire" data-from="allow" data-to="link" d="M190,375 L190,425" marker-end="url(#case-2-diagram-4-arrow)"/><path class="v-wire" data-from="link" data-to="prob" d="M190,525 L190,575" marker-end="url(#case-2-diagram-4-arrow)"/><path class="v-wire" data-from="prob" data-to="good" d="M190,715 L190,765" marker-end="url(#case-2-diagram-4-arrow)"/><path class="v-wire" data-from="prob" data-to="review" d="M320,645 L420,645" marker-end="url(#case-2-diagram-4-arrow)"/><path class="v-wire" data-from="review" data-to="excl" d="M540,695 L540,765" marker-end="url(#case-2-diagram-4-arrow)"/><path class="v-wire" data-from="good" data-to="cat" d="M190,865 L190,935" marker-end="url(#case-2-diagram-4-arrow)"/><path class="v-wire" data-from="cat" data-to="enrich" d="M190,1035 L190,1105" marker-end="url(#case-2-diagram-4-arrow)"/><g data-node="src" data-label="Vendor-scoped household tokens" data-box="70,85,240,100"><rect x="70" y="85" width="240" height="100" rx="10" class="v-core"/><text x="190" y="130" font-size="15" text-anchor="middle" font-weight="500">Vendor-scoped household</text><text x="190" y="150" font-size="15" text-anchor="middle" font-weight="500">tokens</text></g><g data-node="allow" data-label="Legal / contractual link permitted?" data-box="60,235,260,140"><path class="v-decision" d="M190,235 L320,305 L190,375 L60,305Z"/><text x="190" y="290" font-size="15" text-anchor="middle" font-weight="500">Legal /</text><text x="190" y="310" font-size="15" text-anchor="middle" font-weight="500">contractual link</text><text x="190" y="330" font-size="15" text-anchor="middle" font-weight="500">permitted?</text></g><g data-node="sep" data-label="Keep source-specific attribution / aggregates" data-box="420,255,240,100"><rect x="420" y="255" width="240" height="100" rx="10" class="v-core"/><text x="540" y="290" font-size="15" text-anchor="middle" font-weight="500">Keep source-specific</text><text x="540" y="310" font-size="15" text-anchor="middle" font-weight="500">attribution /</text><text x="540" y="330" font-size="15" text-anchor="middle" font-weight="500">aggregates</text></g><g data-node="link" data-label="Approved mapping / safe haven" data-box="70,425,240,100"><rect x="70" y="425" width="240" height="100" rx="10" class="v-core"/><text x="190" y="470" font-size="15" text-anchor="middle" font-weight="500">Approved mapping / safe</text><text x="190" y="490" font-size="15" text-anchor="middle" font-weight="500">haven</text></g><g data-node="prob" data-label="Deterministic and unique link?" data-box="60,575,260,140"><path class="v-decision" d="M190,575 L320,645 L190,715 L60,645Z"/><text x="190" y="640" font-size="15" text-anchor="middle" font-weight="500">Deterministic</text><text x="190" y="660" font-size="15" text-anchor="middle" font-weight="500">and unique link?</text></g><g data-node="good" data-label="Canonical household_key + effective interval" data-box="70,765,240,100"><rect x="70" y="765" width="240" height="100" rx="10" class="v-core"/><text x="190" y="810" font-size="15" text-anchor="middle" font-weight="500">Canonical household_key</text><text x="190" y="830" font-size="15" text-anchor="middle" font-weight="500">+ effective interval</text></g><g data-node="review" data-label="Ambiguous mapping / low confidence" data-box="420,595,240,100"><rect x="420" y="595" width="240" height="100" rx="10" class="v-core"/><text x="540" y="640" font-size="15" text-anchor="middle" font-weight="500">Ambiguous mapping / low</text><text x="540" y="660" font-size="15" text-anchor="middle" font-weight="500">confidence</text></g><g data-node="excl" data-label="Exclude from household-level exact reach or apply approved modeled estimate" data-box="420,765,240,100"><rect x="420" y="765" width="240" height="100" rx="10" class="v-core"/><text x="540" y="790" font-size="15" text-anchor="middle" font-weight="500">Exclude from</text><text x="540" y="810" font-size="15" text-anchor="middle" font-weight="500">household-level exact</text><text x="540" y="830" font-size="15" text-anchor="middle" font-weight="500">reach or apply approved</text><text x="540" y="850" font-size="15" text-anchor="middle" font-weight="500">modeled estimate</text></g><g data-node="cat" data-label="Controlled identity graph version" data-box="70,935,240,100"><rect x="70" y="935" width="240" height="100" rx="10" class="v-core"/><text x="190" y="980" font-size="15" text-anchor="middle" font-weight="500">Controlled identity</text><text x="190" y="1000" font-size="15" text-anchor="middle" font-weight="500">graph version</text></g><g data-node="enrich" data-label="Point-in-time enrichment" data-box="70,1105,240,100"><rect x="70" y="1105" width="240" height="100" rx="10" class="v-core"/><text x="190" y="1150" font-size="15" text-anchor="middle" font-weight="500">Point-in-time</text><text x="190" y="1170" font-size="15" text-anchor="middle" font-weight="500">enrichment</text></g><g data-edge-label="No"><rect x="355.5" y="269" width="29" height="30" rx="5" class="v-surface"/><text x="370" y="288" font-size="13" text-anchor="middle" font-weight="400">No</text></g><g data-edge-label="Yes"><rect x="198" y="385" width="36.5" height="30" rx="5" class="v-surface"/><text x="216.25" y="404" font-size="13" text-anchor="middle" font-weight="400">Yes</text></g><g data-edge-label="Yes"><rect x="198" y="725" width="36.5" height="30" rx="5" class="v-surface"/><text x="216.25" y="744" font-size="13" text-anchor="middle" font-weight="400">Yes</text></g><g data-edge-label="No"><rect x="355.5" y="609" width="29" height="30" rx="5" class="v-surface"/><text x="370" y="628" font-size="13" text-anchor="middle" font-weight="400">No</text></g></svg></div><p class="vector-hint">Scroll horizontally to follow the complete diagram.</p><figcaption id="diagram-4">5. Identity resolution: correctness and privacy</figcaption></figure><p><strong>Main failure modes:</strong></p>
+</section><section aria-labelledby="5-identity-resolution-correctness-and-privacy" class="chapter"><h2 id="5-identity-resolution-correctness-and-privacy">Identity resolution: correctness and privacy</h2>
+<figure aria-labelledby="diagram-4" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-16"><strong class="diagram-title">5. Identity resolution: correctness and privacy</strong><div aria-labelledby="diagram-4" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="case-2-diagram-4-title case-2-diagram-4-desc" class="vector-diagram case-diagram obj-svg" height="1260" role="img" style="--diagram-width:730px" viewBox="0 0 730 1260" width="730" xmlns="http://www.w3.org/2000/svg"><title id="case-2-diagram-4-title">5. Identity resolution: correctness and privacy</title><desc id="case-2-diagram-4-desc">Directed flow. Vendor-scoped household tokens to Legal / contractual link permitted?; Legal / contractual link permitted? to Keep source-specific attribution / aggregates (No); Legal / contractual link permitted? to Approved mapping / safe haven (Yes); Approved mapping / safe haven to Deterministic and unique link?; Deterministic and unique link? to Canonical household_key + effective interval (Yes); Deterministic and unique link? to Ambiguous mapping / low confidence (No); Ambiguous mapping / low confidence to Exclude from household-level exact reach or apply approved modeled estimate; Canonical household_key + effective interval to Controlled identity graph version; Controlled identity graph version to Point-in-time enrichment</desc><defs><marker id="case-2-diagram-4-arrow" markerHeight="6" markerWidth="6" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker><marker id="case-2-diagram-4-one" markerHeight="16" markerWidth="16" orient="auto-start-reverse" refX="20" refY="10" viewBox="0 0 20 20"><path d="M5 3V17 M11 3V17" fill="none" stroke="var(--muted)" stroke-width="1.5"></path></marker><marker id="case-2-diagram-4-many" markerHeight="18" markerWidth="23" orient="auto" refX="25" refY="10" viewBox="0 0 26 20"><circle cx="5" cy="10" fill="var(--card)" r="4" stroke="var(--muted)" stroke-width="1.5"></circle><path d="M12 10L25 2 M12 10L25 18 M12 10H25" fill="none" stroke="var(--muted)" stroke-width="1.5"></path></marker></defs><path class="v-wire" d="M190,185 L190,235" data-from="src" data-to="allow" marker-end="url(#case-2-diagram-4-arrow)"></path><path class="v-wire" d="M320,305 L420,305" data-from="allow" data-to="sep" marker-end="url(#case-2-diagram-4-arrow)"></path><path class="v-wire" d="M190,375 L190,425" data-from="allow" data-to="link" marker-end="url(#case-2-diagram-4-arrow)"></path><path class="v-wire" d="M190,525 L190,575" data-from="link" data-to="prob" marker-end="url(#case-2-diagram-4-arrow)"></path><path class="v-wire" d="M190,715 L190,765" data-from="prob" data-to="good" marker-end="url(#case-2-diagram-4-arrow)"></path><path class="v-wire" d="M320,645 L420,645" data-from="prob" data-to="review" marker-end="url(#case-2-diagram-4-arrow)"></path><path class="v-wire" d="M540,695 L540,765" data-from="review" data-to="excl" marker-end="url(#case-2-diagram-4-arrow)"></path><path class="v-wire" d="M190,865 L190,935" data-from="good" data-to="cat" marker-end="url(#case-2-diagram-4-arrow)"></path><path class="v-wire" d="M190,1035 L190,1105" data-from="cat" data-to="enrich" marker-end="url(#case-2-diagram-4-arrow)"></path><g data-box="70,85,240,100" data-label="Vendor-scoped household tokens" data-node="src"><rect class="v-core" height="100" rx="10" width="240" x="70" y="85"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="130">Vendor-scoped household</text><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="150">tokens</text></g><g data-box="60,235,260,140" data-label="Legal / contractual link permitted?" data-node="allow"><path class="v-decision" d="M190,235 L320,305 L190,375 L60,305Z"></path><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="290">Legal /</text><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="310">contractual link</text><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="330">permitted?</text></g><g data-box="420,255,240,100" data-label="Keep source-specific attribution / aggregates" data-node="sep"><rect class="v-core" height="100" rx="10" width="240" x="420" y="255"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="290">Keep source-specific</text><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="310">attribution /</text><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="330">aggregates</text></g><g data-box="70,425,240,100" data-label="Approved mapping / safe haven" data-node="link"><rect class="v-core" height="100" rx="10" width="240" x="70" y="425"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="470">Approved mapping / safe</text><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="490">haven</text></g><g data-box="60,575,260,140" data-label="Deterministic and unique link?" data-node="prob"><path class="v-decision" d="M190,575 L320,645 L190,715 L60,645Z"></path><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="640">Deterministic</text><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="660">and unique link?</text></g><g data-box="70,765,240,100" data-label="Canonical household_key + effective interval" data-node="good"><rect class="v-core" height="100" rx="10" width="240" x="70" y="765"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="810">Canonical household_key</text><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="830">+ effective interval</text></g><g data-box="420,595,240,100" data-label="Ambiguous mapping / low confidence" data-node="review"><rect class="v-core" height="100" rx="10" width="240" x="420" y="595"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="640">Ambiguous mapping / low</text><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="660">confidence</text></g><g data-box="420,765,240,100" data-label="Exclude from household-level exact reach or apply approved modeled estimate" data-node="excl"><rect class="v-core" height="100" rx="10" width="240" x="420" y="765"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="790">Exclude from</text><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="810">household-level exact</text><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="830">reach or apply approved</text><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="850">modeled estimate</text></g><g data-box="70,935,240,100" data-label="Controlled identity graph version" data-node="cat"><rect class="v-core" height="100" rx="10" width="240" x="70" y="935"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="980">Controlled identity</text><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="1000">graph version</text></g><g data-box="70,1105,240,100" data-label="Point-in-time enrichment" data-node="enrich"><rect class="v-core" height="100" rx="10" width="240" x="70" y="1105"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="1150">Point-in-time</text><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="1170">enrichment</text></g><g data-edge-label="No"><rect class="v-surface" height="30" rx="5" width="29" x="355.5" y="269"></rect><text font-size="13" font-weight="400" text-anchor="middle" x="370" y="288">No</text></g><g data-edge-label="Yes"><rect class="v-surface" height="30" rx="5" width="36.5" x="198" y="385"></rect><text font-size="13" font-weight="400" text-anchor="middle" x="216.25" y="404">Yes</text></g><g data-edge-label="Yes"><rect class="v-surface" height="30" rx="5" width="36.5" x="198" y="725"></rect><text font-size="13" font-weight="400" text-anchor="middle" x="216.25" y="744">Yes</text></g><g data-edge-label="No"><rect class="v-surface" height="30" rx="5" width="29" x="355.5" y="609"></rect><text font-size="13" font-weight="400" text-anchor="middle" x="370" y="628">No</text></g></svg></div><p class="vector-hint">Scroll horizontally to follow the complete diagram.</p><figcaption id="diagram-4">5. Identity resolution: correctness and privacy</figcaption></figure><p><strong>Main failure modes:</strong></p>
 <ul>
 <li>Many source devices ↔ one household is normal; multiple households ↔ one identifier may be ambiguous.</li>
 <li>Household moves, reused tokens, consent changes and partner restatements require effective-dated bridge edges.</li>
@@ -197,10 +481,10 @@ SELECT * FROM joined;
 <li><code>COUNT(DISTINCT source_household_token)</code> is <strong>not</strong> cross-vendor household reach; the same household may have multiple provider tokens.</li>
 <li>Do not leak source tokens or the bridge through broadly accessible Gold views; publish aggregation and anonymized keys with approved join restrictions.</li>
 </ul>
-</section><section class="chapter" aria-labelledby="6-spark-performance-plan-at-billions-of-rows"><h2 id="6-spark-performance-plan-at-billions-of-rows">6. Spark performance plan at billions of rows</h2>
+</section><section aria-labelledby="6-spark-performance-plan-at-billions-of-rows" class="chapter"><h2 id="6-spark-performance-plan-at-billions-of-rows">Spark performance plan at billions of rows</h2>
 <p><strong>Likely bottleneck:</strong> large fact-to-history joins with non-equality time predicates, highly skewed keys, and legitimate expansion to multiple audience segments.</p>
 <h3 id="optimization-sequence">Optimization sequence</h3>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-11">
 <li><strong>Prune fact time window</strong> before joins; select only required columns, verify physical scan reduction.</li>
 <li>Restrict identity and segment history to intervals <strong>overlapping the fact time range</strong> (not only rows whose <code>valid_from</code> is in range).</li>
 <li>Inspect dimensions after filtering: tiny mapping tables can be broadcast; large history needs hash/sort-merge joins on equijoin keys plus interval filters.</li>
@@ -213,41 +497,41 @@ SELECT * FROM joined;
 <li>Measure end-to-end cost and latency; <code>repartition</code> is not automatically beneficial—it adds a shuffle.</li>
 </ol>
 <h3 id="spark-diagnostic-checklist">Spark diagnostic checklist</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Spark diagnostic checklist — Signal / Meaning / Action" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Spark diagnostic checklist — Signal / Meaning / Action</caption>
 <thead>
 <tr>
-<th>Signal</th>
-<th>Meaning</th>
-<th>Action</th>
+<th scope="col">Signal</th>
+<th scope="col">Meaning</th>
+<th scope="col">Action</th>
 </tr>
 </thead>
 <tbody><tr>
-<td>Median task 15s; p99 task 20m</td>
+<th scope="row">Median task 15s; p99 task 20m</th>
 <td>Data skew / uneven work</td>
 <td>Inspect top keys and skewed <code>Exchange</code> partitions</td>
 </tr>
 <tr>
-<td>High shuffle spill</td>
+<th scope="row">High shuffle spill</th>
 <td>Execution memory pressure</td>
 <td>Reduce columns, repartition appropriately, optimize join</td>
 </tr>
 <tr>
-<td>Driver OOM</td>
+<th scope="row">Driver OOM</th>
 <td>Accidental collection or oversized broadcast planning</td>
 <td>Remove <code>.collect()</code> on large sets and oversized driver results</td>
 </tr>
 <tr>
-<td>Executor OOM</td>
+<th scope="row">Executor OOM</th>
 <td>Hot partition, Python/native overhead, bad broadcast</td>
 <td>Reduce working set, review memory overhead, retry with bounded tuning</td>
 </tr>
 <tr>
-<td>Gold has 10M tiny files</td>
+<th scope="row">Gold has 10M tiny files</th>
 <td>Excessive partitioning or micro-batches</td>
 <td>Compact/optimize; improve write design and clustering</td>
 </tr>
 <tr>
-<td>Runtime rises after new audience feed</td>
+<th scope="row">Runtime rises after new audience feed</th>
 <td>Changed SCD history cardinality</td>
 <td>Measure interval overlap and post-join row multiplier</td>
 </tr>
@@ -259,7 +543,7 @@ SELECT * FROM joined;
 <li>Schema evolution in identity tables deserves extra caution: changes to join-key meaning should create a new graph version, not just a new column.</li>
 <li>Separate write transaction boundaries from business publication boundaries. Readers might otherwise see a new segment table and an old reach table together.</li>
 </ul>
-</section><section class="chapter" aria-labelledby="7-unique-reach-and-statistical-pitfalls"><h2 id="7-unique-reach-and-statistical-pitfalls">7. Unique reach and statistical pitfalls</h2>
+</section><section aria-labelledby="7-unique-reach-and-statistical-pitfalls" class="chapter"><h2 id="7-unique-reach-and-statistical-pitfalls">Unique reach and statistical pitfalls</h2>
 <p>Let exposures be <code>(campaign_id, household_key, channel_id, exposure_at)</code> for an approved identity graph version.</p>
 <p>For campaign C during <code>[T0, T1)</code>:</p>
 <p>[
@@ -269,7 +553,7 @@ R_C = \left|{h \mid \exists\ e: e.campaign=C,\ e.household=h,\ T_0 \le e.time &l
 F_C = \frac{#\text{exposures in window}}{R_C}
 ]</p>
 <p><strong>Do not sum</strong> daily distinct reach to get weekly unique reach, and do not sum linear-TV and CTV reach without reconciliation. For large approximate reach, consider HLL sketches with a known error contract, merge behavior, identity-version semantics, and a documented exact-validation sample. Billing or contractual metrics may require exact distinct counts or another defined official methodology.</p>
-<pre><code class="language-sql">-- Exact campaign reach by approved household ID for one defined window.
+<div class="obj-code" data-object="code" data-source="code-migration-8"><p class="obj-label">SQL · Unique reach and statistical pitfalls</p><pre aria-label="SQL · Unique reach and statistical pitfalls" tabindex="0"><code class="language-sql">-- Exact campaign reach by approved household ID for one defined window.
 SELECT campaign_id,
        COUNT(DISTINCT household_key) AS unique_households,
        COUNT(*) AS exposure_rows
@@ -279,109 +563,109 @@ WHERE exposure_at &gt;= :window_start
   AND household_key IS NOT NULL
   AND identity_graph_version = :published_identity_version
 GROUP BY campaign_id;
-</code></pre>
+</code></pre></div>
 <p>A real production result should also publish <code>unmatched_exposures</code>, <code>identity_match_rate</code>, coverage bias, source channel definitions and the exact/estimated methodology used.</p>
-</section><section class="chapter" aria-labelledby="8-orchestration-and-data-contract-slas"><h2 id="8-orchestration-and-data-contract-slas">8. Orchestration and data-contract SLAs</h2>
-<figure class="lesson-diagram vector-figure" aria-labelledby="diagram-5"><strong class="diagram-title">8. Orchestration and data-contract SLAs</strong><div class="vector-scroll" role="region" aria-labelledby="diagram-5" tabindex="0"><svg class="vector-diagram case-diagram" style="--diagram-width:380px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 1430" width="380" height="1430" role="img" aria-labelledby="case-2-diagram-5-title case-2-diagram-5-desc"><title id="case-2-diagram-5-title">8. Orchestration and data-contract SLAs</title><desc id="case-2-diagram-5-desc">Directed flow. Airflow: segment delivery check to Validate source snapshot / CDC; Validate source snapshot / CDC to Build versioned membership history; Build versioned membership history to Validate nonoverlap and coverage; Validate nonoverlap and coverage to Recompute impacted as-of enrichments; Recompute impacted as-of enrichments to Refresh affected reach / features; Refresh affected reach / features to Reconcile and publish version; Reconcile and publish version to Invalidate API / cached metrics by version</desc><defs><marker id="case-2-diagram-5-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker><marker id="case-2-diagram-5-one" viewBox="0 0 20 20" refX="20" refY="10" markerWidth="16" markerHeight="16" orient="auto-start-reverse"><path d="M5 3V17 M11 3V17" fill="none" stroke="var(--muted)" stroke-width="1.5"/></marker><marker id="case-2-diagram-5-many" viewBox="0 0 26 20" refX="25" refY="10" markerWidth="23" markerHeight="18" orient="auto"><circle cx="5" cy="10" r="4" fill="var(--card)" stroke="var(--muted)" stroke-width="1.5"/><path d="M12 10L25 2 M12 10L25 18 M12 10H25" fill="none" stroke="var(--muted)" stroke-width="1.5"/></marker></defs><path class="v-wire" data-from="a" data-to="b" d="M190,185 L190,255" marker-end="url(#case-2-diagram-5-arrow)"/><path class="v-wire" data-from="b" data-to="c" d="M190,355 L190,425" marker-end="url(#case-2-diagram-5-arrow)"/><path class="v-wire" data-from="c" data-to="d" d="M190,525 L190,595" marker-end="url(#case-2-diagram-5-arrow)"/><path class="v-wire" data-from="d" data-to="e" d="M190,695 L190,765" marker-end="url(#case-2-diagram-5-arrow)"/><path class="v-wire" data-from="e" data-to="f" d="M190,865 L190,935" marker-end="url(#case-2-diagram-5-arrow)"/><path class="v-wire" data-from="f" data-to="g" d="M190,1035 L190,1105" marker-end="url(#case-2-diagram-5-arrow)"/><path class="v-wire" data-from="g" data-to="h" d="M190,1205 L190,1275" marker-end="url(#case-2-diagram-5-arrow)"/><g data-node="a" data-label="Airflow: segment delivery check" data-box="70,85,240,100"><rect x="70" y="85" width="240" height="100" rx="10" class="v-core"/><text x="190" y="130" font-size="15" text-anchor="middle" font-weight="500">Airflow: segment</text><text x="190" y="150" font-size="15" text-anchor="middle" font-weight="500">delivery check</text></g><g data-node="b" data-label="Validate source snapshot / CDC" data-box="70,255,240,100"><rect x="70" y="255" width="240" height="100" rx="10" class="v-core"/><text x="190" y="300" font-size="15" text-anchor="middle" font-weight="500">Validate source</text><text x="190" y="320" font-size="15" text-anchor="middle" font-weight="500">snapshot / CDC</text></g><g data-node="c" data-label="Build versioned membership history" data-box="70,425,240,100"><rect x="70" y="425" width="240" height="100" rx="10" class="v-core"/><text x="190" y="470" font-size="15" text-anchor="middle" font-weight="500">Build versioned</text><text x="190" y="490" font-size="15" text-anchor="middle" font-weight="500">membership history</text></g><g data-node="d" data-label="Validate nonoverlap and coverage" data-box="70,595,240,100"><rect x="70" y="595" width="240" height="100" rx="10" class="v-core"/><text x="190" y="640" font-size="15" text-anchor="middle" font-weight="500">Validate nonoverlap and</text><text x="190" y="660" font-size="15" text-anchor="middle" font-weight="500">coverage</text></g><g data-node="e" data-label="Recompute impacted as-of enrichments" data-box="70,765,240,100"><rect x="70" y="765" width="240" height="100" rx="10" class="v-core"/><text x="190" y="810" font-size="15" text-anchor="middle" font-weight="500">Recompute impacted</text><text x="190" y="830" font-size="15" text-anchor="middle" font-weight="500">as-of enrichments</text></g><g data-node="f" data-label="Refresh affected reach / features" data-box="70,935,240,100"><rect x="70" y="935" width="240" height="100" rx="10" class="v-core"/><text x="190" y="980" font-size="15" text-anchor="middle" font-weight="500">Refresh affected reach</text><text x="190" y="1000" font-size="15" text-anchor="middle" font-weight="500">/ features</text></g><g data-node="g" data-label="Reconcile and publish version" data-box="70,1105,240,100"><rect x="70" y="1105" width="240" height="100" rx="10" class="v-core"/><text x="190" y="1150" font-size="15" text-anchor="middle" font-weight="500">Reconcile and publish</text><text x="190" y="1170" font-size="15" text-anchor="middle" font-weight="500">version</text></g><g data-node="h" data-label="Invalidate API / cached metrics by version" data-box="70,1275,240,100"><rect x="70" y="1275" width="240" height="100" rx="10" class="v-core"/><text x="190" y="1320" font-size="15" text-anchor="middle" font-weight="500">Invalidate API / cached</text><text x="190" y="1340" font-size="15" text-anchor="middle" font-weight="500">metrics by version</text></g></svg></div><p class="vector-hint">Scroll horizontally to follow the complete diagram.</p><figcaption id="diagram-5">8. Orchestration and data-contract SLAs</figcaption></figure><ul>
+</section><section aria-labelledby="8-orchestration-and-data-contract-slas" class="chapter"><h2 id="8-orchestration-and-data-contract-slas">Orchestration and data-contract SLAs</h2>
+<figure aria-labelledby="diagram-5" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-17"><strong class="diagram-title">8. Orchestration and data-contract SLAs</strong><div aria-labelledby="diagram-5" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="case-2-diagram-5-title case-2-diagram-5-desc" class="vector-diagram case-diagram obj-svg" height="1430" role="img" style="--diagram-width:380px" viewBox="0 0 380 1430" width="380" xmlns="http://www.w3.org/2000/svg"><title id="case-2-diagram-5-title">8. Orchestration and data-contract SLAs</title><desc id="case-2-diagram-5-desc">Directed flow. Airflow: segment delivery check to Validate source snapshot / CDC; Validate source snapshot / CDC to Build versioned membership history; Build versioned membership history to Validate nonoverlap and coverage; Validate nonoverlap and coverage to Recompute impacted as-of enrichments; Recompute impacted as-of enrichments to Refresh affected reach / features; Refresh affected reach / features to Reconcile and publish version; Reconcile and publish version to Invalidate API / cached metrics by version</desc><defs><marker id="case-2-diagram-5-arrow" markerHeight="6" markerWidth="6" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker><marker id="case-2-diagram-5-one" markerHeight="16" markerWidth="16" orient="auto-start-reverse" refX="20" refY="10" viewBox="0 0 20 20"><path d="M5 3V17 M11 3V17" fill="none" stroke="var(--muted)" stroke-width="1.5"></path></marker><marker id="case-2-diagram-5-many" markerHeight="18" markerWidth="23" orient="auto" refX="25" refY="10" viewBox="0 0 26 20"><circle cx="5" cy="10" fill="var(--card)" r="4" stroke="var(--muted)" stroke-width="1.5"></circle><path d="M12 10L25 2 M12 10L25 18 M12 10H25" fill="none" stroke="var(--muted)" stroke-width="1.5"></path></marker></defs><path class="v-wire" d="M190,185 L190,255" data-from="a" data-to="b" marker-end="url(#case-2-diagram-5-arrow)"></path><path class="v-wire" d="M190,355 L190,425" data-from="b" data-to="c" marker-end="url(#case-2-diagram-5-arrow)"></path><path class="v-wire" d="M190,525 L190,595" data-from="c" data-to="d" marker-end="url(#case-2-diagram-5-arrow)"></path><path class="v-wire" d="M190,695 L190,765" data-from="d" data-to="e" marker-end="url(#case-2-diagram-5-arrow)"></path><path class="v-wire" d="M190,865 L190,935" data-from="e" data-to="f" marker-end="url(#case-2-diagram-5-arrow)"></path><path class="v-wire" d="M190,1035 L190,1105" data-from="f" data-to="g" marker-end="url(#case-2-diagram-5-arrow)"></path><path class="v-wire" d="M190,1205 L190,1275" data-from="g" data-to="h" marker-end="url(#case-2-diagram-5-arrow)"></path><g data-box="70,85,240,100" data-label="Airflow: segment delivery check" data-node="a"><rect class="v-core" height="100" rx="10" width="240" x="70" y="85"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="130">Airflow: segment</text><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="150">delivery check</text></g><g data-box="70,255,240,100" data-label="Validate source snapshot / CDC" data-node="b"><rect class="v-core" height="100" rx="10" width="240" x="70" y="255"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="300">Validate source</text><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="320">snapshot / CDC</text></g><g data-box="70,425,240,100" data-label="Build versioned membership history" data-node="c"><rect class="v-core" height="100" rx="10" width="240" x="70" y="425"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="470">Build versioned</text><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="490">membership history</text></g><g data-box="70,595,240,100" data-label="Validate nonoverlap and coverage" data-node="d"><rect class="v-core" height="100" rx="10" width="240" x="70" y="595"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="640">Validate nonoverlap and</text><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="660">coverage</text></g><g data-box="70,765,240,100" data-label="Recompute impacted as-of enrichments" data-node="e"><rect class="v-core" height="100" rx="10" width="240" x="70" y="765"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="810">Recompute impacted</text><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="830">as-of enrichments</text></g><g data-box="70,935,240,100" data-label="Refresh affected reach / features" data-node="f"><rect class="v-core" height="100" rx="10" width="240" x="70" y="935"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="980">Refresh affected reach</text><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="1000">/ features</text></g><g data-box="70,1105,240,100" data-label="Reconcile and publish version" data-node="g"><rect class="v-core" height="100" rx="10" width="240" x="70" y="1105"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="1150">Reconcile and publish</text><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="1170">version</text></g><g data-box="70,1275,240,100" data-label="Invalidate API / cached metrics by version" data-node="h"><rect class="v-core" height="100" rx="10" width="240" x="70" y="1275"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="1320">Invalidate API / cached</text><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="1340">metrics by version</text></g></svg></div><p class="vector-hint">Scroll horizontally to follow the complete diagram.</p><figcaption id="diagram-5">8. Orchestration and data-contract SLAs</figcaption></figure><ul>
 <li>Airflow retries are idempotent only if SCD writes choose deterministic keys and reprocess an explicitly bounded set of changes.</li>
 <li>Backfill by <em>effective window + affected keys</em>, not merely current ingest date. Maintain correction ledger with impacted time ranges.</li>
 <li>Use a <code>publish_version</code> spanning membership, identity graph and Gold marts. Consumers must read one consistent business release.</li>
 <li>Test historical snapshots against known-answer fixtures, including exact interval boundaries and out-of-order corrections.</li>
 <li>Send alert signals to Grafana; application parsing failures to Sentry; structured pipeline/event diagnostics to VictoriaLogs.</li>
 </ul>
-</section><section class="chapter" aria-labelledby="9-technology-deployment-in-this-case"><h2 id="9-technology-deployment-in-this-case">9. Technology deployment in this case</h2>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="9-technology-deployment-in-this-case" class="chapter"><h2 id="9-technology-deployment-in-this-case">Technology deployment in this case</h2>
+<div aria-label="Technology deployment in this case — Technology / Specific use or design boundary" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Technology deployment in this case — Technology / Specific use or design boundary</caption>
 <thead>
 <tr>
-<th>Technology</th>
-<th>Specific use or design boundary</th>
+<th scope="col">Technology</th>
+<th scope="col">Specific use or design boundary</th>
 </tr>
 </thead>
 <tbody><tr>
-<td>AWS S3</td>
+<th scope="row">AWS S3</th>
 <td>Immutable viewing logs, partner segments, historical identity exports, replay</td>
 </tr>
 <tr>
-<td>Spark / PySpark</td>
+<th scope="row">Spark / PySpark</th>
 <td>As-of joins, graph-edge normalization, affected-window recomputation</td>
 </tr>
 <tr>
-<td>EMR</td>
+<th scope="row">EMR</th>
 <td>Legacy Spark data preparation during migration; avoid unnecessary duplicate processing</td>
 </tr>
 <tr>
-<td>Databricks / Delta Lake</td>
+<th scope="row">Databricks / Delta Lake</th>
 <td>Versioned SCD and identity tables, ACID upserts, optimized history scans</td>
 </tr>
 <tr>
-<td>Redshift</td>
+<th scope="row">Redshift</th>
 <td>Existing audience marts and parity comparator during migration</td>
 </tr>
 <tr>
-<td>PostgreSQL / RDS</td>
+<th scope="row">PostgreSQL / RDS</th>
 <td>Approved mapping metadata, delivery/version ledger, optional serving cache</td>
 </tr>
 <tr>
-<td>Airflow</td>
+<th scope="row">Airflow</th>
 <td>Effective-window DAGs, correction propagation, retries and publication</td>
 </tr>
 <tr>
-<td>Python / REST</td>
+<th scope="row">Python / REST</th>
 <td>Authorized identity enrichment integrations and downstream contract APIs</td>
 </tr>
 <tr>
-<td>Docker / ECS</td>
+<th scope="row">Docker / ECS</th>
 <td>Identity partner collectors and version-aware API services</td>
 </tr>
 <tr>
-<td>GitHub Actions / Jenkins</td>
+<th scope="row">GitHub Actions / Jenkins</th>
 <td>Deploy versioned Spark code, fixtures, contract checks and policies</td>
 </tr>
 <tr>
-<td>Grafana / Sentry / VictoriaLogs</td>
+<th scope="row">Grafana / Sentry / VictoriaLogs</th>
 <td>Temporal mismatch SLIs, software errors, lineage logs</td>
 </tr>
 </tbody></table></div>
-</section><section class="chapter" aria-labelledby="10-failure-scenarios-interview-drills-and-acceptance-criteria"><h2 id="10-failure-scenarios-interview-drills-and-acceptance-criteria">10. Failure scenarios, interview drills and acceptance criteria</h2>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="10-failure-scenarios-interview-drills-and-acceptance-criteria" class="chapter"><h2 id="10-failure-scenarios-interview-drills-and-acceptance-criteria">Failure scenarios, interview drills and acceptance criteria</h2>
+<div aria-label="Failure scenarios, interview drills and acceptance criteria — Interviewer injects / Expected senior response" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Failure scenarios, interview drills and acceptance criteria — Interviewer injects / Expected senior response</caption>
 <thead>
 <tr>
-<th>Interviewer injects</th>
-<th>Expected senior response</th>
+<th scope="col">Interviewer injects</th>
+<th scope="col">Expected senior response</th>
 </tr>
 </thead>
 <tbody><tr>
-<td>Segment feed arrives 5 days late</td>
+<th scope="row">Segment feed arrives 5 days late</th>
 <td>Block/mark provisional per SLA; rebuild only affected event windows; publish revised version</td>
 </tr>
 <tr>
-<td>Segment memberships overlap incorrectly</td>
+<th scope="row">Segment memberships overlap incorrectly</th>
 <td>Detect conflicting intervals per key/segment/system version; quarantine source revision, prevent duplicate join matches</td>
 </tr>
 <tr>
-<td>Household identity graph merges H1 + H2</td>
+<th scope="row">Household identity graph merges H1 + H2</th>
 <td>Version graph; recalculate reach with approved new mapping; preserve old published numbers</td>
 </tr>
 <tr>
-<td>One household has 2M events</td>
+<th scope="row">One household has 2M events</th>
 <td>Detect hot key and skew; isolate strategy; compare correctness and Spark plan after optimization</td>
 </tr>
 <tr>
-<td>20% of events cannot be mapped</td>
+<th scope="row">20% of events cannot be mapped</th>
 <td>Expose coverage and bias; do not report exact cross-channel reach as if mapping were complete</td>
 </tr>
 <tr>
-<td>Business requests last month&#39;s exact old report</td>
+<th scope="row">Business requests last month's exact old report</th>
 <td>Reproduce identity, segment, conversion, logic, and publication versions, not just Delta table latest state</td>
 </tr>
 <tr>
-<td><code>MERGE</code> conflicts with nightly rebuild</td>
+<th scope="row"><code>MERGE</code> conflicts with nightly rebuild</th>
 <td>Serialize hot mutations or introduce retry/snapshot policy; never assume no concurrent writers</td>
 </tr>
 </tbody></table></div>
 <p><strong>Acceptance tests:</strong> interval nonoverlap; correct inclusive/exclusive boundaries; stable event→identity count under replay; no accidental many-to-many identity fan-out; expected segment fan-out; identity coverage threshold; unchanged outputs on repeated runs; correction updates only impacted windows; exact report replay by publication version.</p>
 <p><strong>Whiteboard close:</strong> “The hardest problem is not storage—it is preserving the time and trust semantics of changing identity and audience data while scaling joins across billions of facts.”</p>
-</section><section class="chapter" aria-labelledby="sources--further-reading"><h2 id="sources--further-reading">Sources / further reading</h2>
+</section><section aria-labelledby="sources--further-reading" class="chapter"><h2 id="sources--further-reading">Sources / further reading</h2>
 <ul>
 <li><a href="https://docs.databricks.com/aws/en/delta/merge">Databricks Delta MERGE</a></li>
 <li><a href="https://docs.databricks.com/aws/en/optimizations/isolation/isolation-levels">Databricks Delta isolation levels</a></li>
@@ -389,4 +673,96 @@ GROUP BY campaign_id;
 <li><a href="https://spark.apache.org/docs/latest/sql-performance-tuning.html">Spark AQE and skew join tuning</a></li>
 <li><a href="https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/backfill.html">Airflow backfill semantics</a></li>
 </ul>
-</section><footer class="footer"><a href="README.html">All cases</a><a href="01-end-to-end-viewership-platform.html">← Previous</a><a href="03-redshift-to-databricks-migration.html">Next →</a><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="README.html">All cases</a><a href="01-end-to-end-viewership-platform.html">← Previous</a><a href="03-redshift-to-databricks-migration.html">Next →</a><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

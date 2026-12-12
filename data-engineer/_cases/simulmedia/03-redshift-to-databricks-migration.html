@@ -1,12 +1,301 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Case 3 — Migrate a 100 TB Amazon Redshift warehouse to Databricks"><meta name="theme-color" content="#f7f5ef"><title>Case 3 — Migrate a 100 TB Amazon Redshift warehouse to Databricks</title><script src="assets/theme.js"></script><link rel="stylesheet" href="assets/design-system.css"><link rel="stylesheet" href="assets/collection.css"><script src="assets/design-system.js" defer></script></head><body><a class="skip" href="#main">Skip to article</a><header class="site-header"><a class="brand" href="README.html">simulmedia<span> / </span>cases</a><span class="edition">Data engineering · Interview practice</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Article sections"><ol><li><a href="#1-migration-objectives-and-discovery"><span>01</span>1. Migration objectives and discovery</a></li><li><a href="#2-source-discovery-and-target-layout"><span>02</span>2. Source discovery and target layout</a></li><li><a href="#3-redshift-deep-dive-physical-design-and-diagnostics"><span>03</span>3. Redshift deep dive: physical design and diagnostics</a></li><li><a href="#4-historical-extract-consistency-and-throughput"><span>04</span>4. Historical extract: consistency and throughput</a></li><li><a href="#5-incremental-synchronization-and-cutover"><span>05</span>5. Incremental synchronization and cutover</a></li><li><a href="#6-data-parity-more-than-row-counts"><span>06</span>6. Data parity: more than row counts</a></li><li><a href="#7-databricks-sql--spark-optimization-deep-dive"><span>07</span>7. Databricks SQL / Spark optimization deep dive</a></li><li><a href="#8-orchestration-deployment-and-observability"><span>08</span>8. Orchestration, deployment and observability</a></li><li><a href="#9-technology-map"><span>09</span>9. Technology map</a></li><li><a href="#10-senior-interview-stress-tests"><span>10</span>10. Senior interview stress tests</a></li><li><a href="#sources--further-reading"><span>11</span>Sources / further reading</a></li></ol></nav></aside><main id="main"><header class="hero"><div class="eyebrow">Simulmedia / Interview practice</div><h1>Case 3 — Migrate a 100 TB Amazon Redshift warehouse to Databricks</h1></header>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Case 3 — Migrate a 100 TB Amazon Redshift warehouse to Databricks"><meta name="theme-color" content="#f7f5ef"><title>Case 3 — Migrate a 100 TB Amazon Redshift warehouse to Databricks</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+main { overflow-wrap: anywhere; }
+.architecture-diagram { width:1700px; min-width:1700px; max-width:none; }
+.architecture-node { stroke:var(--muted); stroke-width:1.5; }
+@media print { .architecture-diagram { width:100%; min-width:0; } .vector-scroll { overflow:visible; } }
+.case-diagram { width:var(--diagram-width); min-width:var(--diagram-width); max-width:none; }
+@media print { .case-diagram { width:100%; min-width:0; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+.calc-fields,.calc-results {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.75rem 1rem;text-align:left}
+.calc-fields label {display:grid;align-content:end;gap:.25rem;font-size:.88rem}
+.calc-fields input {min-width:0;width:100%;padding:.45rem .55rem;border:1px solid var(--muted);border-radius:var(--radius-sm);color:var(--ink);background:var(--paper)}
+.calc button {margin-top:1rem}.calc-results dt {font-size:.85rem;color:var(--muted)}.calc-results dd {margin:.25rem 0;font-weight:650;font-variant-numeric:tabular-nums}.calc [data-calc-error] {color:var(--orange);font-weight:650}.calc [data-calc-error]:empty {display:none}
+@media print {.calc button {display:none!important}.calc-results>div {break-inside:avoid}}
+
+</style></head>
+<body><a class="skip" href="#main">Skip to article</a><header class="site-header"><a class="brand" href="README.html">simulmedia<span> / </span>cases</a><span class="edition">Data engineering · Interview practice</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#1-migration-objectives-and-discovery"><span>01</span>Migration objectives and discovery</a></li><li><a href="#2-source-discovery-and-target-layout"><span>02</span>Source discovery and target layout</a></li><li><a href="#3-redshift-deep-dive-physical-design-and-diagnostics"><span>03</span>Redshift deep dive: physical design and diagnostics</a></li><li><a href="#4-historical-extract-consistency-and-throughput"><span>04</span>Historical extract: consistency and throughput</a></li><li><a href="#5-incremental-synchronization-and-cutover"><span>05</span>Incremental synchronization and cutover</a></li><li><a href="#6-data-parity-more-than-row-counts"><span>06</span>Data parity: more than row counts</a></li><li><a href="#7-databricks-sql--spark-optimization-deep-dive"><span>07</span>Databricks SQL / Spark optimization deep dive</a></li><li><a href="#8-orchestration-deployment-and-observability"><span>08</span>Orchestration, deployment and observability</a></li><li><a href="#9-technology-map"><span>09</span>Technology map</a></li><li><a href="#10-senior-interview-stress-tests"><span>10</span>Senior interview stress tests</a></li><li><a href="#sources--further-reading"><span>11</span>Sources / further reading</a></li></ol></nav></aside><main id="main">
+<header class="hero"><div class="eyebrow">Simulmedia / Interview practice</div><h1>Case 3 — Migrate a 100 TB Amazon Redshift warehouse to Databricks</h1></header>
 <blockquote>
 <p><strong>Interview prompt:</strong> Migrate ~100 TB of advertising analytics data from Amazon Redshift to Databricks + Delta Lake with low downtime, strict metric parity, parallel validation, and a credible rollback plan. Continue serving daily BI, forecasting, and campaign reporting throughout the migration.</p>
 <p><strong>Status:</strong> Hypothetical interview migration. The 100 TB size, schemas, concurrency, SLAs and methods are assumptions. Redshift is an <em>existing</em> platform, not a mandatory new component in the target.</p>
 </blockquote>
 <p><strong>Navigation:</strong> <a href="README.html">All cases</a> · <a href="01-end-to-end-viewership-platform.html">Case 1: Platform</a> · <a href="05-multi-provider-ingestion-framework.html">Case 5: Vendor ingestion</a></p>
-<figure id="architecture-05_redshift_migration" class="lesson-diagram vector-figure" aria-labelledby="architecture-05_redshift_migration-caption"><div class="vector-scroll" role="region" aria-labelledby="architecture-05_redshift_migration-caption" tabindex="0"><svg class="vector-diagram architecture-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1700 1010" width="1700" height="1010" role="img" aria-labelledby="architecture-05_redshift_migration-title architecture-05_redshift_migration-desc"><title id="architecture-05_redshift_migration-title">05 | Redshift to Databricks migration strategy</title><desc id="architecture-05_redshift_migration-desc">Reconcile historical and incremental data before a controlled workload cutover. Four labelled lanes preserve system boundaries. Solid and dashed arrows preserve the source connection styles. Connections: Amazon Redshift to Historical export; Historical export to Databricks | Delta Lake; Databricks | Delta Lake to Databricks SQL / consumers; Amazon Redshift to Inventory and dependency map; Inventory and dependency map to Incremental synchronization; Amazon Redshift to Incremental synchronization; Incremental synchronization to Parallel run + reconciliation; Databricks | Delta Lake to Parallel run + reconciliation; Parallel run + reconciliation to Cutover gate + rollback; Cutover gate + rollback to Databricks SQL / consumers. ITERATIVE MIGRATION: domain-by-domain   ·   PARITY: both structural and business metrics   ·   ROLLBACK: planned and tested</desc><defs><marker id="architecture-05_redshift_migration-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker></defs><rect x="40" y="150" width="322" height="765" rx="12" class="v-panel"/><text x="58" y="181" font-size="16" font-weight="650" text-anchor="start">SOURCE WAREHOUSE</text><rect x="376" y="150" width="369" height="765" rx="12" class="v-panel"/><text x="394" y="181" font-size="16" font-weight="650" text-anchor="start">EXTRACTION / LANDING</text><rect x="761" y="150" width="458" height="765" rx="12" class="v-panel"/><text x="779" y="181" font-size="16" font-weight="650" text-anchor="start">DATABRICKS TARGET</text><rect x="1236" y="150" width="424" height="765" rx="12" class="v-panel"/><text x="1254" y="181" font-size="16" font-weight="650" text-anchor="start">VALIDATION + CUTOVER</text><path data-source="redshift" data-target="unload" d="M335,321.5 L405,321.5" class="v-wire" marker-end="url(#architecture-05_redshift_migration-arrow)"/><path data-source="unload" data-target="target" d="M714,321.5 L787,321.5" class="v-wire" marker-end="url(#architecture-05_redshift_migration-arrow)"/><path data-source="target" data-target="serving5" d="M1193,321.5 L1263,321.5" class="v-wire" marker-end="url(#architecture-05_redshift_migration-arrow)"/><path data-source="redshift" data-target="inventory" d="M200,390 L200,527" class="v-wire" stroke-dasharray="8 5" marker-end="url(#architecture-05_redshift_migration-arrow)"/><path data-source="inventory" data-target="incremental" d="M335,599.5 L405,599.5" class="v-wire" stroke-dasharray="8 5" marker-end="url(#architecture-05_redshift_migration-arrow)"/><path data-source="redshift" data-target="incremental" d="M200,390 L200,471 L560,471 L559.5,527" class="v-wire" marker-end="url(#architecture-05_redshift_migration-arrow)"/><path data-source="incremental" data-target="dual" d="M714,599.5 L787,599.5" class="v-wire" marker-end="url(#architecture-05_redshift_migration-arrow)"/><path data-source="target" data-target="dual" d="M990,390 L990,527" class="v-wire" stroke-dasharray="8 5" marker-end="url(#architecture-05_redshift_migration-arrow)"/><path data-source="dual" data-target="gate" d="M1193,599.5 L1263,599.5" class="v-wire" marker-end="url(#architecture-05_redshift_migration-arrow)"/><path data-source="gate" data-target="serving5" d="M1447.5,527 L1447.5,390" class="v-wire" marker-end="url(#architecture-05_redshift_migration-arrow)"/><text x="45" y="58" font-size="28" font-weight="650" text-anchor="start">05 | Redshift to Databricks migration strategy</text><text x="45" y="106" font-size="16" font-weight="400" text-anchor="start">Reconcile historical and incremental data before a controlled workload cutover</text><g data-node="redshift"><rect x="65" y="253" width="270" height="137" rx="10" class="v-focus"/><text x="81" y="297" font-size="17" font-weight="650" text-anchor="start">Amazon Redshift</text><text x="81" y="326" font-size="14" font-weight="400" text-anchor="start">Facts, dimensions, ELT</text><text x="81" y="344" font-size="14" font-weight="400" text-anchor="start">queries</text><text x="81" y="362" font-size="14" font-weight="400" text-anchor="start">Current source of truth</text></g><g data-node="inventory"><rect x="65" y="527" width="270" height="145" rx="10" class="v-soft architecture-node"/><text x="81" y="555.5" font-size="17" font-weight="650" text-anchor="start">Inventory and</text><text x="81" y="576.5" font-size="17" font-weight="650" text-anchor="start">dependency map</text><text x="81" y="605.5" font-size="14" font-weight="400" text-anchor="start">Data contracts, SQL</text><text x="81" y="623.5" font-size="14" font-weight="400" text-anchor="start">semantics</text><text x="81" y="641.5" font-size="14" font-weight="400" text-anchor="start">SLA, owners, critical</text><text x="81" y="659.5" font-size="14" font-weight="400" text-anchor="start">queries</text></g><g data-node="unload"><rect x="405" y="253" width="309" height="137" rx="10" class="v-focus"/><text x="421" y="306" font-size="17" font-weight="650" text-anchor="start">Historical export</text><text x="421" y="335" font-size="14" font-weight="400" text-anchor="start">Parallel UNLOAD to S3</text><text x="421" y="353" font-size="14" font-weight="400" text-anchor="start">Consistent snapshot boundary</text></g><g data-node="incremental"><rect x="405" y="527" width="309" height="145" rx="10" class="v-soft architecture-node"/><text x="421" y="575" font-size="17" font-weight="650" text-anchor="start">Incremental synchronization</text><text x="421" y="604" font-size="14" font-weight="400" text-anchor="start">Source-supported CDC or</text><text x="421" y="622" font-size="14" font-weight="400" text-anchor="start">watermarks</text><text x="421" y="640" font-size="14" font-weight="400" text-anchor="start">Replay-safe change capture</text></g><g data-node="target"><rect x="787" y="253" width="406" height="137" rx="10" class="v-soft architecture-node"/><text x="803" y="306" font-size="17" font-weight="650" text-anchor="start">Databricks | Delta Lake</text><text x="803" y="335" font-size="14" font-weight="400" text-anchor="start">Ingest exported data; curate models</text><text x="803" y="353" font-size="14" font-weight="400" text-anchor="start">Optimize for new query patterns</text></g><g data-node="dual"><rect x="787" y="527" width="406" height="145" rx="10" class="v-soft architecture-node"/><text x="803" y="575" font-size="17" font-weight="650" text-anchor="start">Parallel run + reconciliation</text><text x="803" y="604" font-size="14" font-weight="400" text-anchor="start">Counts, checksums, uniqueness</text><text x="803" y="622" font-size="14" font-weight="400" text-anchor="start">Financial/advertising metric parity</text><text x="803" y="640" font-size="14" font-weight="400" text-anchor="start">Historical corrections</text></g><g data-node="serving5"><rect x="1263" y="253" width="369" height="137" rx="10" class="v-core"/><text x="1279" y="306" font-size="17" font-weight="650" text-anchor="start">Databricks SQL / consumers</text><text x="1279" y="335" font-size="14" font-weight="400" text-anchor="start">Validated business queries</text><text x="1279" y="353" font-size="14" font-weight="400" text-anchor="start">Views / dashboards / exports</text></g><g data-node="gate"><rect x="1263" y="527" width="369" height="145" rx="10" class="v-focus"/><text x="1279" y="575" font-size="17" font-weight="650" text-anchor="start">Cutover gate + rollback</text><text x="1279" y="604" font-size="14" font-weight="400" text-anchor="start">Sign-off by data domain</text><text x="1279" y="622" font-size="14" font-weight="400" text-anchor="start">Route consumers, freeze boundary</text><text x="1279" y="640" font-size="14" font-weight="400" text-anchor="start">Rollback until parity is established</text></g><g data-node="gotchas"><rect x="65" y="747" width="1529" height="110" rx="10" class="v-soft architecture-node"/><text x="81" y="796.5" font-size="15" font-weight="650" text-anchor="start">Non-obvious migration risks</text><text x="81" y="823.5" font-size="14" font-weight="400" text-anchor="start">NULL semantics · timestamps and time zones · decimals · changing source data · query concurrency · source-specific SQL · historical report reproducibility</text></g><text x="45" y="976" font-size="16" font-weight="400" text-anchor="start">ITERATIVE MIGRATION: domain-by-domain   ·   PARITY: both structural and business metrics   ·   ROLLBACK: planned and tested</text></svg></div><p class="vector-hint">Scroll horizontally to read all four system boundaries and their connections.</p><figcaption id="architecture-05_redshift_migration-caption">05 | Redshift to Databricks migration strategy. ITERATIVE MIGRATION: domain-by-domain   ·   PARITY: both structural and business metrics   ·   ROLLBACK: planned and tested</figcaption></figure>
-<section class="chapter" aria-labelledby="1-migration-objectives-and-discovery"><h2 id="1-migration-objectives-and-discovery">1. Migration objectives and discovery</h2>
+<figure aria-labelledby="architecture-05_redshift_migration-caption" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-15" id="architecture-05_redshift_migration"><div aria-labelledby="architecture-05_redshift_migration-caption" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="architecture-05_redshift_migration-title architecture-05_redshift_migration-desc" class="vector-diagram architecture-diagram obj-svg" height="1010" role="img" viewBox="0 0 1700 1010" width="1700" xmlns="http://www.w3.org/2000/svg"><title id="architecture-05_redshift_migration-title">05 | Redshift to Databricks migration strategy</title><desc id="architecture-05_redshift_migration-desc">Reconcile historical and incremental data before a controlled workload cutover. Four labelled lanes preserve system boundaries. Solid and dashed arrows preserve the source connection styles. Connections: Amazon Redshift to Historical export; Historical export to Databricks | Delta Lake; Databricks | Delta Lake to Databricks SQL / consumers; Amazon Redshift to Inventory and dependency map; Inventory and dependency map to Incremental synchronization; Amazon Redshift to Incremental synchronization; Incremental synchronization to Parallel run + reconciliation; Databricks | Delta Lake to Parallel run + reconciliation; Parallel run + reconciliation to Cutover gate + rollback; Cutover gate + rollback to Databricks SQL / consumers. ITERATIVE MIGRATION: domain-by-domain   ·   PARITY: both structural and business metrics   ·   ROLLBACK: planned and tested</desc><defs><marker id="architecture-05_redshift_migration-arrow" markerHeight="6" markerWidth="6" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker></defs><rect class="v-panel" height="765" rx="12" width="322" x="40" y="150"></rect><text font-size="16" font-weight="650" text-anchor="start" x="58" y="181">SOURCE WAREHOUSE</text><rect class="v-panel" height="765" rx="12" width="369" x="376" y="150"></rect><text font-size="16" font-weight="650" text-anchor="start" x="394" y="181">EXTRACTION / LANDING</text><rect class="v-panel" height="765" rx="12" width="458" x="761" y="150"></rect><text font-size="16" font-weight="650" text-anchor="start" x="779" y="181">DATABRICKS TARGET</text><rect class="v-panel" height="765" rx="12" width="424" x="1236" y="150"></rect><text font-size="16" font-weight="650" text-anchor="start" x="1254" y="181">VALIDATION + CUTOVER</text><path class="v-wire" d="M335,321.5 L405,321.5" data-source="redshift" data-target="unload" marker-end="url(#architecture-05_redshift_migration-arrow)"></path><path class="v-wire" d="M714,321.5 L787,321.5" data-source="unload" data-target="target" marker-end="url(#architecture-05_redshift_migration-arrow)"></path><path class="v-wire" d="M1193,321.5 L1263,321.5" data-source="target" data-target="serving5" marker-end="url(#architecture-05_redshift_migration-arrow)"></path><path class="v-wire" d="M200,390 L200,527" data-source="redshift" data-target="inventory" marker-end="url(#architecture-05_redshift_migration-arrow)" stroke-dasharray="8 5"></path><path class="v-wire" d="M335,599.5 L405,599.5" data-source="inventory" data-target="incremental" marker-end="url(#architecture-05_redshift_migration-arrow)" stroke-dasharray="8 5"></path><path class="v-wire" d="M200,390 L200,471 L560,471 L559.5,527" data-source="redshift" data-target="incremental" marker-end="url(#architecture-05_redshift_migration-arrow)"></path><path class="v-wire" d="M714,599.5 L787,599.5" data-source="incremental" data-target="dual" marker-end="url(#architecture-05_redshift_migration-arrow)"></path><path class="v-wire" d="M990,390 L990,527" data-source="target" data-target="dual" marker-end="url(#architecture-05_redshift_migration-arrow)" stroke-dasharray="8 5"></path><path class="v-wire" d="M1193,599.5 L1263,599.5" data-source="dual" data-target="gate" marker-end="url(#architecture-05_redshift_migration-arrow)"></path><path class="v-wire" d="M1447.5,527 L1447.5,390" data-source="gate" data-target="serving5" marker-end="url(#architecture-05_redshift_migration-arrow)"></path><text font-size="28" font-weight="650" text-anchor="start" x="45" y="58">05 | Redshift to Databricks migration strategy</text><text font-size="16" font-weight="400" text-anchor="start" x="45" y="106">Reconcile historical and incremental data before a controlled workload cutover</text><g data-node="redshift"><rect class="v-focus" height="137" rx="10" width="270" x="65" y="253"></rect><text font-size="17" font-weight="650" text-anchor="start" x="81" y="297">Amazon Redshift</text><text font-size="14" font-weight="400" text-anchor="start" x="81" y="326">Facts, dimensions, ELT</text><text font-size="14" font-weight="400" text-anchor="start" x="81" y="344">queries</text><text font-size="14" font-weight="400" text-anchor="start" x="81" y="362">Current source of truth</text></g><g data-node="inventory"><rect class="v-soft architecture-node" height="145" rx="10" width="270" x="65" y="527"></rect><text font-size="17" font-weight="650" text-anchor="start" x="81" y="555.5">Inventory and</text><text font-size="17" font-weight="650" text-anchor="start" x="81" y="576.5">dependency map</text><text font-size="14" font-weight="400" text-anchor="start" x="81" y="605.5">Data contracts, SQL</text><text font-size="14" font-weight="400" text-anchor="start" x="81" y="623.5">semantics</text><text font-size="14" font-weight="400" text-anchor="start" x="81" y="641.5">SLA, owners, critical</text><text font-size="14" font-weight="400" text-anchor="start" x="81" y="659.5">queries</text></g><g data-node="unload"><rect class="v-focus" height="137" rx="10" width="309" x="405" y="253"></rect><text font-size="17" font-weight="650" text-anchor="start" x="421" y="306">Historical export</text><text font-size="14" font-weight="400" text-anchor="start" x="421" y="335">Parallel UNLOAD to S3</text><text font-size="14" font-weight="400" text-anchor="start" x="421" y="353">Consistent snapshot boundary</text></g><g data-node="incremental"><rect class="v-soft architecture-node" height="145" rx="10" width="309" x="405" y="527"></rect><text font-size="17" font-weight="650" text-anchor="start" x="421" y="575">Incremental synchronization</text><text font-size="14" font-weight="400" text-anchor="start" x="421" y="604">Source-supported CDC or</text><text font-size="14" font-weight="400" text-anchor="start" x="421" y="622">watermarks</text><text font-size="14" font-weight="400" text-anchor="start" x="421" y="640">Replay-safe change capture</text></g><g data-node="target"><rect class="v-soft architecture-node" height="137" rx="10" width="406" x="787" y="253"></rect><text font-size="17" font-weight="650" text-anchor="start" x="803" y="306">Databricks | Delta Lake</text><text font-size="14" font-weight="400" text-anchor="start" x="803" y="335">Ingest exported data; curate models</text><text font-size="14" font-weight="400" text-anchor="start" x="803" y="353">Optimize for new query patterns</text></g><g data-node="dual"><rect class="v-soft architecture-node" height="145" rx="10" width="406" x="787" y="527"></rect><text font-size="17" font-weight="650" text-anchor="start" x="803" y="575">Parallel run + reconciliation</text><text font-size="14" font-weight="400" text-anchor="start" x="803" y="604">Counts, checksums, uniqueness</text><text font-size="14" font-weight="400" text-anchor="start" x="803" y="622">Financial/advertising metric parity</text><text font-size="14" font-weight="400" text-anchor="start" x="803" y="640">Historical corrections</text></g><g data-node="serving5"><rect class="v-core" height="137" rx="10" width="369" x="1263" y="253"></rect><text font-size="17" font-weight="650" text-anchor="start" x="1279" y="306">Databricks SQL / consumers</text><text font-size="14" font-weight="400" text-anchor="start" x="1279" y="335">Validated business queries</text><text font-size="14" font-weight="400" text-anchor="start" x="1279" y="353">Views / dashboards / exports</text></g><g data-node="gate"><rect class="v-focus" height="145" rx="10" width="369" x="1263" y="527"></rect><text font-size="17" font-weight="650" text-anchor="start" x="1279" y="575">Cutover gate + rollback</text><text font-size="14" font-weight="400" text-anchor="start" x="1279" y="604">Sign-off by data domain</text><text font-size="14" font-weight="400" text-anchor="start" x="1279" y="622">Route consumers, freeze boundary</text><text font-size="14" font-weight="400" text-anchor="start" x="1279" y="640">Rollback until parity is established</text></g><g data-node="gotchas"><rect class="v-soft architecture-node" height="110" rx="10" width="1529" x="65" y="747"></rect><text font-size="15" font-weight="650" text-anchor="start" x="81" y="796.5">Non-obvious migration risks</text><text font-size="14" font-weight="400" text-anchor="start" x="81" y="823.5">NULL semantics · timestamps and time zones · decimals · changing source data · query concurrency · source-specific SQL · historical report reproducibility</text></g><text font-size="16" font-weight="400" text-anchor="start" x="45" y="976">ITERATIVE MIGRATION: domain-by-domain   ·   PARITY: both structural and business metrics   ·   ROLLBACK: planned and tested</text></svg></div><p class="vector-hint">Scroll horizontally to read all four system boundaries and their connections.</p><figcaption id="architecture-05_redshift_migration-caption">05 | Redshift to Databricks migration strategy. ITERATIVE MIGRATION: domain-by-domain   ·   PARITY: both structural and business metrics   ·   ROLLBACK: planned and tested</figcaption></figure>
+<section aria-labelledby="1-migration-objectives-and-discovery" class="chapter"><h2 id="1-migration-objectives-and-discovery">Migration objectives and discovery</h2>
 <p>Define success as <strong>business and operational equivalence</strong>, not only copying tables:</p>
 <ul>
 <li>Gold business metrics and critical reporting results are identical within <strong>explicit, approved tolerances</strong>.</li>
@@ -17,50 +306,50 @@
 <li>Performance and dollar cost are measured per representative query and ETL workload.</li>
 </ul>
 <h3 id="requirements-to-ask">Requirements to ask</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Requirements to ask — Question / Why it matters" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Requirements to ask — Question / Why it matters</caption>
 <thead>
 <tr>
-<th>Question</th>
-<th>Why it matters</th>
+<th scope="col">Question</th>
+<th scope="col">Why it matters</th>
 </tr>
 </thead>
 <tbody><tr>
-<td>Redshift provisioned or Serverless? RA3? Distribution/sort configuration?</td>
+<th scope="row">Redshift provisioned or Serverless? RA3? Distribution/sort configuration?</th>
 <td>Determines source performance and extract throughput</td>
 </tr>
 <tr>
-<td>100 TB compressed on disk or logical uncompressed data?</td>
+<th scope="row">100 TB compressed on disk or logical uncompressed data?</th>
 <td>Changes export duration and S3/Delta capacity</td>
 </tr>
 <tr>
-<td>How much data changes per hour/day?</td>
+<th scope="row">How much data changes per hour/day?</th>
 <td>Determines catch-up bandwidth and dual-run duration</td>
 </tr>
 <tr>
-<td>Tables or materialized views? Dependencies, UDFs, SUPER, stored procs?</td>
+<th scope="row">Tables or materialized views? Dependencies, UDFs, SUPER, stored procs?</th>
 <td>Migration complexity is semantic, not just table count</td>
 </tr>
 <tr>
-<td>Is source of truth Redshift or upstream S3?</td>
+<th scope="row">Is source of truth Redshift or upstream S3?</th>
 <td>May allow backfill from primary raw data rather than warehouse exports</td>
 </tr>
 <tr>
-<td>What downtime is acceptable? Strong consistency across tables required?</td>
+<th scope="row">What downtime is acceptable? Strong consistency across tables required?</th>
 <td>Defines snapshot/cutover protocol</td>
 </tr>
 <tr>
-<td>Who are the consumers? BI, Python APIs, feature engineering?</td>
+<th scope="row">Who are the consumers? BI, Python APIs, feature engineering?</th>
 <td>Ensures query parity and serving contracts</td>
 </tr>
 <tr>
-<td>Are there regulatory/contractual constraints on source access or historical versions?</td>
+<th scope="row">Are there regulatory/contractual constraints on source access or historical versions?</th>
 <td>Controls retention and export location</td>
 </tr>
 </tbody></table></div>
 <p>Suggested practice numbers: 100 TB historical warehouse; 1 TB/day change; 200 critical reports; p95 interactive dashboards &lt;10 s on curated marts; daily critical data published within 2 h after complete upstream delivery. Treat these as targets to negotiate.</p>
-</section><section class="chapter" aria-labelledby="2-source-discovery-and-target-layout"><h2 id="2-source-discovery-and-target-layout">2. Source discovery and target layout</h2>
-<figure class="lesson-diagram vector-figure" aria-labelledby="diagram-1"><strong class="diagram-title">2. Source discovery and target layout</strong><div class="vector-scroll" role="region" aria-labelledby="diagram-1" tabindex="0"><svg class="vector-diagram case-diagram" style="--diagram-width:1430px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1430 1260" width="1430" height="1260" role="img" aria-labelledby="case-3-diagram-1-title case-3-diagram-1-desc"><title id="case-3-diagram-1-title">2. Source discovery and target layout</title><desc id="case-3-diagram-1-desc">Directed flow. S3 raw / EMR Spark to Amazon Redshift; Amazon Redshift to BI queries / scheduled reports; Amazon Redshift to Python / SQL transformations; Bronze Delta to Silver Delta; Silver Delta to Gold Delta; Gold Delta to Databricks SQL; Gold Delta to Python REST / ECS / RDS read models; Amazon Redshift to Inventory: schema + lineage + consumers; Amazon Redshift to Versioned UNLOAD to S3; Versioned UNLOAD to S3 to Bronze Delta; Amazon Redshift to Incremental change pipeline; Incremental change pipeline to Silver Delta; BI queries / scheduled reports to Reconciliation and parity ledger (mirror queries) [dashed]; Databricks SQL to Reconciliation and parity ledger (mirror queries) [dashed]; Reconciliation and parity ledger to Release gate and cutover; Release gate and cutover to BI queries / scheduled reports; Amazon Redshift to Release gate and cutover (retained rollback window) [dashed]; Airflow to Versioned UNLOAD to S3 (orchestrates) [dashed]; Airflow to Incremental change pipeline (orchestrates) [dashed]; Airflow to Reconciliation and parity ledger (orchestrates) [dashed]</desc><defs><marker id="case-3-diagram-1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker><marker id="case-3-diagram-1-one" viewBox="0 0 20 20" refX="20" refY="10" markerWidth="16" markerHeight="16" orient="auto-start-reverse"><path d="M5 3V17 M11 3V17" fill="none" stroke="var(--muted)" stroke-width="1.5"/></marker><marker id="case-3-diagram-1-many" viewBox="0 0 26 20" refX="25" refY="10" markerWidth="23" markerHeight="18" orient="auto"><circle cx="5" cy="10" r="4" fill="var(--card)" stroke="var(--muted)" stroke-width="1.5"/><path d="M12 10L25 2 M12 10L25 18 M12 10H25" fill="none" stroke="var(--muted)" stroke-width="1.5"/></marker></defs><rect x="48" y="31" width="284" height="686" rx="14" class="v-panel"/><text x="62" y="52" font-size="14" text-anchor="start" font-weight="650">Current AWS warehouse</text><rect x="398" y="31" width="284" height="686" rx="14" class="v-panel"/><text x="412" y="52" font-size="14" text-anchor="start" font-weight="650">Migration control plane</text><rect x="748" y="201" width="634" height="686" rx="14" class="v-panel"/><text x="762" y="222" font-size="14" text-anchor="start" font-weight="650">Target Databricks lakehouse</text><path class="v-wire" data-from="SRC" data-to="RS" d="M190,185 L190,255" marker-end="url(#case-3-diagram-1-arrow)"/><path class="v-wire" data-from="RS" data-to="W" d="M160,355 L160,379 L190,379 L190,425" marker-end="url(#case-3-diagram-1-arrow)"/><path class="v-wire" data-from="RS" data-to="PROC" d="M190,355 L190,379 L330,379 L330,571 L190,571 L190,595" marker-end="url(#case-3-diagram-1-arrow)"/><path class="v-wire" data-from="BR" data-to="SL" d="M890,355 L890,425" marker-end="url(#case-3-diagram-1-arrow)"/><path class="v-wire" data-from="SL" data-to="GL" d="M890,525 L890,595" marker-end="url(#case-3-diagram-1-arrow)"/><path class="v-wire" data-from="GL" data-to="SQL" d="M890,695 L890,765" marker-end="url(#case-3-diagram-1-arrow)"/><path class="v-wire" data-from="GL" data-to="API" d="M1010,645 L1120,645" marker-end="url(#case-3-diagram-1-arrow)"/><path class="v-wire" data-from="RS" data-to="INV" d="M310,292.5 L334,292.5 L334,135 L420,135" marker-end="url(#case-3-diagram-1-arrow)"/><path class="v-wire" data-from="RS" data-to="EXP" d="M310,305 L420,305" marker-end="url(#case-3-diagram-1-arrow)"/><path class="v-wire" data-from="EXP" data-to="BR" d="M660,305 L770,305" marker-end="url(#case-3-diagram-1-arrow)"/><path class="v-wire" data-from="RS" data-to="SYNC" d="M310,317.5 L334,317.5 L334,475 L420,475" marker-end="url(#case-3-diagram-1-arrow)"/><path class="v-wire" data-from="SYNC" data-to="SL" d="M660,475 L770,475" marker-end="url(#case-3-diagram-1-arrow)"/><path class="v-wire" data-from="W" data-to="PAR" d="M310,475 L334,475 L334,645 L420,645" marker-end="url(#case-3-diagram-1-arrow)" stroke-dasharray="7 5"/><path class="v-wire" data-from="SQL" data-to="PAR" d="M770,815 L746,815 L746,645 L660,645" marker-end="url(#case-3-diagram-1-arrow)" stroke-dasharray="7 5"/><path class="v-wire" data-from="PAR" data-to="CUT" d="M520,695 L520,911 L510,911 L510,935" marker-end="url(#case-3-diagram-1-arrow)"/><path class="v-wire" data-from="CUT" data-to="W" d="M540,935 L540,911 L330,911 L330,549 L190,549 L190,525" marker-end="url(#case-3-diagram-1-arrow)"/><path class="v-wire" data-from="RS" data-to="CUT" d="M220,355 L220,379 L400,379 L400,911 L570,911 L570,935" marker-end="url(#case-3-diagram-1-arrow)" stroke-dasharray="7 5"/><path class="v-wire" data-from="AF" data-to="EXP" d="M510,1105 L510,1081 L400,1081 L400,379 L540,379 L540,355" marker-end="url(#case-3-diagram-1-arrow)" stroke-dasharray="7 5"/><path class="v-wire" data-from="AF" data-to="SYNC" d="M540,1105 L540,1081 L680,1081 L680,549 L540,549 L540,525" marker-end="url(#case-3-diagram-1-arrow)" stroke-dasharray="7 5"/><path class="v-wire" data-from="AF" data-to="PAR" d="M570,1105 L570,1081 L680,1081 L680,719 L560,719 L560,695" marker-end="url(#case-3-diagram-1-arrow)" stroke-dasharray="7 5"/><g data-node="SRC" data-label="S3 raw / EMR Spark" data-box="70,85,240,100"><rect x="70" y="85" width="240" height="100" rx="10" class="v-core"/><text x="190" y="140" font-size="15" text-anchor="middle" font-weight="500">S3 raw / EMR Spark</text></g><g data-node="RS" data-label="Amazon Redshift" data-box="70,255,240,100"><path class="v-core" d="M70,267 C70,250 310,250 310,267 V343 C310,360 70,360 70,343Z"/><path class="v-wire" d="M70,267 C70,284 310,284 310,267"/><text x="190" y="310" font-size="15" text-anchor="middle" font-weight="500">Amazon Redshift</text></g><g data-node="W" data-label="BI queries / scheduled reports" data-box="70,425,240,100"><rect x="70" y="425" width="240" height="100" rx="10" class="v-core"/><text x="190" y="470" font-size="15" text-anchor="middle" font-weight="500">BI queries / scheduled</text><text x="190" y="490" font-size="15" text-anchor="middle" font-weight="500">reports</text></g><g data-node="PROC" data-label="Python / SQL transformations" data-box="70,595,240,100"><rect x="70" y="595" width="240" height="100" rx="10" class="v-core"/><text x="190" y="640" font-size="15" text-anchor="middle" font-weight="500">Python / SQL</text><text x="190" y="660" font-size="15" text-anchor="middle" font-weight="500">transformations</text></g><g data-node="INV" data-label="Inventory: schema + lineage + consumers" data-box="420,85,240,100"><rect x="420" y="85" width="240" height="100" rx="10" class="v-core"/><text x="540" y="130" font-size="15" text-anchor="middle" font-weight="500">Inventory: schema +</text><text x="540" y="150" font-size="15" text-anchor="middle" font-weight="500">lineage + consumers</text></g><g data-node="EXP" data-label="Versioned UNLOAD to S3" data-box="420,255,240,100"><rect x="420" y="255" width="240" height="100" rx="10" class="v-core"/><text x="540" y="310" font-size="15" text-anchor="middle" font-weight="500">Versioned UNLOAD to S3</text></g><g data-node="SYNC" data-label="Incremental change pipeline" data-box="420,425,240,100"><rect x="420" y="425" width="240" height="100" rx="10" class="v-core"/><text x="540" y="470" font-size="15" text-anchor="middle" font-weight="500">Incremental change</text><text x="540" y="490" font-size="15" text-anchor="middle" font-weight="500">pipeline</text></g><g data-node="PAR" data-label="Reconciliation and parity ledger" data-box="420,595,240,100"><rect x="420" y="595" width="240" height="100" rx="10" class="v-core"/><text x="540" y="640" font-size="15" text-anchor="middle" font-weight="500">Reconciliation and</text><text x="540" y="660" font-size="15" text-anchor="middle" font-weight="500">parity ledger</text></g><g data-node="BR" data-label="Bronze Delta" data-box="770,255,240,100"><path class="v-core" d="M770,267 C770,250 1010,250 1010,267 V343 C1010,360 770,360 770,343Z"/><path class="v-wire" d="M770,267 C770,284 1010,284 1010,267"/><text x="890" y="310" font-size="15" text-anchor="middle" font-weight="500">Bronze Delta</text></g><g data-node="SL" data-label="Silver Delta" data-box="770,425,240,100"><path class="v-core" d="M770,437 C770,420 1010,420 1010,437 V513 C1010,530 770,530 770,513Z"/><path class="v-wire" d="M770,437 C770,454 1010,454 1010,437"/><text x="890" y="480" font-size="15" text-anchor="middle" font-weight="500">Silver Delta</text></g><g data-node="GL" data-label="Gold Delta" data-box="770,595,240,100"><path class="v-core" d="M770,607 C770,590 1010,590 1010,607 V683 C1010,700 770,700 770,683Z"/><path class="v-wire" d="M770,607 C770,624 1010,624 1010,607"/><text x="890" y="650" font-size="15" text-anchor="middle" font-weight="500">Gold Delta</text></g><g data-node="SQL" data-label="Databricks SQL" data-box="770,765,240,100"><rect x="770" y="765" width="240" height="100" rx="10" class="v-core"/><text x="890" y="820" font-size="15" text-anchor="middle" font-weight="500">Databricks SQL</text></g><g data-node="API" data-label="Python REST / ECS / RDS read models" data-box="1120,595,240,100"><rect x="1120" y="595" width="240" height="100" rx="10" class="v-core"/><text x="1240" y="640" font-size="15" text-anchor="middle" font-weight="500">Python REST / ECS / RDS</text><text x="1240" y="660" font-size="15" text-anchor="middle" font-weight="500">read models</text></g><g data-node="CUT" data-label="Release gate and cutover" data-box="420,935,240,100"><rect x="420" y="935" width="240" height="100" rx="10" class="v-core"/><text x="540" y="980" font-size="15" text-anchor="middle" font-weight="500">Release gate and</text><text x="540" y="1000" font-size="15" text-anchor="middle" font-weight="500">cutover</text></g><g data-node="AF" data-label="Airflow" data-box="420,1105,240,100"><rect x="420" y="1105" width="240" height="100" rx="10" class="v-core"/><text x="540" y="1160" font-size="15" text-anchor="middle" font-weight="500">Airflow</text></g><g data-edge-label="mirror queries"><rect x="342" y="545" width="119" height="30" rx="5" class="v-surface"/><text x="401.5" y="564" font-size="13" text-anchor="middle" font-weight="400">mirror queries</text></g><g data-edge-label="mirror queries"><rect x="754" y="715" width="119" height="30" rx="5" class="v-surface"/><text x="813.5" y="734" font-size="13" text-anchor="middle" font-weight="400">mirror queries</text></g><g data-edge-label="retained rollback window"><rect x="408" y="700.8" width="141.5" height="48" rx="5" class="v-surface"/><text x="478.75" y="719.8" font-size="13" text-anchor="middle" font-weight="400">retained rollback</text><text x="478.75" y="737.8" font-size="13" text-anchor="middle" font-weight="400">window</text></g><g data-edge-label="orchestrates"><rect x="288" y="715" width="104" height="30" rx="5" class="v-surface"/><text x="340" y="734" font-size="13" text-anchor="middle" font-weight="400">orchestrates</text></g><g data-edge-label="orchestrates"><rect x="568" y="800" width="104" height="30" rx="5" class="v-surface"/><text x="620" y="819" font-size="13" text-anchor="middle" font-weight="400">orchestrates</text></g><g data-edge-label="orchestrates"><rect x="688" y="885" width="104" height="30" rx="5" class="v-surface"/><text x="740" y="904" font-size="13" text-anchor="middle" font-weight="400">orchestrates</text></g></svg></div><p class="vector-hint">Scroll horizontally to follow the complete diagram.</p><figcaption id="diagram-1">2. Source discovery and target layout</figcaption></figure><h3 id="inventory-table-example">Inventory table example</h3>
-<pre><code class="language-sql">CREATE TABLE ops.migration_inventory (
+</section><section aria-labelledby="2-source-discovery-and-target-layout" class="chapter"><h2 id="2-source-discovery-and-target-layout">Source discovery and target layout</h2>
+<figure aria-labelledby="diagram-1" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-16"><strong class="diagram-title">2. Source discovery and target layout</strong><div aria-labelledby="diagram-1" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="case-3-diagram-1-title case-3-diagram-1-desc" class="vector-diagram case-diagram obj-svg" height="1260" role="img" style="--diagram-width:1430px" viewBox="0 0 1430 1260" width="1430" xmlns="http://www.w3.org/2000/svg"><title id="case-3-diagram-1-title">2. Source discovery and target layout</title><desc id="case-3-diagram-1-desc">Directed flow. S3 raw / EMR Spark to Amazon Redshift; Amazon Redshift to BI queries / scheduled reports; Amazon Redshift to Python / SQL transformations; Bronze Delta to Silver Delta; Silver Delta to Gold Delta; Gold Delta to Databricks SQL; Gold Delta to Python REST / ECS / RDS read models; Amazon Redshift to Inventory: schema + lineage + consumers; Amazon Redshift to Versioned UNLOAD to S3; Versioned UNLOAD to S3 to Bronze Delta; Amazon Redshift to Incremental change pipeline; Incremental change pipeline to Silver Delta; BI queries / scheduled reports to Reconciliation and parity ledger (mirror queries) [dashed]; Databricks SQL to Reconciliation and parity ledger (mirror queries) [dashed]; Reconciliation and parity ledger to Release gate and cutover; Release gate and cutover to BI queries / scheduled reports; Amazon Redshift to Release gate and cutover (retained rollback window) [dashed]; Airflow to Versioned UNLOAD to S3 (orchestrates) [dashed]; Airflow to Incremental change pipeline (orchestrates) [dashed]; Airflow to Reconciliation and parity ledger (orchestrates) [dashed]</desc><defs><marker id="case-3-diagram-1-arrow" markerHeight="6" markerWidth="6" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker><marker id="case-3-diagram-1-one" markerHeight="16" markerWidth="16" orient="auto-start-reverse" refX="20" refY="10" viewBox="0 0 20 20"><path d="M5 3V17 M11 3V17" fill="none" stroke="var(--muted)" stroke-width="1.5"></path></marker><marker id="case-3-diagram-1-many" markerHeight="18" markerWidth="23" orient="auto" refX="25" refY="10" viewBox="0 0 26 20"><circle cx="5" cy="10" fill="var(--card)" r="4" stroke="var(--muted)" stroke-width="1.5"></circle><path d="M12 10L25 2 M12 10L25 18 M12 10H25" fill="none" stroke="var(--muted)" stroke-width="1.5"></path></marker></defs><rect class="v-panel" height="686" rx="14" width="284" x="48" y="31"></rect><text font-size="14" font-weight="650" text-anchor="start" x="62" y="52">Current AWS warehouse</text><rect class="v-panel" height="686" rx="14" width="284" x="398" y="31"></rect><text font-size="14" font-weight="650" text-anchor="start" x="412" y="52">Migration control plane</text><rect class="v-panel" height="686" rx="14" width="634" x="748" y="201"></rect><text font-size="14" font-weight="650" text-anchor="start" x="762" y="222">Target Databricks lakehouse</text><path class="v-wire" d="M190,185 L190,255" data-from="SRC" data-to="RS" marker-end="url(#case-3-diagram-1-arrow)"></path><path class="v-wire" d="M160,355 L160,379 L190,379 L190,425" data-from="RS" data-to="W" marker-end="url(#case-3-diagram-1-arrow)"></path><path class="v-wire" d="M190,355 L190,379 L330,379 L330,571 L190,571 L190,595" data-from="RS" data-to="PROC" marker-end="url(#case-3-diagram-1-arrow)"></path><path class="v-wire" d="M890,355 L890,425" data-from="BR" data-to="SL" marker-end="url(#case-3-diagram-1-arrow)"></path><path class="v-wire" d="M890,525 L890,595" data-from="SL" data-to="GL" marker-end="url(#case-3-diagram-1-arrow)"></path><path class="v-wire" d="M890,695 L890,765" data-from="GL" data-to="SQL" marker-end="url(#case-3-diagram-1-arrow)"></path><path class="v-wire" d="M1010,645 L1120,645" data-from="GL" data-to="API" marker-end="url(#case-3-diagram-1-arrow)"></path><path class="v-wire" d="M310,292.5 L334,292.5 L334,135 L420,135" data-from="RS" data-to="INV" marker-end="url(#case-3-diagram-1-arrow)"></path><path class="v-wire" d="M310,305 L420,305" data-from="RS" data-to="EXP" marker-end="url(#case-3-diagram-1-arrow)"></path><path class="v-wire" d="M660,305 L770,305" data-from="EXP" data-to="BR" marker-end="url(#case-3-diagram-1-arrow)"></path><path class="v-wire" d="M310,317.5 L334,317.5 L334,475 L420,475" data-from="RS" data-to="SYNC" marker-end="url(#case-3-diagram-1-arrow)"></path><path class="v-wire" d="M660,475 L770,475" data-from="SYNC" data-to="SL" marker-end="url(#case-3-diagram-1-arrow)"></path><path class="v-wire" d="M310,475 L334,475 L334,645 L420,645" data-from="W" data-to="PAR" marker-end="url(#case-3-diagram-1-arrow)" stroke-dasharray="7 5"></path><path class="v-wire" d="M770,815 L746,815 L746,645 L660,645" data-from="SQL" data-to="PAR" marker-end="url(#case-3-diagram-1-arrow)" stroke-dasharray="7 5"></path><path class="v-wire" d="M520,695 L520,911 L510,911 L510,935" data-from="PAR" data-to="CUT" marker-end="url(#case-3-diagram-1-arrow)"></path><path class="v-wire" d="M540,935 L540,911 L330,911 L330,549 L190,549 L190,525" data-from="CUT" data-to="W" marker-end="url(#case-3-diagram-1-arrow)"></path><path class="v-wire" d="M220,355 L220,379 L400,379 L400,911 L570,911 L570,935" data-from="RS" data-to="CUT" marker-end="url(#case-3-diagram-1-arrow)" stroke-dasharray="7 5"></path><path class="v-wire" d="M510,1105 L510,1081 L400,1081 L400,379 L540,379 L540,355" data-from="AF" data-to="EXP" marker-end="url(#case-3-diagram-1-arrow)" stroke-dasharray="7 5"></path><path class="v-wire" d="M540,1105 L540,1081 L680,1081 L680,549 L540,549 L540,525" data-from="AF" data-to="SYNC" marker-end="url(#case-3-diagram-1-arrow)" stroke-dasharray="7 5"></path><path class="v-wire" d="M570,1105 L570,1081 L680,1081 L680,719 L560,719 L560,695" data-from="AF" data-to="PAR" marker-end="url(#case-3-diagram-1-arrow)" stroke-dasharray="7 5"></path><g data-box="70,85,240,100" data-label="S3 raw / EMR Spark" data-node="SRC"><rect class="v-core" height="100" rx="10" width="240" x="70" y="85"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="140">S3 raw / EMR Spark</text></g><g data-box="70,255,240,100" data-label="Amazon Redshift" data-node="RS"><path class="v-core" d="M70,267 C70,250 310,250 310,267 V343 C310,360 70,360 70,343Z"></path><path class="v-wire" d="M70,267 C70,284 310,284 310,267"></path><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="310">Amazon Redshift</text></g><g data-box="70,425,240,100" data-label="BI queries / scheduled reports" data-node="W"><rect class="v-core" height="100" rx="10" width="240" x="70" y="425"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="470">BI queries / scheduled</text><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="490">reports</text></g><g data-box="70,595,240,100" data-label="Python / SQL transformations" data-node="PROC"><rect class="v-core" height="100" rx="10" width="240" x="70" y="595"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="640">Python / SQL</text><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="660">transformations</text></g><g data-box="420,85,240,100" data-label="Inventory: schema + lineage + consumers" data-node="INV"><rect class="v-core" height="100" rx="10" width="240" x="420" y="85"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="130">Inventory: schema +</text><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="150">lineage + consumers</text></g><g data-box="420,255,240,100" data-label="Versioned UNLOAD to S3" data-node="EXP"><rect class="v-core" height="100" rx="10" width="240" x="420" y="255"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="310">Versioned UNLOAD to S3</text></g><g data-box="420,425,240,100" data-label="Incremental change pipeline" data-node="SYNC"><rect class="v-core" height="100" rx="10" width="240" x="420" y="425"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="470">Incremental change</text><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="490">pipeline</text></g><g data-box="420,595,240,100" data-label="Reconciliation and parity ledger" data-node="PAR"><rect class="v-core" height="100" rx="10" width="240" x="420" y="595"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="640">Reconciliation and</text><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="660">parity ledger</text></g><g data-box="770,255,240,100" data-label="Bronze Delta" data-node="BR"><path class="v-core" d="M770,267 C770,250 1010,250 1010,267 V343 C1010,360 770,360 770,343Z"></path><path class="v-wire" d="M770,267 C770,284 1010,284 1010,267"></path><text font-size="15" font-weight="500" text-anchor="middle" x="890" y="310">Bronze Delta</text></g><g data-box="770,425,240,100" data-label="Silver Delta" data-node="SL"><path class="v-core" d="M770,437 C770,420 1010,420 1010,437 V513 C1010,530 770,530 770,513Z"></path><path class="v-wire" d="M770,437 C770,454 1010,454 1010,437"></path><text font-size="15" font-weight="500" text-anchor="middle" x="890" y="480">Silver Delta</text></g><g data-box="770,595,240,100" data-label="Gold Delta" data-node="GL"><path class="v-core" d="M770,607 C770,590 1010,590 1010,607 V683 C1010,700 770,700 770,683Z"></path><path class="v-wire" d="M770,607 C770,624 1010,624 1010,607"></path><text font-size="15" font-weight="500" text-anchor="middle" x="890" y="650">Gold Delta</text></g><g data-box="770,765,240,100" data-label="Databricks SQL" data-node="SQL"><rect class="v-core" height="100" rx="10" width="240" x="770" y="765"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="890" y="820">Databricks SQL</text></g><g data-box="1120,595,240,100" data-label="Python REST / ECS / RDS read models" data-node="API"><rect class="v-core" height="100" rx="10" width="240" x="1120" y="595"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="1240" y="640">Python REST / ECS / RDS</text><text font-size="15" font-weight="500" text-anchor="middle" x="1240" y="660">read models</text></g><g data-box="420,935,240,100" data-label="Release gate and cutover" data-node="CUT"><rect class="v-core" height="100" rx="10" width="240" x="420" y="935"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="980">Release gate and</text><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="1000">cutover</text></g><g data-box="420,1105,240,100" data-label="Airflow" data-node="AF"><rect class="v-core" height="100" rx="10" width="240" x="420" y="1105"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="1160">Airflow</text></g><g data-edge-label="mirror queries"><rect class="v-surface" height="30" rx="5" width="119" x="342" y="545"></rect><text font-size="13" font-weight="400" text-anchor="middle" x="401.5" y="564">mirror queries</text></g><g data-edge-label="mirror queries"><rect class="v-surface" height="30" rx="5" width="119" x="754" y="715"></rect><text font-size="13" font-weight="400" text-anchor="middle" x="813.5" y="734">mirror queries</text></g><g data-edge-label="retained rollback window"><rect class="v-surface" height="48" rx="5" width="141.5" x="408" y="700.8"></rect><text font-size="13" font-weight="400" text-anchor="middle" x="478.75" y="719.8">retained rollback</text><text font-size="13" font-weight="400" text-anchor="middle" x="478.75" y="737.8">window</text></g><g data-edge-label="orchestrates"><rect class="v-surface" height="30" rx="5" width="104" x="288" y="715"></rect><text font-size="13" font-weight="400" text-anchor="middle" x="340" y="734">orchestrates</text></g><g data-edge-label="orchestrates"><rect class="v-surface" height="30" rx="5" width="104" x="568" y="800"></rect><text font-size="13" font-weight="400" text-anchor="middle" x="620" y="819">orchestrates</text></g><g data-edge-label="orchestrates"><rect class="v-surface" height="30" rx="5" width="104" x="688" y="885"></rect><text font-size="13" font-weight="400" text-anchor="middle" x="740" y="904">orchestrates</text></g></svg></div><p class="vector-hint">Scroll horizontally to follow the complete diagram.</p><figcaption id="diagram-1">2. Source discovery and target layout</figcaption></figure><h3 id="inventory-table-example">Inventory table example</h3>
+<div class="obj-code" data-object="code" data-source="code-migration-7"><p class="obj-label">SQL · Inventory table example</p><pre aria-label="SQL · Inventory table example" tabindex="0"><code class="language-sql">CREATE TABLE ops.migration_inventory (
   object_name          STRING NOT NULL,
   object_type          STRING NOT NULL,
   estimated_rows       BIGINT,
@@ -74,77 +363,77 @@
   extraction_strategy  STRING,
   parity_strategy      STRING
 ) USING DELTA;
-</code></pre>
+</code></pre></div>
 <p>Categorize objects:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-13">
 <li><strong>Raw / immutable facts:</strong> prefer authoritative upstream S3 where history is complete; otherwise unload from Redshift.</li>
 <li><strong>Mutable facts:</strong> require latest-version rules and incremental reconciliation.</li>
 <li><strong>Dimensions and SCD2:</strong> preserve business-effective history; avoid turning SCD2 into current snapshots.</li>
 <li><strong>Aggregations/materialized views:</strong> often better rebuilt from normalized Silver rather than imported mechanically.</li>
 <li><strong>Consumer SQL and stored procedures:</strong> port intentionally, testing timezones, precision, null semantics, UDFs, window behavior and execution ordering.</li>
 </ol>
-</section><section class="chapter" aria-labelledby="3-redshift-deep-dive-physical-design-and-diagnostics"><h2 id="3-redshift-deep-dive-physical-design-and-diagnostics">3. Redshift deep dive: physical design and diagnostics</h2>
+</section><section aria-labelledby="3-redshift-deep-dive-physical-design-and-diagnostics" class="chapter"><h2 id="3-redshift-deep-dive-physical-design-and-diagnostics">Redshift deep dive: physical design and diagnostics</h2>
 <p>Amazon Redshift is a distributed MPP columnar warehouse. A senior candidate should understand why its <strong>distribution styles, sort keys, statistics and WLM</strong> influence migration and parity performance.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Redshift deep dive: physical design and diagnostics — Redshift feature / Meaning / Migration / tuning implication" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Redshift deep dive: physical design and diagnostics — Redshift feature / Meaning / Migration / tuning implication</caption>
 <thead>
 <tr>
-<th>Redshift feature</th>
-<th>Meaning</th>
-<th>Migration / tuning implication</th>
+<th scope="col">Redshift feature</th>
+<th scope="col">Meaning</th>
+<th scope="col">Migration / tuning implication</th>
 </tr>
 </thead>
 <tbody><tr>
-<td><code>DISTSTYLE AUTO</code></td>
+<th scope="row"><code>DISTSTYLE AUTO</code></th>
 <td>Redshift can choose effective physical distribution</td>
 <td>Inventory <strong>actual</strong> distribution, not merely the declared keyword</td>
 </tr>
 <tr>
-<td><code>DISTSTYLE KEY</code></td>
+<th scope="row"><code>DISTSTYLE KEY</code></th>
 <td>Co-locates rows sharing a distribution key</td>
 <td>Good for major fact-to-fact joins when skew is controlled</td>
 </tr>
 <tr>
-<td><code>DISTSTYLE ALL</code></td>
+<th scope="row"><code>DISTSTYLE ALL</code></th>
 <td>Replicates small table across nodes</td>
 <td>Good for small dimensions; costly for large frequently updated tables</td>
 </tr>
 <tr>
-<td><code>DISTSTYLE EVEN</code></td>
+<th scope="row"><code>DISTSTYLE EVEN</code></th>
 <td>Evenly distributes rows</td>
 <td>Avoids extreme skew but may redistribute for joins</td>
 </tr>
 <tr>
-<td><code>SORTKEY</code> / <code>SORTKEY AUTO</code></td>
+<th scope="row"><code>SORTKEY</code> / <code>SORTKEY AUTO</code></th>
 <td>Defines/on auto-maintains useful physical sort order</td>
 <td>Filter pruning and merge join performance; no 1:1 translation to Delta</td>
 </tr>
 <tr>
-<td><code>ANALYZE</code></td>
+<th scope="row"><code>ANALYZE</code></th>
 <td>Updates statistics for optimizer</td>
 <td>Stale stats can produce poor join plans</td>
 </tr>
 <tr>
-<td><code>VACUUM</code> / automatic table maintenance</td>
+<th scope="row"><code>VACUUM</code> / automatic table maintenance</th>
 <td>Reclaims/re-sorts where applicable</td>
 <td>Inspect table health during long extracts</td>
 </tr>
 <tr>
-<td><code>EXPLAIN</code></td>
+<th scope="row"><code>EXPLAIN</code></th>
 <td>Displays estimated plan; no query execution</td>
 <td>Watch redistribution (<code>DS_DIST_BOTH</code>), broadcasts, expensive scans</td>
 </tr>
 <tr>
-<td>Auto WLM</td>
+<th scope="row">Auto WLM</th>
 <td>Manages concurrency and memory allocation</td>
 <td>Protect production analytics during extraction via priority/concurrency</td>
 </tr>
 <tr>
-<td>QMR / system views</td>
+<th scope="row">QMR / system views</th>
 <td>Query runtime, disk spill and queueing</td>
 <td>Determine whether unloads are saturating source resources</td>
 </tr>
 </tbody></table></div>
-<pre><code class="language-sql">-- Sample legacy Redshift physical design, not the Databricks target DDL.
+<div class="obj-code" data-object="code" data-source="code-migration-8"><p class="obj-label">SQL · Redshift deep dive: physical design and diagnostics</p><pre aria-label="SQL · Redshift deep dive: physical design and diagnostics" tabindex="0"><code class="language-sql">-- Sample legacy Redshift physical design, not the Databricks target DDL.
 CREATE TABLE analytics.fact_tv_viewing (
     event_key       VARCHAR(128),
     household_key   VARCHAR(128),
@@ -159,34 +448,34 @@ SORTKEY (event_at, household_key);
 EXPLAIN
 SELECT channel_id, COUNT(*)
 FROM analytics.fact_tv_viewing
-WHERE event_at &gt;= &#39;2026-11-01&#39;
-  AND event_at &lt;  &#39;2026-11-02&#39;
+WHERE event_at &gt;= '2026-11-01'
+  AND event_at &lt;  '2026-11-02'
 GROUP BY channel_id;
-</code></pre>
+</code></pre></div>
 <p><strong>Important:</strong> source <code>DISTKEY</code>/<code>SORTKEY</code> choices are not physical settings to copy to Databricks. Delta files live in object storage, and read performance is shaped by file pruning, data skipping, clustering, Photon and query plans. Do not claim liquid clustering is identical to a Redshift sort key.</p>
 <h3 id="example-source-inspection-redshift">Example source inspection (Redshift)</h3>
-<pre><code class="language-sql">SELECT &quot;schema&quot;, &quot;table&quot;, diststyle, sortkey1, tbl_rows, size,
+<div class="obj-code" data-object="code" data-source="code-migration-9"><p class="obj-label">SQL · Example source inspection (Redshift)</p><pre aria-label="SQL · Example source inspection (Redshift)" tabindex="0"><code class="language-sql">SELECT "schema", "table", diststyle, sortkey1, tbl_rows, size,
        unsorted, stats_off
 FROM svv_table_info
 ORDER BY size DESC;
 
 -- Use EXPLAIN on representative business queries.
 -- Check query-history/system views available on the actual Redshift deployment.
-</code></pre>
-</section><section class="chapter" aria-labelledby="4-historical-extract-consistency-and-throughput"><h2 id="4-historical-extract-consistency-and-throughput">4. Historical extract: consistency and throughput</h2>
-<figure class="lesson-diagram vector-figure" aria-labelledby="diagram-2"><strong class="diagram-title">4. Historical extract: consistency and throughput</strong><div class="vector-scroll" role="region" aria-labelledby="diagram-2" tabindex="0"><svg class="vector-diagram case-diagram" style="--diagram-width:1570px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1570 1030" width="1570" height="1030" role="img" aria-labelledby="case-3-diagram-2-title case-3-diagram-2-desc"><title id="case-3-diagram-2-title">4. Historical extract: consistency and throughput</title><desc id="case-3-diagram-2-desc">Sequence diagram. Time advances from top to bottom. Airflow to Redshift: Establish consistent extract strategy and watermark; Airflow to Redshift: UNLOAD table wave / window; Redshift to S3 export prefix: Write Parquet files (manifest / checksums); Airflow to Databricks: COPY / Spark read into Bronze Delta; Databricks to Databricks: Normalize / MERGE into Silver Delta; Airflow to Parity service: Compare counts, hashes, business aggregates; Parity service to Airflow: Pass / Fail + checkpointed high watermark</desc><defs><marker id="case-3-diagram-2-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker><marker id="case-3-diagram-2-one" viewBox="0 0 20 20" refX="20" refY="10" markerWidth="16" markerHeight="16" orient="auto-start-reverse"><path d="M5 3V17 M11 3V17" fill="none" stroke="var(--muted)" stroke-width="1.5"/></marker><marker id="case-3-diagram-2-many" viewBox="0 0 26 20" refX="25" refY="10" markerWidth="23" markerHeight="18" orient="auto"><circle cx="5" cy="10" r="4" fill="var(--card)" stroke="var(--muted)" stroke-width="1.5"/><path d="M12 10L25 2 M12 10L25 18 M12 10H25" fill="none" stroke="var(--muted)" stroke-width="1.5"/></marker></defs><path class="v-wire" stroke-dasharray="5 6" d="M160,110 V995"/><path class="v-wire" stroke-dasharray="5 6" d="M430,110 V995"/><path class="v-wire" stroke-dasharray="5 6" d="M700,110 V995"/><path class="v-wire" stroke-dasharray="5 6" d="M970,110 V995"/><path class="v-wire" stroke-dasharray="5 6" d="M1240,110 V995"/><path class="v-wire" data-from="A" data-to="R" d="M160,210 L430,210" marker-end="url(#case-3-diagram-2-arrow)"/><path class="v-wire" data-from="A" data-to="R" d="M160,330 L430,330" marker-end="url(#case-3-diagram-2-arrow)"/><path class="v-wire" data-from="R" data-to="S" d="M430,450 L700,450" marker-end="url(#case-3-diagram-2-arrow)"/><path class="v-wire" data-from="A" data-to="D" d="M160,570 L970,570" marker-end="url(#case-3-diagram-2-arrow)"/><path class="v-wire" data-from="D" data-to="D" d="M970,690 L1065,690 L1065,720 L970,720" marker-end="url(#case-3-diagram-2-arrow)"/><path class="v-wire" data-from="A" data-to="Q" d="M160,810 L1240,810" marker-end="url(#case-3-diagram-2-arrow)"/><path class="v-wire" data-from="Q" data-to="A" d="M1240,930 L160,930" marker-end="url(#case-3-diagram-2-arrow)" stroke-dasharray="7 5"/><g data-node="A" data-label="Airflow" data-box="50,25,220,80"><rect x="50" y="25" width="220" height="80" rx="10" class="v-core"/><text x="160" y="70" font-size="15" text-anchor="middle" font-weight="500">Airflow</text></g><g data-node="R" data-label="Redshift" data-box="320,25,220,80"><rect x="320" y="25" width="220" height="80" rx="10" class="v-core"/><text x="430" y="70" font-size="15" text-anchor="middle" font-weight="500">Redshift</text></g><g data-node="S" data-label="S3 export prefix" data-box="590,25,220,80"><rect x="590" y="25" width="220" height="80" rx="10" class="v-core"/><text x="700" y="70" font-size="15" text-anchor="middle" font-weight="500">S3 export prefix</text></g><g data-node="D" data-label="Databricks" data-box="860,25,220,80"><rect x="860" y="25" width="220" height="80" rx="10" class="v-core"/><text x="970" y="70" font-size="15" text-anchor="middle" font-weight="500">Databricks</text></g><g data-node="Q" data-label="Parity service" data-box="1130,25,220,80"><rect x="1130" y="25" width="220" height="80" rx="10" class="v-core"/><text x="1240" y="70" font-size="15" text-anchor="middle" font-weight="500">Parity service</text></g><text x="26" y="214" font-size="13" text-anchor="middle" font-weight="400">1</text><text x="295" y="176" font-size="14" text-anchor="middle" font-weight="400">Establish consistent extract</text><text x="295" y="195" font-size="14" text-anchor="middle" font-weight="400">strategy and watermark</text><text x="26" y="334" font-size="13" text-anchor="middle" font-weight="400">2</text><text x="295" y="315" font-size="14" text-anchor="middle" font-weight="400">UNLOAD table wave / window</text><text x="26" y="454" font-size="13" text-anchor="middle" font-weight="400">3</text><text x="565" y="416" font-size="14" text-anchor="middle" font-weight="400">Write Parquet files (manifest</text><text x="565" y="435" font-size="14" text-anchor="middle" font-weight="400">/ checksums)</text><text x="26" y="574" font-size="13" text-anchor="middle" font-weight="400">4</text><text x="565" y="555" font-size="14" text-anchor="middle" font-weight="400">COPY / Spark read into Bronze Delta</text><text x="26" y="694" font-size="13" text-anchor="middle" font-weight="400">5</text><text x="985" y="653" font-size="14" text-anchor="start" font-weight="400">Normalize / MERGE into</text><text x="985" y="672" font-size="14" text-anchor="start" font-weight="400">Silver Delta</text><text x="26" y="814" font-size="13" text-anchor="middle" font-weight="400">6</text><text x="700" y="795" font-size="14" text-anchor="middle" font-weight="400">Compare counts, hashes, business aggregates</text><text x="26" y="934" font-size="13" text-anchor="middle" font-weight="400">7</text><text x="700" y="915" font-size="14" text-anchor="middle" font-weight="400">Pass / Fail + checkpointed high watermark</text></svg></div><p class="vector-hint">Scroll horizontally to follow the complete diagram.</p><figcaption id="diagram-2">4. Historical extract: consistency and throughput</figcaption></figure><h3 id="redshift-unload-example">Redshift UNLOAD example</h3>
-<pre><code class="language-sql">UNLOAD (&#39;
+</code></pre></div>
+</section><section aria-labelledby="4-historical-extract-consistency-and-throughput" class="chapter"><h2 id="4-historical-extract-consistency-and-throughput">Historical extract: consistency and throughput</h2>
+<figure aria-labelledby="diagram-2" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-17"><strong class="diagram-title">4. Historical extract: consistency and throughput</strong><div aria-labelledby="diagram-2" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="case-3-diagram-2-title case-3-diagram-2-desc" class="vector-diagram case-diagram obj-svg" height="1030" role="img" style="--diagram-width:1570px" viewBox="0 0 1570 1030" width="1570" xmlns="http://www.w3.org/2000/svg"><title id="case-3-diagram-2-title">4. Historical extract: consistency and throughput</title><desc id="case-3-diagram-2-desc">Sequence diagram. Time advances from top to bottom. Airflow to Redshift: Establish consistent extract strategy and watermark; Airflow to Redshift: UNLOAD table wave / window; Redshift to S3 export prefix: Write Parquet files (manifest / checksums); Airflow to Databricks: COPY / Spark read into Bronze Delta; Databricks to Databricks: Normalize / MERGE into Silver Delta; Airflow to Parity service: Compare counts, hashes, business aggregates; Parity service to Airflow: Pass / Fail + checkpointed high watermark</desc><defs><marker id="case-3-diagram-2-arrow" markerHeight="6" markerWidth="6" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker><marker id="case-3-diagram-2-one" markerHeight="16" markerWidth="16" orient="auto-start-reverse" refX="20" refY="10" viewBox="0 0 20 20"><path d="M5 3V17 M11 3V17" fill="none" stroke="var(--muted)" stroke-width="1.5"></path></marker><marker id="case-3-diagram-2-many" markerHeight="18" markerWidth="23" orient="auto" refX="25" refY="10" viewBox="0 0 26 20"><circle cx="5" cy="10" fill="var(--card)" r="4" stroke="var(--muted)" stroke-width="1.5"></circle><path d="M12 10L25 2 M12 10L25 18 M12 10H25" fill="none" stroke="var(--muted)" stroke-width="1.5"></path></marker></defs><path class="v-wire" d="M160,110 V995" stroke-dasharray="5 6"></path><path class="v-wire" d="M430,110 V995" stroke-dasharray="5 6"></path><path class="v-wire" d="M700,110 V995" stroke-dasharray="5 6"></path><path class="v-wire" d="M970,110 V995" stroke-dasharray="5 6"></path><path class="v-wire" d="M1240,110 V995" stroke-dasharray="5 6"></path><path class="v-wire" d="M160,210 L430,210" data-from="A" data-to="R" marker-end="url(#case-3-diagram-2-arrow)"></path><path class="v-wire" d="M160,330 L430,330" data-from="A" data-to="R" marker-end="url(#case-3-diagram-2-arrow)"></path><path class="v-wire" d="M430,450 L700,450" data-from="R" data-to="S" marker-end="url(#case-3-diagram-2-arrow)"></path><path class="v-wire" d="M160,570 L970,570" data-from="A" data-to="D" marker-end="url(#case-3-diagram-2-arrow)"></path><path class="v-wire" d="M970,690 L1065,690 L1065,720 L970,720" data-from="D" data-to="D" marker-end="url(#case-3-diagram-2-arrow)"></path><path class="v-wire" d="M160,810 L1240,810" data-from="A" data-to="Q" marker-end="url(#case-3-diagram-2-arrow)"></path><path class="v-wire" d="M1240,930 L160,930" data-from="Q" data-to="A" marker-end="url(#case-3-diagram-2-arrow)" stroke-dasharray="7 5"></path><g data-box="50,25,220,80" data-label="Airflow" data-node="A"><rect class="v-core" height="80" rx="10" width="220" x="50" y="25"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="160" y="70">Airflow</text></g><g data-box="320,25,220,80" data-label="Redshift" data-node="R"><rect class="v-core" height="80" rx="10" width="220" x="320" y="25"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="430" y="70">Redshift</text></g><g data-box="590,25,220,80" data-label="S3 export prefix" data-node="S"><rect class="v-core" height="80" rx="10" width="220" x="590" y="25"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="700" y="70">S3 export prefix</text></g><g data-box="860,25,220,80" data-label="Databricks" data-node="D"><rect class="v-core" height="80" rx="10" width="220" x="860" y="25"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="970" y="70">Databricks</text></g><g data-box="1130,25,220,80" data-label="Parity service" data-node="Q"><rect class="v-core" height="80" rx="10" width="220" x="1130" y="25"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="1240" y="70">Parity service</text></g><text font-size="13" font-weight="400" text-anchor="middle" x="26" y="214">1</text><text font-size="14" font-weight="400" text-anchor="middle" x="295" y="176">Establish consistent extract</text><text font-size="14" font-weight="400" text-anchor="middle" x="295" y="195">strategy and watermark</text><text font-size="13" font-weight="400" text-anchor="middle" x="26" y="334">2</text><text font-size="14" font-weight="400" text-anchor="middle" x="295" y="315">UNLOAD table wave / window</text><text font-size="13" font-weight="400" text-anchor="middle" x="26" y="454">3</text><text font-size="14" font-weight="400" text-anchor="middle" x="565" y="416">Write Parquet files (manifest</text><text font-size="14" font-weight="400" text-anchor="middle" x="565" y="435">/ checksums)</text><text font-size="13" font-weight="400" text-anchor="middle" x="26" y="574">4</text><text font-size="14" font-weight="400" text-anchor="middle" x="565" y="555">COPY / Spark read into Bronze Delta</text><text font-size="13" font-weight="400" text-anchor="middle" x="26" y="694">5</text><text font-size="14" font-weight="400" text-anchor="start" x="985" y="653">Normalize / MERGE into</text><text font-size="14" font-weight="400" text-anchor="start" x="985" y="672">Silver Delta</text><text font-size="13" font-weight="400" text-anchor="middle" x="26" y="814">6</text><text font-size="14" font-weight="400" text-anchor="middle" x="700" y="795">Compare counts, hashes, business aggregates</text><text font-size="13" font-weight="400" text-anchor="middle" x="26" y="934">7</text><text font-size="14" font-weight="400" text-anchor="middle" x="700" y="915">Pass / Fail + checkpointed high watermark</text></svg></div><p class="vector-hint">Scroll horizontally to follow the complete diagram.</p><figcaption id="diagram-2">4. Historical extract: consistency and throughput</figcaption></figure><h3 id="redshift-unload-example">Redshift UNLOAD example</h3>
+<div class="obj-code" data-object="code" data-source="code-migration-10"><p class="obj-label">SQL · Redshift UNLOAD example</p><pre aria-label="SQL · Redshift UNLOAD example" tabindex="0"><code class="language-sql">UNLOAD ('
  SELECT event_key, household_key, event_at, channel_id, duration_sec
  FROM analytics.fact_tv_viewing
- WHERE event_at &gt;= &#39;&#39;2026-01-01&#39;&#39;
-   AND event_at &lt;  &#39;&#39;2026-02-01&#39;&#39;
-&#39;)
-TO &#39;s3://ads-migration-exports/fact_tv_viewing/2026-01/part-&#39;
-IAM_ROLE &#39;arn:aws:iam::123456789012:role/redshift-export-role&#39;
+ WHERE event_at &gt;= ''2026-01-01''
+   AND event_at &lt;  ''2026-02-01''
+')
+TO 's3://ads-migration-exports/fact_tv_viewing/2026-01/part-'
+IAM_ROLE 'arn:aws:iam::123456789012:role/redshift-export-role'
 FORMAT AS PARQUET
 MANIFEST
 ALLOWOVERWRITE;
-</code></pre>
+</code></pre></div>
 <p>The ARN and S3 path are <strong>illustrative placeholders</strong>. In production, write to a unique, immutable export-version prefix instead of relying on <code>ALLOWOVERWRITE</code>. Verify source permissions, encryption, export files, manifest and row counts. If source tables are continuously changing, separate statements can observe <strong>different</strong> snapshots; do not assume all table UNLOADs form one global transaction.</p>
 <h3 id="snapshot-consistency-options">Snapshot consistency options</h3>
 <ul>
@@ -194,49 +483,59 @@ ALLOWOVERWRITE;
 <li><strong>For warehouse-owned data:</strong> extract from a restored/isolated Redshift snapshot or enforce a controlled write quiescence/window around a consistent cutover point.</li>
 <li><strong>If neither available:</strong> establish explicit per-table watermarks and dependency-aware catch-up; track <em>which versions coexisted</em> and reconcile derived marts after all source tables converge.</li>
 </ul>
-<p>A Redshift UNLOAD&#39;s consistency per statement does not automatically guarantee a multi-table business snapshot. <strong>Call this out in the interview.</strong></p>
+<p>A Redshift UNLOAD's consistency per statement does not automatically guarantee a multi-table business snapshot. <strong>Call this out in the interview.</strong></p>
 <h3 id="throughput-sizing">Throughput sizing</h3>
 <p>For 100 TB, if usable transfer+export throughput is <strong>1 GB/s</strong>, pure bytes imply ~27.8 h minimum; at <strong>2 GB/s</strong>, ~13.9 h minimum, excluding source scans, compression, query concurrency, network, retries and Delta writes. These are arithmetic estimates, not performance claims. Benchmark 1 TB per representative table family and inspect real source impact.</p>
-</section><section class="chapter" aria-labelledby="5-incremental-synchronization-and-cutover"><h2 id="5-incremental-synchronization-and-cutover">5. Incremental synchronization and cutover</h2>
+<section class="obj-panel calc" data-object="custom" data-component="calculator" data-source="calc-transfer" id="calc-transfer"><h3>Estimate a historical transfer floor</h3><p id="transfer-assumptions">Decimal TB and GB/s. The defaults reproduce the exercise’s arithmetic lower bound, not a performance claim. Excludes source scans, compression, concurrency, retries and writes.</p>
+<form hidden aria-describedby="transfer-assumptions" data-calc-form><div class="calc-fields">
+<label for="transfer-volume">Data volume (TB)<input type="number" id="transfer-volume" name="volume" step="any" value="100" min="0" required></label>
+<label for="transfer-rate">Usable export and transfer throughput (GB/s)<input type="number" id="transfer-rate" name="rate" step="any" value="1" min="0"></label>
+</div><button type="reset">Reset assumptions</button></form><noscript><p>JavaScript is disabled. Default scenario inputs:</p><dl class="calc-results">
+<div><dt>Data volume</dt><dd>100 TB</dd></div>
+<div><dt>Usable export and transfer throughput</dt><dd>1 GB/s</dd></div>
+</dl></noscript><p data-calc-error role="status"></p><div data-calc-results><dl class="calc-results" aria-live="polite">
+<div><dt>Transfer floor</dt><dd id="transfer-hours">27.778 h</dd></div>
+</dl>
+</div><script type="application/json" data-calc-spec>{"id":"transfer","title":"Estimate a historical transfer floor","assumptions":"Decimal TB and GB/s. The defaults reproduce the exercise\u2019s arithmetic lower bound, not a performance claim. Excludes source scans, compression, concurrency, retries and writes.","inputs":[{"id":"volume","label":"Data volume","unit":"TB","default":100,"optional":false,"integer":false,"min":0},{"id":"rate","label":"Usable export and transfer throughput","unit":"GB/s","default":1,"optional":true,"integer":false,"min":0}],"outputs":[{"id":"hours","label":"Transfer floor","unit":"h","expr":["if",["==",["ref","volume"],["literal",0]],["literal",0],["if",["and",["known",["ref","rate"]],[">",["ref","rate"],["literal",0]]],["/",["/",["*",["ref","volume"],["literal",1000]],["ref","rate"]],["literal",3600]],["literal",null]]],"unknown":"No finite estimate"}],"constraints":[],"bars":[]}</script></section></section><section aria-labelledby="5-incremental-synchronization-and-cutover" class="chapter"><h2 id="5-incremental-synchronization-and-cutover">Incremental synchronization and cutover</h2>
 <p>Choose a strategy by source semantics:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Incremental synchronization and cutover — Source behavior / Recommended approach / Risk" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Incremental synchronization and cutover — Source behavior / Recommended approach / Risk</caption>
 <thead>
 <tr>
-<th>Source behavior</th>
-<th>Recommended approach</th>
-<th>Risk</th>
+<th scope="col">Source behavior</th>
+<th scope="col">Recommended approach</th>
+<th scope="col">Risk</th>
 </tr>
 </thead>
 <tbody><tr>
-<td>Append-only immutable fact</td>
+<th scope="row">Append-only immutable fact</th>
 <td>High watermark by stable event date/version plus overlap window</td>
 <td>Late/backdated rows can be missed without periodic reconciliation</td>
 </tr>
 <tr>
-<td>Mutable table with reliable <code>updated_at</code></td>
+<th scope="row">Mutable table with reliable <code>updated_at</code></th>
 <td>Watermark + overlap + deterministic <code>MERGE</code></td>
 <td>Clock skew, equal timestamp ties, deletes</td>
 </tr>
 <tr>
-<td>Source CDC available</td>
+<th scope="row">Source CDC available</th>
 <td>Ordered change log with operation/version and tombstones</td>
 <td>Recovery from gaps and schema changes</td>
 </tr>
 <tr>
-<td>Snapshot-only dimension</td>
+<th scope="row">Snapshot-only dimension</th>
 <td>Diff complete snapshots, track removals, build SCD2</td>
 <td>Omitted rows versus failed extract indistinguishable without completeness</td>
 </tr>
 <tr>
-<td>Large derived aggregate</td>
+<th scope="row">Large derived aggregate</th>
 <td>Recompute from reconciled target Silver</td>
 <td>Metric parity affected by transform differences</td>
 </tr>
 </tbody></table></div>
-<figure class="lesson-diagram vector-figure" aria-labelledby="diagram-3"><strong class="diagram-title">5. Incremental synchronization and cutover</strong><div class="vector-scroll" role="region" aria-labelledby="diagram-3" tabindex="0"><svg class="vector-diagram case-diagram" style="--diagram-width:980px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 1600" width="980" height="1600" role="img" aria-labelledby="case-3-diagram-3-title case-3-diagram-3-desc"><title id="case-3-diagram-3-title">5. Incremental synchronization and cutover</title><desc id="case-3-diagram-3-desc">Directed state transitions. Initial state to Inventory; Inventory to HistoricalBackfill; HistoricalBackfill to IncrementalCatchup; IncrementalCatchup to ShadowRun; ShadowRun to ParityGate; ParityGate to Remediate (mismatch or SLA failure); Remediate to ShadowRun; ParityGate to ControlledCutover (parity and performance pass); ControlledCutover to TargetPrimary; TargetPrimary to Rollback (within supported rollback window); TargetPrimary to RetireSource (post-soak approval); Rollback to ShadowRun</desc><defs><marker id="case-3-diagram-3-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker><marker id="case-3-diagram-3-one" viewBox="0 0 20 20" refX="20" refY="10" markerWidth="16" markerHeight="16" orient="auto-start-reverse"><path d="M5 3V17 M11 3V17" fill="none" stroke="var(--muted)" stroke-width="1.5"/></marker><marker id="case-3-diagram-3-many" viewBox="0 0 26 20" refX="25" refY="10" markerWidth="23" markerHeight="18" orient="auto"><circle cx="5" cy="10" r="4" fill="var(--card)" stroke="var(--muted)" stroke-width="1.5"/><path d="M12 10L25 2 M12 10L25 18 M12 10H25" fill="none" stroke="var(--muted)" stroke-width="1.5"/></marker></defs><path class="v-wire" data-from="start" data-to="Inventory" d="M190,146 L190,255" marker-end="url(#case-3-diagram-3-arrow)"/><path class="v-wire" data-from="Inventory" data-to="HistoricalBackfill" d="M190,355 L190,425" marker-end="url(#case-3-diagram-3-arrow)"/><path class="v-wire" data-from="HistoricalBackfill" data-to="IncrementalCatchup" d="M190,525 L190,595" marker-end="url(#case-3-diagram-3-arrow)"/><path class="v-wire" data-from="IncrementalCatchup" data-to="ShadowRun" d="M190,695 L190,765" marker-end="url(#case-3-diagram-3-arrow)"/><path class="v-wire" data-from="ShadowRun" data-to="ParityGate" d="M190,865 L190,935" marker-end="url(#case-3-diagram-3-arrow)"/><path class="v-wire" data-from="ParityGate" data-to="Remediate" d="M310,985 L646,985 L646,976.667 L670,976.667" marker-end="url(#case-3-diagram-3-arrow)"/><path class="v-wire" data-from="Remediate" data-to="ShadowRun" d="M670,993.333 L646,993.333 L646,806.667 L310,806.667" marker-end="url(#case-3-diagram-3-arrow)"/><path class="v-wire" data-from="ParityGate" data-to="ControlledCutover" d="M190,1035 L190,1105" marker-end="url(#case-3-diagram-3-arrow)"/><path class="v-wire" data-from="ControlledCutover" data-to="TargetPrimary" d="M190,1205 L190,1275" marker-end="url(#case-3-diagram-3-arrow)"/><path class="v-wire" data-from="TargetPrimary" data-to="Rollback" d="M310,1325 L646,1325 L646,1316.67 L670,1316.67" marker-end="url(#case-3-diagram-3-arrow)"/><path class="v-wire" data-from="TargetPrimary" data-to="RetireSource" d="M190,1375 L190,1445" marker-end="url(#case-3-diagram-3-arrow)"/><path class="v-wire" data-from="Rollback" data-to="ShadowRun" d="M670,1333.33 L646,1333.33 L646,823.333 L310,823.333" marker-end="url(#case-3-diagram-3-arrow)"/><g data-node="start" data-label="Initial state" data-box="170,115,40,40"><circle cx="190" cy="135" r="11" fill="var(--ink)"/></g><g data-node="Inventory" data-label="Inventory" data-box="70,255,240,100"><rect x="70" y="255" width="240" height="100" rx="50" class="v-core"/><text x="190" y="310" font-size="15" text-anchor="middle" font-weight="500">Inventory</text></g><g data-node="HistoricalBackfill" data-label="HistoricalBackfill" data-box="70,425,240,100"><rect x="70" y="425" width="240" height="100" rx="50" class="v-core"/><text x="190" y="480" font-size="15" text-anchor="middle" font-weight="500">HistoricalBackfill</text></g><g data-node="IncrementalCatchup" data-label="IncrementalCatchup" data-box="70,595,240,100"><rect x="70" y="595" width="240" height="100" rx="50" class="v-core"/><text x="190" y="650" font-size="15" text-anchor="middle" font-weight="500">IncrementalCatchup</text></g><g data-node="ShadowRun" data-label="ShadowRun" data-box="70,765,240,100"><rect x="70" y="765" width="240" height="100" rx="50" class="v-core"/><text x="190" y="820" font-size="15" text-anchor="middle" font-weight="500">ShadowRun</text></g><g data-node="ParityGate" data-label="ParityGate" data-box="70,935,240,100"><rect x="70" y="935" width="240" height="100" rx="50" class="v-core"/><text x="190" y="990" font-size="15" text-anchor="middle" font-weight="500">ParityGate</text></g><g data-node="Remediate" data-label="Remediate" data-box="670,935,240,100"><rect x="670" y="935" width="240" height="100" rx="50" class="v-core"/><text x="790" y="990" font-size="15" text-anchor="middle" font-weight="500">Remediate</text></g><g data-node="ControlledCutover" data-label="ControlledCutover" data-box="70,1105,240,100"><rect x="70" y="1105" width="240" height="100" rx="50" class="v-core"/><text x="190" y="1160" font-size="15" text-anchor="middle" font-weight="500">ControlledCutover</text></g><g data-node="TargetPrimary" data-label="TargetPrimary" data-box="70,1275,240,100"><rect x="70" y="1275" width="240" height="100" rx="50" class="v-core"/><text x="190" y="1330" font-size="15" text-anchor="middle" font-weight="500">TargetPrimary</text></g><g data-node="Rollback" data-label="Rollback" data-box="670,1275,240,100"><rect x="670" y="1275" width="240" height="100" rx="50" class="v-core"/><text x="790" y="1330" font-size="15" text-anchor="middle" font-weight="500">Rollback</text></g><g data-node="RetireSource" data-label="RetireSource" data-box="70,1445,240,100"><rect x="70" y="1445" width="240" height="100" rx="50" class="v-core"/><text x="190" y="1500" font-size="15" text-anchor="middle" font-weight="500">RetireSource</text></g><g data-edge-label="mismatch or SLA failure"><rect x="414.75" y="931" width="126.5" height="48" rx="5" class="v-surface"/><text x="478" y="950" font-size="13" text-anchor="middle" font-weight="400">mismatch or SLA</text><text x="478" y="968" font-size="13" text-anchor="middle" font-weight="400">failure</text></g><g data-edge-label="parity and performance pass"><rect x="198" y="1046" width="179" height="48" rx="5" class="v-surface"/><text x="287.5" y="1065" font-size="13" text-anchor="middle" font-weight="400">parity and performance</text><text x="287.5" y="1083" font-size="13" text-anchor="middle" font-weight="400">pass</text></g><g data-edge-label="within supported rollback window"><rect x="411" y="1271" width="134" height="48" rx="5" class="v-surface"/><text x="478" y="1290" font-size="13" text-anchor="middle" font-weight="400">within supported</text><text x="478" y="1308" font-size="13" text-anchor="middle" font-weight="400">rollback window</text></g><g data-edge-label="post-soak approval"><rect x="198" y="1395" width="149" height="30" rx="5" class="v-surface"/><text x="272.5" y="1414" font-size="13" text-anchor="middle" font-weight="400">post-soak approval</text></g></svg></div><p class="vector-hint">Scroll horizontally to follow the complete diagram.</p><figcaption id="diagram-3">5. Incremental synchronization and cutover</figcaption></figure><p><strong>Rollback requirement:</strong> determine <em>who becomes authoritative after cutover</em>. If new writes originate solely in Databricks, reverting reads to Redshift without reverse synchronization can lose new information. A valid rollback design either keeps source up to date during a bounded rollback window or explicitly specifies compensating replay.</p>
-</section><section class="chapter" aria-labelledby="6-data-parity-more-than-row-counts"><h2 id="6-data-parity-more-than-row-counts">6. Data parity: more than row counts</h2>
+<figure aria-labelledby="diagram-3" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-18"><strong class="diagram-title">5. Incremental synchronization and cutover</strong><div aria-labelledby="diagram-3" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="case-3-diagram-3-title case-3-diagram-3-desc" class="vector-diagram case-diagram obj-svg" height="1600" role="img" style="--diagram-width:980px" viewBox="0 0 980 1600" width="980" xmlns="http://www.w3.org/2000/svg"><title id="case-3-diagram-3-title">5. Incremental synchronization and cutover</title><desc id="case-3-diagram-3-desc">Directed state transitions. Initial state to Inventory; Inventory to HistoricalBackfill; HistoricalBackfill to IncrementalCatchup; IncrementalCatchup to ShadowRun; ShadowRun to ParityGate; ParityGate to Remediate (mismatch or SLA failure); Remediate to ShadowRun; ParityGate to ControlledCutover (parity and performance pass); ControlledCutover to TargetPrimary; TargetPrimary to Rollback (within supported rollback window); TargetPrimary to RetireSource (post-soak approval); Rollback to ShadowRun</desc><defs><marker id="case-3-diagram-3-arrow" markerHeight="6" markerWidth="6" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker><marker id="case-3-diagram-3-one" markerHeight="16" markerWidth="16" orient="auto-start-reverse" refX="20" refY="10" viewBox="0 0 20 20"><path d="M5 3V17 M11 3V17" fill="none" stroke="var(--muted)" stroke-width="1.5"></path></marker><marker id="case-3-diagram-3-many" markerHeight="18" markerWidth="23" orient="auto" refX="25" refY="10" viewBox="0 0 26 20"><circle cx="5" cy="10" fill="var(--card)" r="4" stroke="var(--muted)" stroke-width="1.5"></circle><path d="M12 10L25 2 M12 10L25 18 M12 10H25" fill="none" stroke="var(--muted)" stroke-width="1.5"></path></marker></defs><path class="v-wire" d="M190,146 L190,255" data-from="start" data-to="Inventory" marker-end="url(#case-3-diagram-3-arrow)"></path><path class="v-wire" d="M190,355 L190,425" data-from="Inventory" data-to="HistoricalBackfill" marker-end="url(#case-3-diagram-3-arrow)"></path><path class="v-wire" d="M190,525 L190,595" data-from="HistoricalBackfill" data-to="IncrementalCatchup" marker-end="url(#case-3-diagram-3-arrow)"></path><path class="v-wire" d="M190,695 L190,765" data-from="IncrementalCatchup" data-to="ShadowRun" marker-end="url(#case-3-diagram-3-arrow)"></path><path class="v-wire" d="M190,865 L190,935" data-from="ShadowRun" data-to="ParityGate" marker-end="url(#case-3-diagram-3-arrow)"></path><path class="v-wire" d="M310,985 L646,985 L646,976.667 L670,976.667" data-from="ParityGate" data-to="Remediate" marker-end="url(#case-3-diagram-3-arrow)"></path><path class="v-wire" d="M670,993.333 L646,993.333 L646,806.667 L310,806.667" data-from="Remediate" data-to="ShadowRun" marker-end="url(#case-3-diagram-3-arrow)"></path><path class="v-wire" d="M190,1035 L190,1105" data-from="ParityGate" data-to="ControlledCutover" marker-end="url(#case-3-diagram-3-arrow)"></path><path class="v-wire" d="M190,1205 L190,1275" data-from="ControlledCutover" data-to="TargetPrimary" marker-end="url(#case-3-diagram-3-arrow)"></path><path class="v-wire" d="M310,1325 L646,1325 L646,1316.67 L670,1316.67" data-from="TargetPrimary" data-to="Rollback" marker-end="url(#case-3-diagram-3-arrow)"></path><path class="v-wire" d="M190,1375 L190,1445" data-from="TargetPrimary" data-to="RetireSource" marker-end="url(#case-3-diagram-3-arrow)"></path><path class="v-wire" d="M670,1333.33 L646,1333.33 L646,823.333 L310,823.333" data-from="Rollback" data-to="ShadowRun" marker-end="url(#case-3-diagram-3-arrow)"></path><g data-box="170,115,40,40" data-label="Initial state" data-node="start"><circle cx="190" cy="135" fill="var(--ink)" r="11"></circle></g><g data-box="70,255,240,100" data-label="Inventory" data-node="Inventory"><rect class="v-core" height="100" rx="50" width="240" x="70" y="255"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="310">Inventory</text></g><g data-box="70,425,240,100" data-label="HistoricalBackfill" data-node="HistoricalBackfill"><rect class="v-core" height="100" rx="50" width="240" x="70" y="425"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="480">HistoricalBackfill</text></g><g data-box="70,595,240,100" data-label="IncrementalCatchup" data-node="IncrementalCatchup"><rect class="v-core" height="100" rx="50" width="240" x="70" y="595"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="650">IncrementalCatchup</text></g><g data-box="70,765,240,100" data-label="ShadowRun" data-node="ShadowRun"><rect class="v-core" height="100" rx="50" width="240" x="70" y="765"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="820">ShadowRun</text></g><g data-box="70,935,240,100" data-label="ParityGate" data-node="ParityGate"><rect class="v-core" height="100" rx="50" width="240" x="70" y="935"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="990">ParityGate</text></g><g data-box="670,935,240,100" data-label="Remediate" data-node="Remediate"><rect class="v-core" height="100" rx="50" width="240" x="670" y="935"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="790" y="990">Remediate</text></g><g data-box="70,1105,240,100" data-label="ControlledCutover" data-node="ControlledCutover"><rect class="v-core" height="100" rx="50" width="240" x="70" y="1105"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="1160">ControlledCutover</text></g><g data-box="70,1275,240,100" data-label="TargetPrimary" data-node="TargetPrimary"><rect class="v-core" height="100" rx="50" width="240" x="70" y="1275"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="1330">TargetPrimary</text></g><g data-box="670,1275,240,100" data-label="Rollback" data-node="Rollback"><rect class="v-core" height="100" rx="50" width="240" x="670" y="1275"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="790" y="1330">Rollback</text></g><g data-box="70,1445,240,100" data-label="RetireSource" data-node="RetireSource"><rect class="v-core" height="100" rx="50" width="240" x="70" y="1445"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="1500">RetireSource</text></g><g data-edge-label="mismatch or SLA failure"><rect class="v-surface" height="48" rx="5" width="126.5" x="414.75" y="931"></rect><text font-size="13" font-weight="400" text-anchor="middle" x="478" y="950">mismatch or SLA</text><text font-size="13" font-weight="400" text-anchor="middle" x="478" y="968">failure</text></g><g data-edge-label="parity and performance pass"><rect class="v-surface" height="48" rx="5" width="179" x="198" y="1046"></rect><text font-size="13" font-weight="400" text-anchor="middle" x="287.5" y="1065">parity and performance</text><text font-size="13" font-weight="400" text-anchor="middle" x="287.5" y="1083">pass</text></g><g data-edge-label="within supported rollback window"><rect class="v-surface" height="48" rx="5" width="134" x="411" y="1271"></rect><text font-size="13" font-weight="400" text-anchor="middle" x="478" y="1290">within supported</text><text font-size="13" font-weight="400" text-anchor="middle" x="478" y="1308">rollback window</text></g><g data-edge-label="post-soak approval"><rect class="v-surface" height="30" rx="5" width="149" x="198" y="1395"></rect><text font-size="13" font-weight="400" text-anchor="middle" x="272.5" y="1414">post-soak approval</text></g></svg></div><p class="vector-hint">Scroll horizontally to follow the complete diagram.</p><figcaption id="diagram-3">5. Incremental synchronization and cutover</figcaption></figure><p><strong>Rollback requirement:</strong> determine <em>who becomes authoritative after cutover</em>. If new writes originate solely in Databricks, reverting reads to Redshift without reverse synchronization can lose new information. A valid rollback design either keeps source up to date during a bounded rollback window or explicitly specifies compensating replay.</p>
+</section><section aria-labelledby="6-data-parity-more-than-row-counts" class="chapter"><h2 id="6-data-parity-more-than-row-counts">Data parity: more than row counts</h2>
 <h3 id="reconciliation-ledger-delta">Reconciliation ledger (Delta)</h3>
-<pre><code class="language-sql">CREATE TABLE ops.migration_reconciliation (
+<div class="obj-code" data-object="code" data-source="code-migration-11"><p class="obj-label">SQL · Reconciliation ledger (Delta)</p><pre aria-label="SQL · Reconciliation ledger (Delta)" tabindex="0"><code class="language-sql">CREATE TABLE ops.migration_reconciliation (
   migration_wave        INT NOT NULL,
   source_object         STRING NOT NULL,
   target_object         STRING NOT NULL,
@@ -253,43 +552,43 @@ ALLOWOVERWRITE;
   result                STRING NOT NULL,
   checked_at            TIMESTAMP NOT NULL
 ) USING DELTA;
-</code></pre>
+</code></pre></div>
 <h3 id="reconciliation-levels">Reconciliation levels</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Reconciliation levels — Level / Checks / Why" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Reconciliation levels — Level / Checks / Why</caption>
 <thead>
 <tr>
-<th>Level</th>
-<th>Checks</th>
-<th>Why</th>
+<th scope="col">Level</th>
+<th scope="col">Checks</th>
+<th scope="col">Why</th>
 </tr>
 </thead>
 <tbody><tr>
-<td>Structural</td>
+<th scope="row">Structural</th>
 <td>Column names, types, nullability, timezone, precision</td>
 <td>Prevent conversion surprises</td>
 </tr>
 <tr>
-<td>Completeness</td>
+<th scope="row">Completeness</th>
 <td>Rows per day/vendor/segment, min/max timestamps, unique business keys</td>
 <td>Detect missing or duplicated windows</td>
 </tr>
 <tr>
-<td>Content</td>
+<th scope="row">Content</th>
 <td>Keyed hashes or deterministic row samples, sums by subgroup</td>
 <td>Detect wrong values even if row count matches</td>
 </tr>
 <tr>
-<td>Business metrics</td>
+<th scope="row">Business metrics</th>
 <td>Unique reach, impressions, frequency, CPM, conversions, attribution windows</td>
 <td>Detect changed semantic logic</td>
 </tr>
 <tr>
-<td>Statistical</td>
+<th scope="row">Statistical</th>
 <td>Distributions, quantiles, cardinalities, unmatched identity rate</td>
 <td>Detect shifts hidden by aggregate totals</td>
 </tr>
 <tr>
-<td>Operational</td>
+<th scope="row">Operational</th>
 <td>Completion latency, retries, consumer query p95, warehouse costs</td>
 <td>Detect regressions after cutover</td>
 </tr>
@@ -305,7 +604,7 @@ ALLOWOVERWRITE;
 <li>Source filter uses <code>&lt; end_date</code> while target uses <code>&lt;= end_date</code>.</li>
 <li>Mutable source update omitted due to watermark logic.</li>
 </ul>
-<pre><code class="language-sql">-- Illustrative Databricks target-side parity by business date.
+<div class="obj-code" data-object="code" data-source="code-migration-12"><p class="obj-label">SQL · Reconciliation levels</p><pre aria-label="SQL · Reconciliation levels" tabindex="0"><code class="language-sql">-- Illustrative Databricks target-side parity by business date.
 SELECT CAST(event_at AS DATE) AS d,
        COUNT(*) AS rows,
        COUNT(DISTINCT event_key) AS unique_keys,
@@ -315,117 +614,117 @@ SELECT CAST(event_at AS DATE) AS d,
 FROM silver.fact_tv_viewing
 WHERE event_at &gt;= :start_at AND event_at &lt; :end_at
 GROUP BY CAST(event_at AS DATE);
-</code></pre>
+</code></pre></div>
 <p>Run the equivalent against the <strong>pinned Redshift source snapshot</strong> and compare by day, vendor, network, and other major dimensions—not only by entire table total. Tolerances are metric-specific; exact ledger/financial counts usually have zero tolerance.</p>
-</section><section class="chapter" aria-labelledby="7-databricks-sql--spark-optimization-deep-dive"><h2 id="7-databricks-sql--spark-optimization-deep-dive">7. Databricks SQL / Spark optimization deep dive</h2>
+</section><section aria-labelledby="7-databricks-sql--spark-optimization-deep-dive" class="chapter"><h2 id="7-databricks-sql--spark-optimization-deep-dive">Databricks SQL / Spark optimization deep dive</h2>
 <p><strong>Migration architecture should be tuned for the target engine</strong>, not assumed to perform identically to Redshift.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Databricks SQL / Spark optimization deep dive — Problem / Spark / Delta response" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Databricks SQL / Spark optimization deep dive — Problem / Spark / Delta response</caption>
 <thead>
 <tr>
-<th>Problem</th>
-<th>Spark / Delta response</th>
+<th scope="col">Problem</th>
+<th scope="col">Spark / Delta response</th>
 </tr>
 </thead>
 <tbody><tr>
-<td>Giant source scan</td>
+<th scope="row">Giant source scan</th>
 <td>Load partition/bounded time ranges; avoid unnecessary columns; use data skipping and clustering</td>
 </tr>
 <tr>
-<td>Fact-to-fact join</td>
+<th scope="row">Fact-to-fact join</th>
 <td>Inspect physical plan and actual input cardinalities; AQE, skew, repartition only when measured</td>
 </tr>
 <tr>
-<td>Source small dimension</td>
+<th scope="row">Source small dimension</th>
 <td>Consider broadcast hash join after filtering, verify broadcast size</td>
 </tr>
 <tr>
-<td>Source out-of-order corrections</td>
+<th scope="row">Source out-of-order corrections</th>
 <td>Pre-deduplicate and <code>MERGE</code> by business key + ordered version</td>
 </tr>
 <tr>
-<td>Target <code>MERGE</code> scans too many files</td>
+<th scope="row">Target <code>MERGE</code> scans too many files</th>
 <td>Target pruning, selective predicate, clustering, smaller affected key ranges, inspect deletion vector behavior</td>
 </tr>
 <tr>
-<td><code>MERGE</code> conflicts</td>
+<th scope="row"><code>MERGE</code> conflicts</th>
 <td>Delta optimistic concurrency handling, controlled writer scheduling, bounded retries</td>
 </tr>
 <tr>
-<td>Numerous tiny Delta files</td>
+<th scope="row">Numerous tiny Delta files</th>
 <td>Auto-compaction/predictive optimization/<code>OPTIMIZE</code> per table policy</td>
 </tr>
 <tr>
-<td>Schema changes</td>
+<th scope="row">Schema changes</th>
 <td>Explicit contract migration and compatibility testing, rather than blanket <code>mergeSchema</code></td>
 </tr>
 <tr>
-<td>OOM / shuffle spill</td>
+<th scope="row">OOM / shuffle spill</th>
 <td>Compare Spark UI task metrics: data skew, executor memory, broadcast, shuffle bytes, GC</td>
 </tr>
 </tbody></table></div>
 <h3 id="delta-internal-model">Delta internal model</h3>
-<figure class="lesson-diagram vector-figure" aria-labelledby="diagram-4"><strong class="diagram-title">Delta internal model</strong><div class="vector-scroll" role="region" aria-labelledby="diagram-4" tabindex="0"><svg class="vector-diagram case-diagram" style="--diagram-width:1430px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1430 750" width="1430" height="750" role="img" aria-labelledby="case-3-diagram-4-title case-3-diagram-4-desc"><title id="case-3-diagram-4-title">Delta internal model</title><desc id="case-3-diagram-4-desc">Directed flow. S3 Parquet data files to Delta transaction log: ordered commits; Delta transaction log: ordered commits to Snapshot version N; Snapshot version N to Readers: consistent version; Writer A: MERGE to Optimistic commit check; Writer B: append / OPTIMIZE to Optimistic commit check; Optimistic commit check to New snapshot N+1 (Compatible); Optimistic commit check to Retry with refreshed snapshot / serialize (Conflict); New snapshot N+1 to Readers: consistent version</desc><defs><marker id="case-3-diagram-4-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker><marker id="case-3-diagram-4-one" viewBox="0 0 20 20" refX="20" refY="10" markerWidth="16" markerHeight="16" orient="auto-start-reverse"><path d="M5 3V17 M11 3V17" fill="none" stroke="var(--muted)" stroke-width="1.5"/></marker><marker id="case-3-diagram-4-many" viewBox="0 0 26 20" refX="25" refY="10" markerWidth="23" markerHeight="18" orient="auto"><circle cx="5" cy="10" r="4" fill="var(--card)" stroke="var(--muted)" stroke-width="1.5"/><path d="M12 10L25 2 M12 10L25 18 M12 10H25" fill="none" stroke="var(--muted)" stroke-width="1.5"/></marker></defs><path class="v-wire" data-from="S" data-to="L" d="M190,185 L190,255" marker-end="url(#case-3-diagram-4-arrow)"/><path class="v-wire" data-from="L" data-to="SNAP" d="M190,355 L190,425" marker-end="url(#case-3-diagram-4-arrow)"/><path class="v-wire" data-from="SNAP" data-to="Q" d="M310,475 L334,475 L334,645 L420,645" marker-end="url(#case-3-diagram-4-arrow)"/><path class="v-wire" data-from="W1" data-to="C" d="M890,185 L890,235" marker-end="url(#case-3-diagram-4-arrow)"/><path class="v-wire" data-from="W2" data-to="C" d="M1120,135 L1096,135 L1096,293.333 L1001.43,295" marker-end="url(#case-3-diagram-4-arrow)"/><path class="v-wire" data-from="C" data-to="N" d="M890,375 L890,425" marker-end="url(#case-3-diagram-4-arrow)"/><path class="v-wire" data-from="C" data-to="RETRY" d="M1001.43,315 L1044,316.667 L1044,475 L1120,475" marker-end="url(#case-3-diagram-4-arrow)"/><path class="v-wire" data-from="N" data-to="Q" d="M770,475 L746,475 L746,645 L660,645" marker-end="url(#case-3-diagram-4-arrow)"/><g data-node="S" data-label="S3 Parquet data files" data-box="70,85,240,100"><path class="v-core" d="M70,97 C70,80 310,80 310,97 V173 C310,190 70,190 70,173Z"/><path class="v-wire" d="M70,97 C70,114 310,114 310,97"/><text x="190" y="140" font-size="15" text-anchor="middle" font-weight="500">S3 Parquet data files</text></g><g data-node="L" data-label="Delta transaction log: ordered commits" data-box="70,255,240,100"><rect x="70" y="255" width="240" height="100" rx="10" class="v-core"/><text x="190" y="300" font-size="15" text-anchor="middle" font-weight="500">Delta transaction log:</text><text x="190" y="320" font-size="15" text-anchor="middle" font-weight="500">ordered commits</text></g><g data-node="SNAP" data-label="Snapshot version N" data-box="70,425,240,100"><rect x="70" y="425" width="240" height="100" rx="10" class="v-core"/><text x="190" y="480" font-size="15" text-anchor="middle" font-weight="500">Snapshot version N</text></g><g data-node="Q" data-label="Readers: consistent version" data-box="420,595,240,100"><rect x="420" y="595" width="240" height="100" rx="10" class="v-core"/><text x="540" y="640" font-size="15" text-anchor="middle" font-weight="500">Readers: consistent</text><text x="540" y="660" font-size="15" text-anchor="middle" font-weight="500">version</text></g><g data-node="W1" data-label="Writer A: MERGE" data-box="770,85,240,100"><rect x="770" y="85" width="240" height="100" rx="10" class="v-core"/><text x="890" y="140" font-size="15" text-anchor="middle" font-weight="500">Writer A: MERGE</text></g><g data-node="C" data-label="Optimistic commit check" data-box="760,235,260,140"><path class="v-decision" d="M890,235 L1020,305 L890,375 L760,305Z"/><text x="890" y="300" font-size="15" text-anchor="middle" font-weight="500">Optimistic</text><text x="890" y="320" font-size="15" text-anchor="middle" font-weight="500">commit check</text></g><g data-node="W2" data-label="Writer B: append / OPTIMIZE" data-box="1120,85,240,100"><rect x="1120" y="85" width="240" height="100" rx="10" class="v-core"/><text x="1240" y="130" font-size="15" text-anchor="middle" font-weight="500">Writer B: append /</text><text x="1240" y="150" font-size="15" text-anchor="middle" font-weight="500">OPTIMIZE</text></g><g data-node="N" data-label="New snapshot N+1" data-box="770,425,240,100"><rect x="770" y="425" width="240" height="100" rx="10" class="v-core"/><text x="890" y="480" font-size="15" text-anchor="middle" font-weight="500">New snapshot N+1</text></g><g data-node="RETRY" data-label="Retry with refreshed snapshot / serialize" data-box="1120,425,240,100"><rect x="1120" y="425" width="240" height="100" rx="10" class="v-core"/><text x="1240" y="470" font-size="15" text-anchor="middle" font-weight="500">Retry with refreshed</text><text x="1240" y="490" font-size="15" text-anchor="middle" font-weight="500">snapshot / serialize</text></g><g data-edge-label="Compatible"><rect x="898" y="385" width="89" height="30" rx="5" class="v-surface"/><text x="942.5" y="404" font-size="13" text-anchor="middle" font-weight="400">Compatible</text></g><g data-edge-label="Conflict"><rect x="1052" y="380.833" width="74" height="30" rx="5" class="v-surface"/><text x="1089" y="399.833" font-size="13" text-anchor="middle" font-weight="400">Conflict</text></g></svg></div><p class="vector-hint">Scroll horizontally to follow the complete diagram.</p><figcaption id="diagram-4">Delta internal model</figcaption></figure><p>Delta commits are table-scoped. A migration cutover with 20 Gold tables needs an additional <strong>release version/manifest</strong> so a dashboard does not mix incompatible generations. <code>VACUUM</code> may remove physical files needed for time travel or streaming and must honor retention, compliance and rollback requirements.</p>
-</section><section class="chapter" aria-labelledby="8-orchestration-deployment-and-observability"><h2 id="8-orchestration-deployment-and-observability">8. Orchestration, deployment and observability</h2>
+<figure aria-labelledby="diagram-4" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-19"><strong class="diagram-title">Delta internal model</strong><div aria-labelledby="diagram-4" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="case-3-diagram-4-title case-3-diagram-4-desc" class="vector-diagram case-diagram obj-svg" height="750" role="img" style="--diagram-width:1430px" viewBox="0 0 1430 750" width="1430" xmlns="http://www.w3.org/2000/svg"><title id="case-3-diagram-4-title">Delta internal model</title><desc id="case-3-diagram-4-desc">Directed flow. S3 Parquet data files to Delta transaction log: ordered commits; Delta transaction log: ordered commits to Snapshot version N; Snapshot version N to Readers: consistent version; Writer A: MERGE to Optimistic commit check; Writer B: append / OPTIMIZE to Optimistic commit check; Optimistic commit check to New snapshot N+1 (Compatible); Optimistic commit check to Retry with refreshed snapshot / serialize (Conflict); New snapshot N+1 to Readers: consistent version</desc><defs><marker id="case-3-diagram-4-arrow" markerHeight="6" markerWidth="6" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker><marker id="case-3-diagram-4-one" markerHeight="16" markerWidth="16" orient="auto-start-reverse" refX="20" refY="10" viewBox="0 0 20 20"><path d="M5 3V17 M11 3V17" fill="none" stroke="var(--muted)" stroke-width="1.5"></path></marker><marker id="case-3-diagram-4-many" markerHeight="18" markerWidth="23" orient="auto" refX="25" refY="10" viewBox="0 0 26 20"><circle cx="5" cy="10" fill="var(--card)" r="4" stroke="var(--muted)" stroke-width="1.5"></circle><path d="M12 10L25 2 M12 10L25 18 M12 10H25" fill="none" stroke="var(--muted)" stroke-width="1.5"></path></marker></defs><path class="v-wire" d="M190,185 L190,255" data-from="S" data-to="L" marker-end="url(#case-3-diagram-4-arrow)"></path><path class="v-wire" d="M190,355 L190,425" data-from="L" data-to="SNAP" marker-end="url(#case-3-diagram-4-arrow)"></path><path class="v-wire" d="M310,475 L334,475 L334,645 L420,645" data-from="SNAP" data-to="Q" marker-end="url(#case-3-diagram-4-arrow)"></path><path class="v-wire" d="M890,185 L890,235" data-from="W1" data-to="C" marker-end="url(#case-3-diagram-4-arrow)"></path><path class="v-wire" d="M1120,135 L1096,135 L1096,293.333 L1001.43,295" data-from="W2" data-to="C" marker-end="url(#case-3-diagram-4-arrow)"></path><path class="v-wire" d="M890,375 L890,425" data-from="C" data-to="N" marker-end="url(#case-3-diagram-4-arrow)"></path><path class="v-wire" d="M1001.43,315 L1044,316.667 L1044,475 L1120,475" data-from="C" data-to="RETRY" marker-end="url(#case-3-diagram-4-arrow)"></path><path class="v-wire" d="M770,475 L746,475 L746,645 L660,645" data-from="N" data-to="Q" marker-end="url(#case-3-diagram-4-arrow)"></path><g data-box="70,85,240,100" data-label="S3 Parquet data files" data-node="S"><path class="v-core" d="M70,97 C70,80 310,80 310,97 V173 C310,190 70,190 70,173Z"></path><path class="v-wire" d="M70,97 C70,114 310,114 310,97"></path><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="140">S3 Parquet data files</text></g><g data-box="70,255,240,100" data-label="Delta transaction log: ordered commits" data-node="L"><rect class="v-core" height="100" rx="10" width="240" x="70" y="255"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="300">Delta transaction log:</text><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="320">ordered commits</text></g><g data-box="70,425,240,100" data-label="Snapshot version N" data-node="SNAP"><rect class="v-core" height="100" rx="10" width="240" x="70" y="425"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="480">Snapshot version N</text></g><g data-box="420,595,240,100" data-label="Readers: consistent version" data-node="Q"><rect class="v-core" height="100" rx="10" width="240" x="420" y="595"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="640">Readers: consistent</text><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="660">version</text></g><g data-box="770,85,240,100" data-label="Writer A: MERGE" data-node="W1"><rect class="v-core" height="100" rx="10" width="240" x="770" y="85"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="890" y="140">Writer A: MERGE</text></g><g data-box="760,235,260,140" data-label="Optimistic commit check" data-node="C"><path class="v-decision" d="M890,235 L1020,305 L890,375 L760,305Z"></path><text font-size="15" font-weight="500" text-anchor="middle" x="890" y="300">Optimistic</text><text font-size="15" font-weight="500" text-anchor="middle" x="890" y="320">commit check</text></g><g data-box="1120,85,240,100" data-label="Writer B: append / OPTIMIZE" data-node="W2"><rect class="v-core" height="100" rx="10" width="240" x="1120" y="85"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="1240" y="130">Writer B: append /</text><text font-size="15" font-weight="500" text-anchor="middle" x="1240" y="150">OPTIMIZE</text></g><g data-box="770,425,240,100" data-label="New snapshot N+1" data-node="N"><rect class="v-core" height="100" rx="10" width="240" x="770" y="425"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="890" y="480">New snapshot N+1</text></g><g data-box="1120,425,240,100" data-label="Retry with refreshed snapshot / serialize" data-node="RETRY"><rect class="v-core" height="100" rx="10" width="240" x="1120" y="425"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="1240" y="470">Retry with refreshed</text><text font-size="15" font-weight="500" text-anchor="middle" x="1240" y="490">snapshot / serialize</text></g><g data-edge-label="Compatible"><rect class="v-surface" height="30" rx="5" width="89" x="898" y="385"></rect><text font-size="13" font-weight="400" text-anchor="middle" x="942.5" y="404">Compatible</text></g><g data-edge-label="Conflict"><rect class="v-surface" height="30" rx="5" width="74" x="1052" y="380.833"></rect><text font-size="13" font-weight="400" text-anchor="middle" x="1089" y="399.833">Conflict</text></g></svg></div><p class="vector-hint">Scroll horizontally to follow the complete diagram.</p><figcaption id="diagram-4">Delta internal model</figcaption></figure><p>Delta commits are table-scoped. A migration cutover with 20 Gold tables needs an additional <strong>release version/manifest</strong> so a dashboard does not mix incompatible generations. <code>VACUUM</code> may remove physical files needed for time travel or streaming and must honor retention, compliance and rollback requirements.</p>
+</section><section aria-labelledby="8-orchestration-deployment-and-observability" class="chapter"><h2 id="8-orchestration-deployment-and-observability">Orchestration, deployment and observability</h2>
 <h3 id="airflow-dependency-plan">Airflow dependency plan</h3>
-<figure class="lesson-diagram vector-figure" aria-labelledby="diagram-5"><strong class="diagram-title">Airflow dependency plan</strong><div class="vector-scroll" role="region" aria-labelledby="diagram-5" tabindex="0"><svg class="vector-diagram case-diagram" style="--diagram-width:730px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 730 1430" width="730" height="1430" role="img" aria-labelledby="case-3-diagram-5-title case-3-diagram-5-desc"><title id="case-3-diagram-5-title">Airflow dependency plan</title><desc id="case-3-diagram-5-desc">Directed flow. Inventory wave to Export Redshift windows; Export Redshift windows to Load Delta; Load Delta to Incremental catch-up; Incremental catch-up to Run parity suite; Run parity suite to Gate pass?; Gate pass? to Diagnose / repair / replay (No); Diagnose / repair / replay to Run parity suite; Gate pass? to Shadow workload + perf test (Yes); Shadow workload + perf test to Approved consumer cutover</desc><defs><marker id="case-3-diagram-5-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"/></marker><marker id="case-3-diagram-5-one" viewBox="0 0 20 20" refX="20" refY="10" markerWidth="16" markerHeight="16" orient="auto-start-reverse"><path d="M5 3V17 M11 3V17" fill="none" stroke="var(--muted)" stroke-width="1.5"/></marker><marker id="case-3-diagram-5-many" viewBox="0 0 26 20" refX="25" refY="10" markerWidth="23" markerHeight="18" orient="auto"><circle cx="5" cy="10" r="4" fill="var(--card)" stroke="var(--muted)" stroke-width="1.5"/><path d="M12 10L25 2 M12 10L25 18 M12 10H25" fill="none" stroke="var(--muted)" stroke-width="1.5"/></marker></defs><path class="v-wire" data-from="i" data-to="e" d="M190,185 L190,255" marker-end="url(#case-3-diagram-5-arrow)"/><path class="v-wire" data-from="e" data-to="l" d="M190,355 L190,425" marker-end="url(#case-3-diagram-5-arrow)"/><path class="v-wire" data-from="l" data-to="c" d="M190,525 L190,595" marker-end="url(#case-3-diagram-5-arrow)"/><path class="v-wire" data-from="c" data-to="q" d="M190,695 L190,765" marker-end="url(#case-3-diagram-5-arrow)"/><path class="v-wire" data-from="q" data-to="g" d="M190,865 L190,915" marker-end="url(#case-3-diagram-5-arrow)"/><path class="v-wire" data-from="g" data-to="r" d="M320,985 L396,985 L396,976.667 L420,976.667" marker-end="url(#case-3-diagram-5-arrow)"/><path class="v-wire" data-from="r" data-to="q" d="M420,993.333 L396,993.333 L396,815 L310,815" marker-end="url(#case-3-diagram-5-arrow)"/><path class="v-wire" data-from="g" data-to="s" d="M190,1055 L190,1105" marker-end="url(#case-3-diagram-5-arrow)"/><path class="v-wire" data-from="s" data-to="u" d="M190,1205 L190,1275" marker-end="url(#case-3-diagram-5-arrow)"/><g data-node="i" data-label="Inventory wave" data-box="70,85,240,100"><rect x="70" y="85" width="240" height="100" rx="10" class="v-core"/><text x="190" y="140" font-size="15" text-anchor="middle" font-weight="500">Inventory wave</text></g><g data-node="e" data-label="Export Redshift windows" data-box="70,255,240,100"><rect x="70" y="255" width="240" height="100" rx="10" class="v-core"/><text x="190" y="310" font-size="15" text-anchor="middle" font-weight="500">Export Redshift windows</text></g><g data-node="l" data-label="Load Delta" data-box="70,425,240,100"><rect x="70" y="425" width="240" height="100" rx="10" class="v-core"/><text x="190" y="480" font-size="15" text-anchor="middle" font-weight="500">Load Delta</text></g><g data-node="c" data-label="Incremental catch-up" data-box="70,595,240,100"><rect x="70" y="595" width="240" height="100" rx="10" class="v-core"/><text x="190" y="650" font-size="15" text-anchor="middle" font-weight="500">Incremental catch-up</text></g><g data-node="q" data-label="Run parity suite" data-box="70,765,240,100"><rect x="70" y="765" width="240" height="100" rx="10" class="v-core"/><text x="190" y="820" font-size="15" text-anchor="middle" font-weight="500">Run parity suite</text></g><g data-node="g" data-label="Gate pass?" data-box="60,915,260,140"><path class="v-decision" d="M190,915 L320,985 L190,1055 L60,985Z"/><text x="190" y="990" font-size="15" text-anchor="middle" font-weight="500">Gate pass?</text></g><g data-node="r" data-label="Diagnose / repair / replay" data-box="420,935,240,100"><rect x="420" y="935" width="240" height="100" rx="10" class="v-core"/><text x="540" y="980" font-size="15" text-anchor="middle" font-weight="500">Diagnose / repair /</text><text x="540" y="1000" font-size="15" text-anchor="middle" font-weight="500">replay</text></g><g data-node="s" data-label="Shadow workload + perf test" data-box="70,1105,240,100"><rect x="70" y="1105" width="240" height="100" rx="10" class="v-core"/><text x="190" y="1150" font-size="15" text-anchor="middle" font-weight="500">Shadow workload + perf</text><text x="190" y="1170" font-size="15" text-anchor="middle" font-weight="500">test</text></g><g data-node="u" data-label="Approved consumer cutover" data-box="70,1275,240,100"><rect x="70" y="1275" width="240" height="100" rx="10" class="v-core"/><text x="190" y="1320" font-size="15" text-anchor="middle" font-weight="500">Approved consumer</text><text x="190" y="1340" font-size="15" text-anchor="middle" font-weight="500">cutover</text></g><g data-edge-label="No"><rect x="343.5" y="949" width="29" height="30" rx="5" class="v-surface"/><text x="358" y="968" font-size="13" text-anchor="middle" font-weight="400">No</text></g><g data-edge-label="Yes"><rect x="198" y="1065" width="36.5" height="30" rx="5" class="v-surface"/><text x="216.25" y="1084" font-size="13" text-anchor="middle" font-weight="400">Yes</text></g></svg></div><p class="vector-hint">Scroll horizontally to follow the complete diagram.</p><figcaption id="diagram-5">Airflow dependency plan</figcaption></figure><ul>
+<figure aria-labelledby="diagram-5" class="lesson-diagram vector-figure" data-object="topology" data-source="topology-migration-20"><strong class="diagram-title">Airflow dependency plan</strong><div aria-labelledby="diagram-5" class="vector-scroll obj-scroll" role="region" tabindex="0"><svg aria-labelledby="case-3-diagram-5-title case-3-diagram-5-desc" class="vector-diagram case-diagram obj-svg" height="1430" role="img" style="--diagram-width:730px" viewBox="0 0 730 1430" width="730" xmlns="http://www.w3.org/2000/svg"><title id="case-3-diagram-5-title">Airflow dependency plan</title><desc id="case-3-diagram-5-desc">Directed flow. Inventory wave to Export Redshift windows; Export Redshift windows to Load Delta; Load Delta to Incremental catch-up; Incremental catch-up to Run parity suite; Run parity suite to Gate pass?; Gate pass? to Diagnose / repair / replay (No); Diagnose / repair / replay to Run parity suite; Gate pass? to Shadow workload + perf test (Yes); Shadow workload + perf test to Approved consumer cutover</desc><defs><marker id="case-3-diagram-5-arrow" markerHeight="6" markerWidth="6" orient="auto-start-reverse" refX="9" refY="5" viewBox="0 0 10 10"><path d="M0 0 10 5 0 10Z" fill="var(--muted)"></path></marker><marker id="case-3-diagram-5-one" markerHeight="16" markerWidth="16" orient="auto-start-reverse" refX="20" refY="10" viewBox="0 0 20 20"><path d="M5 3V17 M11 3V17" fill="none" stroke="var(--muted)" stroke-width="1.5"></path></marker><marker id="case-3-diagram-5-many" markerHeight="18" markerWidth="23" orient="auto" refX="25" refY="10" viewBox="0 0 26 20"><circle cx="5" cy="10" fill="var(--card)" r="4" stroke="var(--muted)" stroke-width="1.5"></circle><path d="M12 10L25 2 M12 10L25 18 M12 10H25" fill="none" stroke="var(--muted)" stroke-width="1.5"></path></marker></defs><path class="v-wire" d="M190,185 L190,255" data-from="i" data-to="e" marker-end="url(#case-3-diagram-5-arrow)"></path><path class="v-wire" d="M190,355 L190,425" data-from="e" data-to="l" marker-end="url(#case-3-diagram-5-arrow)"></path><path class="v-wire" d="M190,525 L190,595" data-from="l" data-to="c" marker-end="url(#case-3-diagram-5-arrow)"></path><path class="v-wire" d="M190,695 L190,765" data-from="c" data-to="q" marker-end="url(#case-3-diagram-5-arrow)"></path><path class="v-wire" d="M190,865 L190,915" data-from="q" data-to="g" marker-end="url(#case-3-diagram-5-arrow)"></path><path class="v-wire" d="M320,985 L396,985 L396,976.667 L420,976.667" data-from="g" data-to="r" marker-end="url(#case-3-diagram-5-arrow)"></path><path class="v-wire" d="M420,993.333 L396,993.333 L396,815 L310,815" data-from="r" data-to="q" marker-end="url(#case-3-diagram-5-arrow)"></path><path class="v-wire" d="M190,1055 L190,1105" data-from="g" data-to="s" marker-end="url(#case-3-diagram-5-arrow)"></path><path class="v-wire" d="M190,1205 L190,1275" data-from="s" data-to="u" marker-end="url(#case-3-diagram-5-arrow)"></path><g data-box="70,85,240,100" data-label="Inventory wave" data-node="i"><rect class="v-core" height="100" rx="10" width="240" x="70" y="85"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="140">Inventory wave</text></g><g data-box="70,255,240,100" data-label="Export Redshift windows" data-node="e"><rect class="v-core" height="100" rx="10" width="240" x="70" y="255"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="310">Export Redshift windows</text></g><g data-box="70,425,240,100" data-label="Load Delta" data-node="l"><rect class="v-core" height="100" rx="10" width="240" x="70" y="425"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="480">Load Delta</text></g><g data-box="70,595,240,100" data-label="Incremental catch-up" data-node="c"><rect class="v-core" height="100" rx="10" width="240" x="70" y="595"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="650">Incremental catch-up</text></g><g data-box="70,765,240,100" data-label="Run parity suite" data-node="q"><rect class="v-core" height="100" rx="10" width="240" x="70" y="765"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="820">Run parity suite</text></g><g data-box="60,915,260,140" data-label="Gate pass?" data-node="g"><path class="v-decision" d="M190,915 L320,985 L190,1055 L60,985Z"></path><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="990">Gate pass?</text></g><g data-box="420,935,240,100" data-label="Diagnose / repair / replay" data-node="r"><rect class="v-core" height="100" rx="10" width="240" x="420" y="935"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="980">Diagnose / repair /</text><text font-size="15" font-weight="500" text-anchor="middle" x="540" y="1000">replay</text></g><g data-box="70,1105,240,100" data-label="Shadow workload + perf test" data-node="s"><rect class="v-core" height="100" rx="10" width="240" x="70" y="1105"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="1150">Shadow workload + perf</text><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="1170">test</text></g><g data-box="70,1275,240,100" data-label="Approved consumer cutover" data-node="u"><rect class="v-core" height="100" rx="10" width="240" x="70" y="1275"></rect><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="1320">Approved consumer</text><text font-size="15" font-weight="500" text-anchor="middle" x="190" y="1340">cutover</text></g><g data-edge-label="No"><rect class="v-surface" height="30" rx="5" width="29" x="343.5" y="949"></rect><text font-size="13" font-weight="400" text-anchor="middle" x="358" y="968">No</text></g><g data-edge-label="Yes"><rect class="v-surface" height="30" rx="5" width="36.5" x="198" y="1065"></rect><text font-size="13" font-weight="400" text-anchor="middle" x="216.25" y="1084">Yes</text></g></svg></div><p class="vector-hint">Scroll horizontally to follow the complete diagram.</p><figcaption id="diagram-5">Airflow dependency plan</figcaption></figure><ul>
 <li>Use window-scoped DAG parameters, <code>max_active_runs</code>, pools, retries with exponential backoff, and per-table checkpoints.</li>
 <li>Protect source Redshift using appropriate Auto WLM priorities, extraction window scheduling, and query monitoring.</li>
 <li>CI/CD via GitHub Actions and/or Jenkins: SQL compatibility tests, Spark unit tests, integration fixtures, resource definitions, and release gates.</li>
 <li>Docker/ECS hosts legacy Python services and collection APIs; use new Databricks SQL or a materialized RDS read model if API query latency requires it.</li>
 <li>Observability: Grafana for volume/freshness/parity SLOs, Sentry for API or migration-tool exceptions, VictoriaLogs for detailed structured job logs; inspect native Redshift and Databricks query plans too.</li>
 </ul>
-</section><section class="chapter" aria-labelledby="9-technology-map"><h2 id="9-technology-map">9. Technology map</h2>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="9-technology-map" class="chapter"><h2 id="9-technology-map">Technology map</h2>
+<div aria-label="Technology map — Component / Role" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Technology map — Component / Role</caption>
 <thead>
 <tr>
-<th>Component</th>
-<th>Role</th>
+<th scope="col">Component</th>
+<th scope="col">Role</th>
 </tr>
 </thead>
 <tbody><tr>
-<td>AWS, S3</td>
+<th scope="row">AWS, S3</th>
 <td>Historical exports, snapshots, replay and Delta object backing</td>
 </tr>
 <tr>
-<td>Spark, PySpark, EMR</td>
+<th scope="row">Spark, PySpark, EMR</th>
 <td>Legacy source transformations and scalable backfill comparison</td>
 </tr>
 <tr>
-<td>Databricks, Delta Lake</td>
+<th scope="row">Databricks, Delta Lake</th>
 <td>Target Bronze/Silver/Gold store, compute, SQL queries and transactions</td>
 </tr>
 <tr>
-<td>Redshift</td>
+<th scope="row">Redshift</th>
 <td>Old warehouse, query-plan benchmark, historical extract source</td>
 </tr>
 <tr>
-<td>PostgreSQL, RDS</td>
+<th scope="row">PostgreSQL, RDS</th>
 <td>Migration ledger / service configuration / low-latency projection if needed</td>
 </tr>
 <tr>
-<td>Airflow</td>
+<th scope="row">Airflow</th>
 <td>Migration waves, dependencies, backfill, parity and controlled publication</td>
 </tr>
 <tr>
-<td>Python, REST</td>
+<th scope="row">Python, REST</th>
 <td>Parity runners, ingestion connectors, downstream service contracts</td>
 </tr>
 <tr>
-<td>Docker, ECS</td>
+<th scope="row">Docker, ECS</th>
 <td>Containerized legacy and migration-adjacent services</td>
 </tr>
 <tr>
-<td>GitHub Actions, Jenkins</td>
+<th scope="row">GitHub Actions, Jenkins</th>
 <td>Tests, infrastructure and workflow deployment</td>
 </tr>
 <tr>
-<td>Grafana, Sentry, VictoriaLogs</td>
+<th scope="row">Grafana, Sentry, VictoriaLogs</th>
 <td>Operational alerting, exceptions, migration audit logs</td>
 </tr>
 </tbody></table></div>
-</section><section class="chapter" aria-labelledby="10-senior-interview-stress-tests"><h2 id="10-senior-interview-stress-tests">10. Senior interview stress tests</h2>
-<ol>
-<li><strong>Redshift can&#39;t sustain UNLOAD without affecting production.</strong> Rate-limit extraction, use isolated snapshot/restore where practical, schedule waves, apply WLM priorities and monitor query queues.</li>
+</section><section aria-labelledby="10-senior-interview-stress-tests" class="chapter"><h2 id="10-senior-interview-stress-tests">Senior interview stress tests</h2>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-14">
+<li><strong>Redshift can't sustain UNLOAD without affecting production.</strong> Rate-limit extraction, use isolated snapshot/restore where practical, schedule waves, apply WLM priorities and monitor query queues.</li>
 <li><strong>All row counts match, but campaign reach differs by 8%.</strong> Compare identity graph version, time windows, cross-channel dedup, approximate distinct usage, and SCD effective-time joins.</li>
 <li><strong>20 tables loaded from different moments in time.</strong> Explain consistency strategy and lack of automatic global snapshot across exports; reconcile dependent marts after catch-up.</li>
 <li><strong>The target pipeline is 4× slower than Redshift.</strong> Analyze Spark physical plan, shuffle, joins, data layout and SQL warehouse profile; compare matched workloads, not engine slogans.</li>
@@ -444,7 +743,7 @@ GROUP BY CAST(event_at AS DATE);
 <li>Source decommissioning requires documented rollback sunset, monitoring soak, ownership handoff and data-retention sign-off.</li>
 </ul>
 <p><strong>Whiteboard close:</strong> “I would migrate by dependency-based waves and dual-running business outputs—not by big-bang copying 100 TB and immediately switching dashboards.”</p>
-</section><section class="chapter" aria-labelledby="sources--further-reading"><h2 id="sources--further-reading">Sources / further reading</h2>
+</section><section aria-labelledby="sources--further-reading" class="chapter"><h2 id="sources--further-reading">Sources / further reading</h2>
 <ul>
 <li><a href="https://docs.aws.amazon.com/redshift/latest/dg/c_choosing_dist_sort.html">Redshift distribution styles</a></li>
 <li><a href="https://docs.aws.amazon.com/redshift/latest/dg/cm-c-implementing-workload-management.html">Redshift WLM</a></li>
@@ -454,4 +753,177 @@ GROUP BY CAST(event_at AS DATE);
 <li><a href="https://docs.databricks.com/aws/en/delta/clustering">Databricks liquid clustering</a></li>
 <li><a href="https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/backfill.html">Airflow backfill</a></li>
 </ul>
-</section><footer class="footer"><a href="README.html">All cases</a><a href="02-audience-identity-temporal-modeling.html">← Previous</a><a href="04-campaign-measurement-attribution.html">Next →</a><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="README.html">All cases</a><a href="02-audience-identity-temporal-modeling.html">← Previous</a><a href="04-campaign-measurement-attribution.html">Next →</a><a href="#main">Back to top ↑</a></footer>
+<script>
+/* Restricted expression tree interpreter. Never evaluates arbitrary source text. */
+(function () {
+  'use strict';
+  const finite = x => typeof x === 'number' && Number.isFinite(x);
+  function evaluate(tree, values) {
+    const [op, ...args] = tree;
+    if (op === 'literal') return args[0];
+    if (op === 'ref') return Object.hasOwn(values,args[0]) ? values[args[0]] : null;
+    const get = i => evaluate(args[i],values);
+    const a = get(0);
+    if (op === 'known') return a !== null;
+    if (op === 'if') return a === null ? null : get(a ? 1 : 2);
+    if (op === 'and' || op === 'or') {
+      for (let i=0;i<args.length;i++) { const v=get(i); if(v===null) return null; if(op==='and'&&!v) return false; if(op==='or'&&v) return true; }
+      return op==='and';
+    }
+    if (a === null) return null;
+    if(op==='not') return !a;
+    if(op==='neg') return -a;
+    if(op==='pos') return +a;
+    if(op==='ceil') return Math.ceil(a);
+    if(op==='floor') return Math.floor(a);
+    if(op==='abs') return Math.abs(a);
+    const b=get(1); if(b===null) return null;
+    switch(op) {
+      case '+': return a+b; case '-': return a-b; case '*': return a*b; case '/': return a/b;
+      case '%': return ((a%b)+b)%b;
+      case '<': return a<b; case '<=': return a<=b; case '>': return a>b; case '>=': return a>=b;
+      case '==': return a===b; case '!=': return a!==b; case 'min': return Math.min(a,b); case 'max': return Math.max(a,b);
+      default: throw new Error('Invalid expression operation');
+    }
+  }
+  const format = (v,unit) => (Math.abs(v)>=1e12 || (v!==0&&Math.abs(v)<0.0001) ? v.toExponential(4) : new Intl.NumberFormat('en',{maximumSignificantDigits:5}).format(v))+(unit?' '+unit:'');
+  function compute(s,input) {
+    const values=Object.create(null), formatted=Object.create(null);
+    for (const f of s.inputs) {
+      const v=input[f.id];
+      if(v===null&&f.optional) { values[f.id]=null; formatted[f.id]='Unknown'; continue; }
+      if(!finite(v)||v<(f.min??-Infinity)||v>(f.max??Infinity)||(f.integer&&!Number.isInteger(v))) return {error:'Invalid input: '+f.label};
+      values[f.id]=v; formatted[f.id]=format(v,f.unit);
+    }
+    for (const c of s.constraints) if(evaluate(c.expr,values)!==true) return {error:c.message};
+    for (const f of s.outputs) {
+      const v=evaluate(f.expr,values);
+      if(v!==null&&!finite(v)) return {error:'Result outside numeric range: '+f.label};
+      values[f.id]=v; formatted[f.id]=v===null?f.unknown:format(v,f.unit);
+    }
+    return {values,formatted};
+  }
+  if(typeof module!=='undefined'&&module.exports) {
+    module.exports={compute,evaluate};
+    if(require.main===module&&process.argv.includes('--defaults')) {
+      const specs=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
+      const results=specs.map(s=>compute(s,Object.fromEntries(s.inputs.map(f=>[f.id,f.default]))));
+      if(results.some(r=>r.error)) { console.error(results.filter(r=>r.error)); process.exitCode=1; }
+      else process.stdout.write(JSON.stringify(results));
+    }
+    return;
+  }
+  for(const root of document.querySelectorAll('[data-component="calculator"]')) {
+    const spec=JSON.parse(root.querySelector('[data-calc-spec]').textContent), form=root.querySelector('[data-calc-form]');
+    const results=root.querySelector('[data-calc-results]'), error=root.querySelector('[data-calc-error]');
+    function update() {
+      const data=Object.fromEntries(spec.inputs.map(f=>{const el=form.elements.namedItem(f.id); return [f.id,el.value===''&&!el.validity.badInput?null:el.valueAsNumber];}));
+      const r=compute(spec,data); error.textContent=r.error??''; results.hidden=!!r.error;
+      if(r.error) return;
+      for(const f of spec.outputs) root.querySelector('#'+spec.id+'-'+f.id).textContent=r.formatted[f.id];
+      spec.bars.forEach((b,i)=>{
+        const fig=root.querySelector('[data-calc-bars="'+i+'"]'), vals=b.fields.map(k=>r.values[k]);
+        fig.hidden=vals.some(v=>!finite(v)||v<0); if(fig.hidden)return;
+        const max=Math.max(1,...vals); fig.querySelector('[data-calc-scale]').textContent=format(max,'');
+        for(const k of b.fields){const m=fig.querySelector('[data-calc-meter="'+k+'"]'); m.max=max; m.value=r.values[k]; fig.querySelector('[data-calc-label="'+k+'"]').textContent=r.formatted[k];}
+      });
+    }
+    form.addEventListener('input',update); form.addEventListener('submit',e=>{e.preventDefault();update();}); form.addEventListener('reset',()=>requestAnimationFrame(update));
+    update(); form.hidden=false;
+  }
+})();
+
+</script></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>

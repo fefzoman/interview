@@ -1,8 +1,287 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Python: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Python: Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-language-fundamentals"><span>02</span>1. Language Fundamentals</a></li><li><a href="#2-internals--memory-management"><span>03</span>2. Internals &amp; Memory Management</a></li><li><a href="#3-object-oriented-programming"><span>04</span>3. Object-Oriented Programming</a></li><li><a href="#4-advanced-python"><span>05</span>4. Advanced Python</a></li><li><a href="#5-concurrency--parallelism"><span>06</span>5. Concurrency &amp; Parallelism</a></li><li><a href="#6-data-processing--performance"><span>07</span>6. Data Processing &amp; Performance</a></li><li><a href="#7-software-design--architecture"><span>08</span>7. Software Design &amp; Architecture</a></li><li><a href="#8-testing--code-quality"><span>09</span>8. Testing &amp; Code Quality</a></li><li><a href="#9-packaging--environments"><span>10</span>9. Packaging &amp; Environments</a></li><li><a href="#10-python-for-data-engineering"><span>11</span>10. Python for Data Engineering</a></li><li><a href="#11-production--advanced-topics"><span>12</span>11. Production &amp; Advanced Topics</a></li><li><a href="#12-python--data-engineering-integration"><span>13</span>12. Python &amp; Data Engineering Integration</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="python-data-engineer-interview-guide">Python: Data Engineer Interview Guide</h1></header><p>A Python ingestion job often starts as a short script: fetch records, clean them, and write the result. The interesting problems appear when the input grows, a request times out, or a retry repeats a write. This guide connects Python's language rules to those practical situations, then follows them through concurrency, testing, packaging, and production operation.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Python: Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Python: Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-language-fundamentals"><span>02</span>Language Fundamentals</a></li><li><a href="#2-internals--memory-management"><span>03</span>Internals &amp; Memory Management</a></li><li><a href="#3-object-oriented-programming"><span>04</span>Object-Oriented Programming</a></li><li><a href="#4-advanced-python"><span>05</span>Advanced Python</a></li><li><a href="#5-concurrency--parallelism"><span>06</span>Concurrency &amp; Parallelism</a></li><li><a href="#6-data-processing--performance"><span>07</span>Data Processing &amp; Performance</a></li><li><a href="#7-software-design--architecture"><span>08</span>Software Design &amp; Architecture</a></li><li><a href="#8-testing--code-quality"><span>09</span>Testing &amp; Code Quality</a></li><li><a href="#9-packaging--environments"><span>10</span>Packaging &amp; Environments</a></li><li><a href="#10-python-for-data-engineering"><span>11</span>Python for Data Engineering</a></li><li><a href="#11-production--advanced-topics"><span>12</span>Production &amp; Advanced Topics</a></li><li><a href="#12-python--data-engineering-integration"><span>13</span>Python &amp; Data Engineering Integration</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="python-data-engineer-interview-guide">Python: Data Engineer Interview Guide</h1></header><p>A Python ingestion job often starts as a short script: fetch records, clean them, and write the result. The interesting problems appear when the input grows, a request times out, or a retry repeats a write. This guide connects Python's language rules to those practical situations, then follows them through concurrency, testing, packaging, and production operation.</p>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-56">
 <li><a href="#1-language-fundamentals">Language Fundamentals</a></li>
 <li><a href="#2-internals--memory-management">Internals &amp; Memory Management</a></li>
 <li><a href="#3-object-oriented-programming">Object-Oriented Programming</a></li>
@@ -16,64 +295,64 @@
 <li><a href="#11-production--advanced-topics">Production &amp; Advanced Topics</a></li>
 <li><a href="#12-python--data-engineering-integration">Python &amp; Data Engineering Integration</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-language-fundamentals"><h2 id="1-language-fundamentals">1. Language Fundamentals</h2><h3 id="data-types-mutability-and-hashability">Data types, mutability, and hashability</h3>
-<p>A connector may receive an order ID as an integer in one payload and a string in another. Python lets a name refer to either object because it is dynamically typed: the type belongs to the object, and a name can be rebound. That flexibility does not make every operation valid. Trying <code>1 + &quot;2&quot;</code>, for example, still raises <code>TypeError</code>, so input handling needs an explicit type contract.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+</section><section aria-labelledby="1-language-fundamentals" class="chapter"><h2 id="1-language-fundamentals">Language Fundamentals</h2><h3 id="data-types-mutability-and-hashability">Data types, mutability, and hashability</h3>
+<p>A connector may receive an order ID as an integer in one payload and a string in another. Python lets a name refer to either object because it is dynamically typed: the type belongs to the object, and a name can be rebound. That flexibility does not make every operation valid. Trying <code>1 + "2"</code>, for example, still raises <code>TypeError</code>, so input handling needs an explicit type contract.</p>
+<div aria-label="Data types, mutability, and hashability — Type / Mutable? / Typical use and interview detail" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Data types, mutability, and hashability — Type / Mutable? / Typical use and interview detail</caption>
 <thead>
 <tr>
-<th>Type</th>
-<th>Mutable?</th>
-<th>Typical use and interview detail</th>
+<th scope="col">Type</th>
+<th scope="col">Mutable?</th>
+<th scope="col">Typical use and interview detail</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>int</code></td>
+<th scope="row"><code>int</code></th>
 <td>No</td>
 <td>Arbitrary-precision integers, limited by available memory; arithmetic cost grows with the number of digits</td>
 </tr>
 <tr>
-<td><code>float</code></td>
+<th scope="row"><code>float</code></th>
 <td>No</td>
 <td>Binary floating point; many decimal fractions are approximate</td>
 </tr>
 <tr>
-<td><code>bool</code></td>
+<th scope="row"><code>bool</code></th>
 <td>No</td>
 <td>Boolean values; a subclass of <code>int</code>, so distinguish booleans when validating integer fields</td>
 </tr>
 <tr>
-<td><code>str</code>, <code>bytes</code></td>
+<th scope="row"><code>str</code>, <code>bytes</code></th>
 <td>No</td>
 <td>Unicode text and raw bytes; decoding requires an explicit encoding contract</td>
 </tr>
 <tr>
-<td><code>list</code></td>
+<th scope="row"><code>list</code></th>
 <td>Yes</td>
 <td>Ordered sequence; append is amortized O(1), searching is O(n)</td>
 </tr>
 <tr>
-<td><code>tuple</code></td>
+<th scope="row"><code>tuple</code></th>
 <td>No</td>
 <td>Fixed sequence of references; referenced objects may still be mutable</td>
 </tr>
 <tr>
-<td><code>dict</code></td>
+<th scope="row"><code>dict</code></th>
 <td>Yes</td>
 <td>Insertion-ordered key/value mapping; keys must be hashable</td>
 </tr>
 <tr>
-<td><code>set</code></td>
+<th scope="row"><code>set</code></th>
 <td>Yes</td>
 <td>Distinct hashable elements; no sequence ordering guarantee</td>
 </tr>
 <tr>
-<td><code>frozenset</code></td>
+<th scope="row"><code>frozenset</code></th>
 <td>No</td>
 <td>Immutable set; can be a mapping key</td>
 </tr>
 <tr>
-<td><code>NoneType</code></td>
+<th scope="row"><code>NoneType</code></th>
 <td>No</td>
 <td><code>None</code> represents an absent value; distinguish absence from zero or an empty string</td>
 </tr>
@@ -82,7 +361,7 @@
 <p><strong>Mutable</strong> means the object's state can change without replacing its identity. <strong>Hashable</strong> means it provides a hash that stays stable during its lifetime and equality compatible with that hash. Equal hashable objects must have equal hashes; equal hashes do not imply equal objects. A tuple containing a list is immutable as a container but unhashable. User-defined mutable objects can be hashable by identity, so mutability and hashability are related concepts, not synonyms. <a href="https://docs.python.org/3.14/reference/datamodel.html">Python data model</a>.</p>
 <h3 id="variables-references-identity-and-equality">Variables, references, identity, and equality</h3>
 <p>Assignment binds a name to an object; it does not copy that object. Function arguments follow the same model: the parameter becomes another local name referring to the supplied object. Mutating that object can affect the caller, while rebinding the parameter cannot rebind the caller's name.</p>
-<pre><code class="language-python">original = [1, 2]
+<div class="obj-code" data-object="code" data-source="code-migration-25"><p class="obj-label">Python · Variables, references, identity, and equality</p><pre aria-label="Python · Variables, references, identity, and equality" tabindex="0"><code class="language-python">original = [1, 2]
 alias = original
 separate = [1, 2]
 
@@ -99,7 +378,7 @@ def replace_locally(items):
 
 assert replace_locally(original) == []
 assert original == [1, 2, 3]
-</code></pre>
+</code></pre></div>
 <ul>
 <li><code>is</code> checks identity: whether both expressions refer to the same object. Use <code>value is None</code> for an absence check.</li>
 <li><code>==</code> checks equality according to the type's comparison behavior. Libraries can return arrays of comparisons rather than one boolean.</li>
@@ -108,15 +387,15 @@ assert original == [1, 2, 3]
 <p>Do not use <code>is</code> to compare integer or string values. Interning and object reuse can make incorrect identity comparisons appear to work in a small example.</p>
 <h3 id="function-arguments-and-mutable-defaults">Function arguments and mutable defaults</h3>
 <p>Default argument expressions run when the function definition executes, rather than on every call. A default list or dictionary can therefore accidentally retain state across records or pipeline runs.</p>
-<pre><code class="language-python">def add_tag(tag, tags=None):
+<div class="obj-code" data-object="code" data-source="code-migration-26"><p class="obj-label">Python · Function arguments and mutable defaults</p><pre aria-label="Python · Function arguments and mutable defaults" tabindex="0"><code class="language-python">def add_tag(tag, tags=None):
     if tags is None:
         tags = []
     tags.append(tag)
     return tags
 
-assert add_tag(&quot;new&quot;) == [&quot;new&quot;]
-assert add_tag(&quot;paid&quot;) == [&quot;paid&quot;]
-</code></pre>
+assert add_tag("new") == ["new"]
+assert add_tag("paid") == ["paid"]
+</code></pre></div>
 <p><code>*args</code> collects additional positional arguments; <code>**kwargs</code> collects additional keyword arguments. In a signature, <code>/</code> marks positional-only parameters, and parameters after <code>*</code> are keyword-only. A signature such as <code>load(rows, *, batch_size=1000)</code> makes the batch-size choice explicit at call sites. Avoid swallowing arbitrary keyword arguments when misspelled options should fail.</p>
 <h3 id="scope-legb-and-closures">Scope, LEGB, and closures</h3>
 <p>For ordinary nested functions, name lookup follows <strong>LEGB</strong>: local scope, enclosing function scopes, module globals, then builtins. Assignment normally makes a name local to that function unless declared <code>global</code> or <code>nonlocal</code>. Reading it before its local assignment raises <code>UnboundLocalError</code>, even if an outer name has the same spelling.</p>
@@ -126,60 +405,60 @@ assert add_tag(&quot;paid&quot;) == [&quot;paid&quot;]
 <li>A <strong>closure</strong> retains access to enclosing bindings after the outer function returns.</li>
 </ul>
 <p>Closures capture bindings, so loop-created functions often all observe the loop variable's final value. Binding the current value as a default argument fixes that specific pattern:</p>
-<pre><code class="language-python">late_bound = [lambda: i for i in range(3)]
+<div class="obj-code" data-object="code" data-source="code-migration-27"><p class="obj-label">Python · Scope, LEGB, and closures</p><pre aria-label="Python · Scope, LEGB, and closures" tabindex="0"><code class="language-python">late_bound = [lambda: i for i in range(3)]
 snapshots = [lambda i=i: i for i in range(3)]
 
 assert [fn() for fn in late_bound] == [2, 2, 2]
 assert [fn() for fn in snapshots] == [0, 1, 2]
-</code></pre>
+</code></pre></div>
 <p>Class bodies, comprehensions, and annotation scopes have additional rules; LEGB is a useful explanation for function scope, not a complete specification of every Python scope. Do not rely on a class body acting like an enclosing function for its methods. <a href="https://docs.python.org/3.14/reference/executionmodel.html">Execution model</a>.</p>
 <h3 id="decorators">Decorators</h3>
 <p>A decorator receives a function or class and returns its replacement. <code>@decorate</code> above a function definition is approximately <code>function = decorate(function)</code>. Multiple decorators compose from the bottom upward: <code>@outer</code> above <code>@inner</code> means <code>outer(inner(function))</code>.</p>
 <p>Common uses include instrumentation, registration, caching, and authorization. A wrapper should preserve return values and exceptions, and usually use <code>functools.wraps</code> to retain metadata. A synchronous wrapper is not automatically correct for an async function; it may time coroutine creation rather than execution. Section 4 shows a typed decorator.</p>
 <h3 id="iterables-iterators-generators-and-comprehensions">Iterables, iterators, generators, and comprehensions</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Iterables, iterators, generators, and comprehensions — Concept / Contract / Practical consequence" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Iterables, iterators, generators, and comprehensions — Concept / Contract / Practical consequence</caption>
 <thead>
 <tr>
-<th>Concept</th>
-<th>Contract</th>
-<th>Practical consequence</th>
+<th scope="col">Concept</th>
+<th scope="col">Contract</th>
+<th scope="col">Practical consequence</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Iterable</td>
+<th scope="row">Iterable</th>
 <td><code>iter(value)</code> obtains an iterator</td>
 <td>Lists, files, and many query results can supply a sequence of values</td>
 </tr>
 <tr>
-<td>Iterator</td>
+<th scope="row">Iterator</th>
 <td><code>next(iterator)</code> supplies a value or raises <code>StopIteration</code>; <code>iter(iterator)</code> returns itself</td>
 <td>Usually consumed once</td>
 </tr>
 <tr>
-<td>Generator</td>
+<th scope="row">Generator</th>
 <td>A generator function call creates an iterator whose execution suspends at <code>yield</code></td>
 <td>State and local references survive between values</td>
 </tr>
 <tr>
-<td>List/set/dict comprehension</td>
+<th scope="row">List/set/dict comprehension</th>
 <td>Builds the requested collection eagerly</td>
 <td>Concise, but retains all produced elements</td>
 </tr>
 <tr>
-<td>Generator expression</td>
+<th scope="row">Generator expression</th>
 <td>Produces values lazily</td>
 <td>Avoids retaining all output; does not automatically bound upstream state</td>
 </tr>
 </tbody>
 </table></div>
-<pre><code class="language-python">records = [{&quot;amount&quot;: 10}, {&quot;amount&quot;: 20}]
-amounts = (record[&quot;amount&quot;] for record in records)
+<div class="obj-code" data-object="code" data-source="code-migration-28"><p class="obj-label">Python · Iterables, iterators, generators, and comprehensions</p><pre aria-label="Python · Iterables, iterators, generators, and comprehensions" tabindex="0"><code class="language-python">records = [{"amount": 10}, {"amount": 20}]
+amounts = (record["amount"] for record in records)
 
 assert sum(amounts) == 30
 assert list(amounts) == []
-assert [record[&quot;amount&quot;] * 2 for record in records] == [20, 40]
-</code></pre>
+assert [record["amount"] * 2 for record in records] == [20, 40]
+</code></pre></div>
 <p><code>range</code> is a compact, reusable sequence, not a generator. <code>zip</code> and <code>map</code> return iterators. <code>zip</code> silently stops at the shortest input unless <code>strict=True</code> is used; use the strict form when unequal lengths mean corrupted alignment. Prefer simple comprehensions to nested expressions that hide error handling or side effects.</p>
 <h3 id="context-managers-and-exceptions">Context managers and exceptions</h3>
 <p>A context manager scopes resource ownership. <code>with</code> calls <code>__enter__</code>, executes the body, and then calls <code>__exit__</code> on normal completion or an exception. If entering fails, that manager's <code>__exit__</code> is not called. A truthy return from <code>__exit__</code> suppresses the body's exception, so suppression must be deliberate.</p>
@@ -199,14 +478,14 @@ assert [record[&quot;amount&quot;] * 2 for record in records] == [20, 40]
 <li><strong>Why did the second pass over a file return nothing?</strong> The iterator was exhausted; reopen or seek only when the source supports it.</li>
 <li><strong>Does a generator guarantee low memory?</strong> No. Its producer, consumer, captured state, or grouping operation can still retain the entire dataset.</li>
 </ul>
-</section><section class="chapter" aria-labelledby="2-internals--memory-management"><h2 id="2-internals--memory-management">2. Internals &amp; Memory Management</h2><h3 id="cpython-architecture-bytecode-and-the-interpreter">CPython architecture, bytecode, and the interpreter</h3>
-<p>When a Python job consumes too much memory or fails to speed up with threads, the implementation matters. Python is the language; <strong>CPython</strong>, written primarily in C, is its widely used implementation. Other implementations can make different execution, memory, and concurrency choices. The following path describes how CPython takes source text to running work.</p>
-<pre><code class="language-text">Source text -&gt; parsing / AST -&gt; code objects containing bytecode
+</section><section aria-labelledby="2-internals--memory-management" class="chapter"><h2 id="2-internals--memory-management">Internals &amp; Memory Management</h2><h3 id="cpython-architecture-bytecode-and-the-interpreter">CPython architecture, bytecode, and the interpreter</h3>
+<p>When a Python job consumes too much memory or fails to speed up with threads, the implementation matters. Python is the language; <strong>CPython</strong>, written primarily in C, is its widely used implementation. Other implementations can make different execution, memory, and concurrency choices. The following path describes how CPython takes source text to running work.</p><figure data-object="topology" data-source="topology-migration-59"><div aria-label="Two names, one object" class="obj-scroll" role="region" tabindex="0"><svg aria-labelledby="py-shared-list-title py-shared-list-desc" class="obj-svg" role="img" style="--obj-svg-min:560px" viewbox="0 0 600 104" xmlns="http://www.w3.org/2000/svg"><title id="py-shared-list-title">Two names, one object</title><desc id="py-shared-list-desc">The names a and b both refer to a single list [1, 2].</desc><defs><marker id="py-shared-list-arrow" markerheight="7" markerunits="userSpaceOnUse" markerwidth="7" orient="auto" refx="7" refy="4" viewbox="0 0 8 8"><path class="arrow" d="M0 0 L8 4 L0 8 Z"></path></marker></defs><g data-state-entity="a" data-state-value="list reference"><rect class="node" height="68" rx="8" width="160" x="10" y="27"></rect><text text-anchor="middle" x="90" y="52">Name: a</text><text text-anchor="middle" x="90" y="77">list reference</text></g><g data-state-entity="list" data-state-value="[1, 2]"><rect class="node" height="68" rx="8" width="160" x="220" y="27"></rect><text text-anchor="middle" x="300" y="52">List object</text><text text-anchor="middle" x="300" y="77">[1, 2]</text></g><g data-state-entity="b" data-state-value="list reference"><rect class="node" height="68" rx="8" width="160" x="430" y="27"></rect><text text-anchor="middle" x="510" y="52">Name: b</text><text text-anchor="middle" x="510" y="77">list reference</text></g><path class="edge" d="M170 63 H220" data-state-edge="a:list" marker-end="url(#py-shared-list-arrow)"></path><text class="edge-label" text-anchor="middle" x="195" y="54">refers</text><path class="edge" d="M430 63 H380" data-state-edge="b:list" marker-end="url(#py-shared-list-arrow)"></path><text class="edge-label" text-anchor="middle" x="405" y="54">refers</text></svg></div><figcaption>Both names refer to the same list; mutating it through either name is visible through the other. Rebinding a name does not mutate the list.</figcaption></figure>
+<div class="obj-code" data-object="code" data-source="code-migration-29"><p class="obj-label">Example · CPython architecture, bytecode, and the interpreter</p><pre aria-label="Example · CPython architecture, bytecode, and the interpreter" tabindex="0"><code class="language-text">Source text -&gt; parsing / AST -&gt; code objects containing bytecode
                                       |
                            interpreter executes frames
                                       |
                          Python objects and native extensions
-</code></pre>
+</code></pre></div>
 <p>CPython compiles Python source to bytecode and executes it through an interpreter. Therefore, “Python is interpreted” does not mean it has no compilation step. Imported modules may cache bytecode in <code>__pycache__</code>; a valid <code>.pyc</code> saves compilation work but does not make a slow algorithm fast.</p>
 <p>Modern CPython specializes some operations at runtime. Bytecode instructions and optimization details vary across versions and are not a portable application interface. <code>dis</code> can explain execution, but counting bytecode instructions is not a substitute for measurement. Optional JIT facilities are build- and version-dependent; do not assume production Python automatically compiles every hot loop to machine code. <a href="https://docs.python.org/3.14/library/dis.html">Bytecode inspection</a>, <a href="https://docs.python.org/3.14/whatsnew/3.14.html">Python 3.14 implementation changes</a>.</p>
 <h3 id="object-model-stack-and-heap">Object model, stack, and heap</h3>
@@ -219,54 +498,54 @@ assert [record[&quot;amount&quot;] * 2 for record in records] == [20, 40]
 <p>Reference counting alone cannot reclaim a cycle whose members still reference each other. The cyclic garbage collector supplements it by finding unreachable cycles among tracked objects. Reachability matters: a global dictionary containing old records is still live, so collecting cycles cannot fix that retention. Collection behavior changes between versions and builds; tune it only after profiling. <a href="https://docs.python.org/3.14/library/gc.html">Garbage collector interface</a>.</p>
 <p><code>del name</code> removes a binding; it does not forcibly destroy a shared object. <code>gc.collect()</code> does not guarantee a lower resident set size (RSS). <code>__del__</code> is a poor primary mechanism for closing files, returning pooled connections, or committing transactions; use explicit ownership and context managers.</p>
 <h3 id="shallow-copying-and-deep-copying">Shallow copying and deep copying</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Shallow copying and deep copying — Operation / Copies outer container? / Copies nested objects?" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Shallow copying and deep copying — Operation / Copies outer container? / Copies nested objects?</caption>
 <thead>
 <tr>
-<th>Operation</th>
-<th>Copies outer container?</th>
-<th>Copies nested objects?</th>
+<th scope="col">Operation</th>
+<th scope="col">Copies outer container?</th>
+<th scope="col">Copies nested objects?</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>alias = original</code></td>
+<th scope="row"><code>alias = original</code></th>
 <td>No</td>
 <td>No</td>
 </tr>
 <tr>
-<td><code>list(original)</code>, <code>original.copy()</code> for a list</td>
+<th scope="row"><code>list(original)</code>, <code>original.copy()</code> for a list</th>
 <td>Yes</td>
 <td>No</td>
 </tr>
 <tr>
-<td><code>copy.copy(original)</code></td>
+<th scope="row"><code>copy.copy(original)</code></th>
 <td>Typically, subject to the type's copy protocol</td>
 <td>No recursive copy</td>
 </tr>
 <tr>
-<td><code>copy.deepcopy(original)</code></td>
+<th scope="row"><code>copy.deepcopy(original)</code></th>
 <td>Subject to the type's copy protocol</td>
 <td>Recursively copies supported contents, tracking already-seen objects</td>
 </tr>
 </tbody>
 </table></div>
-<pre><code class="language-python">from copy import deepcopy
+<div class="obj-code" data-object="code" data-source="code-migration-30"><p class="obj-label">Python · Shallow copying and deep copying</p><pre aria-label="Python · Shallow copying and deep copying" tabindex="0"><code class="language-python">from copy import deepcopy
 
-source = {&quot;tags&quot;: [&quot;raw&quot;]}
+source = {"tags": ["raw"]}
 shallow = source.copy()
 deep = deepcopy(source)
 
-source[&quot;tags&quot;].append(&quot;checked&quot;)
-assert shallow[&quot;tags&quot;] == [&quot;raw&quot;, &quot;checked&quot;]
-assert deep[&quot;tags&quot;] == [&quot;raw&quot;]
-</code></pre>
+source["tags"].append("checked")
+assert shallow["tags"] == ["raw", "checked"]
+assert deep["tags"] == ["raw"]
+</code></pre></div>
 <p>Deep copy handles many cycles through a memo of objects already copied, but is not a universal cloning operation. Connections, locks, generators, native buffers, and external resource ownership require type-specific handling. Copying an entire batch to avoid mutating two fields can waste memory; a new output record with explicitly selected fields is often clearer. <a href="https://docs.python.org/3.14/library/copy.html">Copy protocol</a>.</p>
 <h3 id="gil-and-thread-safety">GIL and thread safety</h3>
 <p>In the usual GIL-enabled CPython build, a thread must hold the <strong>global interpreter lock (GIL)</strong> to execute Python code. Blocking I/O commonly releases it, and native libraries can release it around eligible computation. Consequently, threads can overlap network waiting and some native numeric work, while ordinary Python CPU loops generally cannot execute in parallel within one interpreter.</p>
 <p>The GIL protects interpreter internals; it does not make a business operation atomic. A sequence that reads a balance, checks a limit, and writes a new balance still requires synchronization. Do not infer thread safety from an operation appearing to be one line of Python. <a href="https://docs.python.org/3.14/c-api/init.html#thread-state-and-the-global-interpreter-lock">CPython thread state and GIL</a>.</p>
 <h3 id="free-threaded-python">Free-threaded Python</h3>
 <p>Python 3.13 introduced an optional free-threaded CPython build; Python 3.14 makes that build officially supported while keeping it optional. Threads can execute Python code across cores when the GIL is disabled. That changes a concurrency option, rather than removing the need to design ownership and synchronization. <a href="https://docs.python.org/3.14/whatsnew/3.14.html#free-threaded-python-is-officially-supported">Python 3.14 free-threading status</a>.</p>
-<p>Check both the build and running process. A compatible build can still run with the GIL enabled, and importing an extension without declared support can enable it. <code>sysconfig.get_config_var(&quot;Py_GIL_DISABLED&quot;)</code> identifies build support; <code>sys._is_gil_enabled()</code> reports the running state where available. Built-in containers use internal protection, but application invariants still need explicit locks. Dependency compatibility, memory, and scaling require measurement. <a href="https://docs.python.org/3.14/howto/free-threading-python.html">Free-threading guide</a>.</p>
+<p>Check both the build and running process. A compatible build can still run with the GIL enabled, and importing an extension without declared support can enable it. <code>sysconfig.get_config_var("Py_GIL_DISABLED")</code> identifies build support; <code>sys._is_gil_enabled()</code> reports the running state where available. Built-in containers use internal protection, but application invariants still need explicit locks. Dependency compatibility, memory, and scaling require measurement. <a href="https://docs.python.org/3.14/howto/free-threading-python.html">Free-threading guide</a>.</p>
 <p><strong>Interview questions</strong></p>
 <ul>
 <li><strong>Why does RSS stay high after <code>del records</code>?</strong> Other references, allocator retention, fragmentation, or native buffers may keep memory resident. Identify which before declaring a leak.</li>
@@ -274,7 +553,7 @@ assert deep[&quot;tags&quot;] == [&quot;raw&quot;]
 <li><strong>Does removing the GIL make code thread-safe?</strong> No. Shared application state still needs an ownership and synchronization strategy.</li>
 <li><strong>Why can NumPy threads sometimes scale despite the GIL?</strong> Eligible native kernels release it; Python object operations and specific libraries can behave differently.</li>
 </ul>
-</section><section class="chapter" aria-labelledby="3-object-oriented-programming"><h2 id="3-object-oriented-programming">3. Object-Oriented Programming</h2><h3 id="classes-inheritance-polymorphism-and-encapsulation">Classes, inheritance, polymorphism, and encapsulation</h3>
+</section><section aria-labelledby="3-object-oriented-programming" class="chapter"><h2 id="3-object-oriented-programming">Object-Oriented Programming</h2><h3 id="classes-inheritance-polymorphism-and-encapsulation">Classes, inheritance, polymorphism, and encapsulation</h3>
 <p>Suppose each ingestion run needs its own list of rejected records. A class can keep that state alongside the operations that manage it, but the attribute's location matters: instance attributes belong to individual objects, while class attributes are shared through the class unless shadowed. Putting a mutable list on the class and treating it as private run state can make records leak between runs.</p>
 <ul>
 <li><strong>Inheritance:</strong> a subtype reuses or refines a parent interface and implementation.</li>
@@ -286,68 +565,68 @@ assert deep[&quot;tags&quot;] == [&quot;raw&quot;]
 <h3 id="mro-multiple-inheritance-and-super">MRO, multiple inheritance, and <code>super()</code></h3>
 <p>The <strong>method resolution order (MRO)</strong> determines attribute lookup through a class hierarchy. Python uses C3 linearization, preserving local parent order and monotonicity; inconsistent hierarchies are rejected when the class is created. Inspect <code>SomeClass.__mro__</code> rather than guessing a depth-first traversal.</p>
 <p><code>super()</code> delegates to the next implementation in the current object's MRO. It does not mean “call my directly named parent,” which is why cooperative multiple inheritance can avoid calling a common ancestor twice.</p>
-<pre><code class="language-python">class Root:
+<div class="obj-code" data-object="code" data-source="code-migration-31"><p class="obj-label">Python · MRO, multiple inheritance, and super()</p><pre aria-label="Python · MRO, multiple inheritance, and super()" tabindex="0"><code class="language-python">class Root:
     def path(self):
-        return [&quot;Root&quot;]
+        return ["Root"]
 
 class Left(Root):
     def path(self):
-        return [&quot;Left&quot;] + super().path()
+        return ["Left"] + super().path()
 
 class Right(Root):
     def path(self):
-        return [&quot;Right&quot;] + super().path()
+        return ["Right"] + super().path()
 
 class Combined(Left, Right):
     def path(self):
-        return [&quot;Combined&quot;] + super().path()
+        return ["Combined"] + super().path()
 
-assert Combined().path() == [&quot;Combined&quot;, &quot;Left&quot;, &quot;Right&quot;, &quot;Root&quot;]
-</code></pre>
+assert Combined().path() == ["Combined", "Left", "Right", "Root"]
+</code></pre></div>
 <p>Cooperative methods need compatible calling conventions and a consistent policy for consuming and forwarding arguments. Mixing direct parent calls with cooperative calls can skip or duplicate work. Prefer small mixins with clear behavior over an elaborate diamond for pipeline configuration. <a href="https://docs.python.org/3.14/howto/mro.html">Python MRO explanation</a>.</p>
 <h3 id="dunder-methods-and-protocols">Dunder methods and protocols</h3>
 <p>Special methods connect objects to language operations. Implement the relevant protocol rather than inventing a parallel method name.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Dunder methods and protocols — Protocol or operation / Methods / Example use" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Dunder methods and protocols — Protocol or operation / Methods / Example use</caption>
 <thead>
 <tr>
-<th>Protocol or operation</th>
-<th>Methods</th>
-<th>Example use</th>
+<th scope="col">Protocol or operation</th>
+<th scope="col">Methods</th>
+<th scope="col">Example use</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Representation</td>
+<th scope="row">Representation</th>
 <td><code>__repr__</code>, <code>__str__</code></td>
 <td>Debugging and readable output; exclude secrets</td>
 </tr>
 <tr>
-<td>Equality and hashing</td>
+<th scope="row">Equality and hashing</th>
 <td><code>__eq__</code>, <code>__hash__</code></td>
 <td>Record keys and deduplication</td>
 </tr>
 <tr>
-<td>Iteration</td>
+<th scope="row">Iteration</th>
 <td><code>__iter__</code>, <code>__next__</code></td>
 <td>A streaming record reader</td>
 </tr>
 <tr>
-<td>Containers</td>
+<th scope="row">Containers</th>
 <td><code>__len__</code>, <code>__getitem__</code>, <code>__contains__</code></td>
 <td>Sequence or mapping-like access</td>
 </tr>
 <tr>
-<td>Context management</td>
+<th scope="row">Context management</th>
 <td><code>__enter__</code>, <code>__exit__</code></td>
 <td>Resource or transaction ownership</td>
 </tr>
 <tr>
-<td>Async context/iteration</td>
+<th scope="row">Async context/iteration</th>
 <td><code>__aenter__</code>, <code>__aexit__</code>, <code>__aiter__</code>, <code>__anext__</code></td>
 <td>Async clients and streams</td>
 </tr>
 <tr>
-<td>Callable objects</td>
+<th scope="row">Callable objects</th>
 <td><code>__call__</code></td>
 <td>Stateful validation or transformation</td>
 </tr>
@@ -360,53 +639,53 @@ assert Combined().path() == [&quot;Combined&quot;, &quot;Left&quot;, &quot;Right
 <p>Use <code>@property</code> for cheap derived state or validated access where an attribute-shaped interface is appropriate. A property that unexpectedly downloads a large object or performs a database scan hides cost from callers. Descriptors are useful for reusable attribute mechanics, but are unnecessary for a one-off validation that a constructor can express. <a href="https://docs.python.org/3.14/howto/descriptor.html">Descriptor guide</a>.</p>
 <h3 id="dataclasses-and-abstract-base-classes">Dataclasses and abstract base classes</h3>
 <p><code>dataclasses.dataclass</code> generates common methods such as initialization, representation, and equality from annotated fields. It does not validate field types. <code>field(default_factory=list)</code> makes an independent default collection per instance; <code>frozen=True</code> prevents ordinary field rebinding but does not freeze nested mutable objects.</p>
-<pre><code class="language-python">from dataclasses import dataclass, field
+<div class="obj-code" data-object="code" data-source="code-migration-32"><p class="obj-label">Python · Dataclasses and abstract base classes</p><pre aria-label="Python · Dataclasses and abstract base classes" tabindex="0"><code class="language-python">from dataclasses import dataclass, field
 
 @dataclass
 class Batch:
     source: str
     rows: list[dict] = field(default_factory=list)
 
-first = Batch(&quot;orders&quot;)
-second = Batch(&quot;payments&quot;)
-first.rows.append({&quot;id&quot;: 1})
+first = Batch("orders")
+second = Batch("payments")
+first.rows.append({"id": 1})
 assert second.rows == []
-</code></pre>
+</code></pre></div>
 <p><code>slots=True</code> can reduce per-instance overhead and restrict ordinary dynamic attributes, but is not a universal memory fix; measure object volume and inheritance constraints. Dataclass equality normally requires the same concrete class. <a href="https://docs.python.org/3.14/library/dataclasses.html">Dataclasses</a>.</p>
 <p>An <strong>abstract base class (ABC)</strong> uses <code>abc.ABC</code> and <code>@abstractmethod</code> to prevent instantiation until required abstract methods are implemented. It is useful when implementations deliberately share a nominal base and lifecycle. A <code>typing.Protocol</code> describes structural compatibility without requiring inheritance; section 4 compares them.</p>
 <h3 id="composition-inheritance-and-solid">Composition, inheritance, and SOLID</h3>
 <p>Composition means an object receives or owns another object and delegates work to it. An ingestion job that accepts a source and sink can change either independently. Inheriting <code>ProductionOrdersJobFromRetryingJsonHttpJob</code> couples unrelated choices into a fragile hierarchy.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Composition, inheritance, and SOLID — Principle / Meaning / Data engineering example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Composition, inheritance, and SOLID — Principle / Meaning / Data engineering example</caption>
 <thead>
 <tr>
-<th>Principle</th>
-<th>Meaning</th>
-<th>Data engineering example</th>
+<th scope="col">Principle</th>
+<th scope="col">Meaning</th>
+<th scope="col">Data engineering example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Single responsibility</td>
+<th scope="row">Single responsibility</th>
 <td>Keep a unit focused on one reason to change</td>
 <td>Parsing business fields should not also manage deployment credentials</td>
 </tr>
 <tr>
-<td>Open/closed</td>
+<th scope="row">Open/closed</th>
 <td>Extend behavior through stable boundaries when variation is real</td>
 <td>Add a sink implementing the existing write contract</td>
 </tr>
 <tr>
-<td>Liskov substitution</td>
+<th scope="row">Liskov substitution</th>
 <td>A subtype must honor its parent's behavioral promises</td>
 <td>A streaming reader subtype should not silently return only the first page</td>
 </tr>
 <tr>
-<td>Interface segregation</td>
+<th scope="row">Interface segregation</th>
 <td>Expose the smallest useful interface</td>
 <td>A record reader need not implement write/delete methods</td>
 </tr>
 <tr>
-<td>Dependency inversion</td>
+<th scope="row">Dependency inversion</th>
 <td>Business rules depend on capabilities, not infrastructure details</td>
 <td>Pass a writer into a transformation workflow</td>
 </tr>
@@ -420,16 +699,16 @@ assert second.rows == []
 <li><strong>When is a protocol preferable to an ABC?</strong> When callers only need a small behavior and implementations should not have to share a base class.</li>
 <li><strong>Should an ETL job inherit from its database client?</strong> Usually no: the job uses a client; it is not a substitute for one.</li>
 </ul>
-</section><section class="chapter" aria-labelledby="4-advanced-python"><h2 id="4-advanced-python">4. Advanced Python</h2><h3 id="closures-higher-order-functions-and-typed-decorators">Closures, higher-order functions, and typed decorators</h3>
+</section><section aria-labelledby="4-advanced-python" class="chapter"><h2 id="4-advanced-python">Advanced Python</h2><h3 id="closures-higher-order-functions-and-typed-decorators">Closures, higher-order functions, and typed decorators</h3>
 <p>Several connectors may need the same retry or timing behavior with different settings. A <strong>higher-order function</strong> can express that reuse by accepting a callable, returning one, or both. A closure can retain configuration without a class, and <code>functools.partial</code> can bind selected arguments to an existing function. Captured mutable state also survives between calls, so make that persistence deliberate.</p>
 <p>The following synchronous timing decorator preserves the wrapped callable's parameter types with <code>ParamSpec</code> and its result type with <code>TypeVar</code>. The timer logs on success and on failure without swallowing the original exception.</p>
-<pre><code class="language-python">import logging
+<div class="obj-code" data-object="code" data-source="code-migration-33"><p class="obj-label">Python · Closures, higher-order functions, and typed decorators</p><pre aria-label="Python · Closures, higher-order functions, and typed decorators" tabindex="0"><code class="language-python">import logging
 from functools import wraps
 from time import perf_counter
 from typing import Callable, ParamSpec, TypeVar
 
-P = ParamSpec(&quot;P&quot;)
-R = TypeVar(&quot;R&quot;)
+P = ParamSpec("P")
+R = TypeVar("R")
 logger = logging.getLogger(__name__)
 
 def timed(function: Callable[P, R]) -&gt; Callable[P, R]:
@@ -439,7 +718,7 @@ def timed(function: Callable[P, R]) -&gt; Callable[P, R]:
         try:
             return function(*args, **kwargs)
         finally:
-            logger.info(&quot;function=%s duration_s=%.6f&quot;,
+            logger.info("function=%s duration_s=%.6f",
                         function.__name__, perf_counter() - start)
     return wrapper
 
@@ -448,16 +727,16 @@ def total(values: list[int]) -&gt; int:
     return sum(values)
 
 assert total([1, 2, 3]) == 6
-assert total.__name__ == &quot;total&quot;
-</code></pre>
+assert total.__name__ == "total"
+</code></pre></div>
 <p>Decorators execute when the definition is evaluated, often at module import. Heavy registration work can therefore slow worker or DAG startup. Order matters: caching a timed function measures cache misses inside the timer, while timing a cached function includes cache lookups. <code>functools.cache</code> is unbounded; prefer bounded caching where input cardinality can grow.</p>
 <h3 id="yield-generator-expressions-and-yield-from"><code>yield</code>, generator expressions, and <code>yield from</code></h3>
 <p>A function containing <code>yield</code> normally returns a generator when called; its body executes as the generator is advanced. At each suspension, local state is retained. <code>return value</code> ends it and exposes that value through <code>StopIteration.value</code>, rather than yielding another record.</p>
 <p><code>yield from iterable</code> delegates iteration. For a subgenerator, delegation also forwards generator protocol operations and makes its return value available to the delegating generator. It is more than a different spelling for concatenating lists.</p>
-<pre><code class="language-python">def validated_ids(values):
+<div class="obj-code" data-object="code" data-source="code-migration-34"><p class="obj-label">Python · yield , generator expressions, and yield from</p><pre aria-label="Python · yield , generator expressions, and yield from" tabindex="0"><code class="language-python">def validated_ids(values):
     for value in values:
         if type(value) is not int or value &lt; 0:
-            raise ValueError(&quot;IDs must be nonnegative integers&quot;)
+            raise ValueError("IDs must be nonnegative integers")
         yield value
 
 def all_ids(groups):
@@ -465,52 +744,52 @@ def all_ids(groups):
         yield from validated_ids(group)
 
 assert list(all_ids([[1, 2], [], [3]])) == [1, 2, 3]
-</code></pre>
+</code></pre></div>
 <p>Errors in a generator often appear during consumption rather than construction, so wrap the consuming operation when handling them. A generator over an open file needs explicit ownership if iteration can stop early. Do not return an iterator from inside a <code>with open(...)</code> block after closing the file it needs. Async generators use <code>async for</code>; they do not support <code>yield from</code>.</p>
 <h3 id="type-hints-generics-protocol-and-typeddict">Type hints, generics, Protocol, and TypedDict</h3>
 <p>Type hints describe intended contracts for tools and readers; they do not validate untrusted runtime data. Use explicit parsing and validation at external boundaries. <code>Any</code> largely disables static checking for operations involving that value; <code>object</code> allows any object but requires narrowing before type-specific use. <code>cast()</code> changes a type checker's view, not the runtime object. <a href="https://docs.python.org/3.14/library/typing.html">Typing reference</a>.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Type hints, generics, Protocol, and TypedDict — Tool / Purpose / Limitation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Type hints, generics, Protocol, and TypedDict — Tool / Purpose / Limitation</caption>
 <thead>
 <tr>
-<th>Tool</th>
-<th>Purpose</th>
-<th>Limitation</th>
+<th scope="col">Tool</th>
+<th scope="col">Purpose</th>
+<th scope="col">Limitation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>list[int]</code>, <code>Mapping[str, int]</code></td>
+<th scope="row"><code>list[int]</code>, <code>Mapping[str, int]</code></th>
 <td>Describe container element types</td>
 <td>Existing data is not checked at runtime</td>
 </tr>
 <tr>
-<td><code>T</code>, <code>TypeVar</code>, generics</td>
+<th scope="row"><code>T</code>, <code>TypeVar</code>, generics</th>
 <td>Preserve relationships between input and output types</td>
 <td>A vague unconstrained generic can hide a missing concrete contract</td>
 </tr>
 <tr>
-<td><code>Protocol</code></td>
+<th scope="row"><code>Protocol</code></th>
 <td>Structural interface: an object provides the specified members</td>
 <td>Static compatibility does not prove semantic correctness</td>
 </tr>
 <tr>
-<td><code>TypedDict</code></td>
+<th scope="row"><code>TypedDict</code></th>
 <td>Describe keys and value types in a dictionary</td>
 <td>Runtime value is still an ordinary dictionary</td>
 </tr>
 <tr>
-<td><code>dataclass</code></td>
+<th scope="row"><code>dataclass</code></th>
 <td>Concrete record object with generated methods</td>
 <td>Annotations do not enforce validation</td>
 </tr>
 <tr>
-<td>ABC</td>
+<th scope="row">ABC</th>
 <td>Shared nominal interface with abstract methods</td>
 <td>Implementations normally need the intended inheritance relationship</td>
 </tr>
 </tbody>
 </table></div>
-<pre><code class="language-python">from collections.abc import Sequence
+<div class="obj-code" data-object="code" data-source="code-migration-35"><p class="obj-label">Python · Type hints, generics, Protocol, and TypedDict</p><pre aria-label="Python · Type hints, generics, Protocol, and TypedDict" tabindex="0"><code class="language-python">from collections.abc import Sequence
 from typing import NotRequired, Protocol, TypedDict
 
 class Order(TypedDict):
@@ -532,9 +811,9 @@ def publish(rows: Sequence[Order], sink: OrderSink) -&gt; None:
     sink.write(rows)
 
 sink = MemorySink()
-publish([{&quot;order_id&quot;: 1, &quot;amount_cents&quot;: 250}], sink)
-assert sink.rows == [{&quot;order_id&quot;: 1, &quot;amount_cents&quot;: 250}]
-</code></pre>
+publish([{"order_id": 1, "amount_cents": 250}], sink)
+assert sink.rows == [{"order_id": 1, "amount_cents": 250}]
+</code></pre></div>
 <p><code>NotRequired[str]</code> means a key may be absent; <code>str | None</code> means a present value may be <code>None</code>. <code>@runtime_checkable</code> allows limited runtime protocol checks, but does not validate full signatures or behavior.</p>
 <p>Python 3.12+ supports syntax such as <code>def first[T](items: Sequence[T]) -&gt; T: ...</code> and <code>type Row = dict[str, object]</code>. Older supported versions can use <code>TypeVar</code> and assignment-based aliases. Mutable containers such as <code>list[T]</code> are invariant: treating a <code>list[int]</code> as a <code>list[object]</code> would allow a caller to insert a string. A read-only interface such as <code>Sequence</code> often expresses a broader valid input contract. <a href="https://typing.python.org/en/latest/reference/generics.html">Python typing concepts</a>.</p>
 <h3 id="metaclasses-introspection-and-reflection">Metaclasses, introspection, and reflection</h3>
@@ -551,38 +830,38 @@ assert sink.rows == [{&quot;order_id&quot;: 1, &quot;amount_cents&quot;: 250}]
 <li><strong>Why can a generator keep a large object alive?</strong> Its suspended frame can still reference that object.</li>
 <li><strong>When would you use a metaclass?</strong> For unavoidable class-creation behavior across a framework; explain why a simpler class hook or decorator is insufficient.</li>
 </ul>
-</section><section class="chapter" aria-labelledby="5-concurrency--parallelism"><h2 id="5-concurrency--parallelism">5. Concurrency &amp; Parallelism</h2><h3 id="threading-multiprocessing-and-asyncio">Threading, multiprocessing, and asyncio</h3>
+</section><section aria-labelledby="5-concurrency--parallelism" class="chapter"><h2 id="5-concurrency--parallelism">Concurrency &amp; Parallelism</h2><h3 id="threading-multiprocessing-and-asyncio">Threading, multiprocessing, and asyncio</h3>
 <p>While one API request waits for the network, a job may be able to start another. That is <strong>concurrency</strong>: operations make progress over overlapping periods. <strong>Parallelism</strong> goes further and executes work simultaneously. An event loop can manage many network requests on one thread, but it does not thereby run their Python code in parallel. The right model depends on where the job spends its time.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Threading, multiprocessing, and asyncio — Model / Useful workload / Shared state / Main cost or failure mode" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Threading, multiprocessing, and asyncio — Model / Useful workload / Shared state / Main cost or failure mode</caption>
 <thead>
 <tr>
-<th>Model</th>
-<th>Useful workload</th>
-<th>Shared state</th>
-<th>Main cost or failure mode</th>
+<th scope="col">Model</th>
+<th scope="col">Useful workload</th>
+<th scope="col">Shared state</th>
+<th scope="col">Main cost or failure mode</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Threads</td>
+<th scope="row">Threads</th>
 <td>Blocking I/O; native kernels that release the GIL</td>
 <td>One process address space</td>
 <td>Races, locks, blocked workers, connection limits</td>
 </tr>
 <tr>
-<td>Processes</td>
+<th scope="row">Processes</th>
 <td>Substantial Python CPU work; isolation</td>
 <td>Separate address spaces by default</td>
 <td>Startup, serialization, duplicated memory, worker failure</td>
 </tr>
 <tr>
-<td><code>asyncio</code></td>
+<th scope="row"><code>asyncio</code></th>
 <td>Many I/O operations with async-capable libraries</td>
 <td>Tasks usually share one event-loop thread</td>
 <td>Blocking the loop, unbounded tasks, cancellation mistakes</td>
 </tr>
 <tr>
-<td>Free-threaded threads</td>
+<th scope="row">Free-threaded threads</th>
 <td>Python CPU work with compatible dependencies</td>
 <td>One address space</td>
 <td>Shared-state races, compatibility, synchronization overhead</td>
@@ -597,7 +876,7 @@ assert sink.rows == [{&quot;order_id&quot;: 1, &quot;amount_cents&quot;: 250}]
 <h3 id="bounded-async-work-and-task-groups">Bounded async work and task groups</h3>
 <p><code>asyncio.TaskGroup</code> scopes child-task lifetime. On a child failure other than cancellation, it normally cancels remaining children, waits for them, and raises grouped failures. <code>asyncio.gather</code> has different failure semantics: its default propagation of one exception does not automatically cancel all the other submitted operations. <a href="https://docs.python.org/3.14/library/asyncio-task.html">Coroutines and task groups</a>.</p>
 <p>This self-contained example simulates I/O. It limits active operations with a semaphore and limits submitted tasks by processing one small batch at a time; <code>itertools.batched</code> requires Python 3.12+.</p>
-<pre><code class="language-python">import asyncio
+<div class="obj-code" data-object="code" data-source="code-migration-36"><p class="obj-label">Python · Bounded async work and task groups</p><pre aria-label="Python · Bounded async work and task groups" tabindex="0"><code class="language-python">import asyncio
 from itertools import batched
 
 async def fetch_one(item, semaphore):
@@ -618,50 +897,50 @@ async def main():
     assert count == 100
 
 asyncio.run(main())
-</code></pre>
+</code></pre></div>
 <p>A semaphore alone limits active operations, not the number of waiting tasks. Creating a million tasks and making them all wait on a semaphore can exhaust memory. For continuous ingestion, fixed workers consuming a bounded queue can keep utilization steadier than batches. Bound response sizes and result retention too.</p>
 <h3 id="locks-semaphores-and-queues">Locks, semaphores, and queues</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Locks, semaphores, and queues — Primitive / Protects or limits / Important detail" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Locks, semaphores, and queues — Primitive / Protects or limits / Important detail</caption>
 <thead>
 <tr>
-<th>Primitive</th>
-<th>Protects or limits</th>
-<th>Important detail</th>
+<th scope="col">Primitive</th>
+<th scope="col">Protects or limits</th>
+<th scope="col">Important detail</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>threading.Lock</code></td>
+<th scope="row"><code>threading.Lock</code></th>
 <td>A critical section shared by threads</td>
 <td>Protect the entire invariant, including read/check/write</td>
 </tr>
 <tr>
-<td><code>threading.RLock</code></td>
+<th scope="row"><code>threading.RLock</code></th>
 <td>A reentrant critical section</td>
 <td>Useful when the same thread must acquire the same lock recursively</td>
 </tr>
 <tr>
-<td><code>asyncio.Lock</code></td>
+<th scope="row"><code>asyncio.Lock</code></th>
 <td>Task access to shared state on an event loop</td>
 <td>Not a thread/process synchronization mechanism</td>
 </tr>
 <tr>
-<td>Semaphore</td>
+<th scope="row">Semaphore</th>
 <td>Number of simultaneous operations</td>
 <td>Does not enforce requests per second</td>
 </tr>
 <tr>
-<td><code>queue.Queue(maxsize=...)</code></td>
+<th scope="row"><code>queue.Queue(maxsize=...)</code></th>
 <td>Thread producer/consumer handoff</td>
 <td>A full queue blocks producers and creates backpressure</td>
 </tr>
 <tr>
-<td><code>asyncio.Queue(maxsize=...)</code></td>
+<th scope="row"><code>asyncio.Queue(maxsize=...)</code></th>
 <td>Async producer/consumer handoff</td>
 <td>Use <code>await</code>; not safe as a direct cross-thread queue</td>
 </tr>
 <tr>
-<td><code>multiprocessing.Queue</code></td>
+<th scope="row"><code>multiprocessing.Queue</code></th>
 <td>Cross-process message passing</td>
 <td>Usually serializes values; it is not zero-copy shared memory</td>
 </tr>
@@ -670,22 +949,22 @@ asyncio.run(main())
 <p><strong>Backpressure</strong> means slower consumers constrain producers instead of allowing unlimited buffering. A bounded queue helps expose a downstream bottleneck before it exhausts memory. <code>task_done()</code> and <code>join()</code> track completed queue items; they do not stop workers automatically. Avoid holding a thread lock across <code>await</code>, and use a consistent lock order when several locks are necessary. <a href="https://docs.python.org/3.14/library/threading.html">Thread synchronization</a>, <a href="https://docs.python.org/3.14/library/asyncio-queue.html">Async queues</a>.</p>
 <h3 id="thread-pools-and-process-pools">Thread pools and process pools</h3>
 <p>Executors reuse workers. <code>submit</code> returns a future; calling <code>result()</code> surfaces the worker's result or exception. <code>map</code> normally yields results in input order, which can hold later completed results behind a slow early item. <code>as_completed</code> yields futures as they finish; preserve any required business ordering explicitly.</p>
-<p>For process pools, the callable, arguments, and returned values normally need to be picklable. Define workers at module level, protect process creation with <code>if __name__ == &quot;__main__&quot;:</code>, and create process-local clients rather than sending a live database connection to a worker.</p>
+<p>For process pools, the callable, arguments, and returned values normally need to be picklable. Define workers at module level, protect process creation with <code>if __name__ == "__main__":</code>, and create process-local clients rather than sending a live database connection to a worker.</p>
 <p>Save this block as a script and run it with Python 3.14+: <code>buffersize</code> bounds pending map work, while <code>chunksize</code> groups inputs for process dispatch.</p>
-<pre><code class="language-python">from concurrent.futures import ProcessPoolExecutor
+<div class="obj-code" data-object="code" data-source="code-migration-37"><p class="obj-label">Python · Thread pools and process pools</p><pre aria-label="Python · Thread pools and process pools" tabindex="0"><code class="language-python">from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
 
 def sum_squares(limit):
     return sum(value * value for value in range(limit))
 
-if __name__ == &quot;__main__&quot;:
+if __name__ == "__main__":
     limits = [10, 20, 30, 40]
     with ProcessPoolExecutor(
-        max_workers=2, mp_context=get_context(&quot;spawn&quot;)
+        max_workers=2, mp_context=get_context("spawn")
     ) as pool:
         actual = list(pool.map(sum_squares, limits, chunksize=2, buffersize=4))
     assert actual == [sum_squares(limit) for limit in limits]
-</code></pre>
+</code></pre></div>
 <p>The tiny inputs demonstrate mechanics; they are too small to justify process overhead. Do not assume <code>fork</code> is the default: Python 3.14 moved eligible POSIX defaults to <code>forkserver</code>; macOS and Windows use <code>spawn</code>. Selecting <code>spawn</code> explicitly makes this example independent of those defaults. <a href="https://docs.python.org/3.14/library/multiprocessing.html#contexts-and-start-methods">Process start methods</a>.</p>
 <h3 id="cancellation-timeouts-and-shutdown">Cancellation, timeouts, and shutdown</h3>
 <p>Async cancellation is cooperative: <code>CancelledError</code> is normally delivered at a suspension point. Clean up in <code>finally</code> and propagate cancellation unless a deliberate higher-level policy handles it. <code>asyncio.timeout</code> scopes a timeout; it cannot preempt arbitrary synchronous code blocking the event loop. <a href="https://docs.python.org/3.14/library/asyncio-task.html#task-cancellation">Task cancellation and timeouts</a>.</p>
@@ -698,50 +977,50 @@ if __name__ == &quot;__main__&quot;:
 <li><strong>Why are eight processes slower than one?</strong> Work may be too small, serialization too expensive, memory bandwidth saturated, or native pools oversubscribed.</li>
 <li><strong>Does timing out a write mean it failed?</strong> No. The remote system may have committed; recovery needs an idempotency key or a status check.</li>
 </ul>
-</section><section class="chapter" aria-labelledby="6-data-processing--performance"><h2 id="6-data-processing--performance">6. Data Processing &amp; Performance</h2><h3 id="iterative-versus-vectorized-processing">Iterative versus vectorized processing</h3>
+</section><section aria-labelledby="6-data-processing--performance" class="chapter"><h2 id="6-data-processing--performance">Data Processing &amp; Performance</h2><h3 id="iterative-versus-vectorized-processing">Iterative versus vectorized processing</h3>
 <p>A loop that cleans ten records may be perfectly adequate; the same loop over ten million records can spend much of its time in Python-level iteration and object access. A vectorized expression delegates array or column operations to compiled kernels, often reducing that per-element overhead. It still performs work proportional to the relevant data and may allocate large intermediate arrays, so vectorization does not remove the need to consider memory.</p>
 <p>For an installed NumPy version, this example performs array operations and checks its output:</p>
-<pre><code class="language-python">import numpy as np
+<div class="obj-code" data-object="code" data-source="code-migration-38"><p class="obj-label">Python · Iterative versus vectorized processing</p><pre aria-label="Python · Iterative versus vectorized processing" tabindex="0"><code class="language-python">import numpy as np
 
 prices = np.array([100, 200, 300], dtype=np.int64)
 quantities = np.array([2, 1, 4], dtype=np.int64)
 line_totals = prices * quantities
 assert line_totals.tolist() == [200, 200, 1200]
 assert int(line_totals.sum()) == 1600
-</code></pre>
+</code></pre></div>
 <p>Fixed-width numeric arrays can overflow where Python integers would grow. Broadcasting can avoid physically copying a small input, but the output and intermediates can still be huge. <code>np.vectorize</code> is a convenience wrapper around Python calls, not a promise of compiled vectorized speed. <a href="https://numpy.org/doc/stable/user/basics.broadcasting.html">NumPy broadcasting</a>, <a href="https://numpy.org/doc/stable/reference/generated/numpy.vectorize.html">NumPy vectorize</a>.</p>
 <p>Reduce data movement first: select fewer columns, filter early when semantics allow, and push aggregation into a capable database or query engine. Replacing a loop with a library call helps only if that call avoids the same Python-level work.</p>
 <h3 id="pandas-polars-pyarrow-and-numpy">Pandas, Polars, PyArrow, and NumPy</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Pandas, Polars, PyArrow, and NumPy — Tool / Main role / Useful operations / Limits to discuss" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-9" role="region" tabindex="0"><table><caption>Pandas, Polars, PyArrow, and NumPy — Tool / Main role / Useful operations / Limits to discuss</caption>
 <thead>
 <tr>
-<th>Tool</th>
-<th>Main role</th>
-<th>Useful operations</th>
-<th>Limits to discuss</th>
+<th scope="col">Tool</th>
+<th scope="col">Main role</th>
+<th scope="col">Useful operations</th>
+<th scope="col">Limits to discuss</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>NumPy</td>
+<th scope="row">NumPy</th>
 <td>Typed n-dimensional arrays and numeric kernels</td>
 <td>Numeric transforms, broadcasting, linear algebra</td>
 <td>Fixed-width types, views/copies, large intermediates</td>
 </tr>
 <tr>
-<td>pandas</td>
+<th scope="row">pandas</th>
 <td>Labeled tables with a broad analysis ecosystem</td>
 <td>Joins, grouping, time series, tabular I/O</td>
 <td>Typically in-memory; Python object columns and copies can be expensive</td>
 </tr>
 <tr>
-<td>Polars</td>
+<th scope="row">Polars</th>
 <td>Columnar DataFrames with an expression engine</td>
 <td>Parallel execution, lazy queries, supported streaming plans</td>
 <td>Python UDFs can limit optimization; not every plan has bounded memory</td>
 </tr>
 <tr>
-<td>PyArrow</td>
+<th scope="row">PyArrow</th>
 <td>Arrow columnar data, compute, IPC, and file/dataset interfaces</td>
 <td>Parquet batches, schema-aware interchange</td>
 <td>Conversions can copy; native buffers also consume memory</td>
@@ -751,65 +1030,65 @@ assert int(line_totals.sum()) == 1600
 <p>Arrow is an in-memory columnar representation; Parquet is an on-disk format. PyArrow implements APIs for both. Zero-copy interchange is possible only when layouts, types, lifetimes, and the consuming interface support it.</p>
 <p>For pandas, prefer column expressions over per-row <code>apply</code> when they express the operation correctly. Choose dtypes deliberately, project needed columns, and use chunked readers for suitable formats. Repeatedly concatenating into a growing DataFrame creates avoidable copying. Copy-on-Write and string storage behavior depend on the pandas version; do not assume <code>copy=False</code> is a universal zero-copy guarantee. <a href="https://pandas.pydata.org/docs/user_guide/scale.html">Scaling pandas</a>, <a href="https://pandas.pydata.org/docs/user_guide/copy_on_write.html">Pandas Copy-on-Write</a>.</p>
 <p>Polars' lazy API builds a plan before execution, enabling projection and predicate pushdown where supported. The following requires Polars and an <code>orders.parquet</code> file with the named columns:</p>
-<pre><code class="language-python">import polars as pl
+<div class="obj-code" data-object="code" data-source="code-migration-39"><p class="obj-label">Python · Pandas, Polars, PyArrow, and NumPy</p><pre aria-label="Python · Pandas, Polars, PyArrow, and NumPy" tabindex="0"><code class="language-python">import polars as pl
 
 query = (
-    pl.scan_parquet(&quot;orders.parquet&quot;)
-    .filter(pl.col(&quot;status&quot;) == &quot;paid&quot;)
-    .group_by(&quot;customer_id&quot;)
-    .agg(pl.col(&quot;amount_cents&quot;).sum().alias(&quot;total_cents&quot;))
+    pl.scan_parquet("orders.parquet")
+    .filter(pl.col("status") == "paid")
+    .group_by("customer_id")
+    .agg(pl.col("amount_cents").sum().alias("total_cents"))
 )
 print(query.explain())
 totals = query.collect()
-</code></pre>
+</code></pre></div>
 <p>Calling <code>read_parquet</code> eagerly and converting the result to lazy form cannot undo the initial full read. Examine the plan and installed engine's streaming support; a lazy query alone does not prove a global group-by fits in memory. <a href="https://docs.pola.rs/user-guide/lazy/optimizations/">Polars lazy optimizations</a>.</p>
 <h3 id="streaming-generators-and-chunking">Streaming, generators, and chunking</h3>
 <p>Memory-efficient processing needs bounded state across the entire path: reader, parser, transformation, concurrency queue, writer, and retained results. A generator cannot compensate for a consumer calling <code>list()</code> on every row.</p>
-<pre><code class="language-python">from itertools import islice
+<div class="obj-code" data-object="code" data-source="code-migration-40"><p class="obj-label">Python · Streaming, generators, and chunking</p><pre aria-label="Python · Streaming, generators, and chunking" tabindex="0"><code class="language-python">from itertools import islice
 
 def chunks(iterable, size):
     if size &lt;= 0:
-        raise ValueError(&quot;size must be positive&quot;)
+        raise ValueError("size must be positive")
     iterator = iter(iterable)
     while batch := list(islice(iterator, size)):
         yield batch
 
 assert list(chunks(range(5), 2)) == [[0, 1], [2, 3], [4]]
 assert list(chunks([], 2)) == []
-</code></pre>
+</code></pre></div>
 <p>This Python 3.11-compatible helper retains at most one batch itself. Python 3.12+ offers <code>itertools.batched</code>, returning tuples. A row-count limit is not a byte limit: one oversized payload can dominate a batch. Measure decoded memory, not just compressed input size.</p>
 <p>Chunking naturally supports independent transforms and associative partial aggregates. Exact distinct counting still needs state proportional to distinct keys unless it spills, partitions, or uses an approximation. Global sorting and large joins need an explicit plan for state, not merely a chunked reader.</p>
 <h3 id="serialization-formats">Serialization formats</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Serialization formats — Format / Strength / Weakness or safety concern / Typical use" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-10" role="region" tabindex="0"><table><caption>Serialization formats — Format / Strength / Weakness or safety concern / Typical use</caption>
 <thead>
 <tr>
-<th>Format</th>
-<th>Strength</th>
-<th>Weakness or safety concern</th>
-<th>Typical use</th>
+<th scope="col">Format</th>
+<th scope="col">Strength</th>
+<th scope="col">Weakness or safety concern</th>
+<th scope="col">Typical use</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>JSON / JSON Lines</td>
+<th scope="row">JSON / JSON Lines</th>
 <td>Portable, readable, widely supported</td>
 <td>Verbose; dates, decimals, bytes, and schemas need conventions; giant documents are not automatically streamed</td>
 <td>APIs, event payloads, line-oriented landing data</td>
 </tr>
 <tr>
-<td>Pickle</td>
+<th scope="row">Pickle</th>
 <td>Represents many Python-specific objects and graphs</td>
 <td>Loading can execute arbitrary code; compatibility and imports matter</td>
 <td>Trusted, controlled Python-only transfer</td>
 </tr>
 <tr>
-<td>Parquet</td>
+<th scope="row">Parquet</th>
 <td>Columnar, compressed, typed, supports selective reads</td>
 <td>Encoding/writer support varies; excessive tiny files and row groups hurt scans</td>
 <td>Analytical storage and batch interchange</td>
 </tr>
 <tr>
-<td>Avro</td>
+<th scope="row">Avro</th>
 <td>Schema-based record serialization with schema resolution rules</td>
 <td>Requires writer/reader schema discipline; not columnar</td>
 <td>Events, records, and cross-language exchange</td>
@@ -820,92 +1099,92 @@ assert list(chunks([], 2)) == []
 <p>An Avro object container file includes its writer schema; a bare binary record needs the writer schema through another agreement, often a schema registry. Adding a field is not automatically compatible in both directions: resolution depends on reader/writer schemas and defaults. <a href="https://avro.apache.org/docs/1.12.0/specification/">Avro 1.12 specification</a>.</p>
 <p>For Parquet, row-group size trades scan parallelism, compression, metadata, and memory. A writer should close successfully before publication; a half-written file may lack required footer metadata. Logical types, decimal precision, timezone interpretation, and nullability need cross-engine tests. <a href="https://parquet.apache.org/docs/file-format/">Parquet format</a>.</p>
 <h3 id="profiling-cpu-memory-and-elapsed-time">Profiling CPU, memory, and elapsed time</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Profiling CPU, memory, and elapsed time — Tool or measurement / Answers / What it misses" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-11" role="region" tabindex="0"><table><caption>Profiling CPU, memory, and elapsed time — Tool or measurement / Answers / What it misses</caption>
 <thead>
 <tr>
-<th>Tool or measurement</th>
-<th>Answers</th>
-<th>What it misses</th>
+<th scope="col">Tool or measurement</th>
+<th scope="col">Answers</th>
+<th scope="col">What it misses</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>time.perf_counter()</code></td>
+<th scope="row"><code>time.perf_counter()</code></th>
 <td>How long did an operation take in elapsed time?</td>
 <td>Why it took that time</td>
 </tr>
 <tr>
-<td><code>time.process_time()</code></td>
+<th scope="row"><code>time.process_time()</code></th>
 <td>How much CPU time did this process consume?</td>
 <td>Waiting time and CPU used by separate worker processes</td>
 </tr>
 <tr>
-<td><code>cProfile</code> / <code>pstats</code></td>
+<th scope="row"><code>cProfile</code> / <code>pstats</code></th>
 <td>Which calls account for time and call counts?</td>
 <td>Fine detail inside many native kernels; profiling adds overhead</td>
 </tr>
 <tr>
-<td><code>tracemalloc</code></td>
+<th scope="row"><code>tracemalloc</code></th>
 <td>Where did traced Python allocations originate and grow?</td>
 <td>Not all native/driver allocations or total RSS</td>
 </tr>
 <tr>
-<td>RSS/container memory and native allocation tools</td>
+<th scope="row">RSS/container memory and native allocation tools</th>
 <td>What is the actual process/container footprint?</td>
 <td>Which Python reference retains memory without further analysis</td>
 </tr>
 </tbody>
 </table></div>
 <p>For an actual script named <code>pipeline.py</code>, run <code>python -m cProfile -s cumulative pipeline.py</code>. Cumulative time includes callees; internal time excludes their execution. A function can dominate cumulative time because it waits for a database, so pair call profiles with latency and I/O measurements. <a href="https://docs.python.org/3.14/library/profile.html">Python profilers</a>.</p>
-<pre><code class="language-python">import tracemalloc
+<div class="obj-code" data-object="code" data-source="code-migration-41"><p class="obj-label">Python · Profiling CPU, memory, and elapsed time</p><pre aria-label="Python · Profiling CPU, memory, and elapsed time" tabindex="0"><code class="language-python">import tracemalloc
 
 tracemalloc.start()
 before = tracemalloc.take_snapshot()
-records = [{&quot;id&quot;: value} for value in range(10_000)]
+records = [{"id": value} for value in range(10_000)]
 after = tracemalloc.take_snapshot()
-for allocation in after.compare_to(before, &quot;lineno&quot;)[:3]:
+for allocation in after.compare_to(before, "lineno")[:3]:
     print(allocation)
 assert len(records) == 10_000
 tracemalloc.stop()
-</code></pre>
+</code></pre></div>
 <p>Compare snapshots around representative repeated work to find growth. Tracing should start before the allocations of interest. Python-tracked allocations can look stable while a native library's buffers or a growing queue increases RSS. <a href="https://docs.python.org/3.14/library/tracemalloc.html">Tracemalloc</a>.</p>
 <h3 id="complexity-and-an-optimization-order">Complexity and an optimization order</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Complexity and an optimization order — Operation / Typical complexity / Caveat" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-12" role="region" tabindex="0"><table><caption>Complexity and an optimization order — Operation / Typical complexity / Caveat</caption>
 <thead>
 <tr>
-<th>Operation</th>
-<th>Typical complexity</th>
-<th>Caveat</th>
+<th scope="col">Operation</th>
+<th scope="col">Typical complexity</th>
+<th scope="col">Caveat</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>List append</td>
+<th scope="row">List append</th>
 <td>Amortized O(1)</td>
 <td>Occasional resize copies references</td>
 </tr>
 <tr>
-<td>List membership</td>
+<th scope="row">List membership</th>
 <td>O(n)</td>
 <td>Repeated membership inside a loop can become O(n²)</td>
 </tr>
 <tr>
-<td>Dictionary/set lookup</td>
+<th scope="row">Dictionary/set lookup</th>
 <td>Average O(1)</td>
 <td>Worst cases and expensive hashing/equality change cost</td>
 </tr>
 <tr>
-<td>Sorting n elements</td>
+<th scope="row">Sorting n elements</th>
 <td>O(n log n) worst-case comparisons</td>
 <td>Already ordered input can be faster; key/comparison cost matters</td>
 </tr>
 <tr>
-<td>Deque append/pop at either end</td>
+<th scope="row">Deque append/pop at either end</th>
 <td>O(1)</td>
 <td>Middle access is not list-like random access</td>
 </tr>
 <tr>
-<td>Hash aggregation</td>
+<th scope="row">Hash aggregation</th>
 <td>Expected O(n) processing</td>
 <td>State usually grows with the number of distinct groups</td>
 </tr>
@@ -919,48 +1198,48 @@ tracemalloc.stop()
 <li><strong>How do you deduplicate a stream in constant memory?</strong> Exact unbounded deduplication over an unbounded key domain is not generally possible; specify a bounded window, external state, or approximation.</li>
 <li><strong>Why is the first benchmark run slower?</strong> Imports, caches, connection setup, specialization, and data warming can affect it; measure the workload's real cold/warm behavior.</li>
 </ul>
-</section><section class="chapter" aria-labelledby="7-software-design--architecture"><h2 id="7-software-design--architecture">7. Software Design &amp; Architecture</h2><h3 id="modular-architecture-and-separation-of-concerns">Modular architecture and separation of concerns</h3>
+</section><section aria-labelledby="7-software-design--architecture" class="chapter"><h2 id="7-software-design--architecture">Software Design &amp; Architecture</h2><h3 id="modular-architecture-and-separation-of-concerns">Modular architecture and separation of concerns</h3>
 <p>Consider a helper that converts a timestamp and also advances the ingestion checkpoint. If conversion succeeds but publication fails later, the next run could skip data. A clearer ingestion boundary separates external acquisition, deterministic normalization, validation, and durable publication. Keep source-specific response parsing outside business transformations, and let the part that knows publication succeeded own checkpoint advancement.</p>
-<pre><code class="language-text">Source adapter -&gt; parse / validate -&gt; transform -&gt; sink / transaction
+<div class="obj-code" data-object="code" data-source="code-migration-42"><p class="obj-label">Example · Modular architecture and separation of concerns</p><pre aria-label="Example · Modular architecture and separation of concerns" tabindex="0"><code class="language-text">Source adapter -&gt; parse / validate -&gt; transform -&gt; sink / transaction
        |                                               |
        +---------- orchestration and checkpoints -------+
                          |
                  logs, metrics, tracing
-</code></pre>
+</code></pre></div>
 <p>These are responsibilities, not a requirement for a folder or class per arrow. Start with functions in a small module and split when separate ownership, dependencies, or testing needs justify it. Give modules explicit inputs and return values; avoid import-time network requests and hidden global clients that make tests and worker startup unpredictable.</p>
 <h3 id="design-patterns-and-dependency-injection">Design patterns and dependency injection</h3>
 <p>Patterns name existing solutions; they are useful when they describe an actual requirement.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Design patterns and dependency injection — Pattern / When it helps / Small Python implementation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-13" role="region" tabindex="0"><table><caption>Design patterns and dependency injection — Pattern / When it helps / Small Python implementation</caption>
 <thead>
 <tr>
-<th>Pattern</th>
-<th>When it helps</th>
-<th>Small Python implementation</th>
+<th scope="col">Pattern</th>
+<th scope="col">When it helps</th>
+<th scope="col">Small Python implementation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Strategy</td>
+<th scope="row">Strategy</th>
 <td>Choose one transformation or writing behavior</td>
 <td>Pass a function or protocol-compatible object</td>
 </tr>
 <tr>
-<td>Adapter</td>
+<th scope="row">Adapter</th>
 <td>Normalize a vendor API to an internal contract</td>
 <td>A small source-specific function or object</td>
 </tr>
 <tr>
-<td>Factory</td>
+<th scope="row">Factory</th>
 <td>Construction needs environment-dependent configuration</td>
 <td>An ordinary function returning the configured client</td>
 </tr>
 <tr>
-<td>Context manager</td>
+<th scope="row">Context manager</th>
 <td>Pair resource acquisition and release</td>
 <td><code>with</code>, <code>contextlib</code>, or an existing client context</td>
 </tr>
 <tr>
-<td>Dependency injection</td>
+<th scope="row">Dependency injection</th>
 <td>Substitute I/O or policies without changing business rules</td>
 <td>Pass the client, writer, clock, or sleep function explicitly</td>
 </tr>
@@ -969,40 +1248,40 @@ tracemalloc.stop()
 <p>The <code>publish(rows, sink)</code> example in section 4 already demonstrates dependency injection; no container framework is required. Inject at meaningful boundaries rather than exposing every implementation detail as a configuration option. A module-level singleton can complicate forks, tests, credentials, and cleanup; prefer an explicit application lifecycle when the dependency has state.</p>
 <h3 id="configuration-driven-applications">Configuration-driven applications</h3>
 <p>Keep deployment values outside business logic: source endpoints, destination identifiers, batch size, timeouts, and concurrency. Separate secrets from ordinary config and resolve secrets at runtime through the deployment's approved mechanism.</p>
-<p>Define precedence, for example command-line arguments over environment variables over a configuration file over defaults. Parse once, reject unknown or invalid values, and log the safe effective configuration. Environment variables arrive as strings: <code>bool(&quot;false&quot;)</code> is <code>True</code>, so parse booleans using an explicit accepted vocabulary. Validate positive sizes and deadlines before opening resources.</p>
+<p>Define precedence, for example command-line arguments over environment variables over a configuration file over defaults. Parse once, reject unknown or invalid values, and log the safe effective configuration. Environment variables arrive as strings: <code>bool("false")</code> is <code>True</code>, so parse booleans using an explicit accepted vocabulary. Validate positive sizes and deadlines before opening resources.</p>
 <p>Configuration should select supported behavior rather than evaluate arbitrary expressions or import untrusted plugins. Do not turn a straightforward pipeline into an undocumented configuration language. Version the schema when config changes can alter output semantics.</p>
 <h3 id="error-classification-retries-and-exponential-backoff">Error classification, retries, and exponential backoff</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Error classification, retries, and exponential backoff — Failure / Example / Response" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-14" role="region" tabindex="0"><table><caption>Error classification, retries, and exponential backoff — Failure / Example / Response</caption>
 <thead>
 <tr>
-<th>Failure</th>
-<th>Example</th>
-<th>Response</th>
+<th scope="col">Failure</th>
+<th scope="col">Example</th>
+<th scope="col">Response</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Transient infrastructure issue</td>
+<th scope="row">Transient infrastructure issue</th>
 <td>Connection reset, a retryable service error</td>
 <td>Retry within a bounded budget if the operation is safe</td>
 </tr>
 <tr>
-<td>Throttling</td>
+<th scope="row">Throttling</th>
 <td>Documented quota response</td>
 <td>Respect server guidance and reduce shared request rate</td>
 </tr>
 <tr>
-<td>Invalid input</td>
+<th scope="row">Invalid input</th>
 <td>Broken date, unknown schema version</td>
 <td>Reject/quarantine according to policy; retrying unchanged input does not fix it</td>
 </tr>
 <tr>
-<td>Configuration/permission error</td>
+<th scope="row">Configuration/permission error</th>
 <td>Invalid credential or forbidden destination</td>
 <td>Fail with actionable context; do not repeat indefinitely</td>
 </tr>
 <tr>
-<td>Ambiguous write result</td>
+<th scope="row">Ambiguous write result</th>
 <td>Timeout after sending a commit request</td>
 <td>Check outcome or replay with an idempotency strategy</td>
 </tr>
@@ -1013,7 +1292,7 @@ tracemalloc.stop()
 <h3 id="idempotency-and-fault-tolerance">Idempotency and fault tolerance</h3>
 <p>An operation is <strong>idempotent</strong> when repeating it has the same intended observable effect as doing it once. Overwriting a deterministic partition with identical validated content can be idempotent; appending the same rows on every attempt is not. “The scheduler runs only once” is not an idempotency strategy.</p>
 <p>For a database-backed loader:</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-57">
 <li>Read a deterministic source interval or page.</li>
 <li>Validate and write using a stable event key, source position, or batch identifier with enforced uniqueness or an equivalent atomic merge.</li>
 <li>Commit output durably.</li>
@@ -1023,22 +1302,22 @@ tracemalloc.stop()
 <p>Fault tolerance also needs durable input or replay, bounded retries, explicit terminal states, and recovery visibility. An in-memory queue and a restarted process cannot recover records that existed nowhere else.</p>
 <h3 id="logging-observability-and-structured-exceptions">Logging, observability, and structured exceptions</h3>
 <p>Logs explain individual events; metrics show trends and alert conditions; traces connect work across service boundaries. Include safe context such as run ID, source partition, batch ID, attempt, row counts, bytes, elapsed time, and checkpoint. Measure queue depth, retry rate, rejected rows, lag, and downstream latency rather than only “job succeeded.”</p>
-<pre><code class="language-python">import logging
+<div class="obj-code" data-object="code" data-source="code-migration-43"><p class="obj-label">Python · Logging, observability, and structured exceptions</p><pre aria-label="Python · Logging, observability, and structured exceptions" tabindex="0"><code class="language-python">import logging
 
 logger = logging.getLogger(__name__)
 
 class BatchLoadError(Exception):
     def __init__(self, batch_id):
         self.batch_id = batch_id
-        super().__init__(f&quot;Batch {batch_id} failed to load&quot;)
+        super().__init__(f"Batch {batch_id} failed to load")
 
 def load_batch(writer, rows, batch_id):
     try:
         writer(rows)
     except OSError as exc:
         raise BatchLoadError(batch_id) from exc
-    logger.info(&quot;batch_loaded&quot;, extra={&quot;batch_id&quot;: batch_id, &quot;rows&quot;: len(rows)})
-</code></pre>
+    logger.info("batch_loaded", extra={"batch_id": batch_id, "rows": len(rows)})
+</code></pre></div>
 <p>This adapter assumes its writer uses <code>OSError</code> for the failure being translated; real database adapters should catch their documented exception types. Configure handlers once at the entry point. <code>extra</code> attaches fields to a <code>LogRecord</code>; emitting them as JSON requires a formatter or logging setup that serializes those fields. Use <code>logger.exception</code> at the boundary responsible for reporting the failure and avoid duplicate tracebacks at every layer. <a href="https://docs.python.org/3.14/howto/logging.html">Logging guide</a>.</p>
 <p>Exclude credentials, raw personal data, SQL parameter values, and signed URLs. Put high-cardinality record IDs in controlled logs or traces, not metric labels that can create millions of series. Exception messages should identify the failed operation without dumping an entire sensitive payload.</p>
 <p><strong>Interview questions</strong></p>
@@ -1048,38 +1327,38 @@ def load_batch(writer, rows, batch_id):
 <li><strong>Can retries provide exactly-once output?</strong> No. Retries need an idempotent or transactional destination contract to prevent repeated side effects.</li>
 <li><strong>What should a failed batch log?</strong> Stable identifiers, safe error classification, attempt, elapsed time, and recovery position, with sensitive data excluded.</li>
 </ul>
-</section><section class="chapter" aria-labelledby="8-testing--code-quality"><h2 id="8-testing--code-quality">8. Testing &amp; Code Quality</h2><h3 id="unit-integration-end-to-end-and-contract-tests">Unit, integration, end-to-end, and contract tests</h3>
+</section><section aria-labelledby="8-testing--code-quality" class="chapter"><h2 id="8-testing--code-quality">Testing &amp; Code Quality</h2><h3 id="unit-integration-end-to-end-and-contract-tests">Unit, integration, end-to-end, and contract tests</h3>
 <p>A transformation can pass every isolated test and still fail because the real driver buffers an entire result or the database commits differently than expected. Different test levels answer different questions. Use small deterministic checks for local behavior, then exercise the real boundaries where a wrong assumption could lose or duplicate data.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Unit, integration, end-to-end, and contract tests — Test level / Checks / Example / Main limitation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-15" role="region" tabindex="0"><table><caption>Unit, integration, end-to-end, and contract tests — Test level / Checks / Example / Main limitation</caption>
 <thead>
 <tr>
-<th>Test level</th>
-<th>Checks</th>
-<th>Example</th>
-<th>Main limitation</th>
+<th scope="col">Test level</th>
+<th scope="col">Checks</th>
+<th scope="col">Example</th>
+<th scope="col">Main limitation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Unit</td>
+<th scope="row">Unit</th>
 <td>One behavior with controlled dependencies</td>
 <td>Amount validation, checkpoint comparison</td>
 <td>Cannot prove a real driver or service behaves as assumed</td>
 </tr>
 <tr>
-<td>Integration</td>
+<th scope="row">Integration</th>
 <td>A real boundary between components</td>
 <td>Transaction rollback against the target database</td>
 <td>Needs a controlled environment and cleanup</td>
 </tr>
 <tr>
-<td>End-to-end</td>
+<th scope="row">End-to-end</th>
 <td>A complete representative workflow</td>
 <td>Source extraction through published data and checkpoint</td>
 <td>Slower; many causes can produce one failure</td>
 </tr>
 <tr>
-<td>Contract</td>
+<th scope="row">Contract</th>
 <td>Producer/consumer expectations at a boundary</td>
 <td>API schema, field nullability, timezone and decimal representation</td>
 <td>A compatible shape alone does not prove correct business meaning</td>
@@ -1090,33 +1369,33 @@ def load_batch(writer, rows, batch_id):
 <h3 id="pytest-fixtures-and-parametrization">pytest, fixtures, and parametrization</h3>
 <p>Pytest discovers test functions and provides assert introspection. Fixtures supply reusable setup and dependencies by name; parametrization runs the same behavior against several cases. Use the narrowest useful fixture scope to avoid state leaking between tests.</p>
 <p>Save this complete example as <code>test_orders.py</code> in an environment with pytest installed, then run <code>python -m pytest -q test_orders.py</code>:</p>
-<pre><code class="language-python">import pytest
+<div class="obj-code" data-object="code" data-source="code-migration-44"><p class="obj-label">Python · pytest, fixtures, and parametrization</p><pre aria-label="Python · pytest, fixtures, and parametrization" tabindex="0"><code class="language-python">import pytest
 
 def validate_amount(value):
     if type(value) is not int or value &lt; 0:
-        raise ValueError(&quot;amount_cents must be a nonnegative integer&quot;)
+        raise ValueError("amount_cents must be a nonnegative integer")
     return value
 
-@pytest.mark.parametrize(&quot;value&quot;, [0, 1, 10_000])
+@pytest.mark.parametrize("value", [0, 1, 10_000])
 def test_valid_amount(value):
     assert validate_amount(value) == value
 
-@pytest.mark.parametrize(&quot;value&quot;, [-1, &quot;100&quot;, None, True, 1.5])
+@pytest.mark.parametrize("value", [-1, "100", None, True, 1.5])
 def test_invalid_amount(value):
-    with pytest.raises(ValueError, match=&quot;amount_cents&quot;):
+    with pytest.raises(ValueError, match="amount_cents"):
         validate_amount(value)
 
 @pytest.fixture
 def source_file(tmp_path):
-    path = tmp_path / &quot;orders.txt&quot;
-    path.write_text(&quot;100\n200\n&quot;, encoding=&quot;utf-8&quot;)
+    path = tmp_path / "orders.txt"
+    path.write_text("100\n200\n", encoding="utf-8")
     return path
 
 def test_read_amounts(source_file):
-    with source_file.open(encoding=&quot;utf-8&quot;) as source:
+    with source_file.open(encoding="utf-8") as source:
         actual = [validate_amount(int(line)) for line in source]
     assert actual == [100, 200]
-</code></pre>
+</code></pre></div>
 <p>Fixtures that acquire resources can <code>yield</code> and clean up in <code>finally</code>. Establish cleanup immediately after acquisition, so a later setup failure does not leak the resource. <code>tmp_path</code> provides an isolated temporary directory. Module/session-scoped fixtures are cheaper to share but need deliberate isolation of mutable database state. <a href="https://docs.pytest.org/en/stable/how-to/fixtures.html">Pytest fixtures</a>.</p>
 <h3 id="mocking-monkeypatching-and-dependency-injection">Mocking, monkeypatching, and dependency injection</h3>
 <p>Prefer passing a small fake dependency when it expresses the behavior clearly. A fake writer can record accepted batches or raise on the second write, letting a test verify checkpoint behavior without patching implementation internals.</p>
@@ -1126,7 +1405,7 @@ def test_read_amounts(source_file):
 <h3 id="property-based-and-contract-testing">Property-based and contract testing</h3>
 <p>Property-based testing generates many inputs and checks an invariant, then shrinks failures to simpler examples. Hypothesis can explore empty collections, unusual Unicode, numeric boundaries, and combinations that hand-selected examples miss.</p>
 <p>This independent example requires Hypothesis. It checks that stable deduplication preserves first occurrences, removes duplicates, and is idempotent:</p>
-<pre><code class="language-python">from hypothesis import given, strategies as st
+<div class="obj-code" data-object="code" data-source="code-migration-45"><p class="obj-label">Python · Property-based and contract testing</p><pre aria-label="Python · Property-based and contract testing" tabindex="0"><code class="language-python">from hypothesis import given, strategies as st
 
 def deduplicate(values):
     return list(dict.fromkeys(values))
@@ -1140,41 +1419,41 @@ def test_deduplicate(values):
         values.index(value) for value in actual
     )
     assert deduplicate(actual) == actual
-</code></pre>
+</code></pre></div>
 <p>For serialization, test a round trip only within the supported domain: JSON does not preserve every Python type or every numeric interpretation across consumers. For incremental loading, a useful property is that replaying an accepted batch does not change final business output. <a href="https://hypothesis.readthedocs.io/en/latest/quickstart.html">Hypothesis quickstart</a>.</p>
 <p>Contract tests should include field presence versus nullability, decimal scale, timestamp zone, identifier representation, allowed enum values, and compatibility across producer versions. A REST fixture that matches yesterday's response cannot replace monitoring and testing against supported provider behavior.</p>
 <h3 id="ruff-mypy-formatting-and-static-analysis">Ruff, mypy, formatting, and static analysis</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Ruff, mypy, formatting, and static analysis — Check / Finds / Does not prove" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-16" role="region" tabindex="0"><table><caption>Ruff, mypy, formatting, and static analysis — Check / Finds / Does not prove</caption>
 <thead>
 <tr>
-<th>Check</th>
-<th>Finds</th>
-<th>Does not prove</th>
+<th scope="col">Check</th>
+<th scope="col">Finds</th>
+<th scope="col">Does not prove</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Ruff linting</td>
+<th scope="row">Ruff linting</th>
 <td>Selected correctness issues, unused imports, configured rule violations</td>
 <td>Business semantics, data correctness, all security issues</td>
 </tr>
 <tr>
-<td>Ruff formatting</td>
+<th scope="row">Ruff formatting</th>
 <td>Consistent source layout</td>
 <td>Correct behavior</td>
 </tr>
 <tr>
-<td>mypy</td>
+<th scope="row">mypy</th>
 <td>Static type inconsistencies in checked code</td>
 <td>Valid external data or correct execution of untyped dependencies</td>
 </tr>
 <tr>
-<td>Tests</td>
+<th scope="row">Tests</th>
 <td>Behavior for exercised examples/properties</td>
 <td>All possible failures</td>
 </tr>
 <tr>
-<td>Dependency/security scanning</td>
+<th scope="row">Dependency/security scanning</th>
 <td>Known issues within the scanner's coverage</td>
 <td>Absence of unknown vulnerabilities or a secure architecture</td>
 </tr>
@@ -1192,40 +1471,40 @@ def test_deduplicate(values):
 <li><strong>What does 100% coverage miss?</strong> Weak assertions, missing input domains, race conditions, and behavior outside the tested environment.</li>
 <li><strong>Why test replay explicitly?</strong> A first successful run does not establish correctness after a crash between commit and checkpoint.</li>
 </ul>
-</section><section class="chapter" aria-labelledby="9-packaging--environments"><h2 id="9-packaging--environments">9. Packaging &amp; Environments</h2><h3 id="modules-packages-and-the-import-system">Modules, packages, and the import system</h3>
+</section><section aria-labelledby="9-packaging--environments" class="chapter"><h2 id="9-packaging--environments">Packaging &amp; Environments</h2><h3 id="modules-packages-and-the-import-system">Modules, packages, and the import system</h3>
 <p>A job that imports correctly on your laptop can fail in a worker image because installing a distribution and importing a module are different operations. A <strong>module</strong> is an importable unit, often a <code>.py</code> file. A regular <strong>package</strong> groups modules and normally has an <code>__init__.py</code>; a namespace package can span locations without one. The distribution name used by a package manager need not match its import names, and one distribution can expose several packages.</p>
 <p>On first import, Python finds a module through its import machinery, creates a module object, executes its top-level code, and caches it in <code>sys.modules</code>. Subsequent ordinary imports reuse the cached module. Expensive top-level work therefore affects startup, and circular imports can expose partially initialized modules.</p>
 <p><code>sys.path</code> determines module search locations; local files such as <code>json.py</code> or <code>typing.py</code> can shadow intended modules. Avoid manually modifying it to repair packaging mistakes. Use installed packages and explicit imports. Running <code>python -m package.module</code> preserves the package execution context and often avoids relative-import problems caused by running a nested file directly. <a href="https://docs.python.org/3.14/reference/import.html">Import system</a>.</p>
-<p>The <code>if __name__ == &quot;__main__&quot;:</code> guard distinguishes direct execution from ordinary import. Keep reusable functions importable without starting a job, opening connections, or launching processes. A <code>src/</code> layout can help ensure tests exercise installed code rather than accidentally importing a repository directory that is absent from the built artifact.</p>
+<p>The <code>if __name__ == "__main__":</code> guard distinguishes direct execution from ordinary import. Keep reusable functions importable without starting a job, opening connections, or launching processes. A <code>src/</code> layout can help ensure tests exercise installed code rather than accidentally importing a repository directory that is absent from the built artifact.</p>
 <h3 id="virtual-environments-and-dependency-isolation">Virtual environments and dependency isolation</h3>
 <p>A virtual environment provides an isolated Python package installation context. It does not isolate the operating system, network, filesystem, or native system libraries. Create one with <code>python -m venv .venv</code>; use its interpreter explicitly or activate it through your shell.</p>
-<pre><code class="language-bash">python3 -m venv .venv
+<div class="obj-code" data-object="code" data-source="code-migration-46"><p class="obj-label">Shell · Virtual environments and dependency isolation</p><pre aria-label="Shell · Virtual environments and dependency isolation" tabindex="0"><code class="language-bash">python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python -m pip check
-</code></pre>
+</code></pre></div>
 <p>These commands assume an existing requirements file and a POSIX shell; Windows uses a different interpreter path. <code>python -m pip</code> selects pip associated with that interpreter, avoiding a common mismatch between <code>pip</code> and <code>python</code>. Do not commit the environment directory; recreate it from declared dependencies. <a href="https://docs.python.org/3.14/library/venv.html">Virtual environments</a>.</p>
 <h3 id="pip-uv-poetry-and-dependency-resolution">pip, uv, Poetry, and dependency resolution</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="pip, uv, Poetry, and dependency resolution — Tool / Main responsibility / Reproducibility detail" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-17" role="region" tabindex="0"><table><caption>pip, uv, Poetry, and dependency resolution — Tool / Main responsibility / Reproducibility detail</caption>
 <thead>
 <tr>
-<th>Tool</th>
-<th>Main responsibility</th>
-<th>Reproducibility detail</th>
+<th scope="col">Tool</th>
+<th scope="col">Main responsibility</th>
+<th scope="col">Reproducibility detail</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>pip</td>
+<th scope="row">pip</th>
 <td>Install distributions and resolve compatible requirements</td>
 <td>A requirements file needs an explicit pinning/hash policy; pip alone does not make an arbitrary file a lock</td>
 </tr>
 <tr>
-<td>uv</td>
+<th scope="row">uv</th>
 <td>Environment, Python, dependency, and project workflows</td>
 <td>Project workflows use <code>uv.lock</code>; <code>uv sync --locked</code> fails when that lock needs updating</td>
 </tr>
 <tr>
-<td>Poetry</td>
+<th scope="row">Poetry</th>
 <td>Project dependency management, environments, packaging</td>
 <td>Commit <code>poetry.lock</code> for an application and install from it</td>
 </tr>
@@ -1235,19 +1514,19 @@ def test_deduplicate(values):
 <p>In uv, <code>--locked</code> verifies the lock matches project metadata; <code>--frozen</code> uses the existing lock without checking that it is current. Choose deliberately in CI rather than treating them as synonyms. Use one coherent project workflow instead of maintaining several independently generated locks. <a href="https://docs.astral.sh/uv/concepts/projects/sync/">Uv locking and syncing</a>, <a href="https://python-poetry.org/docs/basic-usage/">Poetry basic usage</a>.</p>
 <h3 id="pyprojecttoml-wheels-and-source-distributions">pyproject.toml, wheels, and source distributions</h3>
 <p><code>pyproject.toml</code> can define build-system requirements, project metadata and dependencies, and tool configuration. It is not itself a resolved dependency lock. This illustrative configuration describes a package exposing <code>orders_pipeline.cli:main</code>; the named module and function would need to exist in a real project:</p>
-<pre><code class="language-toml">[build-system]
-requires = [&quot;setuptools&gt;=77&quot;]
-build-backend = &quot;setuptools.build_meta&quot;
+<div class="obj-code" data-object="code" data-source="code-migration-47"><p class="obj-label">toml · pyproject.toml, wheels, and source distributions</p><pre aria-label="toml · pyproject.toml, wheels, and source distributions" tabindex="0"><code class="language-toml">[build-system]
+requires = ["setuptools&gt;=77"]
+build-backend = "setuptools.build_meta"
 
 [project]
-name = &quot;orders-pipeline&quot;
-version = &quot;0.1.0&quot;
-requires-python = &quot;&gt;=3.11&quot;
+name = "orders-pipeline"
+version = "0.1.0"
+requires-python = "&gt;=3.11"
 dependencies = []
 
 [project.scripts]
-orders-pipeline = &quot;orders_pipeline.cli:main&quot;
-</code></pre>
+orders-pipeline = "orders_pipeline.cli:main"
+</code></pre></div>
 <p>A <strong>wheel</strong> is a built distribution that installs without running the project's source build. A <strong>source distribution (sdist)</strong> contains source and build metadata and must be built into an installable artifact. Native-extension wheels depend on platform, architecture, Python ABI, and supported compatibility tags; a wheel for an ordinary CPython build is not automatically compatible with a free-threaded build.</p>
 <p>Build isolation installs declared build dependencies in a separate build environment. It does not make untrusted source builds safe: build backends execute code. Test the built wheel's import, entry point, and packaged resources; an editable development install can hide missing files or packaging errors. <a href="https://packaging.python.org/en/latest/overview/">Python packaging overview</a>, <a href="https://packaging.python.org/en/latest/guides/writing-pyproject-toml/">Pyproject specification</a>.</p>
 <h3 id="version-pinning-and-reproducible-builds">Version pinning and reproducible builds</h3>
@@ -1265,7 +1544,7 @@ orders-pipeline = &quot;orders_pipeline.cli:main&quot;
 <li><strong>Why test a wheel instead of only the checkout?</strong> The wheel can omit a module, resource, or entry point that exists in the source tree.</li>
 <li><strong>Does Docker replace a dependency lock?</strong> No. An image build that resolves floating dependencies can produce different results on different days.</li>
 </ul>
-</section><section class="chapter" aria-labelledby="10-python-for-data-engineering"><h2 id="10-python-for-data-engineering">10. Python for Data Engineering</h2><h3 id="database-access-connection-pooling-and-transactions">Database access, connection pooling, and transactions</h3>
+</section><section aria-labelledby="10-python-for-data-engineering" class="chapter"><h2 id="10-python-for-data-engineering">Python for Data Engineering</h2><h3 id="database-access-connection-pooling-and-transactions">Database access, connection pooling, and transactions</h3>
 <p>Opening a database connection is only the beginning of a reliable write path. Python's DB-API supplies common concepts—connections, cursors, parameter binding, commits, and rollbacks—but drivers differ in placeholders, thread-safety, transaction defaults, bulk loading, and streaming behavior. Treat the selected driver's contract as part of the pipeline design instead of assuming drivers are interchangeable. <a href="https://peps.python.org/pep-0249/">DB-API specification</a>.</p>
 <ul>
 <li>Bind <strong>values</strong> with driver parameters; never interpolate untrusted values into SQL strings.</li>
@@ -1276,23 +1555,23 @@ orders-pipeline = &quot;orders_pipeline.cli:main&quot;
 <li><code>fetchmany</code> bounds rows delivered per call, but a driver may already have buffered the complete result. Check server-side cursor/streaming support.</li>
 </ul>
 <p>This self-contained SQLite example demonstrates parameter binding, replay-safe insertion of immutable events, and rollback. It uses <code>closing</code> because a SQLite connection's transaction context manager does not close the connection:</p>
-<pre><code class="language-python">import sqlite3
+<div class="obj-code" data-object="code" data-source="code-migration-48"><p class="obj-label">Python · Database access, connection pooling, and transactions</p><pre aria-label="Python · Database access, connection pooling, and transactions" tabindex="0"><code class="language-python">import sqlite3
 from contextlib import closing
 
-with closing(sqlite3.connect(&quot;:memory:&quot;)) as connection:
+with closing(sqlite3.connect(":memory:")) as connection:
     connection.execute(
-        &quot;CREATE TABLE events (event_id INTEGER PRIMARY KEY, &quot;
-        &quot;amount_cents INTEGER NOT NULL CHECK (amount_cents &gt;= 0))&quot;
+        "CREATE TABLE events (event_id INTEGER PRIMARY KEY, "
+        "amount_cents INTEGER NOT NULL CHECK (amount_cents &gt;= 0))"
     )
     statement = (
-        &quot;INSERT INTO events VALUES (?, ?) &quot;
-        &quot;ON CONFLICT(event_id) DO NOTHING&quot;
+        "INSERT INTO events VALUES (?, ?) "
+        "ON CONFLICT(event_id) DO NOTHING"
     )
     batch = [(1, 100), (2, 200)]
     for _ in range(2):
         with connection:
             connection.executemany(statement, batch)
-    assert connection.execute(&quot;SELECT COUNT(*) FROM events&quot;).fetchone()[0] == 2
+    assert connection.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 2
 
     try:
         with connection:
@@ -1300,35 +1579,35 @@ with closing(sqlite3.connect(&quot;:memory:&quot;)) as connection:
     except sqlite3.IntegrityError:
         pass
     else:
-        raise AssertionError(&quot;The invalid amount should reject the transaction&quot;)
-    assert connection.execute(&quot;SELECT COUNT(*) FROM events&quot;).fetchone()[0] == 2
-</code></pre>
+        raise AssertionError("The invalid amount should reject the transaction")
+    assert connection.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 2
+</code></pre></div>
 <p>The event ID represents an immutable event: ignoring a conflict is valid only if repeated IDs have the same agreed meaning. Conflicting payloads need detection or an explicit update/version policy. This example does not implement source checkpoints or concurrent loaders. In a production loader, coordinate writes with checkpoint advancement as described in section 7. <a href="https://docs.python.org/3.14/library/sqlite3.html">SQLite transaction and context behavior</a>.</p>
 <p>Batch inserts or database-native bulk loading reduce network round trips. Very large transactions increase lock duration, memory, and recovery cost; choose batch boundaries that preserve required atomicity. Connection pools manage connections, not unlimited database capacity.</p>
 <h3 id="batch-processing-streaming-and-pagination">Batch processing, streaming, and pagination</h3>
 <p><strong>Batch</strong> processing operates over a bounded input interval. <strong>Streaming</strong> processes continually arriving data with explicit state and progress tracking. A streaming source can still deliver microbatches. Define latency, ordering, replay retention, and how late or out-of-order events affect output.</p>
 <p>Pagination retrieves a larger logical result through smaller requests:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Batch processing, streaming, and pagination — Method / Advantage / Risk" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-18" role="region" tabindex="0"><table><caption>Batch processing, streaming, and pagination — Method / Advantage / Risk</caption>
 <thead>
 <tr>
-<th>Method</th>
-<th>Advantage</th>
-<th>Risk</th>
+<th scope="col">Method</th>
+<th scope="col">Advantage</th>
+<th scope="col">Risk</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Offset/limit</td>
+<th scope="row">Offset/limit</th>
 <td>Simple and easy to inspect</td>
 <td>Large offsets can be expensive; concurrent changes can shift rows between pages</td>
 </tr>
 <tr>
-<td>Keyset</td>
+<th scope="row">Keyset</th>
 <td>Uses a stable ordered key to continue</td>
 <td>Needs a total ordering and appropriate index; mutations still require a source consistency policy</td>
 </tr>
 <tr>
-<td>Opaque cursor/token</td>
+<th scope="row">Opaque cursor/token</th>
 <td>Follows the service's continuation contract</td>
 <td>Tokens can expire and may not be durable checkpoints</td>
 </tr>
@@ -1352,77 +1631,77 @@ with closing(sqlite3.connect(&quot;:memory:&quot;)) as connection:
 <h3 id="etlelt-and-schema-validation">ETL/ELT and schema validation</h3>
 <p>ETL transforms before loading the analytical destination; ELT loads and then transforms in that destination. Python may orchestrate either. Push suitable joins and aggregation to the database or execution engine rather than pulling all records into Python simply to reproduce SQL.</p>
 <p>Validate at the trust boundary and distinguish several contracts:</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="ETL/ELT and schema validation — Contract / Example" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-19" role="region" tabindex="0"><table><caption>ETL/ELT and schema validation — Contract / Example</caption>
 <thead>
 <tr>
-<th>Contract</th>
-<th>Example</th>
+<th scope="col">Contract</th>
+<th scope="col">Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Structural</td>
+<th scope="row">Structural</th>
 <td>The payload is an object with required keys</td>
 </tr>
 <tr>
-<td>Type</td>
+<th scope="row">Type</th>
 <td><code>amount_cents</code> is an integer, with booleans rejected if inappropriate</td>
 </tr>
 <tr>
-<td>Semantic</td>
+<th scope="row">Semantic</th>
 <td>Currency is supported, amount is within business bounds</td>
 </tr>
 <tr>
-<td>Relational</td>
+<th scope="row">Relational</th>
 <td>An order references a valid customer</td>
 </tr>
 <tr>
-<td>Temporal</td>
+<th scope="row">Temporal</th>
 <td>Timestamps have an agreed timezone and source position</td>
 </tr>
 <tr>
-<td>Evolution</td>
+<th scope="row">Evolution</th>
 <td>New fields, unknown enums, and type changes follow a compatibility policy</td>
 </tr>
 </tbody>
 </table></div>
 <p>Type hints are not a schema validator. Use explicit checks or an already-adopted validation library, define coercion carefully, and record safe rejection metadata. A field silently converted from an invalid string to zero can make a successful job publish incorrect revenue.</p>
 <h3 id="large-files-and-memory-efficient-ingestion">Large files and memory-efficient ingestion</h3>
-<p>Match the reader to the format. JSON Lines permits record-by-record parsing; a giant JSON array generally needs a suitable streaming parser or a different source format. Use the CSV module for quoted fields and embedded newlines rather than <code>line.split(&quot;,&quot;)</code>. Compressed files can expand dramatically, so bound decoded records and work as well as compressed input bytes.</p>
+<p>Match the reader to the format. JSON Lines permits record-by-record parsing; a giant JSON array generally needs a suitable streaming parser or a different source format. Use the CSV module for quoted fields and embedded newlines rather than <code>line.split(",")</code>. Compressed files can expand dramatically, so bound decoded records and work as well as compressed input bytes.</p>
 <p>The following JSON Lines reader uses a bounded binary <code>readline</code> before decoding, avoiding allocation of an arbitrarily long input line. It requires UTF-8 JSON objects with nonnegative integer IDs and amounts; blank lines are rejected.</p>
-<pre><code class="language-python">import json
+<div class="obj-code" data-object="code" data-source="code-migration-49"><p class="obj-label">Python · Large files and memory-efficient ingestion</p><pre aria-label="Python · Large files and memory-efficient ingestion" tabindex="0"><code class="language-python">import json
 
 def iter_orders(path, max_line_bytes=1_048_576):
     if max_line_bytes &lt;= 0:
-        raise ValueError(&quot;max_line_bytes must be positive&quot;)
-    with open(path, &quot;rb&quot;) as source:
+        raise ValueError("max_line_bytes must be positive")
+    with open(path, "rb") as source:
         line_number = 0
         while raw := source.readline(max_line_bytes + 1):
             line_number += 1
             if len(raw) &gt; max_line_bytes:
-                raise ValueError(f&quot;Line {line_number} exceeds the byte limit&quot;)
+                raise ValueError(f"Line {line_number} exceeds the byte limit")
             try:
-                record = json.loads(raw.decode(&quot;utf-8&quot;))
+                record = json.loads(raw.decode("utf-8"))
             except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                raise ValueError(f&quot;Invalid JSON on line {line_number}&quot;) from exc
+                raise ValueError(f"Invalid JSON on line {line_number}") from exc
             if not isinstance(record, dict):
-                raise ValueError(f&quot;Expected an object on line {line_number}&quot;)
-            for field in (&quot;order_id&quot;, &quot;amount_cents&quot;):
+                raise ValueError(f"Expected an object on line {line_number}")
+            for field in ("order_id", "amount_cents"):
                 value = record.get(field)
                 if type(value) is not int or value &lt; 0:
-                    raise ValueError(f&quot;Invalid {field} on line {line_number}&quot;)
+                    raise ValueError(f"Invalid {field} on line {line_number}")
             yield record
-</code></pre>
+</code></pre></div>
 <p>The limit includes a line terminator when present. This bounds line input size, not every parser allocation, nesting depth, downstream buffer, or decompression ratio. A stricter external-input policy may require additional parser/resource limits. Since this is a generator, consume it within a lifetime that guarantees completion or explicitly close it if stopping early.</p>
 <p>For Parquet, read selected columns in record batches instead of materializing the entire table. This example requires PyArrow and a compatible <code>orders.parquet</code> file:</p>
-<pre><code class="language-python">import pyarrow.parquet as pq
+<div class="obj-code" data-object="code" data-source="code-migration-50"><p class="obj-label">Python · Large files and memory-efficient ingestion</p><pre aria-label="Python · Large files and memory-efficient ingestion" tabindex="0"><code class="language-python">import pyarrow.parquet as pq
 
-with pq.ParquetFile(&quot;orders.parquet&quot;) as source:
+with pq.ParquetFile("orders.parquet") as source:
     for batch in source.iter_batches(
-        batch_size=65_536, columns=[&quot;order_id&quot;, &quot;amount_cents&quot;]
+        batch_size=65_536, columns=["order_id", "amount_cents"]
     ):
         assert batch.num_rows &lt;= 65_536
-</code></pre>
+</code></pre></div>
 <p>The batch size limits rows emitted, not an absolute memory ceiling for decoding and prefetching. Converting every batch to Python dictionaries adds object overhead. Keep columnar operations where possible. <a href="https://arrow.apache.org/docs/python/generated/pyarrow.parquet.ParquetFile.html">PyArrow ParquetFile</a>.</p>
 <h3 id="data-quality-reconciliation-and-incremental-loading">Data quality, reconciliation, and incremental loading</h3>
 <p>Data quality checks include schema, required fields, uniqueness, value ranges, referential integrity, freshness, and unexpected distribution changes. Classify which failures block publication and which are quarantined. Record accepted and rejected counts so dropping bad rows cannot silently make the run look complete.</p>
@@ -1436,43 +1715,43 @@ with pq.ParquetFile(&quot;orders.parquet&quot;) as source:
 <li><strong>What happens if a task crashes after a database commit?</strong> The next attempt may replay; stable keys and transactional progress tracking must make that safe.</li>
 <li><strong>Can an Airflow retry fix an invalid schema?</strong> Repeating the same input does not repair it; classify the error and surface a useful failure or quarantine result.</li>
 </ul>
-</section><section class="chapter" aria-labelledby="11-production--advanced-topics"><h2 id="11-production--advanced-topics">11. Production &amp; Advanced Topics</h2><h3 id="async-io-versus-multiprocessing-in-a-mixed-pipeline">Async I/O versus multiprocessing in a mixed pipeline</h3>
+</section><section aria-labelledby="11-production--advanced-topics" class="chapter"><h2 id="11-production--advanced-topics">Production &amp; Advanced Topics</h2><h3 id="async-io-versus-multiprocessing-in-a-mixed-pipeline">Async I/O versus multiprocessing in a mixed pipeline</h3>
 <p>A real ingestion job rarely has just one kind of work: it waits for I/O, decodes responses, normalizes values, and invokes native writers. Concurrency helps only when it addresses the stage that is limiting progress. CPU-heavy Python code on an async event-loop thread can erase the benefit of concurrent extraction; sending tiny records individually to a process pool can cost more than local processing. Profile the stages before combining concurrency models.</p>
 <p>Batch sufficiently expensive CPU work, minimize serialized payloads, and bound every stage's in-flight work. A synchronous system with a small thread pool may be easier to operate than an async/process hybrid with the same throughput. Reuse a native engine's execution facilities before layering additional pools around it.</p>
 <p>Python 3.14 also provides <code>InterpreterPoolExecutor</code>: workers have separate interpreters and can execute across cores, with isolated runtime state and serialization boundaries. It does not provide arbitrary shared mutable Python objects; check extension compatibility and actual transfer costs. This is another option to measure, not a universal replacement for processes. <a href="https://docs.python.org/3.14/library/concurrent.futures.html#interpreterpoolexecutor">Interpreter pools</a>.</p>
 <h3 id="memory-leaks-and-resource-management">Memory leaks and resource management</h3>
 <p>Not every rising RSS graph is a leak. Distinguish retained live objects, temporary peaks, allocator reuse, native buffers, and genuinely unreachable native allocations.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Memory leaks and resource management — Symptom / Plausible cause / Useful check" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-20" role="region" tabindex="0"><table><caption>Memory leaks and resource management — Symptom / Plausible cause / Useful check</caption>
 <thead>
 <tr>
-<th>Symptom</th>
-<th>Plausible cause</th>
-<th>Useful check</th>
+<th scope="col">Symptom</th>
+<th scope="col">Plausible cause</th>
+<th scope="col">Useful check</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Growth proportional to processed keys</td>
+<th scope="row">Growth proportional to processed keys</th>
 <td>Unbounded cache or deduplication set</td>
 <td>Track cache/key cardinality and retained references</td>
 </tr>
 <tr>
-<td>Growth while the sink slows</td>
+<th scope="row">Growth while the sink slows</th>
 <td>Unbounded queue or futures/results</td>
 <td>Measure queue depth and in-flight bytes</td>
 </tr>
 <tr>
-<td>Stable Python allocations, growing RSS</td>
+<th scope="row">Stable Python allocations, growing RSS</th>
 <td>Native buffers, driver allocations, allocator behavior</td>
 <td>Compare process/native metrics and component lifetimes</td>
 </tr>
 <tr>
-<td>Open files/connections steadily increase</td>
+<th scope="row">Open files/connections steadily increase</th>
 <td>Missing cleanup or abandoned iterators/responses</td>
 <td>Track descriptor counts, pool usage, and cancellation paths</td>
 </tr>
 <tr>
-<td>High baseline after a large batch</td>
+<th scope="row">High baseline after a large batch</th>
 <td>Allocator retention or fragmentation</td>
 <td>Repeat a controlled workload and compare later peaks</td>
 </tr>
@@ -1495,7 +1774,7 @@ with pq.ParquetFile(&quot;orders.parquet&quot;) as source:
 <p>Pickled functions also need importable code and compatible dependencies in workers. Do not include secrets or unnecessary clients in captured closures. A process-local global counter is not a distributed progress tracker, and a thread lock does not synchronize separate processes.</p>
 <h3 id="resilient-distributed-task-execution">Resilient distributed task execution</h3>
 <p>Assume a worker may disappear after performing a side effect but before acknowledging success. A typical durable task queue therefore permits redelivery; consumers need an idempotency or transaction strategy.</p>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-58">
 <li>Accept work with a stable task/batch identity and bounded input.</li>
 <li>Acquire any required lease or ownership under the system's protocol.</li>
 <li>Perform a replay-safe write and persist the result/progress.</li>
@@ -1505,52 +1784,52 @@ with pq.ParquetFile(&quot;orders.parquet&quot;) as source:
 <p>Lease expiry does not prove the previous worker stopped. If overlapping owners can corrupt output, use destination-enforced fencing/version checks or an equivalent concurrency mechanism. Deduplication keys need a defined retention window; expiring them before old work can be redelivered reintroduces duplicates.</p>
 <p>Handle poison messages without endless hot-loop retries, expose retry/age/dead-letter metrics, and reconcile uncertain outcomes. “Exactly once” must name its scope: a transactional sink can guarantee one logical result under a defined protocol while unrelated external notifications still need their own coordination.</p>
 <h3 id="security-secrets-deserialization-and-injection">Security: secrets, deserialization, and injection</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Security: secrets, deserialization, and injection — Boundary / Unsafe pattern / Safer approach" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-21" role="region" tabindex="0"><table><caption>Security: secrets, deserialization, and injection — Boundary / Unsafe pattern / Safer approach</caption>
 <thead>
 <tr>
-<th>Boundary</th>
-<th>Unsafe pattern</th>
-<th>Safer approach</th>
+<th scope="col">Boundary</th>
+<th scope="col">Unsafe pattern</th>
+<th scope="col">Safer approach</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>SQL values</td>
+<th scope="row">SQL values</th>
 <td>String interpolation of external fields</td>
 <td>Driver parameter binding</td>
 </tr>
 <tr>
-<td>SQL identifiers</td>
+<th scope="row">SQL identifiers</th>
 <td>Accept arbitrary table/column names</td>
 <td>Allowlist plus supported identifier quoting</td>
 </tr>
 <tr>
-<td>Shell commands</td>
+<th scope="row">Shell commands</th>
 <td>Concatenate input and use <code>shell=True</code></td>
 <td>Argument list with <code>shell=False</code>; validate supported operations</td>
 </tr>
 <tr>
-<td>Serialization</td>
+<th scope="row">Serialization</th>
 <td>Load untrusted pickle or unsafe YAML constructors</td>
 <td>A constrained format, safe loader, schema and size limits</td>
 </tr>
 <tr>
-<td>Dynamic code</td>
+<th scope="row">Dynamic code</th>
 <td><code>eval</code>, arbitrary imports from external config</td>
 <td>Explicit supported operations and validated configuration</td>
 </tr>
 <tr>
-<td>Credentials</td>
+<th scope="row">Credentials</th>
 <td>Commit keys or emit tokens in logs</td>
 <td>Runtime secret retrieval, restricted access, redaction</td>
 </tr>
 <tr>
-<td>HTTP destinations</td>
+<th scope="row">HTTP destinations</th>
 <td>Fetch arbitrary input URLs with privileged credentials</td>
 <td>Validate destinations, redirects, credential scope, and network access</td>
 </tr>
 <tr>
-<td>File paths/archives</td>
+<th scope="row">File paths/archives</th>
 <td>Trust absolute paths or traversal entries</td>
 <td>Constrain destinations and safely validate extraction paths</td>
 </tr>
@@ -1560,42 +1839,42 @@ with pq.ParquetFile(&quot;orders.parquet&quot;) as source:
 <p>Use the least privileges required for source reads and destination writes. A Python virtual environment is not a sandbox for untrusted code; imports, builds, plugins, and annotation evaluation can execute code. Security controls belong at the actual execution and data boundaries, not only in type annotations.</p>
 <h3 id="debugging-production-failures-and-tuning-safely">Debugging production failures and tuning safely</h3>
 <p>First preserve evidence: run ID, source interval, deployment/artifact version, effective safe configuration, checkpoint, error chain, and destination commit state. Determine whether the failure is deterministic input/code, environment, capacity, concurrency, or an external dependency. Check whether a restart can duplicate effects before replaying.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Debugging production failures and tuning safely — Failure / First investigation / Recovery consideration" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-22" role="region" tabindex="0"><table><caption>Debugging production failures and tuning safely — Failure / First investigation / Recovery consideration</caption>
 <thead>
 <tr>
-<th>Failure</th>
-<th>First investigation</th>
-<th>Recovery consideration</th>
+<th scope="col">Failure</th>
+<th scope="col">First investigation</th>
+<th scope="col">Recovery consideration</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Job terminated without a Python traceback</td>
+<th scope="row">Job terminated without a Python traceback</th>
 <td>Container/OS exit reason, memory limits, worker logs</td>
 <td>Was the batch committed or still pending?</td>
 </tr>
 <tr>
-<td>Task hangs</td>
+<th scope="row">Task hangs</th>
 <td>Thread/task state, blocked I/O, pool waits, lock order</td>
 <td>Cancellation may not stop an underlying thread or remote write</td>
 </tr>
 <tr>
-<td>Data duplicated after retry</td>
+<th scope="row">Data duplicated after retry</th>
 <td>Stable key and destination uniqueness/merge semantics</td>
 <td>Reconcile existing output before replay</td>
 </tr>
 <tr>
-<td>Incremental rows missing</td>
+<th scope="row">Incremental rows missing</th>
 <td>Predicate ordering, tie-breaker, late data, checkpoint order</td>
 <td>Rewind a bounded source interval and deduplicate safely</td>
 </tr>
 <tr>
-<td>Failure only after deployment</td>
+<th scope="row">Failure only after deployment</th>
 <td>Built artifact, runtime/dependency changes, ABI and permissions</td>
 <td>Roll back a compatible artifact/configuration pair</td>
 </tr>
 <tr>
-<td>Correctness changes under load</td>
+<th scope="row">Correctness changes under load</th>
 <td>Shared state, transaction isolation, ownership races</td>
 <td>Reproduce with controlled concurrency and a concrete invariant</td>
 </tr>
@@ -1616,64 +1895,64 @@ with pq.ParquetFile(&quot;orders.parquet&quot;) as source:
 <li><strong>A backfill returns different output from the original run.</strong> Check source snapshots, schema/code versions, reference data, time-dependent configuration, and deterministic interval definitions.</li>
 <li><strong>You are asked whether free-threaded Python replaces multiprocessing.</strong> Compare dependency support, shared-state safety, isolation, memory, transfer overhead, and measured scaling for the specific workload.</li>
 </ol>
-</section><section class="chapter" aria-labelledby="12-python--data-engineering-integration"><h2 id="12-python--data-engineering-integration">12. Python &amp; Data Engineering Integration</h2><p>A pipeline may read data into pandas, transform it in Polars, join it with database records using SQL, and publish it to ClickHouse. Each boundary can introduce a copy, a type change, or a network transfer. The useful interview question is therefore where computation happens and which representation crosses each boundary. Section 6 compares the libraries; this section explains how to connect them without losing their performance or correctness guarantees.</p>
+</section><section aria-labelledby="12-python--data-engineering-integration" class="chapter"><h2 id="12-python--data-engineering-integration">Python &amp; Data Engineering Integration</h2><p>A pipeline may read data into pandas, transform it in Polars, join it with database records using SQL, and publish it to ClickHouse. Each boundary can introduce a copy, a type change, or a network transfer. The useful interview question is therefore where computation happens and which representation crosses each boundary. Section 6 compares the libraries; this section explains how to connect them without losing their performance or correctness guarantees.</p>
 <p>The three local Python examples were checked with DuckDB 2.0.0, pandas 3.1.0, Polars 2.1.0, and PyArrow 26.0.0. Remote SQL examples require the services and configuration described beside them; API names and connector behavior should be checked against the installed versions.</p>
 <h3 id="pandas-polars-and-pyarrow-interoperability">Pandas, Polars, and PyArrow interoperability</h3>
 <p>These libraries can exchange tabular data, but their internal representations differ. Pandas columns can use NumPy storage, Python objects, or extension arrays, including Arrow-backed arrays. Polars uses columnar storage with Arrow interoperability. PyArrow provides explicit schemas, tables, and record batches that can bridge engines without first creating a Python dictionary for every row.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Pandas, Polars, and PyArrow interoperability — Direction / Common API / What to check" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-23" role="region" tabindex="0"><table><caption>Pandas, Polars, and PyArrow interoperability — Direction / Common API / What to check</caption>
 <thead>
 <tr>
-<th>Direction</th>
-<th>Common API</th>
-<th>What to check</th>
+<th scope="col">Direction</th>
+<th scope="col">Common API</th>
+<th scope="col">What to check</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>pandas → PyArrow</td>
+<th scope="row">pandas → PyArrow</th>
 <td><code>pa.Table.from_pandas(df, preserve_index=False)</code></td>
 <td>Index preservation, inferred types, object columns, and null handling</td>
 </tr>
 <tr>
-<td>PyArrow → pandas</td>
+<th scope="row">PyArrow → pandas</th>
 <td><code>table.to_pandas(types_mapper=pd.ArrowDtype)</code></td>
 <td>Arrow-backed dtype support in later pandas operations</td>
 </tr>
 <tr>
-<td>PyArrow → Polars</td>
+<th scope="row">PyArrow → Polars</th>
 <td><code>pl.from_arrow(table, rechunk=False)</code></td>
 <td>Type compatibility and whether chunk consolidation is needed</td>
 </tr>
 <tr>
-<td>Polars → PyArrow</td>
+<th scope="row">Polars → PyArrow</th>
 <td><code>df.to_arrow()</code></td>
 <td>Some types require representation changes</td>
 </tr>
 <tr>
-<td>Polars → pandas</td>
+<th scope="row">Polars → pandas</th>
 <td><code>df.to_pandas(use_pyarrow_extension_array=True)</code></td>
 <td>Preserves Arrow-backed nulls; later operations may convert to NumPy</td>
 </tr>
 </tbody>
 </table></div>
 <p>This independent example requires pandas, Polars, and PyArrow. It preserves a nullable integer column across the conversions:</p>
-<pre><code class="language-python">import pandas as pd
+<div class="obj-code" data-object="code" data-source="code-migration-51"><p class="obj-label">Python · Pandas, Polars, and PyArrow interoperability</p><pre aria-label="Python · Pandas, Polars, and PyArrow interoperability" tabindex="0"><code class="language-python">import pandas as pd
 import polars as pl
 import pyarrow as pa
 
 orders = pd.DataFrame({
-    &quot;order_id&quot;: pd.Series([1, 2, 3], dtype=&quot;int64[pyarrow]&quot;),
-    &quot;amount_cents&quot;: pd.Series([100, None, 300], dtype=&quot;int64[pyarrow]&quot;),
+    "order_id": pd.Series([1, 2, 3], dtype="int64[pyarrow]"),
+    "amount_cents": pd.Series([100, None, 300], dtype="int64[pyarrow]"),
 })
 table = pa.Table.from_pandas(orders, preserve_index=False)
 frame = pl.from_arrow(table, rechunk=False)
 restored = frame.to_pandas(use_pyarrow_extension_array=True)
 
-assert table.schema.field(&quot;amount_cents&quot;).type == pa.int64()
-assert frame[&quot;amount_cents&quot;].to_list() == [100, None, 300]
-assert restored[&quot;amount_cents&quot;].dtype == pd.ArrowDtype(pa.int64())
-assert restored[&quot;amount_cents&quot;].isna().tolist() == [False, True, False]
-</code></pre>
+assert table.schema.field("amount_cents").type == pa.int64()
+assert frame["amount_cents"].to_list() == [100, None, 300]
+assert restored["amount_cents"].dtype == pd.ArrowDtype(pa.int64())
+assert restored["amount_cents"].isna().tolist() == [False, True, False]
+</code></pre></div>
 <p>Without an agreed schema, a nullable integer can become a floating-point column in a NumPy-backed conversion. That can lose precision for large identifiers. Decide whether an index is business data before dropping it, and verify decimal scale, timestamp units/timezones, categorical encodings, and nested fields. A round trip that preserves displayed values may still change their types or interpretation. <a href="https://arrow.apache.org/docs/python/pandas.html">Arrow and pandas integration</a>.</p>
 <p>Using Arrow-backed pandas columns allows compatible conversions to share buffers and preserve nulls. It does not guarantee that every subsequent pandas operation stays Arrow-backed: unsupported operations can trigger conversion. Likewise, avoiding rechunking removes one possible consolidation step but does not eliminate type conversions. <a href="https://docs.pola.rs/api/python/stable/reference/dataframe/api/polars.DataFrame.to_pandas.html">Polars to pandas</a>, <a href="https://docs.pola.rs/api/python/stable/reference/api/polars.from_arrow.html">Polars from Arrow</a>.</p>
 <h3 id="zero-copy-exchange-and-arrow-integration">Zero-copy exchange and Arrow integration</h3>
@@ -1684,27 +1963,27 @@ assert restored[&quot;amount_cents&quot;].isna().tolist() == [False, True, False
 <h3 id="sql-on-dataframes-and-replacement-scans">SQL on DataFrames and replacement scans</h3>
 <p>DuckDB is an analytical database embedded in the Python process. It can query supported pandas, Polars, and Arrow objects without first inserting every row into a persistent database table. A <strong>replacement scan</strong> lets its Python integration resolve an otherwise unresolved SQL table name to a supported Python object visible at the query call site. SQL binds to that object's contents; it does not transform the object into a PostgreSQL table or run SQL inside pandas. <a href="https://duckdb.org/docs/stable/guides/python/sql_on_pandas.html">SQL on pandas</a>.</p>
 <p>This example requires DuckDB, pandas, and PyArrow. It demonstrates convenient name lookup and explicit registration of the same input:</p>
-<pre><code class="language-python">import duckdb
+<div class="obj-code" data-object="code" data-source="code-migration-52"><p class="obj-label">Python · SQL on DataFrames and replacement scans</p><pre aria-label="Python · SQL on DataFrames and replacement scans" tabindex="0"><code class="language-python">import duckdb
 import pandas as pd
 
 orders = pd.DataFrame({
-    &quot;customer_id&quot;: [1, 1, 2],
-    &quot;amount_cents&quot;: [100, 50, 300],
+    "customer_id": [1, 1, 2],
+    "amount_cents": [100, 50, 300],
 })
 with duckdb.connect() as connection:
     actual = connection.sql(
-        &quot;SELECT customer_id, sum(amount_cents) &quot;
-        &quot;FROM orders GROUP BY customer_id ORDER BY customer_id&quot;
+        "SELECT customer_id, sum(amount_cents) "
+        "FROM orders GROUP BY customer_id ORDER BY customer_id"
     ).fetchall()
     assert actual == [(1, 150), (2, 300)]
 
-    connection.register(&quot;input_orders&quot;, orders)
+    connection.register("input_orders", orders)
     table = connection.sql(
-        &quot;SELECT * FROM input_orders ORDER BY customer_id, amount_cents&quot;
+        "SELECT * FROM input_orders ORDER BY customer_id, amount_cents"
     ).to_arrow_table()
     assert table.num_rows == 3
-    connection.unregister(&quot;input_orders&quot;)
-</code></pre>
+    connection.unregister("input_orders")
+</code></pre></div>
 <p>Explicit registration gives reusable functions a deliberate connection-local name instead of depending on a caller's variable scope. A registered object is a query source, not a durable table; <code>CREATE TABLE ... AS SELECT ...</code> materializes data into DuckDB storage when that is needed. Keep inputs stable while queries consume them. The APIs and supported replacement objects depend on the installed DuckDB version. <a href="https://duckdb.org/docs/stable/clients/python/data_ingestion.html">Python data ingestion</a>.</p>
 <p>Choose the output boundary deliberately: a relation's <code>.df()</code> returns pandas, <code>.pl()</code> returns Polars, <code>.to_arrow_table()</code> assembles an Arrow table, and <code>.to_arrow_reader()</code> exposes batches in current DuckDB APIs. Older versions use names such as <code>fetch_arrow_table</code> and <code>fetch_record_batch</code>. Calling <code>fetchall()</code> on millions of rows constructs Python row objects and can undo much of the benefit of columnar processing. <a href="https://duckdb.org/docs/stable/clients/python/conversion.html">DuckDB result conversion</a>.</p>
 <p>Polars also supports SQL through its own SQL interfaces, with Polars executing the expressions. In DuckDB SQL over Polars, DuckDB coordinates the query. LazyFrame support does not mean every operation is pushed into Polars; supported pushdown and materialization behavior vary by version. Inspect the plan and memory use rather than assuming that two lazy APIs form one fully fused pipeline. <a href="https://duckdb.org/docs/stable/guides/python/polars.html">DuckDB and Polars</a>, <a href="https://docs.pola.rs/user-guide/sql/intro/">Polars SQL interface</a>.</p>
@@ -1712,37 +1991,37 @@ with duckdb.connect() as connection:
 <p>If a transformation already runs in an engine, returning every row to Python just to write a file adds avoidable conversion and memory use. DuckDB's <code>COPY (SELECT ...) TO ...</code> writes a query result directly to a supported format; <code>COPY table FROM ...</code> loads a supported input into an existing table. These statements handle bulk transfer, not deduplication or checkpoint coordination. <a href="https://duckdb.org/docs/stable/sql/statements/copy.html">DuckDB COPY</a>.</p>
 <p><code>ATTACH</code> exposes another database under a catalog name in the current DuckDB connection. For a native DuckDB database it references that database's storage; an extension can expose a supported external system through the same catalog model. Attaching is not copying the source into the main database. <code>DETACH</code> removes the attachment without deleting its source data. <a href="https://duckdb.org/docs/stable/sql/statements/attach.html">DuckDB ATTACH</a>.</p>
 <p>This self-contained example requires DuckDB. It uses a separate in-memory staging catalog and a temporary output directory, so rerunning it does not overwrite a real dataset:</p>
-<pre><code class="language-python">from pathlib import Path
+<div class="obj-code" data-object="code" data-source="code-migration-53"><p class="obj-label">Python · ETL/ELT with COPY and ATTACH</p><pre aria-label="Python · ETL/ELT with COPY and ATTACH" tabindex="0"><code class="language-python">from pathlib import Path
 from tempfile import TemporaryDirectory
 import duckdb
 
 with TemporaryDirectory() as directory, duckdb.connect() as connection:
-    connection.execute(&quot;ATTACH ':memory:' AS staging&quot;)
+    connection.execute("ATTACH ':memory:' AS staging")
     connection.execute(
-        &quot;CREATE TABLE staging.main.orders &quot;
-        &quot;(customer_id INTEGER, amount_cents BIGINT)&quot;
+        "CREATE TABLE staging.main.orders "
+        "(customer_id INTEGER, amount_cents BIGINT)"
     )
     connection.execute(
-        &quot;INSERT INTO staging.main.orders VALUES (1, 100), (1, 50), (2, 300)&quot;
+        "INSERT INTO staging.main.orders VALUES (1, 100), (1, 50), (2, 300)"
     )
-    output = str(Path(directory) / &quot;totals.parquet&quot;)
+    output = str(Path(directory) / "totals.parquet")
     connection.execute(
-        &quot;COPY (SELECT customer_id, sum(amount_cents) AS total_cents &quot;
-        &quot;FROM staging.main.orders GROUP BY customer_id) &quot;
-        &quot;TO ? (FORMAT PARQUET)&quot;, [output]
+        "COPY (SELECT customer_id, sum(amount_cents) AS total_cents "
+        "FROM staging.main.orders GROUP BY customer_id) "
+        "TO ? (FORMAT PARQUET)", [output]
     )
     actual = connection.execute(
-        &quot;SELECT * FROM read_parquet(?) ORDER BY customer_id&quot;, [output]
+        "SELECT * FROM read_parquet(?) ORDER BY customer_id", [output]
     ).fetchall()
     assert actual == [(1, 150), (2, 300)]
-    connection.execute(&quot;DETACH staging&quot;)
-</code></pre>
+    connection.execute("DETACH staging")
+</code></pre></div>
 <p>In a real pipeline, validate the completed output before publishing it and advance progress only after publication succeeds. A file write does not share a transaction with a remote database checkpoint. Attached databases also do not provide a distributed atomic commit: DuckDB restricts writes in one transaction to one attached database. Independent source snapshots do not establish a single common snapshot across systems. <a href="https://duckdb.org/docs/stable/sql/statements/attach.html#transactional-semantics">Attachment transaction semantics</a>.</p>
 <p>For ETL, Python can coordinate extraction while DuckDB transforms and exports validated batches. For ELT into PostgreSQL or ClickHouse, bulk-load into staging and run the appropriate destination SQL there. These choices move computation and recovery boundaries; they do not change the need for the validation, replay, and checkpoint rules in sections 7 and 10.</p>
 <h3 id="postgresql-integration-and-federated-queries">PostgreSQL integration and federated queries</h3>
-<p>For direct PostgreSQL access, use a PostgreSQL driver such as Psycopg. Its <code>cursor.copy(&quot;COPY ... FROM STDIN&quot;)</code> interface streams rows or blocks through the connection; <code>write_row</code> adapts Python row values, while block writing requires compatible preformatted input. The copy still follows transaction commit/rollback rules. A server-side <code>COPY ... FROM '/path'</code> refers to a file visible to the database server, whereas <code>FROM STDIN</code> receives data from the client. <a href="https://www.psycopg.org/psycopg3/docs/basic/copy.html">Psycopg COPY</a>, <a href="https://www.postgresql.org/docs/current/sql-copy.html">PostgreSQL COPY</a>.</p>
+<p>For direct PostgreSQL access, use a PostgreSQL driver such as Psycopg. Its <code>cursor.copy("COPY ... FROM STDIN")</code> interface streams rows or blocks through the connection; <code>write_row</code> adapts Python row values, while block writing requires compatible preformatted input. The copy still follows transaction commit/rollback rules. A server-side <code>COPY ... FROM '/path'</code> refers to a file visible to the database server, whereas <code>FROM STDIN</code> receives data from the client. <a href="https://www.psycopg.org/psycopg3/docs/basic/copy.html">Psycopg COPY</a>, <a href="https://www.postgresql.org/docs/current/sql-copy.html">PostgreSQL COPY</a>.</p>
 <p>DuckDB's PostgreSQL extension provides another path: attach PostgreSQL and join its tables with local files or registered frames. The following SQL requires a permitted <code>postgres</code> extension installation, a configured libpq service named <code>analytics_readonly</code>, an accessible <code>public.customers</code> table, and a local <code>orders.parquet</code> file. The service supplies connection details and credentials outside the SQL text.</p>
-<pre><code class="language-sql">INSTALL postgres;
+<div class="obj-code" data-object="code" data-source="code-migration-54"><p class="obj-label">SQL · PostgreSQL integration and federated queries</p><pre aria-label="SQL · PostgreSQL integration and federated queries" tabindex="0"><code class="language-sql">INSTALL postgres;
 LOAD postgres;
 ATTACH 'service=analytics_readonly' AS pg (TYPE postgres, READ_ONLY);
 
@@ -1750,56 +2029,56 @@ SELECT c.region, sum(o.amount_cents) AS total_cents
 FROM read_parquet('orders.parquet') AS o
 JOIN pg.public.customers AS c ON o.customer_id = c.customer_id
 GROUP BY c.region;
-</code></pre>
+</code></pre></div>
 <p>This is a <strong>federated query</strong>: one query combines sources with different storage owners. DuckDB coordinates execution and reads the remote data needed by the plan. Supported pushdown can reduce transfer, but an attachment does not imply the full join executes in PostgreSQL. When work should explicitly run there, the extension's <code>postgres_query</code> can send a read query to PostgreSQL and return its result. Use restricted credentials and inspect both engines' behavior before scanning large operational tables. <a href="https://duckdb.org/docs/stable/core_extensions/postgres.html">DuckDB PostgreSQL extension</a>.</p>
 <h3 id="clickhouse-integration-and-choosing-where-a-join-runs">ClickHouse integration and choosing where a join runs</h3>
 <p>ClickHouse usually executes on a separate server or cluster. With ClickHouse Connect, <code>query_df</code> returns pandas, <code>query_arrow</code> returns a PyArrow table, and <code>query_arrow_stream</code> exposes Arrow batches through a managed stream. Use a context manager around a stream so resources close on early termination. Push selective filtering and aggregation into ClickHouse before transferring results when those operations belong there. <a href="https://clickhouse.com/docs/integrations/language-clients/python/advanced-querying">ClickHouse Python querying</a>.</p>
 <p>For loading, <code>insert_df</code> accepts pandas, <code>insert_arrow</code> accepts a PyArrow table, and <code>insert_df_arrow</code> supports Arrow-backed pandas and Polars inputs in documented versions. Match destination types and nullability explicitly and batch writes. Arrow-based transport avoids some Python object conversion, but still serializes data across the client/server boundary. Retry safety depends on the table engine, deduplication configuration, and insert contract; Arrow does not provide exactly-once delivery. <a href="https://clickhouse.com/docs/integrations/language-clients/python/advanced-inserting">ClickHouse Python inserting</a>.</p>
 <p>A small ClickHouse query result can be fetched as Arrow and registered in DuckDB for a local join. That is a client-side transfer followed by local execution; DuckDB does not automatically push a later predicate back through the earlier client request. If the large fact table is in ClickHouse, doing the join there may avoid moving it into Python.</p>
 <p>ClickHouse can also query PostgreSQL through its <code>postgresql</code> table function. This illustrative query runs in ClickHouse and requires <code>analytics.orders</code>, a configured named collection <code>operational_pg</code>, and a remote <code>customers</code> table with compatible join keys:</p>
-<pre><code class="language-sql">SELECT c.region, sum(o.amount_cents) AS total_cents
+<div class="obj-code" data-object="code" data-source="code-migration-55"><p class="obj-label">SQL · ClickHouse integration and choosing where a join runs</p><pre aria-label="SQL · ClickHouse integration and choosing where a join runs" tabindex="0"><code class="language-sql">SELECT c.region, sum(o.amount_cents) AS total_cents
 FROM analytics.orders AS o
 JOIN postgresql(operational_pg, table = 'customers') AS c
     ON o.customer_id = c.customer_id
 GROUP BY c.region;
-</code></pre>
+</code></pre></div>
 <p>For the table-reading form, supported simple filters can run in PostgreSQL, while the surrounding joins and aggregations run in ClickHouse. Newer query-passing features have additional version requirements. This live query is not CDC or replication: it reads remote data at query time and depends on PostgreSQL availability and capacity. <a href="https://clickhouse.com/docs/sql-reference/table-functions/postgresql">ClickHouse PostgreSQL table function</a>.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="ClickHouse integration and choosing where a join runs — Approach / Where the main computation runs / Good fit / Cost to assess" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-24" role="region" tabindex="0"><table><caption>ClickHouse integration and choosing where a join runs — Approach / Where the main computation runs / Good fit / Cost to assess</caption>
 <thead>
 <tr>
-<th>Approach</th>
-<th>Where the main computation runs</th>
-<th>Good fit</th>
-<th>Cost to assess</th>
+<th scope="col">Approach</th>
+<th scope="col">Where the main computation runs</th>
+<th scope="col">Good fit</th>
+<th scope="col">Cost to assess</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Driver query → pandas/Polars</td>
+<th scope="row">Driver query → pandas/Polars</th>
 <td>Source SQL first, then Python-side engine</td>
 <td>Small/medium results needing Python integration</td>
 <td>Transfer, conversion, and local peak memory</td>
 </tr>
 <tr>
-<td>DuckDB over local frames/files</td>
+<th scope="row">DuckDB over local frames/files</th>
 <td>Embedded DuckDB</td>
 <td>Local analytical joins and file transformations</td>
 <td>Local CPU, memory, spill, and output size</td>
 </tr>
 <tr>
-<td>DuckDB with PostgreSQL attachment</td>
+<th scope="row">DuckDB with PostgreSQL attachment</th>
 <td>DuckDB plus supported remote work</td>
 <td>Joining selected remote records with local data</td>
 <td>Remote scan size, pushdown, and source load</td>
 </tr>
 <tr>
-<td>ClickHouse with PostgreSQL table function</td>
+<th scope="row">ClickHouse with PostgreSQL table function</th>
 <td>ClickHouse plus supported remote filters</td>
 <td>Enriching ClickHouse facts with remote data</td>
 <td>Remote reads, network, source consistency, and availability</td>
 </tr>
 <tr>
-<td>Replicate/load, then query destination</td>
+<th scope="row">Replicate/load, then query destination</th>
 <td>Destination engine after ingestion</td>
 <td>Repeated analytics with controlled serving load</td>
 <td>Freshness lag, storage, and pipeline maintenance</td>
@@ -1816,4 +2095,96 @@ GROUP BY c.region;
 <li><strong>Where does a federated join run?</strong> Identify the coordinator and connector capabilities, inspect the plan, and distinguish remote pushdown from local work.</li>
 <li><strong>Why might federation be slower than loading first?</strong> Repeated remote scans, weak pushdown, source contention, and network transfer can outweigh the storage saved.</li>
 </ul>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>
