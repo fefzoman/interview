@@ -1,11 +1,295 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Cost Engineering (FinOps): Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Cost Engineering (FinOps): Data Engineer Interview Guide</title><script src="../../assets/theme.js"></script><link rel="stylesheet" href="../../assets/design-system.css"><script src="../../assets/design-system.js" defer></script><link rel="stylesheet" href="../../assets/collection.css"></head><body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header>
-<div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">On this page</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Lesson sections"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-compute-storage-and-network-cost-models"><span>02</span>1. Compute, Storage, and Network Cost Models</a></li><li><a href="#2-serverless-vs-provisioned-infrastructure"><span>03</span>2. Serverless vs. Provisioned Infrastructure</a></li><li><a href="#3-resource-sizing-utilization-and-autoscaling"><span>04</span>3. Resource Sizing, Utilization, and Autoscaling</a></li><li><a href="#4-query-cost-shuffle-and-data-scanned-optimization"><span>05</span>4. Query Cost, Shuffle, and Data Scanned Optimization</a></li><li><a href="#5-storage-lifecycle-compression-and-retention"><span>06</span>5. Storage Lifecycle, Compression, and Retention</a></li><li><a href="#6-spotpreemptible-vs-on-demand-compute"><span>07</span>6. Spot/Preemptible vs. On-Demand Compute</a></li><li><a href="#7-cost-attribution-budgets-and-monitoring"><span>08</span>7. Cost Attribution, Budgets, and Monitoring</a></li><li><a href="#8-performance-vs-cost-vs-reliability-trade-offs"><span>09</span>8. Performance vs. Cost vs. Reliability Trade-offs</a></li><li><a href="#9-interview-scenarios-and-answer-framework"><span>10</span>9. Interview Scenarios and Answer Framework</a></li></ol></nav></aside>
-<main id="main"><header class="hero"><h1 id="cost-engineering-finops-data-engineer-interview-guide">Cost Engineering (FinOps): Data Engineer Interview Guide</h1></header><p>A query can finish twice as fast and cost exactly the same. A cheaper worker can make a daily pipeline more expensive if it creates retries and missed deadlines. <strong>Cost engineering</strong> connects resource use to the price of delivering useful, reliable data. To reason about savings, first identify what is billed, then change the workload and verify both the billable effect and the result's correctness.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Cost Engineering (FinOps): Data Engineer Interview Guide"><meta name="theme-color" content="#f7f5ef"><title>Cost Engineering (FinOps): Data Engineer Interview Guide</title><script>
+let initialTheme = new URLSearchParams(location.search).get('theme');
+if (initialTheme !== 'light' && initialTheme !== 'dark') {
+  try {
+    initialTheme = localStorage.getItem('linux-theme');
+  } catch {}
+}
+document.documentElement.dataset.theme = initialTheme === 'dark' ? 'dark' : 'light';
+
+</script><style>
+
+:root { color-scheme: light; --paper:#f7f5ef; --card:#fffefb; --ink:#202c35; --muted:#56656a; --line:#dcded5; --green:#245c48; --mint:#e5eee5; --orange:#b74626; --navy:#172e37; --inline-code:#e9ece5; --on-accent:#fff; --lab-line:#c4d7c7; --serif:ui-serif,Georgia,"Times New Roman",Times,serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px; --radius-sm:8px; --radius-md:10px; --radius-lg:12px; }
+@media screen { :root[data-theme="dark"] { color-scheme:dark; --paper:#151c20; --card:#1d272d; --ink:#e6ece8; --muted:#adbbb8; --line:#647a7d; --green:#9ed7bd; --mint:#243b34; --orange:#ffb38a; --navy:#10191f; --inline-code:#2d3b40; --on-accent:#14251e; --lab-line:#647a7d; } }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:2rem; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); -webkit-font-smoothing:antialiased; }
+a { color:var(--green); text-underline-offset:4px; }
+a:hover { color:var(--orange); }
+button,input { font:inherit; }
+button,summary { cursor:pointer; }
+button { border:1px solid var(--line); border-radius:var(--radius-md); padding:.65rem 1rem; background:var(--card); color:var(--ink); }
+button:hover { border-color:var(--green); background:var(--mint); }
+:focus-visible { outline:3px solid var(--orange); outline-offset:5px; }
+.skip { position:fixed; top:1rem; left:1rem; z-index:10; padding:.5rem 1rem; background:var(--card); transform:translateY(-200%); }
+.skip:focus { transform:none; }
+.site-header { max-width:1400px; margin:auto; padding:1.4rem 9rem 1.4rem 3rem; position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:1rem; }
+.theme-toggle { position:absolute; top:1.15rem; right:3rem; height:44px; padding:4px; gap:4px; border-radius:24px; }
+html.enhanced .theme-toggle.js-only { display:flex; align-items:center; }
+.theme-toggle[aria-pressed] { background:var(--card); color:var(--muted); border-color:var(--line); }
+.theme-toggle:hover { border-color:var(--green); }
+.theme-toggle svg { padding:6px; border-radius:50%; flex-shrink:0; }
+.theme-sun { background:var(--mint); color:var(--ink); }
+[data-theme="dark"] .theme-sun { background:transparent; color:var(--muted); }
+[data-theme="dark"] .theme-moon { background:var(--mint); color:var(--ink); }
+.brand { font-weight:750; letter-spacing:-.04em; text-decoration:none; color:var(--ink); font-size:1.2rem; }
+.brand span { color:var(--orange); }
+.edition,.eyebrow { font:500 .72rem/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.edition { color:var(--muted); }
+.layout { max-width:1400px; margin:auto; display:grid; grid-template-columns:235px minmax(0,1fr); gap:3.5rem; padding:3rem; }
+.layout.menu-hidden { grid-template-columns:44px minmax(0,1fr); }
+.menu-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.6rem; }
+.menu-toggle { width:44px; height:44px; padding:11px; border-color:transparent; background:transparent; color:var(--muted); flex-shrink:0; }
+.menu-toggle svg { display:block; }
+.menu-toggle[aria-expanded="false"] .menu-chevron { transform:rotate(180deg); transform-origin:center; }
+.menu-hidden .nav-title { display:none; }
+aside { align-self:start; position:sticky; top:2rem; font-size:.84rem; }
+.nav-title { margin:0; color:var(--muted); }
+nav ol { padding:0; list-style:none; margin:0; }
+nav li { margin:.25rem 0; }
+nav a { display:block; position:relative; padding:.6rem .7rem .6rem 2.7rem; text-decoration:none; border-radius:7px; color:var(--muted); line-height:1.45; border-left:2px solid transparent; }
+nav a span { position:absolute; top:.6rem; left:.7rem; color:var(--orange); font: .72rem/1.7 var(--mono); }
+nav a[aria-current="location"] { color:var(--green); background:var(--mint); border-left-color:var(--green); font-weight:650; }
+main { min-width:0; }
+.hero { padding:1rem 0 3rem; }
+.eyebrow { color:var(--orange); }
+h1,h2,h3,h4 { font-family:var(--serif); font-weight:500; line-height:1.2; letter-spacing:-.018em; text-wrap:balance; }
+h1 { font-size:clamp(38px,5.4vw,62px); line-height:1.06; margin:1rem 0 1.5rem; max-width:850px; }
+h1 em { font-style:italic; color:var(--green); }
+.lede { color:var(--muted); font-size:1.03rem; max-width:640px; }
+.hero-meta { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.8rem 0; }
+.pill { border:1px solid var(--line); border-radius:100px; padding:.25rem .8rem; font-size:.75rem; color:var(--muted); }
+.hero-bottom { display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap; }
+.primary { display:inline-block; background:var(--green); color:var(--on-accent); padding:.65rem 1.1rem; border-radius:var(--radius-sm); text-decoration:none; font-weight:650; font-size:.87rem; }
+.primary:hover { color:white; background:var(--navy); }
+.quiet { font-size:.82rem; color:var(--muted); }
+.overview { display:grid; grid-template-columns:repeat(3,1fr); margin:0 0 3rem; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:var(--card); }
+.overview div { padding:1.3rem; }
+.overview div+div { border-left:1px solid var(--line); }
+.overview b { display:block; font-size:.95rem; }
+.overview p { font-size:.8rem; line-height:1.6; color:var(--muted); margin:.4rem 0 0; }
+.chapter { padding:2.5rem 0; border-top:1px solid var(--line); }
+.chapter-number { color:var(--orange); font:500 .72rem var(--mono); letter-spacing:.12em; }
+h2 { font-size:clamp(26px,3vw,32px); margin:.65rem 0 1.7rem; }
+h3 { font-size:1.35rem; margin:2.5rem 0 1rem; }
+h4 { font-size:1.1rem; margin:2rem 0 1rem; }
+p { margin:1rem 0; }
+li { padding-left:.2rem; margin:.45rem 0; }
+strong { font-weight:680; }
+code { font: .86em/1.6 var(--mono); background:var(--inline-code); padding:.16em .35em; border-radius:4px; overflow-wrap:anywhere; }
+pre { background:var(--navy); color:#e7f0eb; padding:1.35rem 1.5rem; border-radius:12px; overflow-x:auto; font-size:.87rem; line-height:1.8; }
+pre code { background:none; padding:0; border-radius:0; color:inherit; overflow-wrap:normal; }
+blockquote { border-left:3px solid var(--green); background:var(--mint); padding:.5rem 1.3rem; margin:1.5rem 0; border-radius:0 10px 10px 0; }
+blockquote p { margin:.4rem 0; }
+.table-scroll { overflow-x:auto; margin:var(--space-5) 0; border:1px solid var(--line); border-radius:var(--radius-md); }
+table { border-collapse:collapse; width:100%; font-size:.87rem; background:var(--card); }
+th,td { padding:.85rem 1rem; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:var(--mint); font-size:.76rem; }
+tr:last-child td { border-bottom:0; }
+figure { margin:1.8rem 0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); text-align:center; }
+figure a { display:block; }
+figure img { display:block; width:675px; max-width:100%; height:auto; margin:auto; }
+figcaption { color:var(--muted); font-size:.75rem; margin-top:.8rem; }
+details { border:1px solid var(--line); border-radius:10px; padding:1rem 1.2rem; margin:.8rem 0; background:var(--card); }
+summary { font-weight:650; line-height:1.5; }
+details[open] summary { color:var(--green); margin-bottom:.7rem; }
+details p:last-child { margin-bottom:0; }
+.lab { margin:2rem 0; padding:1.5rem; background:var(--mint); border:1px solid var(--lab-line); border-radius:14px; }
+.lab h3 { margin:.35rem 0 1rem; }
+.lab .eyebrow { color:var(--green); }
+.lab-intro { color:var(--muted); font-size:.9rem; }
+button[aria-pressed="true"] { background:var(--green); color:var(--on-accent); border-color:var(--green); }
+.role-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.permission-mode { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.2rem 0; font:700 1.7rem var(--mono); }
+.permission-mode span { border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--card); }
+.permission-mode .selected { background:var(--green); color:var(--on-accent); }
+.permission-explanation { display:block; font-size:.95rem; min-height:3.5rem; }
+.checklist { list-style:none; padding:0; }
+.checklist label { display:flex; align-items:baseline; gap:.65rem; cursor:pointer; }
+.checklist input { width:1rem; height:1rem; accent-color:var(--green); flex-shrink:0; }
+.checklist label:has(input:checked) { color:var(--green); }
+.js-only { display:none; }
+html.enhanced .js-only { display:block; }
+.footer { border-top:1px solid var(--line); padding:2rem 0; color:var(--muted); font-size:.85rem; display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; }
+@media(max-width:1050px) { .layout { grid-template-columns:190px minmax(0,1fr); gap:2rem; padding:2rem; } .site-header { padding:1.2rem 8rem 1.2rem 2rem; } .theme-toggle { right:2rem; } }
+@media(max-width:760px) { .layout { display:block; padding:1.25rem; } .site-header { padding:1rem 7.25rem 1rem 1.25rem; } .theme-toggle { top:.8rem; right:1.25rem; } aside { position:static; margin-bottom:2rem; } nav ol { display:flex; overflow-x:auto; padding-bottom:.6rem; } nav li { flex-shrink:0; } nav a { white-space:nowrap; } .overview { grid-template-columns:1fr; } .overview div+div { border-left:0; border-top:1px solid var(--line); } .overview div { padding:1rem 1.2rem; } .lab { padding:1rem; } .edition { font-size:.6rem; } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { body { background:white; font-size:11pt; } .site-header,aside,.hero-bottom,.js-only,.skip { display:none!important; } .layout { display:block; padding:0; } .hero { padding:0; } h1 { font-size:30pt; } .chapter { padding:1rem 0; } pre { white-space:pre-wrap; color:black; background:#eee; } figure,pre,details { break-inside:avoid; } details:not([open])>*:not(summary) { display:block!important; } }
+
+nav { max-height:calc(100vh - 9rem); overflow-y:auto; scrollbar-width:thin; }
+.page-intro { margin-bottom:2rem; }
+@media print { nav { max-height:none; } }
+
+.lesson-diagram { text-align:left; }
+.lesson-diagram .diagram-title { display:block; margin-bottom:1rem; font-size:1rem; }
+.lesson-diagram .diagram-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:1rem; }
+.lesson-diagram .diagram-card { padding:1rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper); min-width:0; }
+.lesson-diagram .diagram-card strong { display:block; }
+.lesson-diagram .diagram-card p { margin:.35rem 0 0; color:var(--muted); font-size:.85rem; }
+.lesson-diagram .diagram-kernel { background:var(--mint); border-color:var(--green); }
+.lesson-diagram .diagram-arrow { text-align:center; color:var(--muted); margin:.5rem 0; font-size:.85rem; }
+.lesson-diagram .diagram-note { margin:1rem 0 0; font-size:.85rem; }
+.lesson-diagram .diagram-flow { list-style:none; padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li { padding:0; margin:0; }
+.lesson-diagram .diagram-flow > li + li::before { content:"↓"; display:block; text-align:center; color:var(--muted); padding:.3rem; }
+.lesson-diagram .diagram-tree, .lesson-diagram .diagram-tree ul { list-style:none; padding-left:1rem; }
+.lesson-diagram .diagram-tree { padding:0; margin:0; }
+.lesson-diagram .diagram-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.lesson-diagram .diagram-tree li { overflow-wrap:anywhere; }
+.lesson-diagram figcaption { text-align:center; }
+.lesson-diagram dd { margin:0; }
+.lesson-diagram .diagram-card, .lesson-diagram th, .lesson-diagram td { overflow-wrap:anywhere; }
+
+.lesson-diagram > .diagram-grid, .lesson-diagram > .diagram-card { margin-block:1rem; }
+
+.vector-figure { padding:var(--space-5) var(--space-4); }
+.vector-figure .diagram-title { font:500 1.25rem/1.3 var(--serif); }
+.vector-scroll { overflow-x:auto; overscroll-behavior-x:contain; }
+.vector-diagram { display:block; width:100%; min-width:600px; max-width:760px; height:auto; margin:auto; font:17px var(--sans); color:var(--ink); }
+.vector-diagram text { fill:var(--ink); }
+.vector-diagram .v-panel, .vector-diagram .v-file { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.vector-diagram .v-soft { fill:var(--inline-code); }
+.vector-diagram .v-surface { fill:var(--card); }
+.vector-diagram .v-core { fill:var(--mint); stroke:var(--green); stroke-width:1.5; }
+.vector-diagram .v-focus, .vector-diagram .v-decision { fill:var(--paper); stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-label { font-weight:650; }
+.vector-diagram .v-small { font-size:15px; }
+.vector-diagram .v-mono { font:13px var(--mono); }
+.vector-diagram .v-tag { font:12px var(--mono); letter-spacing:1px; fill:var(--muted); }
+.vector-diagram .v-accent { fill:var(--orange); }
+.vector-diagram .v-wire, .vector-diagram .v-bracket, .vector-diagram .v-boundary { fill:none; stroke:var(--muted); stroke-width:1.5; stroke-linejoin:round; }
+.vector-diagram .v-output, .vector-diagram .v-route { fill:none; stroke:var(--orange); stroke-width:2; }
+.vector-diagram .v-boundary { stroke-dasharray:5 5; }
+.vector-diagram .v-root { font:32px var(--serif); }
+.vector-diagram .v-terminal { fill:var(--navy); }
+.vector-diagram .v-terminal-label { font:14px var(--mono); fill:#e7f0eb; }
+.vector-diagram .v-terminal-rule { stroke:#647a7d; stroke-width:1; }
+.vector-hint { display:none; }
+@media (max-width:760px) { .vector-hint { display:block; margin:.5rem 0; font-size:.75rem; color:var(--muted); } }
+
+.specimen-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:var(--space-4); margin:var(--space-5) 0; }
+.specimen { border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--card); padding:var(--space-5); min-width:0; }
+.specimen h3 { margin:0 0 var(--space-3); }
+.specimen code { font-size:.75rem; }
+.specimen p:last-child { margin-bottom:0; }
+.color-chip { height:72px; border:1px solid var(--line); border-radius:var(--radius-sm); margin-bottom:var(--space-3); }
+.token-value { display:block; font-family:var(--mono); font-size:.72rem; color:var(--muted); overflow-wrap:anywhere; margin-top:var(--space-2); }
+.type-label { display:block; font:500 .72rem var(--mono); color:var(--muted); margin:var(--space-5) 0 var(--space-2); }
+.type-specimen h1,.type-specimen h2,.type-specimen h3 { margin:0; }
+.type-specimen { margin:var(--space-6) 0; }
+.type-display { font:500 clamp(38px,5.4vw,62px)/1.06 var(--serif); letter-spacing:-.018em; margin:0; }
+.type-display em { color:var(--green); }
+.type-heading { font:500 clamp(26px,3vw,32px)/1.2 var(--serif); letter-spacing:-.018em; margin:0; }
+.spacing-list { padding:0; list-style:none; }
+.spacing-list li { display:flex; gap:var(--space-4); align-items:center; margin:var(--space-3) 0; }
+.space-bar { height:20px; background:var(--green); display:inline-block; border-radius:4px; flex-shrink:0; }
+.radius-sample { height:64px; border:1px solid var(--green); background:var(--mint); margin-bottom:var(--space-3); }
+.component-row { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; }
+.component-row button:disabled { opacity:.5; cursor:default; }
+.component-note { font-size:.8rem; color:var(--muted); }
+.component-row input[type="checkbox"] { accent-color:var(--green); width:1rem; height:1rem; }
+@media print { .specimen { break-inside:avoid; } }
+
+</style><style>
+/* Semantic objects, using the existing theme tokens. */
+[data-object] { margin-block: var(--space-5); min-width:0; overflow-wrap:anywhere; }
+[data-object] > :first-child { margin-top:0; }
+[data-object] > :last-child { margin-bottom:0; }
+.obj-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--space-4); }
+.obj-panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-4); background:var(--card); }
+.obj-panel > :first-child { margin-top:0; }
+.obj-panel > :last-child { margin-bottom:0; }
+.obj-panel h3,.obj-panel h4 { font-family:var(--sans); font-size:1rem; font-weight:650; }
+.obj-label { font:600 .78rem/1.5 var(--mono); color:var(--muted); }
+.obj-note { color:var(--muted); font-size:.85rem; }
+.obj-definitions dt { font-weight:650; margin-top:var(--space-3); }
+.obj-definitions dd { margin:0 0 var(--space-3) 0; }
+.obj-callout { border-left:3px solid var(--orange); padding:var(--space-3) var(--space-4); background:var(--card); }
+.obj-callout p { margin:.4rem 0; }
+.obj-steps { padding-left:1.5rem; }
+.obj-steps li { padding-left:.4rem; margin-block:var(--space-3); }
+.obj-steps li::marker { color:var(--green); font-weight:650; }
+.obj-flow { list-style:none; padding:0; text-align:left; }
+.obj-flow > li { margin:0; padding:0; }
+.obj-edge { display:block; padding:.45rem 0; text-align:center; font-size:.82rem; color:var(--muted); }
+.obj-tree,.obj-tree ul { text-align:left; list-style:none; padding-left:1rem; }
+.obj-tree ul { border-left:1px solid var(--green); margin-left:.5rem; }
+.obj-timeline { list-style:none; padding:0 0 0 1rem; border-left:2px solid var(--line); }
+.obj-timeline li { position:relative; margin:0 0 1rem; padding:0 0 0 .4rem; }
+.obj-timeline li::before { content:''; position:absolute; left:-1.42rem; top:.6rem; width:.65rem; height:.65rem; border-radius:50%; background:var(--green); border:2px solid var(--card); }
+.obj-memory { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); gap:.4rem; padding:0; list-style:none; text-align:center; }
+.obj-memory li { margin:0; padding:.55rem .3rem; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius-sm); }
+.obj-memory code { display:block; font-size:1rem; }
+.obj-memory .obj-label { display:block; }
+.obj-changed { border:2px solid var(--green); }
+.obj-step-controls { display:none; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:1rem; }
+[data-step-ready] .obj-step-controls { display:flex; }
+.obj-step-controls button { min-height:44px; }
+.obj-step-controls button:disabled { opacity:.5; cursor:default; }
+.obj-step { margin-block:.6rem; }
+.obj-step[hidden] { display:none; }
+.obj-bars { list-style:none; padding:0; text-align:left; }
+.obj-bars li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.3rem .75rem; margin:.8rem 0; }
+.obj-bars meter { width:100%; grid-column:1/-1; height:1.1rem; accent-color:var(--green); }
+.obj-bars meter::-webkit-meter-optimum-value { background:var(--green); }
+.obj-bars meter::-moz-meter-bar { background:var(--green); }
+.obj-code { text-align:left; }
+.obj-code pre { margin:.5rem 0; }
+.obj-code pre:focus-visible { outline-offset:2px; }
+.obj-code .obj-note { margin:.5rem 0; }
+.obj-svg { display:block; width:100%; height:auto; min-width:var(--obj-svg-min,0px); font:16px var(--sans); }
+.obj-svg text { fill:var(--ink); }
+.obj-svg .node { fill:var(--paper); stroke:var(--muted); stroke-width:1.5; }
+.obj-svg .edge { fill:none; stroke:var(--green); stroke-width:2; }
+.obj-svg .edge-label { font-size:13px; fill:var(--muted); }
+.obj-svg .arrow { fill:var(--green); }
+.obj-scroll { overflow-x:auto; overscroll-behavior-x:contain; text-align:left; }
+.obj-scroll:focus-visible { outline-offset:2px; }
+.obj-table caption { text-align:left; padding:.75rem 1rem; font-weight:650; }
+.obj-table th[scope=row] { background:var(--card); }
+.obj-table td,.obj-table th { overflow-wrap:normal; }
+[data-object=flow],[data-object=memory],[data-object=bars],[data-object=topology] { text-align:left; }
+[data-object] [hidden] { display:none!important; }
+@media print {
+  .obj-step-controls { display:none!important; }
+  [data-object=stepper] .obj-step[hidden] { display:block!important; }
+  .obj-panel { break-inside:avoid; }
+  .obj-scroll { overflow:visible; }
+  .obj-svg { min-width:0; }
+}
+
+/* Visual state: stable entities, explicit values and meaningful changes. */
+.obj-state-view { margin-block:1rem; text-align:left; }
+.obj-state-view .state-cell { fill:var(--paper); stroke:var(--line); stroke-width:1.5; }
+.obj-state-view .state-change { fill:var(--mint); stroke:var(--green); stroke-width:2.5; }
+.obj-state-view .state-invalid { fill:none; stroke:var(--muted); stroke-dasharray:5 4; }
+.obj-state-view .state-label { font-size:13px; fill:var(--muted); }
+.obj-state-view .state-value { font:600 19px var(--mono); }
+.obj-state-view .state-caption { font-size:13px; fill:var(--green); font-weight:650; }
+.obj-state-view .obj-svg { max-width:640px; margin:auto; min-width:350px; }
+.obj-state-view .obj-scroll { border-radius:var(--radius-sm); }
+.obj-step h4 { margin:.3rem 0 .6rem; }
+
+</style><style>
+.vector-diagram { width:auto; min-width:100%; max-width:none; }
+.diagram-print { display:none; }
+@media print { .vector-scroll,.vector-hint { display:none; } .diagram-print { display:block; } }
+
+@media print { details[data-object="disclosure"]::details-content { content-visibility: visible; } }
+.calc-fields,.calc-results {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.75rem 1rem;text-align:left}
+.calc-fields label {display:grid;align-content:end;gap:.25rem;font-size:.88rem}
+.calc-fields input {min-width:0;width:100%;padding:.45rem .55rem;border:1px solid var(--muted);border-radius:var(--radius-sm);color:var(--ink);background:var(--paper)}
+.calc button {margin-top:1rem}.calc-results dt {font-size:.85rem;color:var(--muted)}.calc-results dd {margin:.25rem 0;font-weight:650;font-variant-numeric:tabular-nums}.calc [data-calc-error] {color:var(--orange);font-weight:650}.calc [data-calc-error]:empty {display:none}
+@media print {.calc button {display:none!important}.calc-results>div {break-inside:avoid}}
+
+</style></head>
+<body><a class="skip" href="#main">Skip to lesson</a><header class="site-header"><a class="brand" href="../../index.html">interview<span> / </span>fieldnotes</a><span class="edition">Engineering interview guides</span><button type="button" class="theme-toggle js-only" id="theme-toggle" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false"><svg class="theme-sun" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="theme-moon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 13.1A9 9 0 0 1 10.9 3.2a9 9 0 1 0 9.9 9.9Z"/></svg></button></header><div class="layout"><aside><div class="menu-heading"><p class="nav-title eyebrow">Contents</p><button type="button" class="menu-toggle js-only" id="menu-toggle" aria-label="Hide contents" title="Hide contents" aria-expanded="true" aria-controls="lesson-menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="menu-chevron" d="m16 9-3 3 3 3"/></svg></button></div><nav id="lesson-menu" aria-label="Contents"><ol><li><a href="#contents"><span>01</span>Contents</a></li><li><a href="#1-compute-storage-and-network-cost-models"><span>02</span>Compute, Storage, and Network Cost Models</a></li><li><a href="#2-serverless-vs-provisioned-infrastructure"><span>03</span>Serverless vs. Provisioned Infrastructure</a></li><li><a href="#3-resource-sizing-utilization-and-autoscaling"><span>04</span>Resource Sizing, Utilization, and Autoscaling</a></li><li><a href="#4-query-cost-shuffle-and-data-scanned-optimization"><span>05</span>Query Cost, Shuffle, and Data Scanned Optimization</a></li><li><a href="#5-storage-lifecycle-compression-and-retention"><span>06</span>Storage Lifecycle, Compression, and Retention</a></li><li><a href="#6-spotpreemptible-vs-on-demand-compute"><span>07</span>Spot/Preemptible vs. On-Demand Compute</a></li><li><a href="#7-cost-attribution-budgets-and-monitoring"><span>08</span>Cost Attribution, Budgets, and Monitoring</a></li><li><a href="#8-performance-vs-cost-vs-reliability-trade-offs"><span>09</span>Performance vs. Cost vs. Reliability Trade-offs</a></li><li><a href="#9-interview-scenarios-and-answer-framework"><span>10</span>Interview Scenarios and Answer Framework</a></li></ol></nav></aside><main id="main">
+<header class="hero"><h1 id="cost-engineering-finops-data-engineer-interview-guide">Cost Engineering (FinOps): Data Engineer Interview Guide</h1></header><p>A query can finish twice as fast and cost exactly the same. A cheaper worker can make a daily pipeline more expensive if it creates retries and missed deadlines. <strong>Cost engineering</strong> connects resource use to the price of delivering useful, reliable data. To reason about savings, first identify what is billed, then change the workload and verify both the billable effect and the result's correctness.</p>
 <p><strong>FinOps</strong> brings engineering, finance, and business teams together to manage technology spending and business value. A lower bill is useful only if the system still delivers the required results. This framing follows the <a href="https://www.finops.org/framework/">FinOps Foundation framework</a>.</p>
 <p><strong>Scope:</strong> Platform-neutral concepts with selected cloud examples. All numerical prices below are hypothetical teaching inputs, not current provider quotes. Actual billing depends on service, region, contract, metering rules, and deployment. References were checked on October 25, 2026.</p>
 <p><strong>Running example:</strong> An e-commerce platform ingests order events, keeps raw data in object storage, transforms it into analytical tables, and serves dashboards. Daily processing must finish within two hours, dashboards must be fresh within 15 minutes, and retained raw data must support recovery and audit requirements.</p>
-<section class="chapter" aria-labelledby="contents"><h2 id="contents">Contents</h2><ol>
+<section aria-labelledby="contents" class="chapter"><h2 id="contents">Contents</h2><ol class="obj-steps" data-object="steps" data-source="steps-migration-17">
 <li><a href="#1-compute-storage-and-network-cost-models">Compute, Storage, and Network Cost Models</a></li>
 <li><a href="#2-serverless-vs-provisioned-infrastructure">Serverless vs. Provisioned Infrastructure</a></li>
 <li><a href="#3-resource-sizing-utilization-and-autoscaling">Resource Sizing, Utilization, and Autoscaling</a></li>
@@ -16,94 +300,126 @@
 <li><a href="#8-performance-vs-cost-vs-reliability-trade-offs">Performance vs. Cost vs. Reliability Trade-offs</a></li>
 <li><a href="#9-interview-scenarios-and-answer-framework">Interview Scenarios and Answer Framework</a></li>
 </ol>
-</section><section class="chapter" aria-labelledby="1-compute-storage-and-network-cost-models"><h2 id="1-compute-storage-and-network-cost-models">1. Compute, Storage, and Network Cost Models</h2><h3 id="start-with-the-billing-unit">Start with the billing unit</h3>
+</section><section aria-labelledby="1-compute-storage-and-network-cost-models" class="chapter"><h2 id="1-compute-storage-and-network-cost-models">Compute, Storage, and Network Cost Models</h2><h3 id="start-with-the-billing-unit">Start with the billing unit</h3>
 <p>Start with a simple question: what event makes the bill increase? An idle provisioned worker may still be charged, while a faster query may cost the same under scan-based billing. A smaller stored file may not reduce billable query bytes either. Resource consumption and financial cost are connected through a specific meter, so identify that meter before proposing an optimization.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Start with the billing unit — Category / Common billing units / Easily missed costs" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-1" role="region" tabindex="0"><table><caption>Start with the billing unit — Category / Common billing units / Easily missed costs</caption>
 <thead>
 <tr>
-<th>Category</th>
-<th>Common billing units</th>
-<th>Easily missed costs</th>
+<th scope="col">Category</th>
+<th scope="col">Common billing units</th>
+<th scope="col">Easily missed costs</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Compute</td>
+<th scope="row">Compute</th>
 <td>Instance-seconds/hours, vCPU-hours, memory GB-seconds, slot-hours, warehouse credits</td>
 <td>Idle time, startup, minimum billing periods, retries, licenses, managed-service fees</td>
 </tr>
 <tr>
-<td>Query processing</td>
+<th scope="row">Query processing</th>
 <td>Billable TB/TiB processed or compute capacity over time</td>
 <td>Repeated dashboard queries, failed work subject to service billing rules, maintenance jobs</td>
 </tr>
 <tr>
-<td>Object storage</td>
+<th scope="row">Object storage</th>
 <td>GB-month plus requests and retrieval</td>
 <td>Object versions, replicas, snapshots, transition requests, minimum durations</td>
 </tr>
 <tr>
-<td>Block/file storage</td>
+<th scope="row">Block/file storage</th>
 <td>Provisioned GB-month, sometimes IOPS and throughput</td>
 <td>Detached volumes, snapshots, unused provisioned performance</td>
 </tr>
 <tr>
-<td>Network</td>
+<th scope="row">Network</th>
 <td>GB transferred by route and direction; sometimes gateway-hours and processing GB</td>
 <td>Cross-zone/region traffic, NAT processing, replication, exports</td>
 </tr>
 <tr>
-<td>Supporting services</td>
+<th scope="row">Supporting services</th>
 <td>Requests, ingestion volume, retained logs, catalog operations</td>
 <td>Orchestration, observability, encryption-key requests, connectors</td>
 </tr>
 </tbody>
 </table></div>
 <p>Use a complete boundary for the estimate:</p>
-<pre><code class="language-text">Cloud cost = compute + storage + requests/retrieval + network + supporting services
+<div class="obj-code" data-object="code" data-source="code-migration-9"><p class="obj-label">Example · Start with the billing unit</p><pre aria-label="Example · Start with the billing unit" tabindex="0"><code class="language-text">Cloud cost = compute + storage + requests/retrieval + network + supporting services
 Total cost of ownership = cloud cost + engineering/operations + migration costs
-</code></pre>
+</code></pre></div>
 <p>For capacity billed over time:</p>
-<pre><code class="language-text">Compute cost = sum(resource count × billed duration × unit rate)
-</code></pre>
+<div class="obj-code" data-object="code" data-source="code-migration-10"><p class="obj-label">Example · Start with the billing unit</p><pre aria-label="Example · Start with the billing unit" tabindex="0"><code class="language-text">Compute cost = sum(resource count × billed duration × unit rate)
+</code></pre></div>
 <p><strong>Example:</strong> Eight workers run for 1.5 hours at $0.50 per worker-hour. Worker compute costs <code>8 × 1.5 × $0.50 = $6</code>. A billed coordinator, retries, storage, and transfer belong in the job's total as well.</p>
 <p>For storage, use time-weighted average billable capacity rather than only the end-of-month size. If 10,000 billable GB remain for a whole month at $0.02/GB-month, capacity costs $200 before requests, retrieval, and other charges. Check whether the service meters physical compressed bytes, logical bytes, or provisioned space. Keep GB/TB and GiB/TiB consistent.</p>
 <h3 id="network-follows-the-route">Network follows the route</h3>
 <p>Draw the data path: source → processing → storage → consumers. Check each hop's region, zone, service, and gateway. “Same cloud” does not establish that transfer is free. Provider rules also differ by direction and service pair; <a href="https://aws.amazon.com/ec2/pricing/on-demand/">EC2 pricing</a> separates transfer from instance charges.</p>
 <p><strong>Example:</strong> Moving 5,000 billable GB over a route priced at $0.02/GB adds $100. Repeating that transfer daily for 30 days adds $3,000 before gateway charges. Filtering or aggregating near the source can reduce traffic, if it preserves required detail and access controls.</p>
 <p><strong>Interview check:</strong> A stopped cluster still generates charges. Investigate retained volumes, snapshots, reservations/commitments, storage, network appliances, and other independent resources rather than assuming the compute meter explains the entire bill.</p>
-</section><section class="chapter" aria-labelledby="2-serverless-vs-provisioned-infrastructure"><h2 id="2-serverless-vs-provisioned-infrastructure">2. Serverless vs. Provisioned Infrastructure</h2><p><strong>Serverless</strong> means the provider manages infrastructure provisioning and operation. It does not imply one billing model or that every component scales to zero. <strong>Provisioned infrastructure</strong> means capacity is explicitly allocated; it can still be scheduled, resized, or autoscaled.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<section class="obj-panel calc" data-object="custom" data-component="calculator" data-source="calc-bill" id="calc-bill"><h3>Estimate line items and total cost of ownership</h3><p id="bill-assumptions">Defaults reproduce independent illustrative examples, not vendor prices. Use a single accounting window before summing; align billed worker duration, time-weighted storage, and the transfer count. All charges use USD.</p>
+<form hidden aria-describedby="bill-assumptions" data-calc-form><div class="calc-fields">
+<label for="bill-workers">Billed workers (workers)<input type="number" id="bill-workers" name="workers" step="1" value="8" min="0" required></label>
+<label for="bill-hours">Duration per worker (h)<input type="number" id="bill-hours" name="hours" step="any" value="1.5" min="0" required></label>
+<label for="bill-worker_rate">Worker rate (USD/worker-hour)<input type="number" id="bill-worker_rate" name="worker_rate" step="any" value="0.5" min="0" required></label>
+<label for="bill-storage">Average billed storage over month (GB)<input type="number" id="bill-storage" name="storage" step="any" value="10000" min="0" required></label>
+<label for="bill-storage_rate">Storage rate (USD/GB-month)<input type="number" id="bill-storage_rate" name="storage_rate" step="any" value="0.02" min="0" required></label>
+<label for="bill-transfer">Billed transfer per occurrence (GB)<input type="number" id="bill-transfer" name="transfer" step="any" value="5000" min="0" required></label>
+<label for="bill-occurrences">Transfer occurrences in window (transfers)<input type="number" id="bill-occurrences" name="occurrences" step="1" value="30" min="0" required></label>
+<label for="bill-network_rate">Network rate (USD/GB)<input type="number" id="bill-network_rate" name="network_rate" step="any" value="0.02" min="0" required></label>
+<label for="bill-other">Requests, retries, retrieval and supporting services (USD)<input type="number" id="bill-other" name="other" step="any" value="" min="0"></label>
+<label for="bill-labor">Engineering, operations and migration (USD)<input type="number" id="bill-labor" name="labor" step="any" value="" min="0"></label>
+</div><button type="reset">Reset assumptions</button></form><noscript><p>JavaScript is disabled. Default scenario inputs:</p><dl class="calc-results">
+<div><dt>Billed workers</dt><dd>8 workers</dd></div>
+<div><dt>Duration per worker</dt><dd>1.5 h</dd></div>
+<div><dt>Worker rate</dt><dd>0.5 USD/worker-hour</dd></div>
+<div><dt>Average billed storage over month</dt><dd>10,000 GB</dd></div>
+<div><dt>Storage rate</dt><dd>0.02 USD/GB-month</dd></div>
+<div><dt>Billed transfer per occurrence</dt><dd>5,000 GB</dd></div>
+<div><dt>Transfer occurrences in window</dt><dd>30 transfers</dd></div>
+<div><dt>Network rate</dt><dd>0.02 USD/GB</dd></div>
+<div><dt>Requests, retries, retrieval and supporting services</dt><dd>Unknown</dd></div>
+<div><dt>Engineering, operations and migration</dt><dd>Unknown</dd></div>
+</dl></noscript><p data-calc-error role="status"></p><div data-calc-results><dl class="calc-results" aria-live="polite">
+<div><dt>Worker compute</dt><dd id="bill-compute">6 USD</dd></div>
+<div><dt>Storage capacity</dt><dd id="bill-stored">200 USD</dd></div>
+<div><dt>One transfer</dt><dd id="bill-per_transfer">100 USD</dd></div>
+<div><dt>All transfers</dt><dd id="bill-network">3,000 USD</dd></div>
+<div><dt>Subtotal for modeled line items</dt><dd id="bill-subtotal">3,206 USD</dd></div>
+<div><dt>Full cloud cost</dt><dd id="bill-cloud">Enter additional cloud charges (or 0)</dd></div>
+<div><dt>Total cost of ownership</dt><dd id="bill-tco">Enter all additional charges (or 0)</dd></div>
+</dl>
+</div><script type="application/json" data-calc-spec>{"id":"bill","title":"Estimate line items and total cost of ownership","assumptions":"Defaults reproduce independent illustrative examples, not vendor prices. Use a single accounting window before summing; align billed worker duration, time-weighted storage, and the transfer count. All charges use USD.","inputs":[{"id":"workers","label":"Billed workers","unit":"workers","default":8,"optional":false,"integer":true,"min":0},{"id":"hours","label":"Duration per worker","unit":"h","default":1.5,"optional":false,"integer":false,"min":0},{"id":"worker_rate","label":"Worker rate","unit":"USD/worker-hour","default":0.5,"optional":false,"integer":false,"min":0},{"id":"storage","label":"Average billed storage over month","unit":"GB","default":10000,"optional":false,"integer":false,"min":0},{"id":"storage_rate","label":"Storage rate","unit":"USD/GB-month","default":0.02,"optional":false,"integer":false,"min":0},{"id":"transfer","label":"Billed transfer per occurrence","unit":"GB","default":5000,"optional":false,"integer":false,"min":0},{"id":"occurrences","label":"Transfer occurrences in window","unit":"transfers","default":30,"optional":false,"integer":true,"min":0},{"id":"network_rate","label":"Network rate","unit":"USD/GB","default":0.02,"optional":false,"integer":false,"min":0},{"id":"other","label":"Requests, retries, retrieval and supporting services","unit":"USD","default":null,"optional":true,"integer":false,"min":0},{"id":"labor","label":"Engineering, operations and migration","unit":"USD","default":null,"optional":true,"integer":false,"min":0}],"outputs":[{"id":"compute","label":"Worker compute","unit":"USD","expr":["*",["*",["ref","workers"],["ref","hours"]],["ref","worker_rate"]],"unknown":"Unknown / not applicable"},{"id":"stored","label":"Storage capacity","unit":"USD","expr":["*",["ref","storage"],["ref","storage_rate"]],"unknown":"Unknown / not applicable"},{"id":"per_transfer","label":"One transfer","unit":"USD","expr":["*",["ref","transfer"],["ref","network_rate"]],"unknown":"Unknown / not applicable"},{"id":"network","label":"All transfers","unit":"USD","expr":["*",["ref","per_transfer"],["ref","occurrences"]],"unknown":"Unknown / not applicable"},{"id":"subtotal","label":"Subtotal for modeled line items","unit":"USD","expr":["+",["+",["ref","compute"],["ref","stored"]],["ref","network"]],"unknown":"Unknown / not applicable"},{"id":"cloud","label":"Full cloud cost","unit":"USD","expr":["+",["ref","subtotal"],["ref","other"]],"unknown":"Enter additional cloud charges (or 0)"},{"id":"tco","label":"Total cost of ownership","unit":"USD","expr":["+",["ref","cloud"],["ref","labor"]],"unknown":"Enter all additional charges (or 0)"}],"constraints":[],"bars":[]}</script></section></section><section aria-labelledby="2-serverless-vs-provisioned-infrastructure" class="chapter"><h2 id="2-serverless-vs-provisioned-infrastructure">Serverless vs. Provisioned Infrastructure</h2><p><strong>Serverless</strong> means the provider manages infrastructure provisioning and operation. It does not imply one billing model or that every component scales to zero. <strong>Provisioned infrastructure</strong> means capacity is explicitly allocated; it can still be scheduled, resized, or autoscaled.</p>
+<div aria-label="Serverless vs. Provisioned Infrastructure — Dimension / Serverless / Provisioned capacity" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-2" role="region" tabindex="0"><table><caption>Serverless vs. Provisioned Infrastructure — Dimension / Serverless / Provisioned capacity</caption>
 <thead>
 <tr>
-<th>Dimension</th>
-<th>Serverless</th>
-<th>Provisioned capacity</th>
+<th scope="col">Dimension</th>
+<th scope="col">Serverless</th>
+<th scope="col">Provisioned capacity</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Good starting workload</td>
+<th scope="row">Good starting workload</th>
 <td>Bursty or intermittent processing with uncertain demand</td>
 <td>Sustained, predictable work that keeps capacity useful</td>
 </tr>
 <tr>
-<td>Cost exposure</td>
+<th scope="row">Cost exposure</th>
 <td>Usage growth, expensive individual operations, scaling ceilings</td>
 <td>Idle capacity, oversized resources, unused commitments</td>
 </tr>
 <tr>
-<td>Operations</td>
+<th scope="row">Operations</th>
 <td>Less host and cluster management</td>
 <td>More control over configuration and placement</td>
 </tr>
 <tr>
-<td>Performance</td>
+<th scope="row">Performance</th>
 <td>Startup and scaling behavior depend on the service</td>
 <td>Warm capacity can make latency more predictable</td>
 </tr>
 <tr>
-<td>Responsibility</td>
+<th scope="row">Responsibility</th>
 <td>Query design, data layout, quotas, retries, and ownership remain with the team</td>
 <td>Those responsibilities plus more infrastructure operation</td>
 </tr>
@@ -112,44 +428,58 @@ Total cost of ownership = cloud cost + engineering/operations + migration costs
 <p><strong>Important distinction:</strong> Architecture and pricing are separate decisions. BigQuery offers both on-demand query billing and capacity-based billing while remaining a managed serverless service. Capacity pricing uses slots over time. See <a href="https://cloud.google.com/bigquery/pricing">BigQuery pricing</a>.</p>
 <h3 id="compare-cost-at-the-same-service-level">Compare cost at the same service level</h3>
 <p>Imagine choosing between a serverless job at a hypothetical $0.08 per successful run and an always-on provisioned pool at $240 per month. Before comparing their prices, establish that both meet the same service requirements. Under that assumption, the simplified compute break-even is:</p>
-<pre><code class="language-text">Monthly runs at break-even = $240 / $0.08 = 3,000
-</code></pre>
+<div class="obj-code" data-object="code" data-source="code-migration-11"><p class="obj-label">Example · Compare cost at the same service level</p><pre aria-label="Example · Compare cost at the same service level" tabindex="0"><code class="language-text">Monthly runs at break-even = $240 / $0.08 = 3,000
+</code></pre></div>
 <p>Below that volume, serverless has lower compute cost under these assumptions. Above it, the pool might be cheaper only if its throughput and concurrency are sufficient. Include scheduling, idle periods, operations, storage, and failure recovery before deciding. Scheduling the provisioned pool off when idle changes the comparison.</p>
 <p>Measure the same input, output, freshness, concurrency, and failure policy. Comparing a delayed batch with an interactive service hides a product trade-off inside the price comparison.</p>
 <p><strong>Interview trap:</strong> “Serverless is always cheaper because you only pay for use.” High sustained use, repeated scans, minimum charges, and premium managed pricing can change the result.</p>
-</section><section class="chapter" aria-labelledby="3-resource-sizing-utilization-and-autoscaling"><h2 id="3-resource-sizing-utilization-and-autoscaling">3. Resource Sizing, Utilization, and Autoscaling</h2><h3 id="size-for-the-actual-bottleneck">Size for the actual bottleneck</h3>
+<section class="obj-panel calc" data-object="custom" data-component="calculator" data-source="calc-choice" id="calc-choice"><h3>Compare monthly compute pricing</h3><p id="choice-assumptions">Compare configurations that meet the same service objectives. The example uses hypothetical prices for one monthly compute window; it excludes other costs and tiered pricing.</p>
+<form hidden aria-describedby="choice-assumptions" data-calc-form><div class="calc-fields">
+<label for="choice-fixed">Provisioned pool cost (USD/month)<input type="number" id="choice-fixed" name="fixed" step="any" value="240" min="0" required></label>
+<label for="choice-per_run">Serverless cost per successful run (USD/run)<input type="number" id="choice-per_run" name="per_run" step="any" value="0.08" min="0"></label>
+<label for="choice-runs">Successful runs per month (runs)<input type="number" id="choice-runs" name="runs" step="1" value="3000" min="0" required></label>
+</div><button type="reset">Reset assumptions</button></form><noscript><p>JavaScript is disabled. Default scenario inputs:</p><dl class="calc-results">
+<div><dt>Provisioned pool cost</dt><dd>240 USD/month</dd></div>
+<div><dt>Serverless cost per successful run</dt><dd>0.08 USD/run</dd></div>
+<div><dt>Successful runs per month</dt><dd>3,000 runs</dd></div>
+</dl></noscript><p data-calc-error role="status"></p><div data-calc-results><dl class="calc-results" aria-live="polite">
+<div><dt>Break-even monthly runs</dt><dd id="choice-threshold">3,000 runs</dd></div>
+<div><dt>Serverless monthly compute</dt><dd id="choice-serverless">240 USD</dd></div>
+<div><dt>Serverless minus provisioned</dt><dd id="choice-difference">0 USD</dd></div>
+</dl>
+</div><script type="application/json" data-calc-spec>{"id":"choice","title":"Compare monthly compute pricing","assumptions":"Compare configurations that meet the same service objectives. The example uses hypothetical prices for one monthly compute window; it excludes other costs and tiered pricing.","inputs":[{"id":"fixed","label":"Provisioned pool cost","unit":"USD/month","default":240,"optional":false,"integer":false,"min":0},{"id":"per_run","label":"Serverless cost per successful run","unit":"USD/run","default":0.08,"optional":true,"integer":false,"min":0},{"id":"runs","label":"Successful runs per month","unit":"runs","default":3000,"optional":false,"integer":true,"min":0}],"outputs":[{"id":"threshold","label":"Break-even monthly runs","unit":"runs","expr":["if",["and",["known",["ref","per_run"]],[">",["ref","per_run"],["literal",0]]],["/",["ref","fixed"],["ref","per_run"]],["literal",null]],"unknown":"No finite threshold at this rate"},{"id":"serverless","label":"Serverless monthly compute","unit":"USD","expr":["*",["ref","runs"],["ref","per_run"]],"unknown":"Unknown / not applicable"},{"id":"difference","label":"Serverless minus provisioned","unit":"USD","expr":["-",["ref","serverless"],["ref","fixed"]],"unknown":"Unknown / not applicable"}],"constraints":[],"bars":[]}</script></section></section><section aria-labelledby="3-resource-sizing-utilization-and-autoscaling" class="chapter"><h2 id="3-resource-sizing-utilization-and-autoscaling">Resource Sizing, Utilization, and Autoscaling</h2><h3 id="size-for-the-actual-bottleneck">Size for the actual bottleneck</h3>
 <p>Low average CPU can tempt you to shrink a worker that is already struggling with memory or I/O. <strong>Right-sizing</strong> means selecting CPU, memory, storage performance, and parallelism that meet the workload's requirements at an acceptable cost. The relevant evidence is the actual bottleneck, which average CPU alone cannot identify.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Size for the actual bottleneck — Observation / Possible explanation / What to check before changing size" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-3" role="region" tabindex="0"><table><caption>Size for the actual bottleneck — Observation / Possible explanation / What to check before changing size</caption>
 <thead>
 <tr>
-<th>Observation</th>
-<th>Possible explanation</th>
-<th>What to check before changing size</th>
+<th scope="col">Observation</th>
+<th scope="col">Possible explanation</th>
+<th scope="col">What to check before changing size</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>High CPU, little spill</td>
+<th scope="row">High CPU, little spill</th>
 <td>CPU-bound execution</td>
 <td>CPU time, serialization, compression, runnable tasks</td>
 </tr>
 <tr>
-<td>Low CPU, high disk spill</td>
+<th scope="row">Low CPU, high disk spill</th>
 <td>Insufficient memory or oversized/skewed partitions</td>
 <td>Peak memory, partition sizes, spill, garbage collection</td>
 </tr>
 <tr>
-<td>Low CPU, long read waits</td>
+<th scope="row">Low CPU, long read waits</th>
 <td>Storage/network bottleneck</td>
 <td>Throughput, request latency, throttling, file layout</td>
 </tr>
 <tr>
-<td>A few tasks finish much later</td>
+<th scope="row">A few tasks finish much later</th>
 <td>Skew or an uneven source</td>
 <td>Task duration distribution, hot keys, largest partitions</td>
 </tr>
 <tr>
-<td>Long queue but idle workers</td>
+<th scope="row">Long queue but idle workers</th>
 <td>Scheduling or parallelism constraint</td>
 <td>Runnable tasks, quotas, locks, source partitions</td>
 </tr>
@@ -161,65 +491,77 @@ Total cost of ownership = cloud cost + engineering/operations + migration costs
 <p>Autoscaling needs a signal connected to work: queue depth, oldest-event age, consumer lag, runnable tasks, or query queue time. CPU can be useful, but an I/O-bound backlog can grow while CPU remains low.</p>
 <p>Configure minimum and maximum capacity, scale-up speed, and scale-down stabilization. Allow for startup time and drain in-flight work safely. Scaling cannot fix a single hot partition, a serial stage, or a saturated dependency; extra workers can amplify throttling.</p>
 <p>A simple streaming estimate, assuming uniform load and measured sustainable throughput:</p>
-<pre><code class="language-text">Incoming rate = 12,000 events/second
+<div class="obj-code" data-object="code" data-source="code-migration-12"><p class="obj-label">Example · Scale on demand and useful parallelism</p><pre aria-label="Example · Scale on demand and useful parallelism" tabindex="0"><code class="language-text">Incoming rate = 12,000 events/second
 Per-worker capacity = 2,000 events/second
 Chosen target utilization = 75%
 Workers = ceiling(12,000 / (2,000 × 0.75)) = 8
-</code></pre>
+</code></pre></div>
 <p>This is a starting estimate. Catching up after an outage requires capacity above the arrival rate. Validate source partition limits, skew, state size, downstream capacity, and checkpoint performance.</p>
 <p><strong>Interview check:</strong> Why might autoscaling make a job more expensive? Workers can arrive too late to help, repeat data loading, trigger rebalancing, or remain idle during serial stages. Compare successful output and deadline compliance per dollar before and after scaling.</p>
-</section><section class="chapter" aria-labelledby="4-query-cost-shuffle-and-data-scanned-optimization"><h2 id="4-query-cost-shuffle-and-data-scanned-optimization">4. Query Cost, Shuffle, and Data Scanned Optimization</h2><h3 id="identify-which-meter-the-optimization-affects">Identify which meter the optimization affects</h3>
+<section class="obj-panel calc" data-object="custom" data-component="calculator" data-source="calc-workers" id="calc-workers"><h3>Size workers for steady input</h3><p id="workers-assumptions">Illustrative defaults come from the worked example. Assumes uniform load and sustainable per-worker capacity. Verify skew, downstream capacity and outage recovery separately.</p>
+<form hidden aria-describedby="workers-assumptions" data-calc-form><div class="calc-fields">
+<label for="workers-incoming">Incoming events (events/s)<input type="number" id="workers-incoming" name="incoming" step="any" value="12000" min="0" required></label>
+<label for="workers-capacity">Sustainable per-worker capacity (events/s)<input type="number" id="workers-capacity" name="capacity" step="any" value="2000" min="1e-06"></label>
+<label for="workers-target">Target utilization (%)<input type="number" id="workers-target" name="target" step="any" value="75" min="1e-06" max="100" required></label>
+</div><button type="reset">Reset assumptions</button></form><noscript><p>JavaScript is disabled. Default scenario inputs:</p><dl class="calc-results">
+<div><dt>Incoming events</dt><dd>12,000 events/s</dd></div>
+<div><dt>Sustainable per-worker capacity</dt><dd>2,000 events/s</dd></div>
+<div><dt>Target utilization</dt><dd>75 %</dd></div>
+</dl></noscript><p data-calc-error role="status"></p><div data-calc-results><dl class="calc-results" aria-live="polite">
+<div><dt>Workers for steady demand</dt><dd id="workers-count">8 workers</dd></div>
+</dl>
+</div><script type="application/json" data-calc-spec>{"id":"workers","title":"Size workers for steady input","assumptions":"Illustrative defaults come from the worked example. Assumes uniform load and sustainable per-worker capacity. Verify skew, downstream capacity and outage recovery separately.","inputs":[{"id":"incoming","label":"Incoming events","unit":"events/s","default":12000,"optional":false,"integer":false,"min":0},{"id":"capacity","label":"Sustainable per-worker capacity","unit":"events/s","default":2000,"optional":true,"integer":false,"min":1e-06},{"id":"target","label":"Target utilization","unit":"%","default":75,"optional":false,"integer":false,"min":1e-06,"max":100}],"outputs":[{"id":"count","label":"Workers for steady demand","unit":"workers","expr":["if",["==",["ref","incoming"],["literal",0]],["literal",0],["if",["known",["ref","capacity"]],["ceil",["/",["ref","incoming"],["/",["*",["ref","capacity"],["ref","target"]],["literal",100]]]],["literal",null]]],"unknown":"Enter sustainable capacity"}],"constraints":[],"bars":[]}</script></section></section><section aria-labelledby="4-query-cost-shuffle-and-data-scanned-optimization" class="chapter"><h2 id="4-query-cost-shuffle-and-data-scanned-optimization">Query Cost, Shuffle, and Data Scanned Optimization</h2><h3 id="identify-which-meter-the-optimization-affects">Identify which meter the optimization affects</h3>
 <p>An optimization saves money only if it changes a billed quantity or avoids future capacity. Under scan-based billing, that may mean fewer billable bytes. Under capacity billing, it may mean less resource-time or more throughput on existing resources. A faster job on an already committed pool can free capacity without immediately shrinking the invoice.</p>
 <p>Do not equate storage size, physical I/O, and billable scan bytes. For Athena's scan-based SQL pricing, compression and columnar projection can reduce charged scans; capacity billing is also available. See <a href="https://aws.amazon.com/athena/pricing/">Athena pricing</a>. Check the target engine's rules rather than carrying this assumption to every warehouse.</p>
 <h3 id="avoid-reading-unnecessary-data">Avoid reading unnecessary data</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Avoid reading unnecessary data — Technique / How it helps / Limitation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-4" role="region" tabindex="0"><table><caption>Avoid reading unnecessary data — Technique / How it helps / Limitation</caption>
 <thead>
 <tr>
-<th>Technique</th>
-<th>How it helps</th>
-<th>Limitation</th>
+<th scope="col">Technique</th>
+<th scope="col">How it helps</th>
+<th scope="col">Limitation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Partition pruning</td>
+<th scope="row">Partition pruning</th>
 <td>Skips partitions outside the requested range</td>
 <td>Predicates must be compatible with the partition layout and engine</td>
 </tr>
 <tr>
-<td>Column projection</td>
+<th scope="row">Column projection</th>
 <td>Reads required columns instead of every column</td>
 <td>Greatest I/O benefit with columnar storage</td>
 </tr>
 <tr>
-<td>Clustering/sorting</td>
+<th scope="row">Clustering/sorting</th>
 <td>Groups related values so metadata can skip blocks</td>
 <td>Maintenance and writes also consume resources</td>
 </tr>
 <tr>
-<td>Predicate pushdown</td>
+<th scope="row">Predicate pushdown</th>
 <td>Applies supported filters near the scan</td>
 <td>A filter can reduce rows without reducing billable scanned bytes</td>
 </tr>
 <tr>
-<td>Incremental processing</td>
+<th scope="row">Incremental processing</th>
 <td>Processes changed data instead of full history</td>
 <td>Needs reliable change tracking, late-data handling, and replay</td>
 </tr>
 <tr>
-<td>Materialized aggregates</td>
+<th scope="row">Materialized aggregates</th>
 <td>Reuses repeated expensive computation</td>
 <td>Adds refresh/storage cost and a freshness contract</td>
 </tr>
 </tbody>
 </table></div>
 <p>For a table partitioned on <code>order_date</code>, a dashboard might use:</p>
-<pre><code class="language-sql">SELECT customer_id, SUM(amount) AS revenue
+<div class="obj-code" data-object="code" data-source="code-migration-13"><p class="obj-label">SQL · Avoid reading unnecessary data</p><pre aria-label="SQL · Avoid reading unnecessary data" tabindex="0"><code class="language-sql">SELECT customer_id, SUM(amount) AS revenue
 FROM orders
 WHERE order_date &gt;= DATE '2026-10-01'
   AND order_date &lt; DATE '2026-10-08'
 GROUP BY customer_id;
-</code></pre>
+</code></pre></div>
 <p>This expresses a bounded date range and requests only needed columns. Confirm pruning and bytes processed in the plan and job statistics; SQL text alone does not prove savings. Avoid transformations of partition columns unless the engine can still prune them.</p>
 <p><strong>Scan example:</strong> At a hypothetical $4 per billable TiB, scanning 20 TiB costs $80. Reducing billable input to 0.5 TiB costs $2, a 97.5% reduction in that query's scan charge. It does not imply a 97.5% reduction in the platform's total cost.</p>
 <p>In BigQuery, dry runs help estimate bytes and maximum-bytes-billed settings can guard individual queries. A <code>LIMIT</code> on a non-clustered table does not reduce scan charges. Its cost controls differ between on-demand and capacity pricing. See <a href="https://docs.cloud.google.com/bigquery/docs/best-practices-costs">BigQuery cost controls</a>.</p>
@@ -229,34 +571,52 @@ GROUP BY customer_id;
 <p>Avoid forcing all data into one output partition for convenience. Too few partitions reduce parallelism and may exhaust memory; too many increase scheduling and file overhead. A cache is worthwhile only when reuse saves more than its memory, materialization, and eviction costs.</p>
 <p><strong>Correctness trap:</strong> Replacing an exact distinct count with an approximation changes the answer contract. Likewise, incremental loads must handle updates, deletes, duplicates, and late events rather than silently dropping them to save work.</p>
 <p><strong>Interview check:</strong> A query scans the same bytes but runs twice as fast after join tuning. Scan-based query charges may stay the same; capacity use and interference with other queries may improve. Explain both outcomes.</p>
-</section><section class="chapter" aria-labelledby="5-storage-lifecycle-compression-and-retention"><h2 id="5-storage-lifecycle-compression-and-retention">5. Storage Lifecycle, Compression, and Retention</h2><h3 id="choose-tiers-using-access-and-recovery-requirements">Choose tiers using access and recovery requirements</h3>
+<section class="obj-panel calc" data-object="custom" data-component="calculator" data-source="calc-scan" id="calc-scan"><h3>Compare query scan charges</h3><p id="scan-assumptions">Hypothetical scan price and billable input from the chapter. Enter billable TiB, not physical reads; excludes other platform charges.</p>
+<form hidden aria-describedby="scan-assumptions" data-calc-form><div class="calc-fields">
+<label for="scan-before">Before optimization (TiB)<input type="number" id="scan-before" name="before" step="any" value="20" min="0" required></label>
+<label for="scan-after">After optimization (TiB)<input type="number" id="scan-after" name="after" step="any" value="0.5" min="0"></label>
+<label for="scan-rate">Scan price (USD/TiB)<input type="number" id="scan-rate" name="rate" step="any" value="4" min="0" required></label>
+</div><button type="reset">Reset assumptions</button></form><noscript><p>JavaScript is disabled. Default scenario inputs:</p><dl class="calc-results">
+<div><dt>Before optimization</dt><dd>20 TiB</dd></div>
+<div><dt>After optimization</dt><dd>0.5 TiB</dd></div>
+<div><dt>Scan price</dt><dd>4 USD/TiB</dd></div>
+</dl></noscript><p data-calc-error role="status"></p><div data-calc-results><dl class="calc-results" aria-live="polite">
+<div><dt>Before scan charge</dt><dd id="scan-before_cost">80 USD</dd></div>
+<div><dt>After scan charge</dt><dd id="scan-after_cost">2 USD</dd></div>
+<div><dt>Scan charge reduction</dt><dd id="scan-change">97.5 %</dd></div>
+</dl>
+<figure data-object="bars" data-source="calc-scan-bars-0" data-calc-bars="0"><ol class="obj-bars">
+<li><span>Before scan charge</span><strong data-calc-label="before_cost">80 USD</strong><meter aria-label="Before scan charge USD" data-calc-meter="before_cost" min="0" max="80" value="80"></meter></li>
+<li><span>After scan charge</span><strong data-calc-label="after_cost">2 USD</strong><meter aria-label="After scan charge USD" data-calc-meter="after_cost" min="0" max="80" value="2"></meter></li>
+</ol><figcaption>Scan charges · Common scale: 0–<span data-calc-scale>80</span> USD</figcaption></figure>
+</div><script type="application/json" data-calc-spec>{"id":"scan","title":"Compare query scan charges","assumptions":"Hypothetical scan price and billable input from the chapter. Enter billable TiB, not physical reads; excludes other platform charges.","inputs":[{"id":"before","label":"Before optimization","unit":"TiB","default":20,"optional":false,"integer":false,"min":0},{"id":"after","label":"After optimization","unit":"TiB","default":0.5,"optional":true,"integer":false,"min":0},{"id":"rate","label":"Scan price","unit":"USD/TiB","default":4,"optional":false,"integer":false,"min":0}],"outputs":[{"id":"before_cost","label":"Before scan charge","unit":"USD","expr":["*",["ref","before"],["ref","rate"]],"unknown":"Unknown / not applicable"},{"id":"after_cost","label":"After scan charge","unit":"USD","expr":["*",["ref","after"],["ref","rate"]],"unknown":"Unknown / not applicable"},{"id":"change","label":"Scan charge reduction","unit":"%","expr":["if",[">",["ref","before_cost"],["literal",0]],["*",["/",["-",["ref","before_cost"],["ref","after_cost"]],["ref","before_cost"]],["literal",100]],["literal",null]],"unknown":"Unavailable without a positive baseline and both scan costs"}],"constraints":[],"bars":[{"label":"Scan charges","fields":["before_cost","after_cost"]}]}</script></section></section><section aria-labelledby="5-storage-lifecycle-compression-and-retention" class="chapter"><h2 id="5-storage-lifecycle-compression-and-retention">Storage Lifecycle, Compression, and Retention</h2><h3 id="choose-tiers-using-access-and-recovery-requirements">Choose tiers using access and recovery requirements</h3>
 <p>Old data may be rarely queried yet essential to a recovery deadline. Before moving it to a cheaper tier, compare access frequency with retrieval cost and restore time. The cheapest storage rate is useful only when the data remains available in the way the workload requires.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Choose tiers using access and recovery requirements — Data class / Possible policy / Decision to verify" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-5" role="region" tabindex="0"><table><caption>Choose tiers using access and recovery requirements — Data class / Possible policy / Decision to verify</caption>
 <thead>
 <tr>
-<th>Data class</th>
-<th>Possible policy</th>
-<th>Decision to verify</th>
+<th scope="col">Data class</th>
+<th scope="col">Possible policy</th>
+<th scope="col">Decision to verify</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Frequently queried recent data</td>
+<th scope="row">Frequently queried recent data</th>
 <td>Keep in an online tier with suitable layout</td>
 <td>Query latency and request cost</td>
 </tr>
 <tr>
-<td>Older, occasionally queried data</td>
+<th scope="row">Older, occasionally queried data</th>
 <td>Use a lower-cost online tier when economical</td>
 <td>Retrieval charges, minimum duration, minimum billable size</td>
 </tr>
 <tr>
-<td>Rarely accessed recovery/audit history</td>
+<th scope="row">Rarely accessed recovery/audit history</th>
 <td>Consider archive storage</td>
 <td>Restore delay, restore cost, recovery deadline</td>
 </tr>
 <tr>
-<td>Recomputable intermediate output</td>
+<th scope="row">Recomputable intermediate output</th>
 <td>Expire after a defined recovery window</td>
 <td>Upstream replay availability and recomputation cost</td>
 </tr>
@@ -264,12 +624,12 @@ GROUP BY customer_id;
 </table></div>
 <p>Lifecycle transitions have costs of their own. Amazon S3 documents minimum storage durations and transition-request charges; moving many small objects can cost more than it saves. See <a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-transition-general-considerations.html">S3 lifecycle considerations</a>.</p>
 <p>For a simple monthly comparison:</p>
-<pre><code class="language-text">Net saving = capacity saving
+<div class="obj-code" data-object="code" data-source="code-migration-14"><p class="obj-label">Example · Choose tiers using access and recovery requirements</p><pre aria-label="Example · Choose tiers using access and recovery requirements" tabindex="0"><code class="language-text">Net saving = capacity saving
              − retrieval/restore cost
              − transition requests
              − minimum-duration charges
              − additional operational cost
-</code></pre>
+</code></pre></div>
 <p><strong>Example:</strong> Moving 10,000 billable GB from $0.02 to $0.005/GB-month saves $150/month in capacity. If retrieval, transition, and other incremental charges total $180 that month, the move increases cost by $30.</p>
 <h3 id="compression-and-file-layout">Compression and file layout</h3>
 <p>Compression trades CPU work for fewer stored and transferred bytes. Columnar formats such as Parquet and ORC also support selective analytical reads. Measure compression ratio, encode/decode time, and end-to-end query behavior; a better ratio alone does not establish lower total cost.</p>
@@ -279,28 +639,43 @@ GROUP BY customer_id;
 <p>Before deleting anything, check audit obligations, legal holds, privacy requirements, downstream consumers, and replay dependencies. A derived table is only reproducible if the source, transformation code, schema, and required reference data still exist. Raw data is not automatically a complete database backup.</p>
 <p>For transactional lake tables, expire snapshots and clean orphan files through supported table-format maintenance. Deleting files directly from storage can break current tables or readers using older snapshots. Coordinate cleanup with concurrent jobs and the required recovery window.</p>
 <p><strong>Interview trap:</strong> “Keep raw data forever because storage is cheap.” Retention also creates request, replication, security, and governance costs. Conversely, deleting the only replay source to save capacity can make an otherwise recoverable failure permanent.</p>
-</section><section class="chapter" aria-labelledby="6-spotpreemptible-vs-on-demand-compute"><h2 id="6-spotpreemptible-vs-on-demand-compute">6. Spot/Preemptible vs. On-Demand Compute</h2><p><strong>Spot/preemptible compute</strong> offers spare capacity at a lower price in exchange for possible reclamation. Provider names, interruption behavior, and availability rules differ. <strong>On-Demand compute</strong> avoids that spare-capacity reclamation model, but hardware failures and capacity shortages remain possible.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<section class="obj-panel calc" data-object="custom" data-component="calculator" data-source="calc-storage" id="calc-storage"><h3>Evaluate a storage tier change</h3><p id="storage-assumptions">Capacity savings may be outweighed by extra charges. Use the same month and billed capacity basis on both tiers; check restore and retention requirements separately.</p>
+<form hidden aria-describedby="storage-assumptions" data-calc-form><div class="calc-fields">
+<label for="storage-gb">Average billed capacity (GB)<input type="number" id="storage-gb" name="gb" step="any" value="10000" min="0" required></label>
+<label for="storage-old">Original tier rate (USD/GB-month)<input type="number" id="storage-old" name="old" step="any" value="0.02" min="0" required></label>
+<label for="storage-new">New tier rate (USD/GB-month)<input type="number" id="storage-new" name="new" step="any" value="0.005" min="0" required></label>
+<label for="storage-extra">Transition, retrieval and other extra charges (USD)<input type="number" id="storage-extra" name="extra" step="any" value="180" min="0"></label>
+</div><button type="reset">Reset assumptions</button></form><noscript><p>JavaScript is disabled. Default scenario inputs:</p><dl class="calc-results">
+<div><dt>Average billed capacity</dt><dd>10,000 GB</dd></div>
+<div><dt>Original tier rate</dt><dd>0.02 USD/GB-month</dd></div>
+<div><dt>New tier rate</dt><dd>0.005 USD/GB-month</dd></div>
+<div><dt>Transition, retrieval and other extra charges</dt><dd>180 USD</dd></div>
+</dl></noscript><p data-calc-error role="status"></p><div data-calc-results><dl class="calc-results" aria-live="polite">
+<div><dt>Gross capacity savings</dt><dd id="storage-gross">150 USD</dd></div>
+<div><dt>Net savings (negative means higher cost)</dt><dd id="storage-net">-30 USD</dd></div>
+</dl>
+</div><script type="application/json" data-calc-spec>{"id":"storage","title":"Evaluate a storage tier change","assumptions":"Capacity savings may be outweighed by extra charges. Use the same month and billed capacity basis on both tiers; check restore and retention requirements separately.","inputs":[{"id":"gb","label":"Average billed capacity","unit":"GB","default":10000,"optional":false,"integer":false,"min":0},{"id":"old","label":"Original tier rate","unit":"USD/GB-month","default":0.02,"optional":false,"integer":false,"min":0},{"id":"new","label":"New tier rate","unit":"USD/GB-month","default":0.005,"optional":false,"integer":false,"min":0},{"id":"extra","label":"Transition, retrieval and other extra charges","unit":"USD","default":180,"optional":true,"integer":false,"min":0}],"outputs":[{"id":"gross","label":"Gross capacity savings","unit":"USD","expr":["*",["ref","gb"],["-",["ref","old"],["ref","new"]]],"unknown":"Unknown / not applicable"},{"id":"net","label":"Net savings (negative means higher cost)","unit":"USD","expr":["-",["ref","gross"],["ref","extra"]],"unknown":"Enter extra charges (or 0)"}],"constraints":[],"bars":[]}</script></section></section><section aria-labelledby="6-spotpreemptible-vs-on-demand-compute" class="chapter"><h2 id="6-spotpreemptible-vs-on-demand-compute">Spot/Preemptible vs. On-Demand Compute</h2><p><strong>Spot/preemptible compute</strong> offers spare capacity at a lower price in exchange for possible reclamation. Provider names, interruption behavior, and availability rules differ. <strong>On-Demand compute</strong> avoids that spare-capacity reclamation model, but hardware failures and capacity shortages remain possible.</p>
+<div aria-label="Spot/Preemptible vs. On-Demand Compute — Purchase approach / Appropriate use / Main risk" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-6" role="region" tabindex="0"><table><caption>Spot/Preemptible vs. On-Demand Compute — Purchase approach / Appropriate use / Main risk</caption>
 <thead>
 <tr>
-<th>Purchase approach</th>
-<th>Appropriate use</th>
-<th>Main risk</th>
+<th scope="col">Purchase approach</th>
+<th scope="col">Appropriate use</th>
+<th scope="col">Main risk</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>On-Demand</td>
+<th scope="row">On-Demand</th>
 <td>Variable work or critical stages needing flexible compute</td>
 <td>Higher rate; launch capacity is still not guaranteed</td>
 </tr>
 <tr>
-<td>Spot/preemptible</td>
+<th scope="row">Spot/preemptible</th>
 <td>Restartable batch tasks, flexible backfills, replaceable workers</td>
 <td>Lost work, unavailable capacity, correlated interruptions</td>
 </tr>
 <tr>
-<td>Usage commitments</td>
+<th scope="row">Usage commitments</th>
 <td>Stable baseline demand after right-sizing</td>
 <td>Paying for unused commitments or losing flexibility</td>
 </tr>
@@ -311,14 +686,36 @@ GROUP BY customer_id;
 <p>A discounted worker is useful only if losing it does not lose the only recoverable state or expose partial output. Keep recovery state in durable storage, choose a measured checkpoint interval, and make retries idempotent. Publish through atomic commits or a transactional protocol so interruption cannot leave partial results or duplicated records. Those recovery properties come before comparing compute prices.</p>
 <p>Diversify suitable capacity pools and provide an explicit fallback when a deadline requires it. Keeping critical coordinators on stable capacity while using Spot for replaceable workers can reduce risk, but lost shuffle/state may still cause recomputation. Treat interruption notices as helpful signals rather than the recovery mechanism. <a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-interruptions.html">EC2 interruption documentation</a>.</p>
 <h3 id="compare-successful-work-including-retries">Compare successful work, including retries</h3>
-<pre><code class="language-text">Effective Spot job cost = billed initial and retry compute
+<div class="obj-code" data-object="code" data-source="code-migration-15"><p class="obj-label">Example · Compare successful work, including retries</p><pre aria-label="Example · Compare successful work, including retries" tabindex="0"><code class="language-text">Effective Spot job cost = billed initial and retry compute
                           + checkpoint/storage/network cost
                           + fallback compute cost
-</code></pre>
+</code></pre></div>
 <p><strong>Example:</strong> A job needs 100 worker-hours on On-Demand at $1/hour: $100. Spot costs $0.35/hour and interruptions add 40 worker-hours, making compute <code>140 × $0.35 = $49</code>. If incremental checkpoint and recovery costs add $8, total cost is $57. That saves $43 only if the deadline and correctness requirements still hold.</p>
 <p>A 65% lower hourly rate therefore does not establish 65% job savings. Frequent checkpoints reduce lost work but increase writes and pauses. Long intervals lower checkpoint overhead but expose more recomputation. Measure interruption patterns, recovery duration, and successful completion times.</p>
 <p>For commitments, distinguish <strong>coverage</strong> (how much eligible usage receives the committed discount) from <strong>utilization</strong> (how much purchased commitment is actually consumed). High coverage can coexist with waste from overcommitting. Right-size first, then commit to a defensible baseline.</p>
-</section><section class="chapter" aria-labelledby="7-cost-attribution-budgets-and-monitoring"><h2 id="7-cost-attribution-budgets-and-monitoring">7. Cost Attribution, Budgets, and Monitoring</h2><h3 id="assign-cost-to-accountable-owners">Assign cost to accountable owners</h3>
+<section class="obj-panel calc" data-object="custom" data-component="calculator" data-source="calc-spot" id="calc-spot"><h3>Price interruption overhead</h3><p id="spot-assumptions">Same useful job on both worker types. Use extra billed worker-hours from interruption or retry measurements; a lower price is not an acceptable outcome if deadline or correctness fails.</p>
+<form hidden aria-describedby="spot-assumptions" data-calc-form><div class="calc-fields">
+<label for="spot-base">Useful work (worker-hours)<input type="number" id="spot-base" name="base" step="any" value="100" min="0" required></label>
+<label for="spot-on">On-demand rate (USD/worker-hour)<input type="number" id="spot-on" name="on" step="any" value="1" min="0" required></label>
+<label for="spot-spot">Spot rate (USD/worker-hour)<input type="number" id="spot-spot" name="spot" step="any" value="0.35" min="0" required></label>
+<label for="spot-retry">Extra billed interruption work (worker-hours)<input type="number" id="spot-retry" name="retry" step="any" value="40" min="0"></label>
+<label for="spot-extra">Incremental recovery and checkpoint charges (USD)<input type="number" id="spot-extra" name="extra" step="any" value="8" min="0" required></label>
+</div><button type="reset">Reset assumptions</button></form><noscript><p>JavaScript is disabled. Default scenario inputs:</p><dl class="calc-results">
+<div><dt>Useful work</dt><dd>100 worker-hours</dd></div>
+<div><dt>On-demand rate</dt><dd>1 USD/worker-hour</dd></div>
+<div><dt>Spot rate</dt><dd>0.35 USD/worker-hour</dd></div>
+<div><dt>Extra billed interruption work</dt><dd>40 worker-hours</dd></div>
+<div><dt>Incremental recovery and checkpoint charges</dt><dd>8 USD</dd></div>
+</dl></noscript><p data-calc-error role="status"></p><div data-calc-results><dl class="calc-results" aria-live="polite">
+<div><dt>On-demand compute</dt><dd id="spot-baseline">100 USD</dd></div>
+<div><dt>Spot plus interruption overhead</dt><dd id="spot-spot_total">57 USD</dd></div>
+<div><dt>Savings</dt><dd id="spot-saved">43 USD</dd></div>
+</dl>
+<figure data-object="bars" data-source="calc-spot-bars-0" data-calc-bars="0"><ol class="obj-bars">
+<li><span>On-demand compute</span><strong data-calc-label="baseline">100 USD</strong><meter aria-label="On-demand compute USD" data-calc-meter="baseline" min="0" max="100" value="100"></meter></li>
+<li><span>Spot plus interruption overhead</span><strong data-calc-label="spot_total">57 USD</strong><meter aria-label="Spot plus interruption overhead USD" data-calc-meter="spot_total" min="0" max="100" value="57"></meter></li>
+</ol><figcaption>Comparable job costs · Common scale: 0–<span data-calc-scale>100</span> USD</figcaption></figure>
+</div><script type="application/json" data-calc-spec>{"id":"spot","title":"Price interruption overhead","assumptions":"Same useful job on both worker types. Use extra billed worker-hours from interruption or retry measurements; a lower price is not an acceptable outcome if deadline or correctness fails.","inputs":[{"id":"base","label":"Useful work","unit":"worker-hours","default":100,"optional":false,"integer":false,"min":0},{"id":"on","label":"On-demand rate","unit":"USD/worker-hour","default":1,"optional":false,"integer":false,"min":0},{"id":"spot","label":"Spot rate","unit":"USD/worker-hour","default":0.35,"optional":false,"integer":false,"min":0},{"id":"retry","label":"Extra billed interruption work","unit":"worker-hours","default":40,"optional":true,"integer":false,"min":0},{"id":"extra","label":"Incremental recovery and checkpoint charges","unit":"USD","default":8,"optional":false,"integer":false,"min":0}],"outputs":[{"id":"baseline","label":"On-demand compute","unit":"USD","expr":["*",["ref","base"],["ref","on"]],"unknown":"Unknown / not applicable"},{"id":"spot_total","label":"Spot plus interruption overhead","unit":"USD","expr":["+",["*",["+",["ref","base"],["ref","retry"]],["ref","spot"]],["ref","extra"]],"unknown":"Enter extra billed interruption work"},{"id":"saved","label":"Savings","unit":"USD","expr":["-",["ref","baseline"],["ref","spot_total"]],"unknown":"Unknown / not applicable"}],"constraints":[],"bars":[{"label":"Comparable job costs","fields":["baseline","spot_total"]}]}</script></section></section><section aria-labelledby="7-cost-attribution-budgets-and-monitoring" class="chapter"><h2 id="7-cost-attribution-budgets-and-monitoring">Cost Attribution, Budgets, and Monitoring</h2><h3 id="assign-cost-to-accountable-owners">Assign cost to accountable owners</h3>
 <p>A shared platform bill tells you the total, but it does not explain who generated the work or who can change it. Associate spending with accountable teams, products, environments, and pipelines using account or project boundaries, tags or labels, query metadata, and job IDs. Shared resources still need an explicit allocation rule: tags alone cannot divide a worker's bill. <a href="https://framework.finops.org/framework/capabilities/allocation/">FinOps allocation capability</a>.</p>
 <p><strong>Example:</strong> A shared platform costs $12,000/month. Team A accounts for 25% of measured slot-seconds, so a usage-proportional policy allocates $3,000 to A. State separately how idle capacity, shared storage, discounts, and support charges are handled. The allocation is an accounting rule, not proof that removing A would save $3,000.</p>
 <p><strong>Showback</strong> reports costs to owners. <strong>Chargeback</strong> transfers those costs to their budgets. Both need understandable rules, consistent metadata, and reconciliation to billing totals. Keep unallocated costs visible rather than silently excluding them.</p>
@@ -327,37 +724,37 @@ GROUP BY customer_id;
 <p>Useful metrics include cost per successful pipeline run, per million valid events delivered, per processed TiB, or per customer served. Define the time window, included shared costs, and output quality. The <a href="https://www.finops.org/framework/capabilities/unit-economics/">FinOps unit economics guidance</a> distinguishes resource efficiency from business outcomes.</p>
 <p><strong>Example:</strong> Spend rises from $10,000 to $12,000 while valid delivered volume rises from 100 million to 150 million events. Cost per million events falls from $100 to $80, a 20% improvement. Spend alone would miss that gain. Track retries, correctness, and freshness so the denominator does not reward repeated or incomplete work.</p>
 <h3 id="budgets-need-operational-guardrails">Budgets need operational guardrails</h3>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Budgets need operational guardrails — Control / Purpose / Limitation" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-7" role="region" tabindex="0"><table><caption>Budgets need operational guardrails — Control / Purpose / Limitation</caption>
 <thead>
 <tr>
-<th>Control</th>
-<th>Purpose</th>
-<th>Limitation</th>
+<th scope="col">Control</th>
+<th scope="col">Purpose</th>
+<th scope="col">Limitation</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Budget alerts</td>
+<th scope="row">Budget alerts</th>
 <td>Notify owners about actual or forecast spending</td>
 <td>Billing/notification delay allows overshoot</td>
 </tr>
 <tr>
-<td>Anomaly detection</td>
+<th scope="row">Anomaly detection</th>
 <td>Find unexpected changes against a baseline</td>
 <td>Launches and backfills can create legitimate spikes</td>
 </tr>
 <tr>
-<td>Query byte limits, timeouts, concurrency limits</td>
+<th scope="row">Query byte limits, timeouts, concurrency limits</th>
 <td>Bound individual operations or simultaneous demand</td>
 <td>Can reject or delay legitimate work</td>
 </tr>
 <tr>
-<td>Worker/slot limits and quotas</td>
+<th scope="row">Worker/slot limits and quotas</th>
 <td>Restrict resource growth</td>
 <td>Can cause backlog and missed freshness targets</td>
 </tr>
 <tr>
-<td>Idle shutdown and expiration</td>
+<th scope="row">Idle shutdown and expiration</th>
 <td>Remove avoidable resource lifetime</td>
 <td>Needs ownership and recovery-aware exclusions</td>
 </tr>
@@ -366,49 +763,49 @@ GROUP BY customer_id;
 <p>A budget notification is not an immediate spending cap. AWS documents billing and notification delays; budget actions are separate controls. See <a href="https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html">AWS Budgets behavior</a>.</p>
 <p>Combine delayed billing exports with faster operational signals: bytes scanned, worker runtime, retries, queue age, storage growth, and egress. Alert on absolute spend and unit cost. Give each alert an owner and response, such as reviewing an unbounded query or pausing an approved noncritical backfill.</p>
 <p><strong>Interview check:</strong> A daily cost doubles. First separate more legitimate demand from a higher cost per unit; then break down by service, owner, job, and meter. Check new deployments, repeated retries, full-refresh jobs, missing filters, retention changes, and transfer routes.</p>
-</section><section class="chapter" aria-labelledby="8-performance-vs-cost-vs-reliability-trade-offs"><h2 id="8-performance-vs-cost-vs-reliability-trade-offs">8. Performance vs. Cost vs. Reliability Trade-offs</h2><h3 id="optimize-within-explicit-service-requirements">Optimize within explicit service requirements</h3>
+</section><section aria-labelledby="8-performance-vs-cost-vs-reliability-trade-offs" class="chapter"><h2 id="8-performance-vs-cost-vs-reliability-trade-offs">Performance vs. Cost vs. Reliability Trade-offs</h2><h3 id="optimize-within-explicit-service-requirements">Optimize within explicit service requirements</h3>
 <p>Before removing spare capacity or extending batch intervals, state the service the cheaper design must still deliver: freshness, throughput, latency percentiles, successful completion, and recovery objectives. <strong>RPO</strong> defines the acceptable data-loss window; <strong>RTO</strong> defines the target time to restore service. A lower-cost design that misses those requirements is not an equivalent alternative.</p>
-<div class="table-scroll" role="region" aria-label="Reference table" tabindex="0"><table>
+<div aria-label="Optimize within explicit service requirements — Choice / Potential saving or benefit / Cost or reliability trade-off" class="table-scroll obj-table" data-object="comparison" data-source="comparison-migration-8" role="region" tabindex="0"><table><caption>Optimize within explicit service requirements — Choice / Potential saving or benefit / Cost or reliability trade-off</caption>
 <thead>
 <tr>
-<th>Choice</th>
-<th>Potential saving or benefit</th>
-<th>Cost or reliability trade-off</th>
+<th scope="col">Choice</th>
+<th scope="col">Potential saving or benefit</th>
+<th scope="col">Cost or reliability trade-off</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Larger batch intervals</td>
+<th scope="row">Larger batch intervals</th>
 <td>Less scheduling and per-job overhead</td>
 <td>Older data and bigger recovery batches</td>
 </tr>
 <tr>
-<td>More workers</td>
+<th scope="row">More workers</th>
 <td>Lower runtime when parallelism exists</td>
 <td>Higher spend if speedup is sublinear</td>
 </tr>
 <tr>
-<td>Spot workers</td>
+<th scope="row">Spot workers</th>
 <td>Lower compute rate</td>
 <td>Retries, capacity gaps, variable completion time</td>
 </tr>
 <tr>
-<td>Archive old data</td>
+<th scope="row">Archive old data</th>
 <td>Lower storage capacity charges</td>
 <td>Restore delay and retrieval costs</td>
 </tr>
 <tr>
-<td>More replicas/regions</td>
+<th scope="row">More replicas/regions</th>
 <td>Better resilience to specified failures</td>
 <td>More storage, transfer, coordination, and operations</td>
 </tr>
 <tr>
-<td>Materialized results</td>
+<th scope="row">Materialized results</th>
 <td>Faster repeated reads</td>
 <td>Refresh, storage, and stale-result handling</td>
 </tr>
 <tr>
-<td>Lower spare capacity</td>
+<th scope="row">Lower spare capacity</th>
 <td>Less idle spend</td>
 <td>Slower recovery and greater queueing during peaks</td>
 </tr>
@@ -416,26 +813,26 @@ GROUP BY customer_id;
 </table></div>
 <p><strong>Example:</strong> With a 15-minute freshness objective, changing ingestion to hourly batches violates the requirement even if it cuts cost. A five-minute microbatch might qualify, but only after accounting for ingestion delay, queueing, transformation, and publication time.</p>
 <h3 id="include-the-cost-of-failure">Include the cost of failure</h3>
-<pre><code class="language-text">Decision cost = infrastructure + operations
+<div class="obj-code" data-object="code" data-source="code-migration-16"><p class="obj-label">Example · Include the cost of failure</p><pre aria-label="Example · Include the cost of failure" tabindex="0"><code class="language-text">Decision cost = infrastructure + operations
                 + expected recovery effort + expected business impact
-</code></pre>
+</code></pre></div>
 <p>Expected business impact can be estimated using scenario probabilities and impact, but rare correlated failures are difficult to model. Use scenario and sensitivity analysis; an average-cost estimate does not replace hard recovery requirements.</p>
 <p>To validate an optimization, compare representative workloads with the same input and output contract. Record total and unit cost, runtime, p95/p99 latency or completion time, freshness, retries, and recovery behavior. Verify row counts and business invariants such as order totals. Distinguish actual invoice savings from freed capacity and avoided future growth.</p>
 <p><strong>Interview trap:</strong> “Use one availability zone to avoid transfer fees.” Evaluate the resulting failure exposure against availability and recovery requirements before treating it as a viable saving.</p>
-</section><section class="chapter" aria-labelledby="9-interview-scenarios-and-answer-framework"><h2 id="9-interview-scenarios-and-answer-framework">9. Interview Scenarios and Answer Framework</h2><h3 id="scenario-a-dashboard-causes-a-scan-cost-spike">Scenario: A dashboard causes a scan-cost spike</h3>
-<p>A dashboard refreshes every minute, repeatedly scanning a year of order history, and query spending spikes. The tempting fix is to make each read smaller, but the useful comparison includes the cost of maintaining any replacement aggregate and preserving correct totals. What would you investigate and change first?</p>
-<p><strong>Answer outline:</strong> Verify billing mode and identify queries responsible for the spike. Measure refresh frequency, billable bytes, users, and required freshness. Check whether filters prune partitions and whether the query selects unnecessary columns. Consider a maintained daily aggregate or reusable result if its refresh cost is lower. Validate late updates, deletes, and dashboard totals. Compare the combined refresh-and-read cost rather than only the cheaper read query.</p>
-<h3 id="scenario-cheap-workers-miss-the-daily-deadline">Scenario: Cheap workers miss the daily deadline</h3>
-<p><strong>Question:</strong> Moving the nightly job to Spot halves its normal compute bill, but some runs miss the two-hour deadline.</p>
-<p><strong>Answer outline:</strong> Inspect interruption frequency, lost work, capacity wait, skew, and recovery time. Reduce restart scope and persist recoverable progress. Use stable capacity for critical state and a deadline-aware fallback for remaining work. If required reliability cannot be achieved economically, retain more On-Demand capacity. Report cost per successful on-time run, not the cheapest normal execution.</p>
-<h3 id="scenario-storage-grows-after-deleting-old-data">Scenario: Storage grows after deleting old data</h3>
-<p><strong>Question:</strong> Logical rows were deleted, but billed storage barely fell. Why?</p>
-<p><strong>Answer outline:</strong> Check the billing model and time delay, then inspect snapshots, time travel, object versions, replicas, and unexpired files. A logical deletion may not immediately reclaim physical storage. Use supported maintenance with an approved recovery window; verify downstream readers and retention requirements before reclaiming data.</p>
-<h3 id="scenario-commitments-look-attractive">Scenario: Commitments look attractive</h3>
-<p><strong>Question:</strong> Should a team commit to its current compute footprint for a discount?</p>
-<p><strong>Answer outline:</strong> Remove idle capacity and benchmark right-sizing first. Separate the stable baseline from seasonal bursts and planned migrations. Model coverage, utilization, and the cost of unused commitment under lower-demand scenarios. Preserve flexible capacity for uncertain demand, and evaluate capacity guarantees separately from rate discounts.</p>
+</section><section aria-labelledby="9-interview-scenarios-and-answer-framework" class="chapter"><h2 id="9-interview-scenarios-and-answer-framework">Interview Scenarios and Answer Framework</h2><h3 id="scenario-a-dashboard-causes-a-scan-cost-spike">Scenario: A dashboard causes a scan-cost spike</h3><details data-object="disclosure" data-source="disclosure-migration-19" id="answer-disclosure-migration-19"><summary>Reveal the worked answer</summary><p>A dashboard refreshes every minute, repeatedly scanning a year of order history, and query spending spikes. The tempting fix is to make each read smaller, but the useful comparison includes the cost of maintaining any replacement aggregate and preserving correct totals. What would you investigate and change first?</p><p><strong>Answer outline:</strong> Verify billing mode and identify queries responsible for the spike. Measure refresh frequency, billable bytes, users, and required freshness. Check whether filters prune partitions and whether the query selects unnecessary columns. Consider a maintained daily aggregate or reusable result if its refresh cost is lower. Validate late updates, deletes, and dashboard totals. Compare the combined refresh-and-read cost rather than only the cheaper read query.</p></details>
+
+
+<h3 id="scenario-cheap-workers-miss-the-daily-deadline">Scenario: Cheap workers miss the daily deadline</h3><details data-object="disclosure" data-source="disclosure-migration-20" id="answer-disclosure-migration-20"><summary>Reveal the worked answer</summary><p><strong>Question:</strong> Moving the nightly job to Spot halves its normal compute bill, but some runs miss the two-hour deadline.</p><p><strong>Answer outline:</strong> Inspect interruption frequency, lost work, capacity wait, skew, and recovery time. Reduce restart scope and persist recoverable progress. Use stable capacity for critical state and a deadline-aware fallback for remaining work. If required reliability cannot be achieved economically, retain more On-Demand capacity. Report cost per successful on-time run, not the cheapest normal execution.</p></details>
+
+
+<h3 id="scenario-storage-grows-after-deleting-old-data">Scenario: Storage grows after deleting old data</h3><details data-object="disclosure" data-source="disclosure-migration-21" id="answer-disclosure-migration-21"><summary>Reveal the worked answer</summary><p><strong>Question:</strong> Logical rows were deleted, but billed storage barely fell. Why?</p><p><strong>Answer outline:</strong> Check the billing model and time delay, then inspect snapshots, time travel, object versions, replicas, and unexpired files. A logical deletion may not immediately reclaim physical storage. Use supported maintenance with an approved recovery window; verify downstream readers and retention requirements before reclaiming data.</p></details>
+
+
+<h3 id="scenario-commitments-look-attractive">Scenario: Commitments look attractive</h3><details data-object="disclosure" data-source="disclosure-migration-22" id="answer-disclosure-migration-22"><summary>Reveal the worked answer</summary><p><strong>Question:</strong> Should a team commit to its current compute footprint for a discount?</p><p><strong>Answer outline:</strong> Remove idle capacity and benchmark right-sizing first. Separate the stable baseline from seasonal bursts and planned migrations. Model coverage, utilization, and the cost of unused commitment under lower-demand scenarios. Preserve flexible capacity for uncertain demand, and evaluate capacity guarantees separately from rate discounts.</p></details>
+
+
 <h3 id="a-reusable-interview-answer">A reusable interview answer</h3>
-<ol>
+<ol class="obj-steps" data-object="steps" data-source="steps-migration-18">
 <li><strong>Define the contract:</strong> volume, growth, freshness, latency, correctness, RPO/RTO, and deadlines.</li>
 <li><strong>Identify the meter:</strong> scanned bytes, resource-time, storage, requests, or transfer; include supporting costs.</li>
 <li><strong>Establish a baseline:</strong> total cost, unit cost, utilization, retries, and representative peak behavior.</li>
@@ -443,4 +840,177 @@ GROUP BY customer_id;
 <li><strong>Verify the result:</strong> measure savings and service quality, test recovery where affected, and monitor regression.</li>
 </ol>
 <p>A strong answer names the billable unit, explains why the proposed change affects it, and states the evidence needed to keep the saving without losing required behavior.</p>
-</section><footer class="footer"><a href="#main">Back to top ↑</a></footer></main></div></body></html>
+</section><footer class="footer"><a href="#main">Back to top ↑</a></footer>
+<script>
+/* Restricted expression tree interpreter. Never evaluates arbitrary source text. */
+(function () {
+  'use strict';
+  const finite = x => typeof x === 'number' && Number.isFinite(x);
+  function evaluate(tree, values) {
+    const [op, ...args] = tree;
+    if (op === 'literal') return args[0];
+    if (op === 'ref') return Object.hasOwn(values,args[0]) ? values[args[0]] : null;
+    const get = i => evaluate(args[i],values);
+    const a = get(0);
+    if (op === 'known') return a !== null;
+    if (op === 'if') return a === null ? null : get(a ? 1 : 2);
+    if (op === 'and' || op === 'or') {
+      for (let i=0;i<args.length;i++) { const v=get(i); if(v===null) return null; if(op==='and'&&!v) return false; if(op==='or'&&v) return true; }
+      return op==='and';
+    }
+    if (a === null) return null;
+    if(op==='not') return !a;
+    if(op==='neg') return -a;
+    if(op==='pos') return +a;
+    if(op==='ceil') return Math.ceil(a);
+    if(op==='floor') return Math.floor(a);
+    if(op==='abs') return Math.abs(a);
+    const b=get(1); if(b===null) return null;
+    switch(op) {
+      case '+': return a+b; case '-': return a-b; case '*': return a*b; case '/': return a/b;
+      case '%': return ((a%b)+b)%b;
+      case '<': return a<b; case '<=': return a<=b; case '>': return a>b; case '>=': return a>=b;
+      case '==': return a===b; case '!=': return a!==b; case 'min': return Math.min(a,b); case 'max': return Math.max(a,b);
+      default: throw new Error('Invalid expression operation');
+    }
+  }
+  const format = (v,unit) => (Math.abs(v)>=1e12 || (v!==0&&Math.abs(v)<0.0001) ? v.toExponential(4) : new Intl.NumberFormat('en',{maximumSignificantDigits:5}).format(v))+(unit?' '+unit:'');
+  function compute(s,input) {
+    const values=Object.create(null), formatted=Object.create(null);
+    for (const f of s.inputs) {
+      const v=input[f.id];
+      if(v===null&&f.optional) { values[f.id]=null; formatted[f.id]='Unknown'; continue; }
+      if(!finite(v)||v<(f.min??-Infinity)||v>(f.max??Infinity)||(f.integer&&!Number.isInteger(v))) return {error:'Invalid input: '+f.label};
+      values[f.id]=v; formatted[f.id]=format(v,f.unit);
+    }
+    for (const c of s.constraints) if(evaluate(c.expr,values)!==true) return {error:c.message};
+    for (const f of s.outputs) {
+      const v=evaluate(f.expr,values);
+      if(v!==null&&!finite(v)) return {error:'Result outside numeric range: '+f.label};
+      values[f.id]=v; formatted[f.id]=v===null?f.unknown:format(v,f.unit);
+    }
+    return {values,formatted};
+  }
+  if(typeof module!=='undefined'&&module.exports) {
+    module.exports={compute,evaluate};
+    if(require.main===module&&process.argv.includes('--defaults')) {
+      const specs=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
+      const results=specs.map(s=>compute(s,Object.fromEntries(s.inputs.map(f=>[f.id,f.default]))));
+      if(results.some(r=>r.error)) { console.error(results.filter(r=>r.error)); process.exitCode=1; }
+      else process.stdout.write(JSON.stringify(results));
+    }
+    return;
+  }
+  for(const root of document.querySelectorAll('[data-component="calculator"]')) {
+    const spec=JSON.parse(root.querySelector('[data-calc-spec]').textContent), form=root.querySelector('[data-calc-form]');
+    const results=root.querySelector('[data-calc-results]'), error=root.querySelector('[data-calc-error]');
+    function update() {
+      const data=Object.fromEntries(spec.inputs.map(f=>{const el=form.elements.namedItem(f.id); return [f.id,el.value===''&&!el.validity.badInput?null:el.valueAsNumber];}));
+      const r=compute(spec,data); error.textContent=r.error??''; results.hidden=!!r.error;
+      if(r.error) return;
+      for(const f of spec.outputs) root.querySelector('#'+spec.id+'-'+f.id).textContent=r.formatted[f.id];
+      spec.bars.forEach((b,i)=>{
+        const fig=root.querySelector('[data-calc-bars="'+i+'"]'), vals=b.fields.map(k=>r.values[k]);
+        fig.hidden=vals.some(v=>!finite(v)||v<0); if(fig.hidden)return;
+        const max=Math.max(1,...vals); fig.querySelector('[data-calc-scale]').textContent=format(max,'');
+        for(const k of b.fields){const m=fig.querySelector('[data-calc-meter="'+k+'"]'); m.max=max; m.value=r.values[k]; fig.querySelector('[data-calc-label="'+k+'"]').textContent=r.formatted[k];}
+      });
+    }
+    form.addEventListener('input',update); form.addEventListener('submit',e=>{e.preventDefault();update();}); form.addEventListener('reset',()=>requestAnimationFrame(update));
+    update(); form.hidden=false;
+  }
+})();
+
+</script></main></div><script>
+const themeToggle = document.querySelector('#theme-toggle');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  themeToggle.title = label;
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#151c20' : '#f7f5ef';
+  try {
+    localStorage.setItem('linux-theme', theme);
+  } catch {}
+  const current = new URL(location.href);
+  current.searchParams.set('theme', theme);
+  try {
+    history.replaceState(null, '', current);
+  } catch {}
+  // File pages may have separate storage, so lesson links carry the selected theme.
+  document.querySelectorAll('a[href]').forEach(link => {
+    if (link.getAttribute('href').startsWith('#')) return;
+    const url = new URL(link.href);
+    if (url.origin === location.origin && url.pathname.endsWith('.html')) {
+      url.searchParams.set('theme', theme);
+      link.href = url.href;
+    }
+  });
+}
+themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+if ('IntersectionObserver' in window) {
+  const links = [...document.querySelectorAll('nav a')];
+  const observer = new IntersectionObserver(entries => {
+    const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (!visible.length) return;
+    const identifier = visible[0].target.id || visible[0].target.getAttribute('aria-labelledby');
+    links.forEach(link => {
+      if (link.hash === '#' + identifier) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }, { rootMargin: '-5% 0px -65% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter').forEach(section => observer.observe(section));
+}
+const menuToggle = document.querySelector('#menu-toggle');
+const lessonMenu = document.querySelector('#lesson-menu');
+menuToggle.addEventListener('click', () => {
+  lessonMenu.hidden = !lessonMenu.hidden;
+  document.querySelector('.layout').classList.toggle('menu-hidden', lessonMenu.hidden);
+  menuToggle.setAttribute('aria-expanded', String(!lessonMenu.hidden));
+  const label = lessonMenu.hidden ? 'Show contents' : 'Hide contents';
+  menuToggle.setAttribute('aria-label', label);
+  menuToggle.title = label;
+});
+document.documentElement.classList.add('enhanced');
+
+function reflectDesignTokens() {
+  const tokens = getComputedStyle(document.documentElement);
+  document.querySelectorAll('[data-token]').forEach(element => {
+    element.textContent = tokens.getPropertyValue(element.dataset.token).trim();
+  });
+}
+reflectDesignTokens();
+new MutationObserver(reflectDesignTokens).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme']
+});
+
+</script><script>
+/* Progressive enhancement: all snapshots are readable before JS runs. */
+for (const root of document.querySelectorAll('[data-object="stepper"]')) {
+  const steps = [...root.querySelectorAll(':scope > .obj-step[data-step]')];
+  const controls = root.querySelector(':scope > .obj-step-controls');
+  if (steps.length < 2 || !controls) continue;
+  const prev = controls.querySelector('[data-action="prev"]');
+  const next = controls.querySelector('[data-action="next"]');
+  const reset = controls.querySelector('[data-action="reset"]');
+  const status = controls.querySelector('[data-step-status]');
+  if (!prev || !next || !reset || !status) continue;
+  let current = 0;
+  function render() {
+    steps.forEach((step, i) => { step.hidden = i !== current; });
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    status.textContent = `Step ${current + 1} of ${steps.length}`;
+  }
+  prev.addEventListener('click', () => { if (current > 0) { current--; render(); } });
+  next.addEventListener('click', () => { if (current < steps.length - 1) { current++; render(); } });
+  reset.addEventListener('click', () => { current = 0; render(); });
+  render();
+  root.setAttribute('data-step-ready', '');
+}
+
+</script></body></html>
